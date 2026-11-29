@@ -1,6 +1,6 @@
 # Plan: Bibliothek ansehen und bearbeiten
 
-**Stand:** 2026-11-25 · **ADR:** 072 (neu, Phase 1) · **Migration:** keine · **Entwurf:** [artifacts/entwurf-bibliothek-bearbeiten.html](artifacts/entwurf-bibliothek-bearbeiten.html) (verbindlich, siehe [artifacts/README.md](artifacts/README.md))
+**Stand:** 2026-11-29, abgeschlossen (Release `v0.78.0`) · **ADR:** 072 (neu, Phase 1) · **Migration:** keine · **Entwurf:** [artifacts/entwurf-bibliothek-bearbeiten.html](artifacts/entwurf-bibliothek-bearbeiten.html) (verbindlich, siehe [artifacts/README.md](artifacts/README.md))
 
 Der Knopf „Bibliothek“ der Seitenleiste öffnet einen eigenen Bereich im Hauptfenster: links der Baum der Bibliothek (Gruppen wie im Suchdialog, darunter jeder Skill- und Wissensordner mit allen Dateien), rechts die Datei mit Editor (CodeMirror 6) bzw. Vorschau. Speichern prüft auf fremde Änderungen, schreibt atomar, zieht den Suchindex nach und spiegelt Skills, Befehle, Ausgabestile und `CLAUDE.md` sofort nach `~\.claude`. Neue Dateien lassen sich in vorhandenen Ordnern anlegen, jede Datei lässt sich löschen (Papierkorb des Verwalters, Rückgängig). Das Suchfeld des Bereichs findet Namen und Inhalte; Ctrl K springt aus jeder Ansicht hinein. Der bisherige Suchdialog entfällt.
 
@@ -112,9 +112,17 @@ Fehlerklassen geprüft: `sprachen/typescript` und `frameworks/react` — keine e
 
 ## Summary
 
+Alle 6 Phasen complete. Der Bereich „Bibliothek“ zeigt, bearbeitet, legt an und löscht die Dateien der Bibliothek; Ctrl K führt hinein, der Suchdialog ist entfernt. Die finalen AK sind am Code abgeglichen, die Prüfkette ist grün; in der laufenden App ist nichts davon ausgeführt.
+
 ## Files touched
 
+- Kern: `src-tauri/src/vault/`, `src-tauri/src/commands/vault.rs`, `src-tauri/src/artifacts/server.rs`, Bindings.
+- Oberfläche: `src/features/vault/`, `src/stores/library.ts`, `src/lib/vault.ts`, `src/lib/libraryDrafts.ts`, `src/app/App.tsx`, `src/app/Sidebar.tsx`.
+- Doku: ADR 072, `docs/code-map.md`, `docs/glossary.md`.
+
 ## Commits
+
+- `9063f0a` Phase 1 · `3b095a9` Phase 2 · `641bb96` Phase 3 · `6a17062` Phase 4 · `b01a20a` Phase 5 · `8671e3a` Phase 6
 
 ## Deviations from plan
 
@@ -134,6 +142,13 @@ Fehlerklassen geprüft: `sprachen/typescript` und `frameworks/react` — keine e
 - Phase 5: „Rückgängig“ holt auch den ungespeicherten Entwurf zurück; die Leiste sagt „samt ungespeicherten Änderungen“.
 - Phase 5: Schmal (bis 780 px) steht die Lösch-Leiste zusätzlich über dem Baum, sonst wäre sie nach dem Löschen aus der Zeile nicht zu sehen.
 - Phase 5: Scheitert das Löschen, bleibt eine vorhandene „Rückgängig“-Leiste stehen; sonst nennt die Leiste den Fehler. Scheitert das Zurückholen, bleibt „Rückgängig“ nutzbar.
+- Phase 6: Statt eines Zählers für den Fokus ins Suchfeld hält der Store eine offene Bitte, die das Feld nach dem Erfüllen löscht. Mit dem Dialog fielen auch die nur von ihm genutzten Helfer in `vaultGroups.ts` und `VaultIcons.tsx`.
 - Phase 5: Während des Anlegens lässt sich der Dialog nicht schließen; während eine Datei gespeichert wird, lässt sie sich nicht löschen.
 
 ## Follow-ups
+
+- In der laufenden App ist nichts ausgeführt: die Befehle zum Lesen, Schreiben, Löschen und Zurückholen, die Adresse `/bibliothek/` im Artefakt-Server (auch `galerie.html` ohne `?view=1`), Spiegeln, Aufräumen des Papierkorbs, Ctrl K und der Bereich selbst (Oberfläche nur auf einer Prüfseite mit nachgestelltem Core).
+- Die Konfidenz-Punkte oben sind in diesem Abschluss nicht neu geprüft.
+- Ctrl K bei offenem Dialog (etwa Archiv) wechselt die Ansicht dahinter, der Dialog bleibt offen.
+- `<Markdown>` zeigt Listen laut CSS auch außerhalb der Bibliothek ohne Zeichen (dort nicht angesehen).
+- Offen in `FINDINGS.md`: drei Einträge `→ Vault` (TanStack Virtual, CodeMirror 6, Tailwind v4).
