@@ -8,6 +8,7 @@ import type { ArchivedProject } from '@/lib/bindings/ArchivedProject';
 import type { ProjectRestored } from '@/lib/bindings/ProjectRestored';
 import { restoreProject } from '@/lib/archive';
 import { useActionError } from '@/lib/useActionError';
+import { useSettingsStore } from '@/stores/settings';
 import './ArchiveDialog.css';
 
 const TITLE_ID = 'archive-dialog-title';
@@ -24,6 +25,9 @@ interface ArchiveDialogProps {
 export function ArchiveDialog({ onRestored, onClose }: ArchiveDialogProps): ReactElement {
   const search: ArchiveSearch = useArchiveSearch();
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const purgeAfterDays: number | null = useSettingsStore((state) =>
+    state.settings?.archivePurge === true ? state.settings.archivePurgeDays : null,
+  );
   const { error: restoreError, run } = useActionError('archive');
 
   function handleRestore(projectId: string): void {
@@ -56,6 +60,7 @@ export function ArchiveDialog({ onRestored, onClose }: ArchiveDialogProps): Reac
             project={project}
             query={search.shownQuery}
             isRestoring={restoringId === project.id}
+            purgeAfterDays={purgeAfterDays}
             onRestore={handleRestore}
           />
         ))}

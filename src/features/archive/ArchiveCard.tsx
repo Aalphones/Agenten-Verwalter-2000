@@ -14,22 +14,37 @@ interface ArchiveCardProps {
   query: string;
   /** Ein Wiederherstellen läuft — der Knopf ist gesperrt. */
   isRestoring: boolean;
+  /** Frist in Tagen ab dem Archivieren; `null`, wenn das Löschen nach Frist aus ist. */
+  purgeAfterDays: number | null;
   onRestore: (projectId: string) => void;
 }
 
-function archivedOn(archivedAt: number): string {
-  return new Date(archivedAt).toLocaleDateString('de-DE', {
+const DAY_MS = 86_400_000;
+
+function formatDate(timestamp: number): string {
+  return new Date(timestamp).toLocaleDateString('de-DE', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
   });
 }
 
-function metaLine(project: ArchivedProject): string {
+function purgeNotice(archivedAt: number, purgeAfterDays: number): string {
+  const dueAt: number = archivedAt + purgeAfterDays * DAY_MS;
+  if (dueAt < Date.now()) {
+    return 'wird beim nächsten Lauf gelöscht';
+  }
+  return `wird am ${formatDate(dueAt)} gelöscht`;
+}
+
+function metaLine(project: ArchivedProject, purgeAfterDays: number | null): string {
   const sessions = `${String(project.sessionCount)} ${project.sessionCount === 1 ? 'Session' : 'Sessions'}`;
-  const parts: string[] = [`archiviert am ${archivedOn(project.archivedAt)}`, sessions];
+  const parts: string[] = [`archiviert am ${formatDate(project.archivedAt)}`, sessions];
   if (project.repositoryNames.length > 0) {
     parts.push(project.repositoryNames.join(', '));
+  }
+  if (purgeAfterDays !== null) {
+    parts.push(purgeNotice(project.archivedAt, purgeAfterDays));
   }
   return parts.join(' · ');
 }
@@ -50,13 +65,14 @@ export function ArchiveCard({
   project,
   query,
   isRestoring,
+  purgeAfterDays,
   onRestore,
 }: ArchiveCardProps): ReactElement {
   return (
     <li className="archive-card">
       <div className="archive-card__body">
         <p className="archive-card__name">{project.name}</p>
-        <p className="archive-card__meta">{metaLine(project)}</p>
+        <p className="archive-card__meta">{metaLine(project, purgeAfterDays)}</p>
         {project.snippets.length > 0 && (
           <ul className="archive-card__snippets">
             {project.snippets.map((snippet: ArchiveSnippet, index: number) => (

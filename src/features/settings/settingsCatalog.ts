@@ -21,7 +21,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: 'agent', label: 'Agent', summary: 'Betriebsart · Modelle · Modus · Claude Code' },
   { id: 'skills', label: 'Bibliothek', summary: 'Ordner · Abgleich · Suche' },
   { id: 'skins', label: 'Skins', summary: 'Figuren · Stil · Pakete' },
-  { id: 'app', label: 'App', summary: 'Version · Ordner · Rechte' },
+  { id: 'app', label: 'App', summary: 'Version · Ordner · Rechte · Aufräumen' },
 ];
 
 interface EntryData {
@@ -30,6 +30,8 @@ interface EntryData {
   label: string;
   /** Die Erklärung hinter dem ⓘ. */
   info: string;
+  /** Weitere Wörter, über die die Suche die Zeile findet, ohne dass sie im Namen oder ⓘ-Text stehen. */
+  keywords?: string;
   /** Fehlt `isShown`, steht die Zeile immer da. */
   isShown?: (settings: Settings) => boolean;
 }
@@ -233,6 +235,28 @@ const ENTRY_DATA = {
     section: 'Rechte',
     label: 'Dateizugriff',
     info: 'Ein Agent arbeitet im Workspace seines Vorhabens, in den Haupt-Checkouts von dessen Repositories und in deren Ticket-Worktrees — nicht im übrigen Benutzerverzeichnis.',
+  },
+  archiveTrim: {
+    category: 'app',
+    section: 'Aufräumen',
+    label: 'Beim Archivieren ausdünnen',
+    info: 'Löscht beim Archivieren eines Vorhabens aus dessen Scratchpads, was sich wiederherstellen lässt oder nur Platz kostet: Bau-Ordner wie node_modules und target, Datenbank-Kopien, Modelle, Pakete und jede Datei ab 50 MB. Bilder, HTML-Seiten, Markdown, PDFs, Logs und Skripte bleiben, ebenso alle Artefakte und Anhänge. Bereits archivierte Vorhaben werden beim nächsten täglichen Lauf nachgeholt. Lässt sich nicht rückgängig machen.',
+    keywords: 'Aufräumen löschen',
+  },
+  archivePurge: {
+    category: 'app',
+    section: 'Aufräumen',
+    label: 'Archivierte Vorhaben löschen',
+    info: 'Löscht ein archiviertes Vorhaben endgültig, sobald es länger als die Frist im Archiv liegt: Verlauf, Werkzeug-Ausgaben, Scratchpads, Artefakte, Anhänge, Notiz und die Transkripte der Kommandozeile. Danach ist es weder im Archiv zu finden noch wiederherstellbar. Aktive Vorhaben sind nie betroffen; wer ein Vorhaben behalten will, holt es vor Ablauf aus dem Archiv. Der Lauf startet zehn Minuten nach dem App-Start und danach täglich — nie sofort beim Einschalten.',
+    keywords: 'Aufräumen',
+  },
+  archivePurgeDays: {
+    category: 'app',
+    section: 'Aufräumen',
+    label: 'Löschen nach',
+    info: 'Wie lange ein Vorhaben nach dem Archivieren erhalten bleibt, 7 bis 365 Tage. Die Zeile darunter zeigt, wie viele Vorhaben der nächste Lauf mit dieser Frist löscht.',
+    keywords: 'Aufräumen',
+    isShown: (settings: Settings): boolean => settings.archivePurge,
   },
 } satisfies Record<string, EntryData>;
 

@@ -21,13 +21,13 @@ export function searchTerms(query: string): string[] {
     .filter((word: string) => word !== '');
 }
 
-/** Einträge, in deren Zeilenname oder ⓘ-Text jedes Wort vorkommt; ohne Wörter alle. */
+/** Einträge, in deren Zeilenname, ⓘ-Text oder Stichwörtern jedes Wort vorkommt; ohne Wörter alle. */
 export function searchEntries(
   entries: readonly SettingEntry[],
   terms: readonly string[],
 ): SettingEntry[] {
   return entries.filter((entry: SettingEntry) => {
-    const haystack: string = `${entry.label} ${entry.info}`.toLowerCase();
+    const haystack: string = `${entry.label} ${entry.info} ${entry.keywords ?? ''}`.toLowerCase();
     return terms.every((term: string) => haystack.includes(term));
   });
 }

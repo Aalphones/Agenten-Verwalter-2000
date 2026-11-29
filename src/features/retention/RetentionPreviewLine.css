@@ -1,0 +1,13 @@
+.retention-preview {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-fg-muted);
+
+  &--warning {
+    color: var(--color-status-waiting);
+  }
+
+  &--error {
+    color: var(--color-status-error);
+  }
+}

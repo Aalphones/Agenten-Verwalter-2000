@@ -162,6 +162,13 @@
     white-space: nowrap;
   }
 
+  &__with-note {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    min-width: 0;
+  }
+
   &__plain {
     font-size: var(--font-size-md);
     color: var(--color-fg-secondary);

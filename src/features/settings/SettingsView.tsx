@@ -10,6 +10,7 @@ import { runningSessionCount } from '@/features/appupdate/appUpdateTexts';
 import { AppVersionRow } from '@/features/appupdate/AppVersionRow';
 import { CodexAccountRow } from '@/features/codexaccount/CodexAccountRow';
 import { CliVersionRow } from '@/features/cliupdate/CliVersionRow';
+import { RetentionPreviewLine } from '@/features/retention/RetentionPreviewLine';
 import {
   codexEfforts,
   codexModelLabel,
@@ -576,6 +577,49 @@ export function SettingsView({
         return (
           <SettingRow id={id}>
             <span className="settings-view__plain">Workspace und Repositories des Vorhabens</span>
+          </SettingRow>
+        );
+      case 'archiveTrim':
+        return (
+          <SettingRow id={id}>
+            <Switch
+              checked={current.archiveTrim}
+              label="Bau-Ordner und große Dateien löschen"
+              onChange={(checked: boolean): void => {
+                save({ kind: 'archiveTrim', value: checked }).catch(() => undefined);
+              }}
+            />
+          </SettingRow>
+        );
+      case 'archivePurge':
+        return (
+          <SettingRow id={id}>
+            <Switch
+              checked={current.archivePurge}
+              label="nach Ablauf der Frist löschen"
+              onChange={(checked: boolean): void => {
+                save({ kind: 'archivePurge', value: checked }).catch(() => undefined);
+              }}
+            />
+          </SettingRow>
+        );
+      case 'archivePurgeDays':
+        return (
+          <SettingRow id={id}>
+            <div className="settings-view__with-note">
+              <Slider
+                value={current.archivePurgeDays}
+                min={7}
+                max={365}
+                step={1}
+                label="Frist"
+                format={(value: number): string => `${String(value)} Tage`}
+                onCommit={(value: number): void => {
+                  save({ kind: 'archivePurgeDays', value }).catch(() => undefined);
+                }}
+              />
+              <RetentionPreviewLine days={current.archivePurgeDays} />
+            </div>
           </SettingRow>
         );
       default:
