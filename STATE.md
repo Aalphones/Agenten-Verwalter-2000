@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-11-27_archiv-aufbewahrung/` (ADR 078, Migration 024). Geparkt: `2026-11-29_mermaid-ein-kern/`.
-**Phase:** 2/4 — Sofort-Stufe (pending; Phase 1 complete)
-**Nächster Schritt:** `phase-2-sofort-stufe.md` umsetzen.
+**Phase:** 3/4 — Löschen nach Frist (pending; Phase 1 und 2 complete)
+**Nächster Schritt:** `phase-3-frist.md` umsetzen.
 
 **Zuletzt archiviert (Bibliothek bearbeiten):** `docs/archive/2026-11/2026-11-25_bibliothek-bearbeiten/` (ADR 072, keine Migration), Release `v0.78.0` — alle 6 Phasen complete; nichts davon in der laufenden App ausgeführt; Follow-ups in der README, dort auch der Nebenbefund zu Listen in `<Markdown>`.
 

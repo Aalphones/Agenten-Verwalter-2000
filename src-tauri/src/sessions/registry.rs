@@ -65,6 +65,7 @@ use crate::notices::model::{Denial, Notice};
 use crate::projects::model::{ProjectCreated, ProjectSummary};
 use crate::prompt_cache::model::PromptCache;
 use crate::prompt_cache::{TTL_1H_MS, TTL_5M_MS};
+use crate::retention;
 use crate::review::{
     self,
     model::{CommentTarget, ReviewComment},
@@ -119,9 +120,9 @@ const CLI_TASKS_DIR: &str = "tasks";
 const CLI_TASK_OUTPUT_SUFFIX: &str = ".output";
 /// Werkzeuge, mit denen der Agent Dateien schreibt (ADR 014).
 const WRITING_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const KILL_GRACE: Duration = Duration::from_secs(5);
-/// Abstand zwischen dem Abschuss des Agenten und dem Aufräumen seiner Worktrees.
-const CLEANUP_MARGIN: Duration = Duration::from_secs(1);
+pub(crate) const KILL_GRACE: Duration = Duration::from_secs(5);
+/// Abstand zwischen dem Abschuss des Agenten und dem Aufräumen seiner Worktrees und Dateien.
+pub(crate) const CLEANUP_MARGIN: Duration = Duration::from_secs(1);
 const MAX_LOG_LINES: usize = 300;
 const MAX_LOG_LINE_CHARS: usize = 500;
 const MAX_HISTORY_PAGE: u32 = 500;
@@ -149,6 +150,9 @@ pub struct SessionRegistry {
     /// Stationen, die nach einem Limit-Stopp auf das Kontingent warten (ADR 063); wird nie zusammen
     /// mit einer anderen Sperre gehalten.
     limit_resumes: Mutex<LimitResumes>,
+    /// Hält Wiederherstellen und das Löschen von Dateien archivierter Vorhaben auseinander
+    /// (ADR 078). Immer als erste Sperre, vor Vorhaben-, Session- und Datenbank-Sperre.
+    archive_gate: Mutex<()>,
 }
 
 /// Was ein Vorhaben selbst trägt; Workspace und Repositories liegen gleich an jeder seiner Sessions.
@@ -471,6 +475,7 @@ impl SessionRegistry {
             database,
             implementation_countdowns: Mutex::new(Countdowns::default()),
             limit_resumes: Mutex::new(LimitResumes::default()),
+            archive_gate: Mutex::new(()),
         }
     }
 
@@ -1081,8 +1086,11 @@ impl SessionRegistry {
     /// Blendet das Vorhaben aus: jeder Agent seiner Sessions wird beendet, Vorhaben und Sessions
     /// werden als archiviert markiert und verlassen die Liste. Der Verlauf bleibt; App-Worktrees ohne
     /// offene Änderungen werden nach dem Ende der Agenten entfernt, Branches, Haupt-Checkouts und
-    /// Ticket-Worktrees bleiben.
+    /// Ticket-Worktrees bleiben. Ist „Beim Archivieren ausdünnen“ an, wird danach auch das
+    /// Scratchpad ausgedünnt (ADR 078).
     pub fn archive_project(&self, app: &AppHandle, project_id: &str) -> Result<(), CommandError> {
+        // Vor jeder anderen Sperre geladen; ein Lesefehler bricht ab, bevor sich etwas ändert.
+        let is_trim_enabled = settings::load(&self.database)?.archive_trim;
         let mut members: Vec<Arc<Session>> = self
             .lock_sessions()
             .values()
@@ -1111,6 +1119,13 @@ impl SessionRegistry {
             let repositories = first.repositories();
             if !repositories.is_empty() {
                 schedule_worktree_cleanup(first.workspace.clone(), repositories);
+            }
+            if is_trim_enabled {
+                retention::trim_after_archive(
+                    app.clone(),
+                    project_id.to_owned(),
+                    first.workspace.clone(),
+                );
             }
         }
         Ok(())
@@ -2287,6 +2302,12 @@ impl SessionRegistry {
             .get(session_id)
             .cloned()
             .ok_or_else(|| CommandError::SessionNotFound(session_id.to_owned()))
+    }
+
+    pub fn lock_archive_gate(&self) -> MutexGuard<'_, ()> {
+        self.archive_gate
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn lock_sessions(&self) -> MutexGuard<'_, HashMap<String, Arc<Session>>> {

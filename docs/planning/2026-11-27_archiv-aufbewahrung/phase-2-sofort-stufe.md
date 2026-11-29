@@ -30,14 +30,23 @@ Ein Fehler an einem Eintrag (gesperrt, kein Zugriff) beendet den Durchlauf nicht
 
 ## Checkliste
 
-- [ ] `src-tauri/src/retention/model.rs`: `TrimStats`.
-- [ ] `src-tauri/src/retention/trim.rs`: `trim_scratchpad` nach den Regeln oben.
-- [ ] `src-tauri/src/retention/mod.rs`: `trim_after_archive(app, project_id, workspace)` — Thread `retention-trim`, wartet wie `schedule_worktree_cleanup`, ruft `trim_scratchpad`, schreibt `project_rows::set_trimmed`. `run_once(app)`: lädt die Einstellungen; bei `archive_trim` je ID aus `project_rows::untrimmed_archived` den Workspace über die erste Session des Vorhabens (`session_rows::load_for_project`, Feld `workspace_dir`) ermitteln, ausdünnen, `set_trimmed`. `start(app)`: Thread `retention`, schläft 10 Minuten, ruft `run_once`, danach in einer Schleife alle 24 Stunden.
-- [ ] `src-tauri/src/sessions/registry.rs` → `archive_project`: nach dem bestehenden Aufräumen der Worktrees, wenn `settings::load(&self.database)?.archive_trim`, `retention::trim_after_archive` mit dem Workspace der ersten Session rufen. Die Einstellungen vor dem Sperren von Sessions oder Vorhaben laden (Sperr-Regel in `db/mod.rs`).
-- [ ] `src-tauri/src/lib.rs`: `mod retention;` und in `setup` nach `SessionRegistry::start_reaper(...)` die Zeile `retention::start(app.handle().clone());`.
-- [ ] `src-tauri/examples/retention-probe.rs` mit dem Unterbefehl `trim`.
-- [ ] Windows-Prüfpunkte fahren: langer Pfad und Junction (siehe README → Konfidenz); Ergebnis in den Report-Back.
-- [ ] `docs/code-map.md`: neue Zeile „Aufbewahrung (Ausdünnen, Löschen nach Frist; ADR 078)“ mit `src-tauri/src/retention/`; `retention` in der Feature-Liste. `AGENTS.md`: Zeile für `retention-probe`.
-- [ ] `pnpm check` grün.
+- [x] `src-tauri/src/retention/model.rs`: `TrimStats`.
+- [x] `src-tauri/src/retention/trim.rs`: `trim_scratchpad` nach den Regeln oben.
+- [x] `src-tauri/src/retention/mod.rs`: `trim_after_archive(app, project_id, workspace)` — Thread `retention-trim`, wartet wie `schedule_worktree_cleanup`, ruft `trim_scratchpad`, schreibt `project_rows::set_trimmed`. `run_once(app)`: lädt die Einstellungen; bei `archive_trim` je ID aus `project_rows::untrimmed_archived` den Workspace über die erste Session des Vorhabens (`session_rows::load_for_project`, Feld `workspace_dir`) ermitteln, ausdünnen, `set_trimmed`. `start(app)`: Thread `retention`, schläft 10 Minuten, ruft `run_once`, danach in einer Schleife alle 24 Stunden.
+- [x] `src-tauri/src/sessions/registry.rs` → `archive_project`: nach dem bestehenden Aufräumen der Worktrees, wenn `settings::load(&self.database)?.archive_trim`, `retention::trim_after_archive` mit dem Workspace der ersten Session rufen. Die Einstellungen vor dem Sperren von Sessions oder Vorhaben laden (Sperr-Regel in `db/mod.rs`).
+- [x] `src-tauri/src/lib.rs`: `mod retention;` und in `setup` nach `SessionRegistry::start_reaper(...)` die Zeile `retention::start(app.handle().clone());`.
+- [x] `src-tauri/examples/retention-probe.rs` mit dem Unterbefehl `trim`.
+- [x] Windows-Prüfpunkte fahren: langer Pfad und Junction (siehe README → Konfidenz); Ergebnis in den Report-Back.
+- [x] `docs/code-map.md`: neue Zeile „Aufbewahrung (Ausdünnen, Löschen nach Frist; ADR 078)“ mit `src-tauri/src/retention/`; `retention` in der Feature-Liste. `AGENTS.md`: Zeile für `retention-probe`.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+**Status:** complete (29.11.2026). `pnpm check` grün.
+
+- Proben nur gegen Probe-Ordner im Scratchpad. Kriterium 1: `gelöscht 3 Dateien · 53477406 Bytes`, übrig `bild.png`, `skript.py`, `seite.html`.
+- Windows: Pfad mit 477 Zeichen gelöscht. Junctions im Scratchpad bleiben stehen (auch eine namens `build`), die in `node_modules` fällt mit dem Ordner; das Ziel außerhalb ist in beiden Fällen unverändert. Schreibgeschützte Dateien (in `.GIT` und als `ro.DLL`) werden gelöscht. Genau 50 MB wird gelöscht, 1 Byte weniger bleibt. Ist `.scratchpad` selbst eine Junction, passiert nichts.
+- Nicht ausgeführt: Archivieren in der App, `trimmed_at`, `run_once` (Kriterien 4 und 5 nur am Code geprüft; die Probe kennt nur `trim`).
+- Abweichung: die Sperre `archive_gate` ist schon hier gebaut. Ohne sie träfe das Ausdünnen ein binnen 6 s wiederhergestelltes Vorhaben und setzte ihm `trimmed_at`. `restore_project` wartet dadurch auf ein laufendes Ausdünnen.
+- Zusatz: `retention-probe` lehnt einen echten Workspace ab.
+

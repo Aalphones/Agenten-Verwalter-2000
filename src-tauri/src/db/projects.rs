@@ -171,6 +171,16 @@ pub fn restore(connection: &mut Connection, id: &str) -> Result<(), CommandError
     Ok(())
 }
 
+/// `false` auch für ein unbekanntes Vorhaben.
+pub fn is_archived(connection: &Connection, id: &str) -> Result<bool, CommandError> {
+    let is_archived = connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM projects WHERE id = ?1 AND archived_at IS NOT NULL)",
+        params![id],
+        |row| row.get(0),
+    )?;
+    Ok(is_archived)
+}
+
 /// Merkt den Zeitpunkt (ms seit 1970), zu dem das Scratchpad zuletzt ausgedünnt wurde (ADR 078).
 pub fn set_trimmed(connection: &Connection, id: &str, at: f64) -> Result<(), CommandError> {
     connection.execute(

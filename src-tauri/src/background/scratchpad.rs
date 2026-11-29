@@ -8,7 +8,7 @@ use super::model::{ScratchpadEntry, ScratchpadListing};
 
 const MAX_DEPTH: usize = 6;
 const MAX_ENTRIES: usize = 2_000;
-const WORKSPACE_FOLDER: &str = ".scratchpad";
+pub const WORKSPACE_FOLDER: &str = ".scratchpad";
 
 /// `<Workspace>\.scratchpad\<session-id>`, auch wenn es ihn nicht gibt.
 pub fn dir_of(workspace: &Path, session_id: &str) -> PathBuf {

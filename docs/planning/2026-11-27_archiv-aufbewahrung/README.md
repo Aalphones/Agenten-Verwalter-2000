@@ -7,7 +7,7 @@ Archivierte Vorhaben bleiben heute für immer liegen: Archivieren setzt nur eine
 | Phase | Thema | Rating | Status |
 |---|---|---|---|
 | 1 | Einstellungen, Migration, ADR ([phase-1-einstellungen.md](phase-1-einstellungen.md)) | mechanisch | complete |
-| 2 | Sofort-Stufe: Scratchpad beim Archivieren ausdünnen ([phase-2-sofort-stufe.md](phase-2-sofort-stufe.md)) | standard | pending |
+| 2 | Sofort-Stufe: Scratchpad beim Archivieren ausdünnen ([phase-2-sofort-stufe.md](phase-2-sofort-stufe.md)) | standard | complete |
 | 3 | Vollständiges Löschen nach der Frist, Verdichten der Datenbank ([phase-3-frist.md](phase-3-frist.md)) | heikel | pending |
 | 4 | Oberfläche: Einstellungen und Hinweis im Archiv ([phase-4-oberflaeche.md](phase-4-oberflaeche.md)) | standard | pending |
 
@@ -61,7 +61,7 @@ Migration `024_retention.sql`: `ALTER TABLE projects ADD COLUMN trimmed_at REAL;
 
 ### Sperre gegen gleichzeitiges Wiederherstellen
 
-`SessionRegistry` bekommt `archive_gate: Mutex<()>` mit `pub fn lock_archive_gate(&self) -> MutexGuard<'_, ()>`. `restore_project` hält sie für seine ganze Dauer; `purge_due` nimmt sie je Vorhaben und prüft danach erneut, dass das Vorhaben archiviert und fällig ist. Reihenfolge: `archive_gate` immer als erste Sperre, vor Vorhaben-, Session- und Datenbank-Sperre.
+`SessionRegistry` bekommt `archive_gate: Mutex<()>` mit `pub fn lock_archive_gate(&self) -> MutexGuard<'_, ()>`. `restore_project` hält sie für seine ganze Dauer; das Ausdünnen (`retention::trim_project`) hält sie je Vorhaben über Prüfung „noch archiviert“ (`project_rows::is_archived`), Löschen und `set_trimmed`; `purge_due` nimmt sie je Vorhaben und prüft danach erneut, dass das Vorhaben archiviert und fällig ist. Reihenfolge: `archive_gate` immer als erste Sperre, vor Vorhaben-, Session- und Datenbank-Sperre.
 
 ## Finale Akzeptanzkriterien
 

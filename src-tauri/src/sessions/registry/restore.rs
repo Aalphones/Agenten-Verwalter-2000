@@ -27,6 +27,8 @@ impl SessionRegistry {
         app: &AppHandle,
         project_id: &str,
     ) -> Result<ProjectRestored, CommandError> {
+        // Läuft gerade ein Ausdünnen, wartet das Wiederherstellen, bis es fertig ist.
+        let _gate = self.lock_archive_gate();
         let (project, loaded): (ProjectRow, Vec<StoredSession>) =
             self.database.with(|connection| {
                 let project = project_rows::load_one(connection, project_id)?

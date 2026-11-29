@@ -31,6 +31,7 @@ pub mod projects;
 pub mod prompt_cache;
 pub mod report;
 pub mod repositories;
+pub mod retention;
 pub mod retro;
 pub mod review;
 pub mod runs;
@@ -135,6 +136,7 @@ pub fn run() {
             app.manage(TerminalService::new());
             app.manage(KeepAwake::start(app.handle()));
             SessionRegistry::start_reaper(app.handle().clone());
+            retention::start(app.handle().clone());
             app.manage(ViewHandles::default());
             app.manage(report::TidyRuns::default());
             app.manage(report::ReportNudges::default());
