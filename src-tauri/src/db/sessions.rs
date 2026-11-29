@@ -303,6 +303,59 @@ pub fn untracked_before(
     Ok(latest)
 }
 
+/// Was von einer Session außerhalb der Datenbank liegt, so weit die Zeile es nennt.
+#[derive(Debug, Clone)]
+pub struct SessionPaths {
+    pub id: String,
+    pub workspace_dir: Option<String>,
+    pub cli_scratchpad_dir: Option<String>,
+}
+
+/// Liest nur diese Spalten, damit ein unlesbarer Wert anderswo in der Zeile das Löschen nicht
+/// verhindert.
+pub fn load_session_paths(
+    connection: &Connection,
+    project_id: &str,
+) -> Result<Vec<SessionPaths>, CommandError> {
+    let mut statement = connection.prepare(
+        "SELECT id, workspace_dir, cli_scratchpad_dir FROM sessions \
+         WHERE project_id = ?1 ORDER BY number",
+    )?;
+    let rows = statement
+        .query_map(params![project_id], |row| {
+            Ok(SessionPaths {
+                id: row.get(0)?,
+                workspace_dir: row.get(1)?,
+                cli_scratchpad_dir: row.get(2)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<SessionPaths>>>()?;
+    Ok(rows)
+}
+
+/// Ob eine Session eines anderen Vorhabens `workspace_dir` nennt.
+pub fn is_workspace_used_elsewhere(
+    connection: &Connection,
+    project_id: &str,
+    workspace_dir: &str,
+) -> Result<bool, CommandError> {
+    let is_used = connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sessions \
+         WHERE project_id <> ?1 AND workspace_dir = ?2 COLLATE NOCASE)",
+        params![project_id, workspace_dir],
+        |row| row.get(0),
+    )?;
+    Ok(is_used)
+}
+
+pub fn delete_for_project(connection: &Connection, project_id: &str) -> Result<(), CommandError> {
+    connection.execute(
+        "DELETE FROM sessions WHERE project_id = ?1",
+        params![project_id],
+    )?;
+    Ok(())
+}
+
 /// Löscht die Zeile samt ihrer Chat-Einträge (`ON DELETE CASCADE`).
 pub fn delete(connection: &Connection, id: &str) -> Result<(), CommandError> {
     connection.execute("DELETE FROM sessions WHERE id = ?1", params![id])?;

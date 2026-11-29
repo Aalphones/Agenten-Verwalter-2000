@@ -66,6 +66,7 @@ use crate::projects::model::{ProjectCreated, ProjectSummary};
 use crate::prompt_cache::model::PromptCache;
 use crate::prompt_cache::{TTL_1H_MS, TTL_5M_MS};
 use crate::retention;
+use crate::retention::purge::ProjectFiles;
 use crate::review::{
     self,
     model::{CommentTarget, ReviewComment},
@@ -1537,8 +1538,10 @@ impl SessionRegistry {
 
     /// Löscht die Session endgültig: Agent beenden, Zeile samt Verlauf aus der Datenbank entfernen.
     /// War es die letzte Session des Vorhabens, verschwindet das Vorhaben mit (sonst bliebe ein
-    /// leeres zurück) und seine App-Worktrees ohne offene Änderungen werden aufgeräumt wie beim
-    /// Archivieren. `true`: das Vorhaben ist mit gelöscht.
+    /// leeres zurück); danach werden im Hintergrund seine App-Worktrees ohne offene Änderungen
+    /// aufgeräumt und alle seine Dateien gelöscht — Workspace, Notiz, Berichtsbilder, Transkripte,
+    /// Temp-Scratchpad —, außer eine Schutzprüfung hält sie fest (`retention::purge_after_delete`,
+    /// ADR 078). `true`: das Vorhaben ist mit gelöscht.
     pub fn delete_session(&self, app: &AppHandle, session_id: &str) -> Result<bool, CommandError> {
         let session = self.get(session_id)?;
         self.cancel(app, session_id)?;
@@ -1549,8 +1552,11 @@ impl SessionRegistry {
         // Bis zum Entfernen gehalten: ein gleichzeitiges `create_in_project` wartet darauf.
         let mut projects = self.lock_projects();
         // Atomar, und „letzte“ nach der Datenbank, nicht nach der Map im Speicher.
-        let is_last = self.database.with(|connection| {
+        // `Some`: es war die letzte Session; die Angaben zu den Dateien des Vorhabens.
+        let last_files: Option<ProjectFiles> = self.database.with(|connection| {
             let transaction = connection.transaction()?;
+            // Vor dem Löschen gelesen: danach findet die Dateien niemand mehr.
+            let files = ProjectFiles::gather(&transaction, &session.project_id)?;
             session_rows::delete(&transaction, &session.id)?;
             let remaining: i64 = transaction.query_row(
                 "SELECT COUNT(*) FROM sessions WHERE project_id = ?1",
@@ -1562,8 +1568,9 @@ impl SessionRegistry {
                 project_rows::delete(&transaction, &session.project_id)?;
             }
             transaction.commit()?;
-            Ok(is_last)
+            Ok(is_last.then_some(files))
         })?;
+        let is_last = last_files.is_some();
         self.lock_sessions().remove(&session.id);
         if is_last {
             projects.remove(&session.project_id);
@@ -1578,11 +1585,13 @@ impl SessionRegistry {
                 *viewed = None;
             }
         }
-        if is_last {
-            let repositories = session.repositories();
-            if !repositories.is_empty() {
-                schedule_worktree_cleanup(session.workspace.clone(), repositories);
-            }
+        if let Some(files) = last_files {
+            retention::purge_after_delete(
+                app.clone(),
+                files,
+                session.workspace.clone(),
+                session.repositories(),
+            );
         }
         Ok(is_last)
     }

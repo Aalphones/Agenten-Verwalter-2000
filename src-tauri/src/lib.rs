@@ -111,6 +111,9 @@ pub fn run() {
             let database = Arc::new(Database::open(
                 &data_dir(app.handle())?.join(DATABASE_FILE),
             )?);
+            // Nur hier, vor `SessionRegistry::restore` und jedem Hintergrund-Thread: `VACUUM`
+            // blockiert die Datenbank für Sekunden.
+            retention::compact_if_worthwhile(&database);
             attachments::clear_staging(app.handle());
             if let Err(error) = skins::purge_on_start(app.handle(), &database) {
                 eprintln!("Skin-Pakete nicht aufgeräumt: {error}");
@@ -170,6 +173,7 @@ pub fn run() {
             commands::projects::project_archive,
             commands::archive::archive_search,
             commands::archive::project_restore,
+            commands::retention::retention_preview,
             commands::sessions::session_list,
             commands::sessions::session_overlaps,
             commands::sessions::session_create_in_project,

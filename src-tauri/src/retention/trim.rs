@@ -147,7 +147,7 @@ fn measure(folder: &Path) -> TrimStats {
 }
 
 /// Symlink oder Junction; unter Windows zählt jeder Reparse Point.
-fn is_link(metadata: &Metadata) -> bool {
+pub(super) fn is_link(metadata: &Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;

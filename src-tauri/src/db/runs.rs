@@ -3,6 +3,15 @@ use rusqlite::{Connection, params};
 
 use crate::error::CommandError;
 
+/// `command_runs` hat keinen Fremdschlüssel: ein gelöschtes Vorhaben nimmt seine Läufe nicht mit.
+pub fn delete_for_project(connection: &Connection, project_id: &str) -> Result<(), CommandError> {
+    connection.execute(
+        "DELETE FROM command_runs WHERE project_id = ?1",
+        params![project_id],
+    )?;
+    Ok(())
+}
+
 /// Fügt einen Lauf ein und lässt je (`project_id`, `command_key`) nur die jüngsten `kept` stehen.
 pub fn insert(
     connection: &Connection,

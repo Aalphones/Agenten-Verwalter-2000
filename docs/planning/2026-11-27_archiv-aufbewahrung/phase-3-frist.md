@@ -52,15 +52,44 @@ Verstanden, was heute passiert: `SessionRegistry::delete_session` (`src-tauri/sr
 
 ## Checkliste
 
-- [ ] `src-tauri/src/sessions/registry.rs`: Feld `archive_gate: Mutex<()>`, `lock_archive_gate`; `registry/restore.rs`: Sperre am Anfang von `restore_project` nehmen und bis zum Ende halten.
-- [ ] `src-tauri/src/agents/claude/locate.rs`: `config_dir` → `pub(crate)`, neue Funktion `remove_transcript`.
-- [ ] `src-tauri/src/retention/purge.rs`: `purge_due`, `purge_files`, `preview` nach dem Ablauf oben; `model.rs`: `RetentionPreview` mit TS-Binding.
-- [ ] `src-tauri/src/retention/mod.rs`: `run_once` um den Aufruf erweitern; `compact_if_worthwhile`; Zeitquelle `now_ms()` des Moduls berücksichtigt `VERWALTER_RETENTION_NOW_OFFSET_DAYS` nur bei `cfg!(debug_assertions)`.
-- [ ] `src-tauri/src/sessions/registry.rs` → `delete_session`: bei `is_last` die Datei-Schritte nach dem Abschnitt „Nebenbefund“ anschließen; den Doc-Kommentar der Funktion nachziehen.
-- [ ] `src-tauri/src/lib.rs`: Aufruf von `compact_if_worthwhile` nach `Database::open`.
-- [ ] `src-tauri/src/commands/retention.rs`: `retention_preview(days)`; in `lib.rs` im `invoke_handler` registrieren; `pnpm bindings`; Wrapper `src/lib/retention.ts`.
-- [ ] `src-tauri/examples/retention-probe.rs`: Unterbefehl `purge`.
-- [ ] `AGENTS.md`: Zeilen für `retention-probe purge` und `VERWALTER_RETENTION_NOW_OFFSET_DAYS`. `docs/code-map.md`: Zeile „Aufbewahrung“ vervollständigen.
-- [ ] `pnpm check` grün.
+- [x] `src-tauri/src/sessions/registry.rs`: Feld `archive_gate: Mutex<()>`, `lock_archive_gate`; `registry/restore.rs`: Sperre am Anfang von `restore_project` nehmen und bis zum Ende halten.
+- [x] `src-tauri/src/agents/claude/locate.rs`: `config_dir` → `pub(crate)`, neue Funktion `remove_transcript`.
+- [x] `src-tauri/src/retention/purge.rs`: `purge_due`, `purge_files`, `preview` nach dem Ablauf oben; `model.rs`: `RetentionPreview` mit TS-Binding.
+- [x] `src-tauri/src/retention/mod.rs`: `run_once` um den Aufruf erweitern; `compact_if_worthwhile`; Zeitquelle `now_ms()` des Moduls berücksichtigt `VERWALTER_RETENTION_NOW_OFFSET_DAYS` nur bei `cfg!(debug_assertions)`.
+- [x] `src-tauri/src/sessions/registry.rs` → `delete_session`: bei `is_last` die Datei-Schritte nach dem Abschnitt „Nebenbefund“ anschließen; den Doc-Kommentar der Funktion nachziehen.
+- [x] `src-tauri/src/lib.rs`: Aufruf von `compact_if_worthwhile` nach `Database::open`.
+- [x] `src-tauri/src/commands/retention.rs`: `retention_preview(days)`; in `lib.rs` im `invoke_handler` registrieren; `pnpm bindings`; Wrapper `src/lib/retention.ts`.
+- [x] `src-tauri/examples/retention-probe.rs`: Unterbefehl `purge`.
+- [x] `AGENTS.md`: Zeilen für `retention-probe purge` und `VERWALTER_RETENTION_NOW_OFFSET_DAYS`. `docs/code-map.md`: Zeile „Aufbewahrung“ vervollständigen.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+**Stand:** umgesetzt am 29.11.2026, `pnpm check` grün.
+
+**Belegt:**
+
+- Datenbank-Kopie, Frist 3 Tage: `--dry` nennt 163 Vorhaben mit 1295 Sessions; der Lauf an der Kopie löscht 163. Danach keine verwaiste Zeile in `sessions`, `chat_entries`, `tool_details`, `background_items`, `command_runs`, `implementations`, `report_entries`; `foreign_key_check` leer; die 21 übrigen (aktiven und jungen) Vorhaben sind unverändert.
+- Schutzprüfungen an einem nachgebauten Benutzerordner: von 9 fälligen sind 3 löschbar (gewöhnlich; `.git` nur in einem Punktordner; Workspace fehlt), 6 werden übersprungen (Unterordner mit `.git`, Junction, geteilt trotz anderer Groß-/Kleinschreibung, verschachtelt, außerhalb, `workspaces\..`). Falsch benanntes Temp-Scratchpad und der Ordner `memory` stehen nicht in der Pfadliste. Der Lauf an der Kopie ließ alle Dateien liegen.
+- Tage-Versatz 400 bei Frist 365: 176 fällig, ohne Versatz 0 (am Prüfprogramm).
+- `compact`: Schalter aus → Datei unverändert (754 MB trotz 86 % freier Seiten); an → 98 MB in 0,9 s, kein WAL; zweiter Lauf ändert nichts.
+- Die echte Datenbank lehnt das Prüfprogramm ab.
+- Echte Daten (an der Kopie): kein geteilter Workspace, kein Vorhaben mit mehr als einem.
+
+**Lücken:**
+
+- Die Datei-Schritte (`purge_files`, Aufräumen nach dem Löschen der letzten Session) sind nie gelaufen. Das Kriterium „Löschen über die Oberfläche“ ist nur am Code geprüft; der Dev-Lauf mit `VERWALTER_RETENTION_NOW_OFFSET_DAYS` wurde nicht freigegeben und lief nicht.
+- Wiederherstellen während eines Laufs ist nur am Code geprüft (Sperre und erneutes Lesen).
+
+**Grenzen:**
+
+- Dateien früher einzeln gelöschter Sessions (Transkript, MCP-Datei, Temp-Scratchpad) kennt keine Zeile mehr; sie bleiben liegen.
+- Wird die App innerhalb von rund 6 s nach dem Löschen der letzten Session beendet, bleiben die Dateien liegen.
+- Verschwindet der Workspace nur teilweise, sind Notiz und Transkripte schon gelöscht, die Zeilen bleiben bis zum nächsten Lauf; ein dazwischen wiederhergestelltes Vorhaben wäre unvollständig.
+
+**Abweichungen:**
+
+- Zwei zusätzliche Schutzprüfungen: der Workspace muss selbst ein gewöhnlicher Ordner sein (keine Verknüpfung), und kein anderes Vorhaben darf ihn nennen (ADR 078).
+- Nach dem Löschen der letzten Session laufen Worktree-Aufräumen und Datei-Löschen nacheinander im Thread `retention-delete` (`purge_after_delete`), statt in zwei Threads gegeneinander.
+- `VACUUM` mit anschließendem `wal_checkpoint(TRUNCATE)`; Prüfprogramm zusätzlich mit `compact <Datenbank-Kopie>`.
+- Die gesammelten Session-Pfade heißen `SessionPaths`.

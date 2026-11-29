@@ -200,6 +200,61 @@ pub fn untrimmed_archived(connection: &Connection) -> Result<Vec<String>, Comman
     Ok(ids)
 }
 
+/// Vorhaben, die vor `cutoff` (ms seit 1970) archiviert wurden, ältestes zuerst: `(ID, Name)`.
+pub fn archived_before(
+    connection: &Connection,
+    cutoff: f64,
+) -> Result<Vec<(String, String)>, CommandError> {
+    let mut statement = connection.prepare(
+        "SELECT id, name FROM projects WHERE archived_at IS NOT NULL AND archived_at < ?1 \
+         ORDER BY archived_at ASC, id ASC",
+    )?;
+    let rows = statement
+        .query_map(params![cutoff], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<(String, String)>>>()?;
+    Ok(rows)
+}
+
+/// `false` auch für ein unbekanntes, aktives oder nicht vor `cutoff` archiviertes Vorhaben.
+pub fn is_archived_before(
+    connection: &Connection,
+    id: &str,
+    cutoff: f64,
+) -> Result<bool, CommandError> {
+    let is_due = connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM projects \
+         WHERE id = ?1 AND archived_at IS NOT NULL AND archived_at < ?2)",
+        params![id, cutoff],
+        |row| row.get(0),
+    )?;
+    Ok(is_due)
+}
+
+/// Zahl der vor `cutoff` archivierten Vorhaben und ihrer Sessions.
+pub fn count_archived_before(
+    connection: &Connection,
+    cutoff: f64,
+) -> Result<(u32, u32), CommandError> {
+    let counts = connection.query_row(
+        "SELECT COUNT(DISTINCT projects.id), COUNT(sessions.id) FROM projects \
+         LEFT JOIN sessions ON sessions.project_id = projects.id \
+         WHERE projects.archived_at IS NOT NULL AND projects.archived_at < ?1",
+        params![cutoff],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok(counts)
+}
+
+/// Löscht die Zeile nur, solange das Vorhaben archiviert ist; `false`: keine Zeile betroffen.
+/// Vorher müssen seine Sessions gelöscht sein.
+pub fn delete_archived(connection: &Connection, id: &str) -> Result<bool, CommandError> {
+    let deleted = connection.execute(
+        "DELETE FROM projects WHERE id = ?1 AND archived_at IS NOT NULL",
+        params![id],
+    )?;
+    Ok(deleted > 0)
+}
+
 /// Nur für ein Vorhaben ohne Sessions: `sessions.project_id` verweist auf die Zeile.
 pub fn delete(connection: &Connection, id: &str) -> Result<(), CommandError> {
     connection.execute("DELETE FROM projects WHERE id = ?1", params![id])?;

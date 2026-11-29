@@ -1,6 +1,8 @@
 use std::env;
 use std::path::PathBuf;
 
+use crate::filesystem::{is_plain_id, remove_path};
+
 const PATH_OVERRIDE_VAR: &str = "VERWALTER_CLAUDE_PATH";
 const CONFIG_DIR_VAR: &str = "CLAUDE_CONFIG_DIR";
 const TRANSCRIPT_EXTENSION: &str = "jsonl";
@@ -87,12 +89,48 @@ pub fn has_transcript(session_id: &str) -> bool {
         .any(|entry: std::fs::DirEntry| entry.path().join(&file_name).is_file())
 }
 
+/// Was die Kommandozeile unter `<Basis>\projects` zu dieser Session abgelegt hat: je Projektordner
+/// die Datei `<id>.jsonl` und der Ordner `<id>`, nur Vorhandenes. Eine ID, die kein einzelner
+/// Pfadteil ist, ergibt nichts.
+pub fn transcript_paths(session_id: &str) -> Vec<PathBuf> {
+    if !is_plain_id(session_id) {
+        return Vec::new();
+    }
+    let Some(base) = config_dir() else {
+        return Vec::new();
+    };
+    let Ok(entries) = std::fs::read_dir(base.join("projects")) else {
+        return Vec::new();
+    };
+    let file_name = format!("{session_id}.{TRANSCRIPT_EXTENSION}");
+    entries
+        .filter_map(Result::ok)
+        .flat_map(|entry: std::fs::DirEntry| {
+            let folder = entry.path();
+            [folder.join(&file_name), folder.join(session_id)]
+        })
+        .filter(|path: &PathBuf| std::fs::symlink_metadata(path).is_ok())
+        .collect()
+}
+
+/// Löscht `transcript_paths` und danach jeden dadurch leer gewordenen Projektordner. Ein Ordner mit
+/// anderem Inhalt (etwa `memory`) bleibt.
+pub fn remove_transcript(session_id: &str) {
+    for path in transcript_paths(session_id) {
+        remove_path(&path);
+        if let Some(folder) = path.parent() {
+            // `remove_dir` scheitert an einem nicht leeren Ordner — genau das soll er.
+            let _ = std::fs::remove_dir(folder);
+        }
+    }
+}
+
 /// Liegt der schlanke Ausgabestil `station` im Konfigurationsordner? Die Datei ist der Schalter.
 pub fn station_style_installed() -> bool {
     config_dir().is_some_and(|dir: PathBuf| dir.join("output-styles").join("station.md").is_file())
 }
 
-fn config_dir() -> Option<PathBuf> {
+pub(crate) fn config_dir() -> Option<PathBuf> {
     if let Some(explicit) = env::var_os(CONFIG_DIR_VAR) {
         return Some(PathBuf::from(explicit));
     }

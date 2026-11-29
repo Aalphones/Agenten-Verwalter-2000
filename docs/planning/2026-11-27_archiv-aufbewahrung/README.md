@@ -8,7 +8,7 @@ Archivierte Vorhaben bleiben heute für immer liegen: Archivieren setzt nur eine
 |---|---|---|---|
 | 1 | Einstellungen, Migration, ADR ([phase-1-einstellungen.md](phase-1-einstellungen.md)) | mechanisch | complete |
 | 2 | Sofort-Stufe: Scratchpad beim Archivieren ausdünnen ([phase-2-sofort-stufe.md](phase-2-sofort-stufe.md)) | standard | complete |
-| 3 | Vollständiges Löschen nach der Frist, Verdichten der Datenbank ([phase-3-frist.md](phase-3-frist.md)) | heikel | pending |
+| 3 | Vollständiges Löschen nach der Frist, Verdichten der Datenbank ([phase-3-frist.md](phase-3-frist.md)) | heikel | complete |
 | 4 | Oberfläche: Einstellungen und Hinweis im Archiv ([phase-4-oberflaeche.md](phase-4-oberflaeche.md)) | standard | pending |
 
 ## Entscheidungen des Benutzers (27.11.2026)
@@ -52,8 +52,8 @@ Migration `024_retention.sql`: `ALTER TABLE projects ADD COLUMN trimmed_at REAL;
 |---|---|
 | `model.rs` | `TrimStats { files: u64, bytes: u64 }`, `RetentionPreview { projects: u32, sessions: u32 }` (TS-Binding) |
 | `trim.rs` | `pub fn trim_scratchpad(workspace: &Path) -> TrimStats` |
-| `purge.rs` | `pub fn purge_due(app: &AppHandle, database: &Database, days: u32) -> u32` (Zahl gelöschter Vorhaben), `pub fn preview(database: &Database, days: u32) -> Result<RetentionPreview, CommandError>` |
-| `mod.rs` | `pub fn start(app: AppHandle)` (Thread `retention`), `pub fn run_once(app: &AppHandle)`, `pub fn trim_after_archive(app: AppHandle, project_id: String, workspace: PathBuf)`, `pub fn compact_if_worthwhile(database: &Database)` |
+| `purge.rs` | `pub fn purge_due(app: &AppHandle, database: &Database, days: u32) -> u32` (Zahl gelöschter Vorhaben), `pub fn preview(database: &Database, days: u32) -> Result<RetentionPreview, CommandError>`; Einzelschritte `ProjectFiles::gather`, `check_workspaces`, `purge_files(app, data_dir, files) -> bool`, `delete_rows`, `planned_paths` |
+| `mod.rs` | `pub fn start(app: AppHandle)` (Thread `retention`), `pub fn run_once(app: &AppHandle)`, `pub fn trim_after_archive(app: AppHandle, project_id: String, workspace: PathBuf)`, `pub fn compact_if_worthwhile(database: &Database)`, `purge_after_delete` (Aufräumen nach dem Löschen der letzten Session) |
 
 ### Command
 

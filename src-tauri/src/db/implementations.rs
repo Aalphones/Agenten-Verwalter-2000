@@ -528,6 +528,18 @@ pub fn cancel(connection: &Connection, id: &str, at: f64) -> Result<(), CommandE
     Ok(())
 }
 
+pub fn ids_of_project(
+    connection: &Connection,
+    project_id: &str,
+) -> Result<Vec<String>, CommandError> {
+    let mut statement =
+        connection.prepare("SELECT id FROM implementations WHERE project_id = ?1")?;
+    let ids = statement
+        .query_map(params![project_id], |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
+    Ok(ids)
+}
+
 /// Löscht die Umsetzung; Phasen, Stationen und Änderungen gehen per Kaskade mit. Rückfragen zeigen
 /// danach auf keine Umsetzung mehr, die Sessions selbst bleiben. Ein Zug.
 pub fn delete(connection: &mut Connection, id: &str) -> Result<(), CommandError> {

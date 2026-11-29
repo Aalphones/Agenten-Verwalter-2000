@@ -21,6 +21,7 @@ pub mod notes;
 pub mod projects;
 pub mod report;
 pub mod repositories;
+pub mod retention;
 pub mod retro;
 pub mod session_files;
 pub mod sessions;

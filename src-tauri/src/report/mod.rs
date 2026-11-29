@@ -58,9 +58,12 @@ pub const NO_REPORT_HINT: &str = "Du hast Dateien geändert, aber nichts im Revi
 /// `<data_dir>\reports\<implementation_id>`; die Bilder liegen je Phase in einem Unterordner mit
 /// deren ID (`phase_dir`), weil die Nummern der Einträge je Phase von vorn zählen.
 pub fn report_dir(app: &AppHandle, implementation_id: &str) -> Result<PathBuf, CommandError> {
-    Ok(data_dir(app)?
-        .join(REPORTS_DIR_NAME)
-        .join(implementation_id))
+    Ok(report_dir_in(&data_dir(app)?, implementation_id))
+}
+
+/// `report_dir` bei bekanntem Datenordner.
+pub(crate) fn report_dir_in(data_dir: &Path, implementation_id: &str) -> PathBuf {
+    data_dir.join(REPORTS_DIR_NAME).join(implementation_id)
 }
 
 /// Der Ordner der Bilder einer Phase.

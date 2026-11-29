@@ -55,6 +55,7 @@ use verwalter_lib::{
     prompt_cache::model::PromptCache,
     report::model::{ReportChangedEvent, ReportView},
     repositories::model::{KnownRepository, RepositoryKind},
+    retention::model::RetentionPreview,
     retro::model::{RetroExport, RetroProgress},
     review::model::{CommentTarget, ReviewComment},
     runs::model::{ProgressUnit, RunProgress, RunStatus},
@@ -317,5 +318,6 @@ fn main() -> Result<(), ts_rs::ExportError> {
     VaultQuery::export_all(&cfg)?;
     VaultHit::export_all(&cfg)?;
     VaultSearchResult::export_all(&cfg)?;
+    RetentionPreview::export_all(&cfg)?;
     Ok(())
 }

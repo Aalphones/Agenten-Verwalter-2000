@@ -30,6 +30,8 @@ Weitere Festlegungen:
 - Dateien zuerst, Datenbank danach. Lässt sich der Workspace-Ordner nicht löschen (Datei gesperrt), bleiben die Zeilen stehen und der nächste Lauf versucht es erneut. Umgekehrt bliebe ein Ordner zurück, den niemand mehr findet.
 - Ein Workspace, der noch einen alten App-Worktree mit offenen Änderungen enthält (Unterordner ohne führenden Punkt mit `.git` darin), wird übersprungen: Dort läge nicht gesicherter Code. Gemessen 27.11.2026: 0 solche Ordner.
 - Die Datenbankdatei wird beim App-Start verdichtet (`VACUUM`), wenn der Schalter „Löschen nach Frist“ an ist und mindestens 20 % der Datei und mindestens 50 MB frei sind. Nie zu verdichten ist verworfen: Die Datei bliebe für immer so groß wie ihr Höchststand.
+- Zusätzlich übersprungen wird ein Vorhaben, dessen Workspace nicht selbst ein gewöhnlicher Ordner direkt in `<Datenordner>\workspaces` ist oder den auch ein anderes Vorhaben nennt. Gemessen 29.11.2026 an einer Kopie: kein geteilter Workspace.
+- Wer die letzte Session eines Vorhabens von Hand löscht, löscht damit auch dessen Dateien — mit denselben Prüfungen und unabhängig von beiden Schaltern. Ohne die Zeilen fände sie niemand mehr. Wird eine andere Session gelöscht, bleiben ihre Dateien liegen.
 - Kein Papierkorb, kein Rückgängig. Die Frist ist die Sicherung.
 - Der Feature-Name ist in allen Schichten `retention`.
 

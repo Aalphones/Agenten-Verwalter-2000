@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
@@ -36,6 +36,15 @@ const READ_TIMEOUT: Duration = Duration::from_secs(5);
 const APPLICATION_JSON: &str = "application/json";
 const TEXT_PLAIN: &str = "text/plain; charset=utf-8";
 const BEARER: &str = "Bearer ";
+
+/// `<Datenordner>\mcp\<Session-ID>.json`, auch wenn es sie nicht gibt.
+pub(crate) fn session_config_path(data_dir: &Path, session_id: &str) -> PathBuf {
+    config_file_in(&data_dir.join(CONFIG_DIR_NAME), session_id)
+}
+
+fn config_file_in(config_dir: &Path, session_id: &str) -> PathBuf {
+    config_dir.join(format!("{session_id}.json"))
+}
 
 /// Alle Werkzeug-Sätze; ein neues Feature hängt hier eine Zeile an.
 pub fn tool_sets() -> Vec<Box<dyn ToolSet>> {
@@ -104,7 +113,7 @@ impl McpAccess {
     }
 
     fn config_file(&self, session_id: &str) -> PathBuf {
-        self.config_dir.join(format!("{session_id}.json"))
+        config_file_in(&self.config_dir, session_id)
     }
 
     fn session_of(&self, key: &str) -> Option<String> {
