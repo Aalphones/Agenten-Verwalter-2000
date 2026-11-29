@@ -16,13 +16,21 @@ Referenzmuster: `auto_compact_stations` (Schalter) und `auto_compact_threshold` 
 
 ## Checkliste
 
-- [ ] `src-tauri/src/settings/model.rs`: drei Felder in `Settings` (Doc-Kommentar je Feld mit Verweis „ADR 076“), drei Varianten in `SettingsChange`.
-- [ ] `src-tauri/src/settings/mod.rs`: Konstanten `KEY_ARCHIVE_TRIM`, `KEY_ARCHIVE_PURGE`, `KEY_ARCHIVE_PURGE_DAYS`, `pub const ARCHIVE_PURGE_DAYS_RANGE: RangeInclusive<u32> = 7..=365`; Einträge in `DEFAULT_SETTINGS`, `load` (Zahl mit `.filter(|value| ARCHIVE_PURGE_DAYS_RANGE.contains(value))` wie bei `auto_compact_threshold`), Prüfung und Schreibzweige in `update`.
-- [ ] `src-tauri/src/db/migrations/024_retention.sql` mit `ALTER TABLE projects ADD COLUMN trimmed_at REAL;` und Eintrag in der Liste in `migrations.rs`.
-- [ ] `src-tauri/src/db/projects.rs`: in `restore` das erste `UPDATE` auf `SET archived_at = NULL, trimmed_at = NULL` erweitern; neue Funktionen `pub fn set_trimmed(connection, id, at: f64)` und `pub fn untrimmed_archived(connection) -> Vec<String>` (IDs mit `archived_at IS NOT NULL AND trimmed_at IS NULL`).
-- [ ] `pnpm bindings` laufen lassen. Jede Stelle im Frontend, die ein vollständiges `Settings`-Objekt von Hand baut (Suche nach `autoCompactThreshold:` in `src/`), bekommt die drei Felder mit den Standardwerten.
-- [ ] `docs/decisions/076-aufbewahrung-archivierter-vorhaben.md`: Kontext (Zahlen aus dem README), Optionen (nur Frist · Stufen mit eigenem Schalter · Artefakte behalten), Entscheidung (Abschnitte „Entscheidungen des Benutzers“ und „Von mir gesetzt“ des README), Konsequenzen (unumkehrbar; Archiv-Suche findet Gelöschtes nicht mehr; `VACUUM` verzögert einen Start um rund 10 s).
-- [ ] `docs/code-map.md`: Zeile „Persistenz“ um Migration 24 ergänzen. `docs/glossary.md`: Begriffe „Ausdünnen“ (Sofort-Stufe) und „Aufbewahrungsfrist“.
-- [ ] `pnpm check` grün.
+- [x] `src-tauri/src/settings/model.rs`: drei Felder in `Settings` (Doc-Kommentar je Feld mit Verweis „ADR 078“), drei Varianten in `SettingsChange`.
+- [x] `src-tauri/src/settings/mod.rs`: Konstanten `KEY_ARCHIVE_TRIM`, `KEY_ARCHIVE_PURGE`, `KEY_ARCHIVE_PURGE_DAYS`, `pub const ARCHIVE_PURGE_DAYS_RANGE: RangeInclusive<u32> = 7..=365`; Einträge in `DEFAULT_SETTINGS`, `load` (Zahl mit `.filter(|value| ARCHIVE_PURGE_DAYS_RANGE.contains(value))` wie bei `auto_compact_threshold`), Prüfung und Schreibzweige in `update`.
+- [x] `src-tauri/src/db/migrations/024_retention.sql` mit `ALTER TABLE projects ADD COLUMN trimmed_at REAL;` und Eintrag in der Liste in `migrations.rs`.
+- [x] `src-tauri/src/db/projects.rs`: in `restore` das erste `UPDATE` auf `SET archived_at = NULL, trimmed_at = NULL` erweitern; neue Funktionen `pub fn set_trimmed(connection, id, at: f64)` und `pub fn untrimmed_archived(connection) -> Vec<String>` (IDs mit `archived_at IS NOT NULL AND trimmed_at IS NULL`).
+- [x] `pnpm bindings` laufen lassen. Jede Stelle im Frontend, die ein vollständiges `Settings`-Objekt von Hand baut (Suche nach `autoCompactThreshold:` in `src/`), bekommt die drei Felder mit den Standardwerten.
+- [x] `docs/decisions/078-aufbewahrung-archivierter-vorhaben.md`: Kontext (Zahlen aus dem README), Optionen (nur Frist · Stufen mit eigenem Schalter · Artefakte behalten), Entscheidung (Abschnitte „Entscheidungen des Benutzers“ und „Von mir gesetzt“ des README), Konsequenzen (unumkehrbar; Archiv-Suche findet Gelöschtes nicht mehr; `VACUUM` verzögert einen Start um rund 10 s).
+- [x] `docs/code-map.md`: Zeile „Persistenz“ um Migration 24 ergänzen. `docs/glossary.md`: Begriffe „Ausdünnen“ (Sofort-Stufe) und „Aufbewahrungsfrist“.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+Status: complete. `pnpm bindings` gelaufen, `scripts/check.ps1` (volle Prüfkette) mit Exit 0.
+
+- ADR-Nummer 078 statt 076: 075 und 076 sind inzwischen vergeben, 077 ist im Mermaid-Plan reserviert.
+- Im Frontend baut keine Stelle ein vollständiges `Settings`-Objekt von Hand; dort war nichts zu ändern.
+- `set_trimmed` und `untrimmed_archived` haben noch keinen Aufrufer; das bringt Phase 2.
+- `untrimmed_archived` gibt `Result<Vec<String>, CommandError>` zurück, wie die übrigen Funktionen in `db/projects.rs`.
+- Nicht in der laufenden App ausgeführt: Migration 24 und die Prüfung der Frist sind nur gelesen und gebaut (AK „`user_version` = 24“).

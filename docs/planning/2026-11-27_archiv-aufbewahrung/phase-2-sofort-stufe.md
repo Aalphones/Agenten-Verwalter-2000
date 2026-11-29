@@ -37,7 +37,7 @@ Ein Fehler an einem Eintrag (gesperrt, kein Zugriff) beendet den Durchlauf nicht
 - [ ] `src-tauri/src/lib.rs`: `mod retention;` und in `setup` nach `SessionRegistry::start_reaper(...)` die Zeile `retention::start(app.handle().clone());`.
 - [ ] `src-tauri/examples/retention-probe.rs` mit dem Unterbefehl `trim`.
 - [ ] Windows-Prüfpunkte fahren: langer Pfad und Junction (siehe README → Konfidenz); Ergebnis in den Report-Back.
-- [ ] `docs/code-map.md`: neue Zeile „Aufbewahrung (Ausdünnen, Löschen nach Frist; ADR 076)“ mit `src-tauri/src/retention/`; `retention` in der Feature-Liste. `AGENTS.md`: Zeile für `retention-probe`.
+- [ ] `docs/code-map.md`: neue Zeile „Aufbewahrung (Ausdünnen, Löschen nach Frist; ADR 078)“ mit `src-tauri/src/retention/`; `retention` in der Feature-Liste. `AGENTS.md`: Zeile für `retention-probe`.
 - [ ] `pnpm check` grün.
 
 ## Report-Back

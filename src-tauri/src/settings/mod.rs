@@ -38,6 +38,9 @@ const KEY_AUTO_COMPACT_STATIONS: &str = "auto_compact_stations";
 const KEY_AUTO_COMPACT_THRESHOLD: &str = "auto_compact_threshold";
 const KEY_AUTO_CONTINUE_AT_LIMIT: &str = "auto_continue_at_limit";
 const KEY_REPORT_ENABLED: &str = "report_enabled";
+const KEY_ARCHIVE_TRIM: &str = "archive_trim";
+const KEY_ARCHIVE_PURGE: &str = "archive_purge";
+const KEY_ARCHIVE_PURGE_DAYS: &str = "archive_purge_days";
 const KEY_MCP_DISABLED_EVERYWHERE: &str = "mcp_disabled_everywhere";
 const KEY_TERMINAL_PLACEMENT: &str = "terminal_placement";
 const KEY_NOTE_PLACEMENT: &str = "note_placement";
@@ -62,6 +65,9 @@ pub fn auto_compact_window(settings: &Settings) -> Option<u32> {
         .auto_compact_stations
         .then(|| settings.auto_compact_threshold + AUTO_COMPACT_BUFFER)
 }
+
+/// Grenzen für die Frist, nach der ein archiviertes Vorhaben gelöscht wird, in Tagen (ADR 078).
+pub const ARCHIVE_PURGE_DAYS_RANGE: std::ops::RangeInclusive<u32> = 7..=365;
 
 /// Namen der MCP-Server, die der Verwalter in allen Vorhaben ausgeschaltet hält (ADR 070).
 /// Ein fehlender oder ungültiger Eintrag ist eine leere Liste.
@@ -122,6 +128,9 @@ const DEFAULT_SETTINGS: Settings = Settings {
     auto_compact_threshold: 250_000,
     auto_continue_at_limit: false,
     report_enabled: true,
+    archive_trim: false,
+    archive_purge: false,
+    archive_purge_days: 30,
     terminal_placement: TerminalPlacement::Bottom,
     note_placement: NotePlacement::Dock,
     terminal_height: 260,
@@ -186,6 +195,19 @@ pub fn load(database: &Database) -> Result<Settings, CommandError> {
             .get(KEY_REPORT_ENABLED)
             .and_then(|text: &String| text.parse::<bool>().ok())
             .unwrap_or(DEFAULT_SETTINGS.report_enabled),
+        archive_trim: stored
+            .get(KEY_ARCHIVE_TRIM)
+            .and_then(|text: &String| text.parse::<bool>().ok())
+            .unwrap_or(DEFAULT_SETTINGS.archive_trim),
+        archive_purge: stored
+            .get(KEY_ARCHIVE_PURGE)
+            .and_then(|text: &String| text.parse::<bool>().ok())
+            .unwrap_or(DEFAULT_SETTINGS.archive_purge),
+        archive_purge_days: stored
+            .get(KEY_ARCHIVE_PURGE_DAYS)
+            .and_then(|text: &String| text.parse::<u32>().ok())
+            .filter(|value: &u32| ARCHIVE_PURGE_DAYS_RANGE.contains(value))
+            .unwrap_or(DEFAULT_SETTINGS.archive_purge_days),
         terminal_placement: stored_or(
             &stored,
             KEY_TERMINAL_PLACEMENT,
@@ -298,6 +320,13 @@ pub fn update(database: &Database, change: SettingsChange) -> Result<Settings, C
             "Schwelle außerhalb 150 000–500 000 Tokens".to_owned(),
         ));
     }
+    if let SettingsChange::ArchivePurgeDays { value } = &change
+        && !ARCHIVE_PURGE_DAYS_RANGE.contains(value)
+    {
+        return Err(CommandError::Internal(
+            "Frist außerhalb 7–365 Tage".to_owned(),
+        ));
+    }
     if let SettingsChange::PanelWidth {
         value: Some(width), ..
     } = &change
@@ -362,6 +391,15 @@ pub fn update(database: &Database, change: SettingsChange) -> Result<Settings, C
             }
             SettingsChange::ReportEnabled { value } => {
                 setting_rows::write(&transaction, KEY_REPORT_ENABLED, &value.to_string())?;
+            }
+            SettingsChange::ArchiveTrim { value } => {
+                setting_rows::write(&transaction, KEY_ARCHIVE_TRIM, &value.to_string())?;
+            }
+            SettingsChange::ArchivePurge { value } => {
+                setting_rows::write(&transaction, KEY_ARCHIVE_PURGE, &value.to_string())?;
+            }
+            SettingsChange::ArchivePurgeDays { value } => {
+                setting_rows::write(&transaction, KEY_ARCHIVE_PURGE_DAYS, &value.to_string())?;
             }
             SettingsChange::TerminalPlacement { value } => {
                 setting_rows::write(&transaction, KEY_TERMINAL_PLACEMENT, &enum_to_text(&value)?)?;

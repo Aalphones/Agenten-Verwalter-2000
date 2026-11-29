@@ -99,6 +99,14 @@ pub struct Settings {
     /// Ob der Review-Bericht geführt wird: `report_*`-Werkzeuge, Anweisung an die Stationen,
     /// Ordnung am Phasenende und Reiter „Review“ (ADR 073); Standard an.
     pub report_enabled: bool,
+    /// Ob beim Archivieren Bau-Ordner und schwere Binärdateien im Scratchpad gelöscht werden
+    /// (ADR 078); Standard aus.
+    pub archive_trim: bool,
+    /// Ob archivierte Vorhaben nach Ablauf der Frist vollständig gelöscht werden (ADR 078);
+    /// Standard aus.
+    pub archive_purge: bool,
+    /// Frist in Tagen ab dem Archivieren, nach der ein Vorhaben gelöscht wird (ADR 078).
+    pub archive_purge_days: u32,
     pub terminal_placement: TerminalPlacement,
     /// Wo die Notiz des Vorhabens erscheint (ADR 074).
     pub note_placement: NotePlacement,
@@ -186,6 +194,15 @@ pub enum SettingsChange {
     },
     ReportEnabled {
         value: bool,
+    },
+    ArchiveTrim {
+        value: bool,
+    },
+    ArchivePurge {
+        value: bool,
+    },
+    ArchivePurgeDays {
+        value: u32,
     },
     TerminalPlacement {
         value: TerminalPlacement,

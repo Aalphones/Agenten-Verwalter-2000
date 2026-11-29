@@ -6,7 +6,7 @@ Archivierte Vorhaben bleiben heute für immer liegen: Archivieren setzt nur eine
 
 | Phase | Thema | Rating | Status |
 |---|---|---|---|
-| 1 | Einstellungen, Migration, ADR ([phase-1-einstellungen.md](phase-1-einstellungen.md)) | mechanisch | pending |
+| 1 | Einstellungen, Migration, ADR ([phase-1-einstellungen.md](phase-1-einstellungen.md)) | mechanisch | complete |
 | 2 | Sofort-Stufe: Scratchpad beim Archivieren ausdünnen ([phase-2-sofort-stufe.md](phase-2-sofort-stufe.md)) | standard | pending |
 | 3 | Vollständiges Löschen nach der Frist, Verdichten der Datenbank ([phase-3-frist.md](phase-3-frist.md)) | heikel | pending |
 | 4 | Oberfläche: Einstellungen und Hinweis im Archiv ([phase-4-oberflaeche.md](phase-4-oberflaeche.md)) | standard | pending |
@@ -28,7 +28,7 @@ Archivierte Vorhaben bleiben heute für immer liegen: Archivieren setzt nur eine
 - **Ein Workspace, der noch einen alten App-Worktree mit offenen Änderungen enthält, wird übersprungen** (Unterordner ohne führenden Punkt mit `.git` darin). Grund: dort läge nicht gesicherter Code. Gemessen 27.11.2026: 0 solche Ordner.
 - **Die Datenbankdatei wird beim App-Start verdichtet (`VACUUM`), wenn der Schalter „Löschen nach Frist“ an ist und mindestens 20 % der Datei und mindestens 50 MB frei sind.** Gemessen an einer Kopie (696 MB): 10,5 s. Alternative verworfen: nie verdichten — die Datei bliebe für immer so groß wie ihr Höchststand.
 - **Kein Papierkorb, kein Rückgängig.** Die Frist ist die Sicherung.
-- **Feature-Name `retention`** in allen Schichten (Namensschema der Code-Map), ADR-Nummer 076 (074 ist die höchste auf Platte, 075 ist in einem geparkten Plan reserviert).
+- **Feature-Name `retention`** in allen Schichten (Namensschema der Code-Map), ADR-Nummer 078 (075 und 076 sind inzwischen vergeben, 077 ist im geparkten Mermaid-Plan reserviert).
 
 ## Kontrakt
 
@@ -71,7 +71,7 @@ Migration `024_retention.sql`: `ALTER TABLE projects ADD COLUMN trimmed_at REAL;
 4. Ein Vorhaben, das während eines Laufs wiederhergestellt wird, wird nicht gelöscht. Wer die letzte Session eines Vorhabens von Hand löscht, hinterlässt keinen Workspace-Ordner mehr (unabhängig von den Schaltern).
 5. Die Einstellungsseite zeigt unter „App → Aufräumen“ beide Schalter und, wenn „Löschen nach Frist“ an ist, den Regler 7–365 Tage mit der Zeile, wie viele Vorhaben der nächste Lauf trifft; jede Zeile hat ihren ⓘ-Text.
 6. Die Archiv-Karte eines Vorhabens zeigt bei eingeschaltetem Löschen das Löschdatum.
-7. `pnpm check` ist grün; Code-Map, Glossar und ADR 076 sind nachgezogen.
+7. `pnpm check` ist grün; Code-Map, Glossar und ADR 078 sind nachgezogen.
 
 ## Konfidenz
 

@@ -154,7 +154,8 @@ pub fn archive(
 pub fn restore(connection: &mut Connection, id: &str) -> Result<(), CommandError> {
     let transaction = connection.transaction()?;
     let restored = transaction.execute(
-        "UPDATE projects SET archived_at = NULL WHERE id = ?1 AND archived_at IS NOT NULL",
+        "UPDATE projects SET archived_at = NULL, trimmed_at = NULL \
+         WHERE id = ?1 AND archived_at IS NOT NULL",
         params![id],
     )?;
     if restored == 0 {
@@ -168,6 +169,25 @@ pub fn restore(connection: &mut Connection, id: &str) -> Result<(), CommandError
     )?;
     transaction.commit()?;
     Ok(())
+}
+
+/// Merkt den Zeitpunkt (ms seit 1970), zu dem das Scratchpad zuletzt ausgedünnt wurde (ADR 078).
+pub fn set_trimmed(connection: &Connection, id: &str, at: f64) -> Result<(), CommandError> {
+    connection.execute(
+        "UPDATE projects SET trimmed_at = ?2 WHERE id = ?1",
+        params![id, at],
+    )?;
+    Ok(())
+}
+
+/// IDs der archivierten Vorhaben, die noch nicht ausgedünnt sind (ADR 078).
+pub fn untrimmed_archived(connection: &Connection) -> Result<Vec<String>, CommandError> {
+    let mut statement = connection
+        .prepare("SELECT id FROM projects WHERE archived_at IS NOT NULL AND trimmed_at IS NULL")?;
+    let ids = statement
+        .query_map([], |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
+    Ok(ids)
 }
 
 /// Nur für ein Vorhaben ohne Sessions: `sessions.project_id` verweist auf die Zeile.

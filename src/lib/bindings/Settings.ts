@@ -51,7 +51,21 @@ autoContinueAtLimit: boolean,
  * Ob der Review-Bericht geführt wird: `report_*`-Werkzeuge, Anweisung an die Stationen,
  * Ordnung am Phasenende und Reiter „Review“ (ADR 073); Standard an.
  */
-reportEnabled: boolean, terminalPlacement: TerminalPlacement, 
+reportEnabled: boolean, 
+/**
+ * Ob beim Archivieren Bau-Ordner und schwere Binärdateien im Scratchpad gelöscht werden
+ * (ADR 078); Standard aus.
+ */
+archiveTrim: boolean, 
+/**
+ * Ob archivierte Vorhaben nach Ablauf der Frist vollständig gelöscht werden (ADR 078);
+ * Standard aus.
+ */
+archivePurge: boolean, 
+/**
+ * Frist in Tagen ab dem Archivieren, nach der ein Vorhaben gelöscht wird (ADR 078).
+ */
+archivePurgeDays: number, terminalPlacement: TerminalPlacement, 
 /**
  * Wo die Notiz des Vorhabens erscheint (ADR 074).
  */
