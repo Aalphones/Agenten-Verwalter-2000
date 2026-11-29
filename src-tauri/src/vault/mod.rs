@@ -1,5 +1,6 @@
 //! Developer Vault: Ordner mit der Entwicklerbibliothek des Benutzers (ADR 068). Dieses Modul
 //! kennt Einstellung, Status, Grundgerüst, die Index-Datei und den Abgleich im Hintergrund.
+pub mod edit;
 pub mod extract;
 pub mod index;
 pub mod library;

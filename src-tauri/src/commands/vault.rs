@@ -1,12 +1,22 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use tauri_plugin_opener::OpenerExt;
 
+use crate::db::Database;
+use crate::environment::{self, EnvironmentService, mirror, model::EnvironmentStatus};
 use crate::error::CommandError;
+use crate::filesystem::native_path;
+use crate::filesystem::workspace::data_dir;
 use crate::vault::{
-    self,
-    model::{VaultState, VaultStatus},
-    search::{VaultQuery, VaultSearchResult},
+    self, edit,
+    library::VaultLayout,
+    model::{
+        VaultDeleted, VaultMirror, VaultRestoreOutcome, VaultState, VaultStatus, VaultText,
+        VaultTree, VaultWrite, VaultWriteOutcome,
+    },
+    resolve,
+    search::{self, VaultQuery, VaultSearchResult},
     skeleton, tools,
 };
 
@@ -76,4 +86,154 @@ pub async fn vault_open(
 #[tauri::command]
 pub async fn vault_preview(app: tauri::AppHandle, path: String) -> Result<String, CommandError> {
     tools::image_data_url(&app, &path).map_err(CommandError::Internal)
+}
+
+/// Der Baum der Bibliothek aus dem Index.
+#[tauri::command]
+pub async fn vault_tree(app: tauri::AppHandle) -> Result<VaultTree, CommandError> {
+    let (root, _) = library_folder(&app)?;
+    let index = vault::index(&app)?;
+    edit::tree(&root, &index)
+}
+
+#[tauri::command]
+pub async fn vault_read_text(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<VaultText, CommandError> {
+    let (root, layout) = library_folder(&app)?;
+    edit::read_text(&root, layout, &path)
+}
+
+/// Speichert oder legt an, zieht den Index nach und spiegelt eine gespiegelte Datei sofort.
+#[tauri::command]
+pub async fn vault_write_text(
+    app: tauri::AppHandle,
+    database: tauri::State<'_, Arc<Database>>,
+    environment: tauri::State<'_, EnvironmentService>,
+    request: VaultWrite,
+) -> Result<VaultWriteOutcome, CommandError> {
+    let (root, layout) = library_folder(&app)?;
+    let mut outcome: VaultWriteOutcome = edit::write_text(&root, layout, &request)?;
+    if let VaultWriteOutcome::Saved {
+        mirror,
+        environment: mirrored_status,
+        ..
+    } = &mut outcome
+    {
+        vault::spawn_scan(&app);
+        let saved = SavedFile {
+            root: &root,
+            layout,
+            path: &request.path,
+        };
+        (*mirror, *mirrored_status) = mirror_saved(&app, &database, &environment, &saved);
+    }
+    Ok(outcome)
+}
+
+/// Verschiebt eine Datei in den Papierkorb und nimmt die gleiche Kopie unter `~\.claude` mit.
+#[tauri::command]
+pub async fn vault_delete_file(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<VaultDeleted, CommandError> {
+    let (root, layout) = library_folder(&app)?;
+    let deleted: VaultDeleted = edit::delete_file(
+        &root,
+        layout,
+        &path,
+        &edit::trash_root(&data_dir(&app)?),
+        &environment::claude_dir(&app)?,
+    )?;
+    vault::spawn_scan(&app);
+    Ok(deleted)
+}
+
+/// Holt eine gelöschte Datei zurück und spiegelt sie wie nach dem Speichern.
+#[tauri::command]
+pub async fn vault_restore_file(
+    app: tauri::AppHandle,
+    database: tauri::State<'_, Arc<Database>>,
+    environment: tauri::State<'_, EnvironmentService>,
+    trash_id: String,
+) -> Result<VaultRestoreOutcome, CommandError> {
+    let (root, _) = library_folder(&app)?;
+    let mut outcome: VaultRestoreOutcome =
+        edit::restore_file(&root, &edit::trash_root(&data_dir(&app)?), &trash_id)?;
+    if let VaultRestoreOutcome::Restored {
+        path,
+        mirror,
+        environment: mirrored_status,
+    } = &mut outcome
+    {
+        vault::spawn_scan(&app);
+        let saved = SavedFile {
+            root: &root,
+            // Neu bestimmt: erst die zurückgeholte Datei kann den Ordner wieder zur Bibliothek machen.
+            layout: vault::library::layout(&root),
+            path,
+        };
+        (*mirror, *mirrored_status) = mirror_saved(&app, &database, &environment, &saved);
+    }
+    Ok(outcome)
+}
+
+/// Ordner der Bibliothek und sein Aufbau, wie er jetzt auf der Platte liegt. Bewusst nicht aus
+/// dem Index: vor dem ersten Abgleich gälte jeder Ordner als reiner Vault, und damit alles darin
+/// als beschreibbar.
+fn library_folder(app: &tauri::AppHandle) -> Result<(PathBuf, VaultLayout), CommandError> {
+    let status: VaultStatus = vault::status(app);
+    match (status.dir, status.layout) {
+        (Some(dir), Some(layout)) => Ok((PathBuf::from(dir), layout)),
+        _ => Err(CommandError::Internal(
+            status
+                .message
+                .unwrap_or_else(|| search::NOT_SET_UP.to_owned()),
+        )),
+    }
+}
+
+/// Eine gerade geschriebene Datei der Bibliothek.
+struct SavedFile<'a> {
+    root: &'a Path,
+    layout: VaultLayout,
+    path: &'a str,
+}
+
+/// Spiegelt, wenn die Datei zum Abgleich gehört. Ein Fehler dabei ist keiner des Speicherns und
+/// steht in `Failed`.
+fn mirror_saved(
+    app: &tauri::AppHandle,
+    database: &Database,
+    service: &EnvironmentService,
+    saved: &SavedFile,
+) -> (VaultMirror, Option<EnvironmentStatus>) {
+    let entry = mirror::entry_of(saved.path).filter(|_| saved.layout == VaultLayout::Library);
+    let Some((kind, name)) = entry else {
+        return (VaultMirror::NotMirrored, None);
+    };
+    let outcome = environment::claude_dir(app).and_then(|claude_dir: PathBuf| {
+        let status: EnvironmentStatus = environment::run_mirror(app, database, service)?;
+        Ok((claude_dir, status))
+    });
+    match outcome {
+        Err(error) => (
+            VaultMirror::Failed {
+                message: resolve::sentence(error),
+            },
+            None,
+        ),
+        Ok((claude_dir, status)) => {
+            let relative: PathBuf = native_path(saved.path);
+            let state: VaultMirror = edit::mirror_state(
+                &status,
+                kind,
+                &name,
+                &saved.root.join(&relative),
+                &claude_dir.join(&relative),
+            );
+            (state, Some(status))
+        }
+    }
 }

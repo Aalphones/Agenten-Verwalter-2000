@@ -39,18 +39,40 @@
 
 ## Checkliste
 
-- [ ] `src-tauri/src/vault/edit.rs` anlegen: `EDITABLE_EXTENSIONS`, `is_editable(rel)`, `path_allowed`, `tree`, `read_text`, `write_text`, Hilfsfunktionen `split_bom`, `detect_line_ending`, `to_disk_bytes`, `hash_hex` (gemeinsam mit `scan.rs` nutzen: `scan::hash_hex` herauslösen oder `pub(crate)` machen, nicht doppeln). Alle Funktionen ohne `AppHandle` (Wurzel, Layout und Index als Parameter), damit das Prüfprogramm sie fahren kann.
-- [ ] `src-tauri/src/vault/mod.rs`: `pub mod edit;`. `scan::MAX_READ_BYTES` auf `pub(crate)`.
-- [ ] Typen aus dem Kontrakt in `src-tauri/src/vault/model.rs` mit `#[derive(Serialize, Deserialize, TS)]` wie die vorhandenen (`rename_all = "camelCase"`, Enums wie im Kontrakt getaggt).
-- [ ] `environment/mirror.rs`: `pub fn entry_of`.
-- [ ] `commands/vault.rs`: fünf Befehle (`vault_delete_file` und `vault_restore_file` nach `Saved`-Muster mit `spawn_scan`, `restore` zusätzlich mit Spiegeln); `vault_tree` und `vault_read_text` holen Wurzel, Layout und Index über `vault::resolve::locate(&app, "")` bzw. `vault::status` + `vault::index`; Fehler über `resolve::sentence` als `CommandError::Internal`.
-- [ ] `lib.rs`: Befehle registrieren. `pnpm bindings`.
-- [ ] `src/lib/vault.ts`: fünf Wrapper.
-- [ ] `lib.rs`: `purge_trash` beim Start im eigenen Thread.
-- [ ] `examples/vault-probe.rs`: Unterbefehle aus AK 8; Zeile in `AGENTS.md` (Tabelle „Befehle“) erweitern.
-- [ ] Probe gegen eine Kopie der Bibliothek im Scratchpad: `read` einer CRLF-Datei und einer LF-Datei, `write` ohne Änderung → Bytes identisch (`fc /b` bzw. `cmp`), `write` mit falschem Hash → `Changed`, `delete` + `restore` einer Datei (Bytes danach identisch), `delete` einer Skill-Datei mit gleicher und mit abweichender Kopie in einem Test-`claude`-Ordner, `allowed` für `hooks/x.md`, `memory/_archiv/x.md`, `skills/a/.x.md`, `skills/a/../../x.md`, `skills/a/b.exe` → jeweils Satz. Einmal `write` direkt in `G:\…\_vault\inbox\` (Konfidenz-Check der README) und Ergebnis im Report-Back.
-- [ ] `docs/decisions/072-bibliothek-bearbeiten.md` (Kontext, Optionen: Editor CodeMirror 6 vs. Monaco; Spiegeln automatisch vs. Hinweis; Umfang Ändern + Anlegen + Löschen mit Papierkorb vs. Dateimanager; Suchdialog entfernen vs. behalten; Schreibgrenze Regeln vs. Index; Entscheidung; Konsequenzen).
-- [ ] `docs/code-map.md`: Zeile „Bibliothek“ um `vault/edit.rs` (Baum, Lesen, Schreiben) und `mirror::entry_of` ergänzen.
-- [ ] `pnpm check` grün.
+- [x] `src-tauri/src/vault/edit.rs` anlegen: `EDITABLE_EXTENSIONS`, `is_editable(rel)`, `path_allowed`, `tree`, `read_text`, `write_text`, Hilfsfunktionen `split_bom`, `detect_line_ending`, `to_disk_bytes`, `hash_hex` (gemeinsam mit `scan.rs` nutzen: `scan::hash_hex` herauslösen oder `pub(crate)` machen, nicht doppeln). Alle Funktionen ohne `AppHandle` (Wurzel, Layout und Index als Parameter), damit das Prüfprogramm sie fahren kann.
+- [x] `src-tauri/src/vault/mod.rs`: `pub mod edit;`. `scan::MAX_READ_BYTES` auf `pub(crate)`.
+- [x] Typen aus dem Kontrakt in `src-tauri/src/vault/model.rs` mit `#[derive(Serialize, Deserialize, TS)]` wie die vorhandenen (`rename_all = "camelCase"`, Enums wie im Kontrakt getaggt).
+- [x] `environment/mirror.rs`: `pub fn entry_of`.
+- [x] `commands/vault.rs`: fünf Befehle (`vault_delete_file` und `vault_restore_file` nach `Saved`-Muster mit `spawn_scan`, `restore` zusätzlich mit Spiegeln); `vault_tree` und `vault_read_text` holen Wurzel, Layout und Index über `vault::resolve::locate(&app, "")` bzw. `vault::status` + `vault::index`; Fehler über `resolve::sentence` als `CommandError::Internal`.
+- [x] `lib.rs`: Befehle registrieren. `pnpm bindings`.
+- [x] `src/lib/vault.ts`: fünf Wrapper.
+- [x] `lib.rs`: `purge_trash` beim Start im eigenen Thread.
+- [x] `examples/vault-probe.rs`: Unterbefehle aus AK 8; Zeile in `AGENTS.md` (Tabelle „Befehle“) erweitern.
+- [x] Probe gegen eine Kopie der Bibliothek im Scratchpad: `read` einer CRLF-Datei und einer LF-Datei, `write` ohne Änderung → Bytes identisch (`fc /b` bzw. `cmp`), `write` mit falschem Hash → `Changed`, `delete` + `restore` einer Datei (Bytes danach identisch), `delete` einer Skill-Datei mit gleicher und mit abweichender Kopie in einem Test-`claude`-Ordner, `allowed` für `hooks/x.md`, `memory/_archiv/x.md`, `skills/a/.x.md`, `skills/a/../../x.md`, `skills/a/b.exe` → jeweils Satz. Einmal `write` direkt in `G:\…\_vault\inbox\` (Konfidenz-Check der README) und Ergebnis im Report-Back.
+- [x] `docs/decisions/072-bibliothek-bearbeiten.md` (Kontext, Optionen: Editor CodeMirror 6 vs. Monaco; Spiegeln automatisch vs. Hinweis; Umfang Ändern + Anlegen + Löschen mit Papierkorb vs. Dateimanager; Suchdialog entfernen vs. behalten; Schreibgrenze Regeln vs. Index; Entscheidung; Konsequenzen).
+- [x] `docs/code-map.md`: Zeile „Bibliothek“ um `vault/edit.rs` (Baum, Lesen, Schreiben) und `mirror::entry_of` ergänzen.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+**Status:** complete (2026-11-29)
+
+**Gebaut:** `vault/edit.rs` (Baum, Pfadregel, Lesen, Schreiben, Löschen, Zurückholen, Papierkorb-Aufräumen, Spiegel-Zustand), Kontrakt-Typen, `mirror::entry_of`, fünf Befehle, Bindings, Wrapper in `src/lib/vault.ts`, Unterbefehle von `vault-probe`, ADR 072, Glossar, Code-Map, `AGENTS.md`.
+
+**Probe gegen eine Testbibliothek (342 Dateien, 42 Artefakte):** CRLF mit BOM und LF kommen bytegleich zurück; „kein UTF-8“, `Changed`, `--force`, `Exists`, Neuanlage und fehlender Ordner wie erwartet, keine Temp-Reste. Abgelehnt: `hooks/`, `memory/_archiv`, Punktdatei, `..`, `.exe` (nur Bearbeiten), `settings.json`, Backslash, Punkt am Ordner- und Dateiende, `.vaultignore` (auch andere Schreibweise), Junction nach draußen und nach `hooks` (auch für neue Dateien), Laufwerk, führender `/`, leerer Pfad. `delete` + `restore` bytegleich; gleiche Kopie wird entfernt, abweichende und hinter einer Junction liegende bleibt; eine Datei namens `eintrag.json` kommt auch bei gelöschtem Elternordner zurück.
+
+**Drive-Check:** zweimal in `G:\…\_vault\inbox\` geschrieben (neu, dann Ersetzen mit Hash): Inhalt und Änderungszeit richtig, Attribute `Normal`, nach 45 s unverändert, keine Temp- oder Konfliktkopie; Testdatei entfernt. Der Zustand der Cloud-Synchronisation selbst war nicht prüfbar.
+
+**Prüfkette:** `scripts/check.ps1` grün.
+
+**Nur kompiliert, nie ausgeführt:** die Tauri-Befehle in der App, `mirror_saved` / `edit::mirror_state` (das Prüfprogramm spiegelt nicht), `edit::purge_trash`.
+
+**Abweichungen vom Plan:**
+
+1. Papierkorb-Datei unter `<id>\datei\<rel>` statt direkt im Eintrag: sonst kollidiert im reinen Vault eine Datei namens `eintrag.json`.
+2. Ignorier-Regeln je Pfad-Präfix (`matched`) statt `matched_path_or_any_parents`: so streng wie der Abgleich.
+3. Die Pfadregel gilt für den genannten und den aufgelösten Pfad; zusätzlich abgelehnt: `\`, Punkt oder Leerzeichen am Namensende, hängende Verknüpfungen. Neuer Satz „Diesen Pfad gibt die Bibliothek nicht frei.“
+4. Spiegel-Meldung: `master_error` → `Failed`; `Mirrored` nur bei bytegleicher Kopie (Konfliktkopien und Skill ohne `SKILL.md` hätten sonst „gespiegelt“ gemeldet).
+5. Kopie hinter einer Verknüpfung → `Kept` mit eigenem Satz.
+6. Ordner und Aufbau kommen in allen Befehlen live aus `vault::status`.
+7. Die Sperre von `vault-probe` lässt `.verwalter\workspaces\` zu.

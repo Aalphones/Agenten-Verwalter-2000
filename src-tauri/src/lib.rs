@@ -49,6 +49,7 @@ pub mod vault;
 pub mod voice;
 pub mod worktrees;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::Manager;
@@ -83,6 +84,19 @@ fn start_runs_backfill(database: Arc<Database>) {
         });
     if let Err(error) = spawned {
         eprintln!("Laufzeit-Gedächtnis nicht übernommen: {error}");
+    }
+}
+
+/// Räumt abgelaufene Einträge aus dem Papierkorb der Bibliothek.
+fn start_trash_purge(data_dir: PathBuf) {
+    let spawned = std::thread::Builder::new()
+        .name("vault-trash".to_owned())
+        .spawn(move || {
+            let trash_root: PathBuf = vault::edit::trash_root(&data_dir);
+            vault::edit::purge_trash(&trash_root, vault::edit::TRASH_MAX_AGE);
+        });
+    if let Err(error) = spawned {
+        eprintln!("Papierkorb der Bibliothek nicht aufgeräumt: {error}");
     }
 }
 
@@ -141,6 +155,7 @@ pub fn run() {
             }
             // Im Hintergrund: der Start wartet nie auf den Abgleich.
             vault::spawn_scan(app.handle());
+            start_trash_purge(data_dir(app.handle())?);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -306,6 +321,11 @@ pub fn run() {
             commands::vault::vault_find,
             commands::vault::vault_open,
             commands::vault::vault_preview,
+            commands::vault::vault_tree,
+            commands::vault::vault_read_text,
+            commands::vault::vault_write_text,
+            commands::vault::vault_delete_file,
+            commands::vault::vault_restore_file,
             commands::codex::codex_models,
             commands::codex_account::codex_account_load,
             commands::codex_account::codex_account_login,

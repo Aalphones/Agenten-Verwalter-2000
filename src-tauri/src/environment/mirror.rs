@@ -56,6 +56,39 @@ pub fn has_mirrorable(root: &Path) -> bool {
         || root.join(RULES_FILE).is_file()
 }
 
+/// Der Eintrag des Abgleichs, zu dem die Datei `rel` (Trenner `/`) gehört, mit demselben Namen
+/// wie in `diffs`; `None`, wenn Spiegeln sie nie anfasst. Ob ein Skill-Ordner eine `SKILL.md` hat,
+/// prüft erst `entries`.
+pub fn entry_of(rel: &str) -> Option<(MirrorKind, String)> {
+    let parts: Vec<&str> = rel.split('/').collect();
+    match parts.as_slice() {
+        [top, name, _, ..] if top.eq_ignore_ascii_case(SKILLS_DIR) => {
+            Some((MirrorKind::Skill, (*name).to_owned()))
+        }
+        [top, file] if top.eq_ignore_ascii_case(COMMANDS_DIR) => {
+            markdown_stem(file).map(|name: String| (MirrorKind::Command, name))
+        }
+        [top, file] if top.eq_ignore_ascii_case(OUTPUT_STYLES_DIR) => {
+            markdown_stem(file).map(|name: String| (MirrorKind::OutputStyle, name))
+        }
+        [file] if file.eq_ignore_ascii_case(RULES_FILE) => {
+            Some((MirrorKind::Rules, RULES_FILE.to_owned()))
+        }
+        _ => None,
+    }
+}
+
+/// Der Name ohne Endung, wenn `file_name` auf `.md` endet.
+fn markdown_stem(file_name: &str) -> Option<String> {
+    let path: &Path = Path::new(file_name);
+    let is_markdown: bool = path
+        .extension()
+        .is_some_and(|extension: &OsStr| extension.eq_ignore_ascii_case(MARKDOWN_EXTENSION));
+    path.file_stem()
+        .filter(|_| is_markdown)
+        .map(|stem: &OsStr| stem.to_string_lossy().into_owned())
+}
+
 pub fn diffs(master: &Path, local_claude: &Path) -> Vec<MirrorDiff> {
     compare(master, local_claude)
         .into_iter()
@@ -372,7 +405,7 @@ fn copy_if_newer(master_file: &Path, local_file: &Path) -> Result<bool, CommandE
 
 /// Ob ein Teil von `relative` unter `root` ein Link ist (auch ein ins Leere zeigender). Dahinter
 /// wird nie geschrieben: das Ziel gehört nicht diesem Ordner und könnte der Master selbst sein.
-fn is_protected(root: &Path, relative: &Path) -> bool {
+pub(crate) fn is_protected(root: &Path, relative: &Path) -> bool {
     let mut path: PathBuf = root.to_path_buf();
     for component in relative.components() {
         path.push(component);

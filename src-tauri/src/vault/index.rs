@@ -261,6 +261,30 @@ pub fn artifact_title_tags(
     Ok(found)
 }
 
+/// Alle Zeilen aus `artifacts`.
+pub fn artifact_rows(connection: &Connection) -> Result<Vec<ArtifactRow>, CommandError> {
+    let mut statement = connection.prepare(
+        "SELECT path, title, description, kind, tags, status, preview, entrypoint, modified_ms
+         FROM artifacts",
+    )?;
+    let rows: Vec<ArtifactRow> = statement
+        .query_map([], |row| {
+            Ok(ArtifactRow {
+                path: row.get(0)?,
+                title: row.get(1)?,
+                description: row.get(2)?,
+                kind: row.get(3)?,
+                tags: row.get(4)?,
+                status: row.get(5)?,
+                preview: row.get(6)?,
+                entrypoint: row.get(7)?,
+                modified_ms: row.get(8)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<ArtifactRow>>>()?;
+    Ok(rows)
+}
+
 /// Eine Zeile je Artefakt für das Prüfprogramm.
 pub struct ArtifactSummary {
     pub path: String,

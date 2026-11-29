@@ -16,8 +16,8 @@ use crate::vault::library::{self, VaultLayout};
 use crate::vault::meta::{self, Meta};
 
 /// Größere Dateien werden nicht gelesen; ihr Name bleibt auffindbar.
-const MAX_READ_BYTES: u64 = 2 * 1024 * 1024;
-const IGNORE_FILE: &str = ".vaultignore";
+pub(crate) const MAX_READ_BYTES: u64 = 2 * 1024 * 1024;
+pub(crate) const IGNORE_FILE: &str = ".vaultignore";
 const MANIFEST_NAMES: [&str; 2] = ["manifest.yaml", "manifest.yml"];
 const README_NAME: &str = "README.md";
 const SKILL_NAME: &str = "SKILL.md";
@@ -402,15 +402,20 @@ fn load(path: &Path, size: i64) -> Result<Loaded, String> {
         });
     }
     let bytes: Vec<u8> = fs::read(path).map_err(|error| error.to_string())?;
+    Ok(Loaded {
+        hash: hash_hex(&bytes),
+        bytes: Some(bytes),
+    })
+}
+
+/// Sha256 als Hex, wie er in `files.hash` steht.
+pub(crate) fn hash_hex(bytes: &[u8]) -> String {
     let mut text = String::with_capacity(64);
-    for byte in Sha256::digest(&bytes) {
+    for byte in Sha256::digest(bytes) {
         // Schreiben in einen `String` schlägt nicht fehl.
         let _ = write!(text, "{byte:02x}");
     }
-    Ok(Loaded {
-        hash: text,
-        bytes: Some(bytes),
-    })
+    text
 }
 
 fn store_failure(index: &VaultIndex, entry: &Entry, message: String) -> Result<(), CommandError> {

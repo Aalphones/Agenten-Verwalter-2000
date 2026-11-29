@@ -84,7 +84,11 @@ use verwalter_lib::{
         UsageAlert, UsageBreakdown, UsageLimit, UsageShare, UsageSnapshot, UsageStatus,
     },
     vault::library::VaultLayout,
-    vault::model::{VaultState, VaultStatus},
+    vault::model::{
+        LineEnding, MirrorCopy, VaultDeleted, VaultMirror, VaultRestoreOutcome, VaultState,
+        VaultStatus, VaultText, VaultTree, VaultTreeArtifact, VaultTreeFile, VaultWrite,
+        VaultWriteOutcome,
+    },
     vault::search::{VaultHit, VaultQuery, VaultSearchResult},
     voice::model::{VoiceLevelEvent, VoiceModelEvent, VoiceModelState, VoicePartialEvent},
 };
@@ -299,6 +303,17 @@ fn main() -> Result<(), ts_rs::ExportError> {
     VaultLayout::export_all(&cfg)?;
     VaultState::export_all(&cfg)?;
     VaultStatus::export_all(&cfg)?;
+    VaultTreeFile::export_all(&cfg)?;
+    VaultTreeArtifact::export_all(&cfg)?;
+    VaultTree::export_all(&cfg)?;
+    LineEnding::export_all(&cfg)?;
+    VaultText::export_all(&cfg)?;
+    VaultWrite::export_all(&cfg)?;
+    VaultMirror::export_all(&cfg)?;
+    VaultWriteOutcome::export_all(&cfg)?;
+    MirrorCopy::export_all(&cfg)?;
+    VaultDeleted::export_all(&cfg)?;
+    VaultRestoreOutcome::export_all(&cfg)?;
     VaultQuery::export_all(&cfg)?;
     VaultHit::export_all(&cfg)?;
     VaultSearchResult::export_all(&cfg)?;

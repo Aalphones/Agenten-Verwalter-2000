@@ -1,8 +1,14 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type Event, type UnlistenFn } from '@tauri-apps/api/event';
+import type { VaultDeleted } from '@/lib/bindings/VaultDeleted';
 import type { VaultQuery } from '@/lib/bindings/VaultQuery';
+import type { VaultRestoreOutcome } from '@/lib/bindings/VaultRestoreOutcome';
 import type { VaultSearchResult } from '@/lib/bindings/VaultSearchResult';
 import type { VaultStatus } from '@/lib/bindings/VaultStatus';
+import type { VaultText } from '@/lib/bindings/VaultText';
+import type { VaultTree } from '@/lib/bindings/VaultTree';
+import type { VaultWrite } from '@/lib/bindings/VaultWrite';
+import type { VaultWriteOutcome } from '@/lib/bindings/VaultWriteOutcome';
 
 const VAULT_CHANGED_EVENT = 'vault://changed';
 
@@ -45,6 +51,41 @@ export function findInVault(query: VaultQuery): Promise<VaultSearchResult> {
  *    außerhalb des Vault), `io` */
 export async function openVaultPath(path: string, reveal: boolean): Promise<void> {
   await invoke('vault_open', { path, reveal });
+}
+
+/** Alle Dateien des Suchindex als Baum je Artefakt, mit Gruppe und Untergruppe.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` (Bibliothek nicht bereit) */
+export function loadVaultTree(): Promise<VaultTree> {
+  return invoke<VaultTree>('vault_tree');
+}
+
+/** Der Text einer Datei der Bibliothek samt Hash, Zeilenende und BOM. `path` ist relativ zur
+ *  Bibliothek.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` mit einem Satz (außerhalb,
+ *    nicht erlaubt, zu groß, keine Textdatei), `io` */
+export function readVaultText(path: string): Promise<VaultText> {
+  return invoke<VaultText>('vault_read_text', { path });
+}
+
+/** Speichert eine Datei oder legt sie an und spiegelt, was zum Abgleich gehört. `changed` und
+ *  `exists` im Ergebnis heißen: nichts geschrieben.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` mit einem Satz (außerhalb,
+ *    nicht erlaubt, Typ nicht bearbeitbar, Ordner fehlt), `io` */
+export function writeVaultText(request: VaultWrite): Promise<VaultWriteOutcome> {
+  return invoke<VaultWriteOutcome>('vault_write_text', { request });
+}
+
+/** Verschiebt eine Datei in den Papierkorb des Verwalters; `trashId` holt sie zurück.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` mit einem Satz (außerhalb,
+ *    nicht erlaubt, fehlt), `io` */
+export function deleteVaultFile(path: string): Promise<VaultDeleted> {
+  return invoke<VaultDeleted>('vault_delete_file', { path });
+}
+
+/** Holt eine gelöschte Datei an ihren Ort zurück; `exists` im Ergebnis heißt: nichts überschrieben.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` (Eintrag fehlt), `io` */
+export function restoreVaultFile(trashId: string): Promise<VaultRestoreOutcome> {
+  return invoke<VaultRestoreOutcome>('vault_restore_file', { trashId });
 }
 
 /** Ein eingelesenes Bild als `data:`-Adresse für die Vorschau.

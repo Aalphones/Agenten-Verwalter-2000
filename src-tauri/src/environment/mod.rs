@@ -86,7 +86,7 @@ pub(crate) fn millis(time: SystemTime) -> f64 {
         .map_or(0.0, |elapsed: Duration| elapsed.as_secs_f64() * 1000.0)
 }
 
-fn claude_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
+pub(crate) fn claude_dir(app: &AppHandle) -> Result<PathBuf, CommandError> {
     Ok(home_dir(app)?.join(CLAUDE_DIR))
 }
 
