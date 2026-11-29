@@ -7,6 +7,7 @@ pub mod anchor;
 pub mod assemble;
 pub mod checks;
 pub mod images;
+pub mod mermaid_check;
 pub mod model;
 pub mod outside;
 pub mod range;

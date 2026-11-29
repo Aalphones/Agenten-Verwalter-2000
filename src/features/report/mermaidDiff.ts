@@ -1,3 +1,4 @@
+import { resolveColorTokens } from '@/features/report/cssColors';
 import type { DiagramMode } from '@/stores/report';
 
 /** Zeile mit Marker: `+ ` neu, `- ` entfällt, `~ ` geändert, davor beliebig Einrückung. */
@@ -23,9 +24,13 @@ const FILL_ALPHA: Readonly<Record<DiffKind, number>> = { add: 0.18, del: 0.12, c
 const RECT_ALPHA = 0.16;
 const DASHED = 'stroke-dasharray:5 3';
 
+/** Ausgerechnet wie die übrigen Schaubild-Farben; nur `#rrggbb` bekommt in `withAlpha` eine Deckkraft. Ein nicht
+ *  ausrechenbares Token bleibt beim Wert der Variable. */
 export function readDiffColors(): DiffColors {
+  const resolved: Partial<Record<DiffKind, string>> = resolveColorTokens(COLOR_TOKENS);
   const style: CSSStyleDeclaration = getComputedStyle(document.documentElement);
-  const read = (kind: DiffKind): string => style.getPropertyValue(COLOR_TOKENS[kind]).trim();
+  const read = (kind: DiffKind): string =>
+    resolved[kind] ?? style.getPropertyValue(COLOR_TOKENS[kind]).trim();
   return { add: read('add'), del: read('del'), chg: read('chg') };
 }
 

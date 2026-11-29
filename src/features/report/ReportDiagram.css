@@ -30,6 +30,19 @@
     }
   }
 
+  &__repaired {
+    margin: 0;
+    padding: var(--space-sm) var(--space-xl);
+    border-top: 1px solid var(--color-border-subtle);
+    color: var(--color-fg-muted);
+    font-size: var(--font-size-xs);
+
+    b {
+      color: var(--color-status-waiting);
+      font-weight: 600;
+    }
+  }
+
   &__modes {
     display: inline-flex;
     overflow: hidden;

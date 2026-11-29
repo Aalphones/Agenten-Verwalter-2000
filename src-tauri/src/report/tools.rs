@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager};
 
 use super::anchor::{self, ResolvedPath};
 use super::images::{StagedImage, StagedImages};
+use super::mermaid_check;
 use super::model::{ImageRow, ReportMark, ReportNoteKind, ScreenRow, ShotRow, StepRow};
 use super::{emit_changed, phase_dir};
 use crate::changes::model::ChangesReach;
@@ -30,6 +31,7 @@ const NO_REGISTRY: &str = "Der Verwalter startet noch";
 const NOT_A_STATION: &str = "Diese Session ist keine Station.";
 const ONE_PICTURE: &str = "Gib genau eines von mermaid und image an.";
 const MARKS_NEED_IMAGE: &str = "marks: nur zusammen mit image";
+const MERMAID_REJECTED: &str = "mermaid: nicht angehängt, korrigieren und erneut einreichen.";
 
 const MAX_TEXT_CHARS: usize = 1500;
 const MAX_CAPTION_CHARS: usize = 120;
@@ -107,7 +109,8 @@ fn figure_spec() -> ToolSpec {
         name: FIGURE,
         description: "Hängt ein Schaubild (Mermaid, Zeilen mit „+ “, „- “, „~ “ markieren neu, \
                       entfällt, geändert) oder ein Bild mit nummerierten Marken an den \
-                      Review-Bericht dieser Phase.",
+                      Review-Bericht dieser Phase. Mermaid ohne Codeblock-Zaun und ohne \
+                      %%{init}%%; Texte mit Klammern in Anführungszeichen.",
         input_schema: json!({
             "type": "object",
             "properties": {
@@ -350,6 +353,10 @@ fn figure(station: &Station<'_>) -> Result<u32, String> {
     }
     if let Some(mermaid) = &arguments.mermaid {
         check_length("mermaid", mermaid.trim(), 1, MAX_MERMAID_CHARS)?;
+        let problems: Vec<&str> = mermaid_check::problems(mermaid);
+        if !problems.is_empty() {
+            return Err(format!("{MERMAID_REJECTED} {}", problems.join(" ")));
+        }
     }
     if arguments.image.is_none() && !arguments.marks.is_empty() {
         return Err(MARKS_NEED_IMAGE.to_owned());

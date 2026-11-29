@@ -1,3 +1,4 @@
+import type { MermaidRepair } from '@/features/report/mermaidRepair';
 import type { ReportNoteKind } from '@/lib/bindings/ReportNoteKind';
 import type { ReportPhase } from '@/lib/bindings/ReportPhase';
 import type { DiagramMode } from '@/stores/report';
@@ -75,6 +76,23 @@ export const SCREENS_TITLE = 'Sichtabnahme';
 export const DIAGRAM_TAG = 'Mermaid';
 export const DIAGRAM_LOADING_TEXT = 'Schaubild wird gezeichnet …';
 export const DIAGRAM_FAILED_TITLE = 'Schaubild nicht lesbar:';
+export const DIAGRAM_REPAIRED_TITLE = 'Automatisch ausgebessert:';
+
+const DIAGRAM_REPAIR_LABEL: Readonly<Record<MermaidRepair, string>> = {
+  fence: 'Codeblock-Zaun entfernt',
+  init: 'eigene Farb- und Themenvorgaben entfernt',
+  nodeLabel: 'Knotentexte in Anführungszeichen gesetzt',
+  edgeLabel: 'Kantentexte in Anführungszeichen gesetzt',
+  endNode: 'Knoten „end“ in „endNode“ umbenannt',
+  semicolon: 'Semikolon in Nachrichten ersetzt',
+};
+
+/** Die Ausbesserungen eines Schaubilds als ein Satz, ohne Wiederholungen. */
+export function diagramRepairsText(repairs: readonly MermaidRepair[]): string {
+  return [...new Set(repairs)]
+    .map((repair: MermaidRepair) => DIAGRAM_REPAIR_LABEL[repair])
+    .join(', ');
+}
 export const SOURCE_LABEL = 'Quelltext';
 export const ZOOM_LABEL = 'Vergrößern';
 export const CLOSE_LABEL = 'Schließen';

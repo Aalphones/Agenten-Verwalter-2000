@@ -11,11 +11,18 @@ import {
 import { entryKey } from '@/features/report/reportDigest';
 import { hasDiff, mermaidView } from '@/features/report/mermaidDiff';
 import {
+  stripWrappers,
+  type MermaidRepair,
+  type RepairedMermaid,
+} from '@/features/report/mermaidRepair';
+import {
   DIAGRAM_FAILED_TITLE,
   DIAGRAM_LOADING_TEXT,
+  DIAGRAM_REPAIRED_TITLE,
   DIAGRAM_TAG,
   SOURCE_LABEL,
   diagramModeLabel,
+  diagramRepairsText,
 } from '@/features/report/reportTexts';
 import { useMermaid, type MermaidDrawing } from '@/features/report/useMermaid';
 import { useVisibleOnce } from '@/features/report/useVisibleOnce';
@@ -46,9 +53,13 @@ export function ReportDiagram({ scope, figure, mermaid }: ReportDiagramProps): R
   // rechnet den Text mit den neuen Token-Farben (billig genug, um ihn nicht zwischenzuspeichern).
   useColorSchemeVersion();
   const isVisible: boolean = useVisibleOnce(canvasRef);
-  const isDiff: boolean = hasDiff(mermaid);
-  const view: string = isDiff ? mermaidView(mermaid, mode) : mermaid;
+  // Zaun und `init`-Kopf weg, bevor die Ansichten die erste Zeile als Diagrammart lesen.
+  const cleaned: RepairedMermaid = stripWrappers(mermaid);
+  const isDiff: boolean = hasDiff(cleaned.code);
+  const view: string = isDiff ? mermaidView(cleaned.code, mode) : cleaned.code;
   const drawing: MermaidDrawing = useMermaid(view, isVisible);
+  const repairs: readonly MermaidRepair[] =
+    drawing.kind === 'ready' ? [...cleaned.repairs, ...drawing.repairs] : [];
   const commenting: ReportCommenting = useReportCommenting();
   const target: EntryTarget = { entry: figure.entry, label: figure.caption };
 
@@ -127,6 +138,11 @@ export function ReportDiagram({ scope, figure, mermaid }: ReportDiagramProps): R
       <div ref={canvasRef} className="report-diagram__canvas">
         {renderCanvas()}
       </div>
+      {repairs.length > 0 && (
+        <p className="report-diagram__repaired">
+          <b>{DIAGRAM_REPAIRED_TITLE}</b> {diagramRepairsText(repairs)}
+        </p>
+      )}
       {isDiff && mode === 'diff' && (
         <p className="report-diagram__legend">
           <span className="report-diagram__legend-add">neu</span>
