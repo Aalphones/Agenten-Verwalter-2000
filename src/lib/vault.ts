@@ -38,7 +38,7 @@ export function onVaultChanged(callback: (status: VaultStatus) => void): Promise
   });
 }
 
-/** Sucht im Vault für den Suchdialog; der Core begrenzt `limit` auf 1 bis 200.
+/** Sucht in der Bibliothek für das Suchfeld des Bereichs; der Core begrenzt `limit` auf 1 bis 200.
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` mit einem Satz, wenn der Vault
  *    nicht eingerichtet, nicht erreichbar oder der Index nicht lesbar ist */
 export function findInVault(query: VaultQuery): Promise<VaultSearchResult> {
@@ -94,10 +94,4 @@ export function restoreVaultFile(trashId: string): Promise<VaultRestoreOutcome> 
  *    nicht bereit, außerhalb, nicht erlaubt, Server nicht gestartet) */
 export function vaultPreviewUrl(path: string): Promise<string> {
   return invoke<string>('vault_preview_url', { path });
-}
-
-/** Ein eingelesenes Bild als `data:`-Adresse für die Vorschau.
- *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` (kein Bild, zu groß, nicht lesbar) */
-export function loadVaultImage(path: string): Promise<string> {
-  return invoke<string>('vault_preview', { path });
 }

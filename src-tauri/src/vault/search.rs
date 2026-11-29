@@ -1,4 +1,4 @@
-//! Suche im Developer Vault (ADR 068): ein Kern für das Werkzeug `vault_search`, den Suchdialog und
+//! Suche im Developer Vault (ADR 068): ein Kern für das Werkzeug `vault_search`, das Suchfeld der Bibliothek und
 //! den Stationsauftrag. Der Kern `search_index` kennt nur die Index-Datei; `search` legt Status
 //! und Frische des Index darum.
 use rusqlite::types::Value as SqlValue;

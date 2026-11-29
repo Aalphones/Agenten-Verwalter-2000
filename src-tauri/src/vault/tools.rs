@@ -296,39 +296,6 @@ fn get_image(target: &Target, row: &FileRow, size_text: &str) -> Result<ToolResu
     })
 }
 
-/// Ein Bild des Vault als `data:`-Adresse für die Vorschau im Suchdialog; gleiche Prüfung und
-/// gleiche Größengrenze wie `vault_get`.
-pub fn image_data_url(app: &AppHandle, path: &str) -> Result<String, String> {
-    let path: String = path.replace('\\', "/").trim_matches('/').to_owned();
-    let located: Located = super::resolve::locate(app, &path)?;
-    let row: FileRow = located
-        .row
-        .ok_or_else(|| format!("Nicht im Vault-Index: {path}."))?;
-    if let Some(error) = &row.error {
-        return Err(format!(
-            "Diese Datei konnte nicht eingelesen werden: {error}"
-        ));
-    }
-    let extension: String = Path::new(&row.path)
-        .extension()
-        .map(|text| text.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
-    let mime: &str = IMAGE_TYPES
-        .iter()
-        .find(|(known, _)| *known == extension)
-        .map(|(_, mime)| *mime)
-        .ok_or_else(|| "Kein Bild.".to_owned())?;
-    if row.size > MAX_IMAGE_BYTES {
-        return Err(format!(
-            "Bild ({}) — größer als 5 MiB, wird nicht geladen.",
-            format_size(row.size)
-        ));
-    }
-    let bytes: Vec<u8> = fs::read(located.root.join(native_path(&row.path)))
-        .map_err(|error| format!("Datei nicht lesbar: {error}"))?;
-    Ok(format!("data:{mime};base64,{}", STANDARD.encode(bytes)))
-}
-
 struct SectionRow {
     heading: String,
     line: u32,

@@ -30,9 +30,16 @@ Nicht betroffen: die Werkzeuge `vault_search`/`vault_get` der Agenten, `vault_fi
 
 ## Checkliste
 
-- [ ] Ctrl K in `App.tsx` umstellen, Dialog-Zustand und -Einbindung entfernen.
-- [ ] Dateien löschen (AK 2), Kern-Rest prüfen (AK 3), `pnpm bindings` falls ein Befehl fällt.
-- [ ] `docs/code-map.md`: Zeile „Bibliothek“ ohne Suchdialog, mit Bereich; `docs/glossary.md`: „Suchdialog (Bibliothek)“ als entfallen markieren oder streichen; `docs/decisions/069-bibliothek.md` nicht ändern (Geschichte), ADR 072 nennt die Ablösung.
-- [ ] `pnpm check` grün; eigener Commit.
+- [x] Ctrl K in `App.tsx` umstellen, Dialog-Zustand und -Einbindung entfernen.
+- [x] Dateien löschen (AK 2), Kern-Rest prüfen (AK 3), `pnpm bindings` falls ein Befehl fällt.
+- [x] `docs/code-map.md`: Zeile „Bibliothek“ ohne Suchdialog, mit Bereich; `docs/glossary.md`: „Suchdialog (Bibliothek)“ als entfallen markieren oder streichen; `docs/decisions/069-bibliothek.md` nicht ändern (Geschichte), ADR 072 nennt die Ablösung.
+- [x] `pnpm check` grün; eigener Commit.
 
 ## Report-Back
+
+- `pnpm check` grün. Ctrl K lief **nicht in der laufenden App** (privates Profil).
+- `useVaultSearch.ts` hatte keinen Aufrufer mehr und ist gelöscht; `vault_preview` samt `loadVaultImage` und `tools::image_data_url` ebenso (`vault_get` nutzt `get_image`). Keine Bindings betroffen.
+- Zusätzlich entfernt: die nur vom Dialog genutzten Helfer in `vaultGroups.ts` und Symbole in `VaultIcons.tsx`.
+- `focusFilterTick` ist durch `isFilterFocusPending` mit `clearFilterFocus` ersetzt; der Zähler hätte nach dem ersten Ctrl K bei jedem erneuten Öffnen der Bibliothek den Fokus gezogen.
+
+**Status:** complete (Lauf in der App offen)

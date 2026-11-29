@@ -320,7 +320,6 @@ pub fn run() {
             commands::vault::vault_rescan,
             commands::vault::vault_find,
             commands::vault::vault_open,
-            commands::vault::vault_preview,
             commands::vault::vault_tree,
             commands::vault::vault_read_text,
             commands::vault::vault_write_text,

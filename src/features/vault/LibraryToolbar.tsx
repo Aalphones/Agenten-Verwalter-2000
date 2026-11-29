@@ -45,13 +45,16 @@ export function LibraryToolbar({
   const filter: string = useLibraryStore((state) => state.filter);
   const setFilter = useLibraryStore((state) => state.setFilter);
   const showTree = useLibraryStore((state) => state.showTree);
-  const focusFilterTick: number = useLibraryStore((state) => state.focusFilterTick);
+  const isFilterFocusPending: boolean = useLibraryStore((state) => state.isFilterFocusPending);
+  const clearFilterFocus = useLibraryStore((state) => state.clearFilterFocus);
 
   useEffect(() => {
-    if (focusFilterTick > 0) {
+    if (isFilterFocusPending) {
+      inputRef.current?.focus();
       inputRef.current?.select();
+      clearFilterFocus();
     }
-  }, [focusFilterTick]);
+  }, [isFilterFocusPending, clearFilterFocus]);
 
   function renderState(): ReactElement {
     // Scheitert das Spiegeln beim Speichern, stünde hier sonst „gespiegelt“ über der Fehlerleiste.

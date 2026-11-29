@@ -78,8 +78,8 @@ interface LibraryState {
   expanded: Record<string, boolean>;
   /** Text des Suchfelds. */
   filter: string;
-  /** Zählt jede Bitte um den Fokus im Suchfeld. */
-  focusFilterTick: number;
+  /** Offene Bitte um den Fokus im Suchfeld; bleibt stehen, bis das Feld sie erfüllt hat. */
+  isFilterFocusPending: boolean;
   fileMode: LibraryFileMode;
   /** Ungespeicherte Fassungen; sie überleben den Neustart der App. */
   drafts: LibraryDrafts;
@@ -108,6 +108,7 @@ interface LibraryState {
   expand: (keys: readonly string[]) => void;
   setFilter: (filter: string) => void;
   focusFilter: () => void;
+  clearFilterFocus: () => void;
   closeFile: () => void;
   setFileMode: (fileMode: LibraryFileMode) => void;
   /** Der Editor-Inhalt hat sich durch den Benutzer geändert. */
@@ -176,7 +177,7 @@ export const useLibraryStore = create<LibraryState>((set) => ({
   pane: 'tree',
   expanded: {},
   filter: '',
-  focusFilterTick: 0,
+  isFilterFocusPending: false,
   fileMode: 'edit',
   drafts: readStoredDrafts(),
   isDraftStoreFailing: false,
@@ -235,10 +236,10 @@ export const useLibraryStore = create<LibraryState>((set) => ({
     set({ filter });
   },
   focusFilter: (): void => {
-    set((state: LibraryState) => ({
-      focusFilterTick: state.focusFilterTick + 1,
-      pane: 'tree',
-    }));
+    set({ isFilterFocusPending: true, pane: 'tree' });
+  },
+  clearFilterFocus: (): void => {
+    set({ isFilterFocusPending: false });
   },
   closeFile: (): void => {
     set({ openPath: null, openLine: null, pane: 'tree' });

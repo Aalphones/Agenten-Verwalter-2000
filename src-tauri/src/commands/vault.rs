@@ -19,7 +19,7 @@ use crate::vault::{
     },
     resolve,
     search::{self, VaultQuery, VaultSearchResult},
-    skeleton, tools,
+    skeleton,
 };
 
 // `async`, damit das Prüfen und Beschreiben des Ordners nicht auf dem Haupt-Thread läuft.
@@ -55,7 +55,7 @@ pub async fn vault_create_skeleton(app: tauri::AppHandle) -> Result<VaultStatus,
     Ok(vault::status(&app))
 }
 
-/// Sucht im Vault für den Suchdialog; zieht den Index bei Bedarf nach, ohne zu warten.
+/// Sucht im Vault für das Suchfeld der Bibliothek; zieht den Index bei Bedarf nach, ohne zu warten.
 #[tauri::command]
 pub async fn vault_find(
     app: tauri::AppHandle,
@@ -82,12 +82,6 @@ pub async fn vault_open(
             .open_path(target.to_string_lossy(), None::<&str>)
             .map_err(|error| CommandError::Io(error.to_string()))
     }
-}
-
-/// Ein Bild des Vault als `data:`-Adresse für die Vorschau.
-#[tauri::command]
-pub async fn vault_preview(app: tauri::AppHandle, path: String) -> Result<String, CommandError> {
-    tools::image_data_url(&app, &path).map_err(CommandError::Internal)
 }
 
 /// Der Baum der Bibliothek aus dem Index.

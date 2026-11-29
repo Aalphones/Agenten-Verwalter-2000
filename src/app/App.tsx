@@ -10,7 +10,6 @@ import { useAppUpdateCheck } from '@/features/appupdate/useAppUpdate';
 import { useEnvironmentCheck } from '@/features/environment/useEnvironment';
 import { ArchiveDialog } from '@/features/archive/ArchiveDialog';
 import { LibraryView } from '@/features/vault/LibraryView';
-import { VaultSearchDialog } from '@/features/vault/VaultSearchDialog';
 import { BackgroundPanel } from '@/features/background/BackgroundPanel';
 import { commandDurations, indexByToolUseId } from '@/features/background/backgroundItems';
 import { useSessionBackground } from '@/features/background/useSessionBackground';
@@ -39,6 +38,7 @@ import type { GitSessionStatus } from '@/lib/bindings/GitSessionStatus';
 import type { SessionBackground } from '@/lib/bindings/SessionBackground';
 import type { SessionChanges } from '@/lib/bindings/SessionChanges';
 import { useFilesStore } from '@/stores/files';
+import { useLibraryStore } from '@/stores/library';
 import type { PendingLink } from '@/stores/files';
 import { ProjectOverview } from '@/features/projects/ProjectOverview';
 import { sessionsOf } from '@/features/projects/projectStatus';
@@ -129,7 +129,6 @@ export function App(): ReactElement {
   const showLibrary: boolean = useSessionsStore((state) => state.showLibrary);
   const openLibrary = useSessionsStore((state) => state.openLibrary);
   const [isArchiveOpen, setIsArchiveOpen] = useState<boolean>(false);
-  const [isVaultOpen, setIsVaultOpen] = useState<boolean>(false);
   // Der Vault-Einstieg gilt nur mit gesetztem Ordner und eingeschaltetem Schalter.
   const hasVault: boolean = useSettingsStore(
     (state) => state.settings?.libraryDir != null && state.settings.vaultEnabled,
@@ -262,14 +261,15 @@ export function App(): ReactElement {
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setIsVaultOpen(true);
+        openLibrary();
+        useLibraryStore.getState().focusFilter();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return (): void => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [hasVault]);
+  }, [hasVault, openLibrary]);
 
   // Ohne gewählte Session öffnet sich die neueste (Sessions kommen neueste zuerst) — nach einem Neustart
   // steht sonst der Leerzustand vor einer vollen Sidebar.
@@ -987,13 +987,6 @@ export function App(): ReactElement {
             session={visibleSession}
           />
         </>
-      )}
-      {isVaultOpen && hasVault && (
-        <VaultSearchDialog
-          onClose={(): void => {
-            setIsVaultOpen(false);
-          }}
-        />
       )}
       {isArchiveOpen && (
         <ArchiveDialog

@@ -527,7 +527,7 @@ export function Sidebar({
             <button
               type="button"
               className={`sidebar__tool${isLibraryOpen ? ' sidebar__tool--active' : ''}`}
-              title="Bibliothek"
+              title="Bibliothek (Ctrl K)"
               aria-current={isLibraryOpen ? 'page' : undefined}
               onClick={onOpenLibrary}
             >

@@ -1,5 +1,5 @@
 //! Pfadprüfung des Developer Vault: was ein Agent über `vault_get` lesen und der Benutzer im
-//! Suchdialog öffnen darf. Beide gehen durch dieselbe Funktion.
+//! Bereich „Bibliothek“ extern öffnen darf. Beide gehen durch dieselbe Funktion.
 use std::path::PathBuf;
 use std::sync::Arc;
 
