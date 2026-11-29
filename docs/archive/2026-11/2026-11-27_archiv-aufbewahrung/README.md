@@ -9,7 +9,7 @@ Archivierte Vorhaben bleiben heute für immer liegen: Archivieren setzt nur eine
 | 1 | Einstellungen, Migration, ADR ([phase-1-einstellungen.md](phase-1-einstellungen.md)) | mechanisch | complete |
 | 2 | Sofort-Stufe: Scratchpad beim Archivieren ausdünnen ([phase-2-sofort-stufe.md](phase-2-sofort-stufe.md)) | standard | complete |
 | 3 | Vollständiges Löschen nach der Frist, Verdichten der Datenbank ([phase-3-frist.md](phase-3-frist.md)) | heikel | complete |
-| 4 | Oberfläche: Einstellungen und Hinweis im Archiv ([phase-4-oberflaeche.md](phase-4-oberflaeche.md)) | standard | pending |
+| 4 | Oberfläche: Einstellungen und Hinweis im Archiv ([phase-4-oberflaeche.md](phase-4-oberflaeche.md)) | standard | complete |
 
 ## Entscheidungen des Benutzers (27.11.2026)
 
@@ -81,10 +81,24 @@ Migration `024_retention.sql`: `ALTER TABLE projects ADD COLUMN trimmed_at REAL;
 
 ## Summary
 
+Abgeschlossen am 29.11.2026. Zwei abschaltbare Mechanismen (Standard aus): Ausdünnen beim Archivieren und vollständiges Löschen nach einer Frist, samt Verdichten der Datenbank, Einstellungen und Löschdatum im Archiv. AK am Code abgeglichen, `pnpm check` grün; nicht in der laufenden App ausgeführt.
+
 ## Files touched
+
+`src-tauri/src/retention/`, `commands/retention.rs`, Migration `024_retention.sql`, `settings/`, `sessions/registry.rs` und `registry/restore.rs`, `db/projects.rs`, `agents/claude/locate.rs`, `examples/retention-probe.rs`, `src/features/retention/`, `src/features/settings/`, `src/features/archive/`, `src/lib/retention.ts`, ADR 078, Code-Map, Glossar.
 
 ## Commits
 
+`fe34ff2` (Einstellungen, Migration), `9b9f2af` (Ausdünnen), `d1b8567` (Frist), danach der Commit der Oberfläche.
+
 ## Deviations from plan
 
+Je Phase im Report-Back der Phasen-Datei.
+
 ## Follow-ups
+
+- Nie gelaufen: die Datei-Schritte des Löschens (`purge_files`, Aufräumen nach dem Löschen der letzten Session); nur per `--dry` und Code-Abgleich geprüft (Phase 3).
+- Wiederherstellen während eines Laufs ist nur am Code geprüft.
+- Oberfläche nur auf einer Prüfseite mit nachgestelltem Core gesehen.
+- Die Vorschau zieht Vorhaben nicht ab, die der Lauf wegen einer Schutzprüfung überspringt.
+- Weitere Grenzen: Report-Back in `phase-3-frist.md`.

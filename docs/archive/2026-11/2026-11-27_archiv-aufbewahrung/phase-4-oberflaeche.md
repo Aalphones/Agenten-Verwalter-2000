@@ -37,11 +37,23 @@ Archiv-Karte (`ArchiveCard`): ist `settings.archivePurge` an, steht in der Meta-
 
 ## Checkliste
 
-- [ ] `src/features/settings/settingsCatalog.ts`: drei Einträge in `ENTRY_DATA` nach der Tabelle; Zusammenfassung der Kategorie `app` um „Aufräumen“ ergänzen.
-- [ ] `src/features/settings/SettingsView.tsx`: drei Zweige in `renderRow` nach den Mustern `autoCompactStations` und `autoCompactThreshold`; unter dem Regler `RetentionPreviewLine`.
-- [ ] `src/features/retention/useRetentionPreview.ts`, `RetentionPreviewLine.tsx` (+ `.css` nach BEM-Konvention).
-- [ ] `src/features/archive/ArchiveCard.tsx` und `ArchiveDialog.tsx`: Löschdatum nach der Struktur oben; Datumsformat über die vorhandene Formatierung der Karte.
-- [ ] `docs/code-map.md`: Zeile „Aufbewahrung“ um die Oberfläche ergänzen (`src/features/retention/`, `src/lib/retention.ts`, Zeilen in `settingsCatalog.ts`, Hinweis in `ArchiveCard`).
-- [ ] `pnpm check` grün.
+- [x] `src/features/settings/settingsCatalog.ts`: drei Einträge in `ENTRY_DATA` nach der Tabelle; Zusammenfassung der Kategorie `app` um „Aufräumen“ ergänzen.
+- [x] `src/features/settings/SettingsView.tsx`: drei Zweige in `renderRow` nach den Mustern `autoCompactStations` und `autoCompactThreshold`; unter dem Regler `RetentionPreviewLine`.
+- [x] `src/features/retention/useRetentionPreview.ts`, `RetentionPreviewLine.tsx` (+ `.css` nach BEM-Konvention).
+- [x] `src/features/archive/ArchiveCard.tsx` und `ArchiveDialog.tsx`: Löschdatum nach der Struktur oben; Datumsformat über die vorhandene Formatierung der Karte.
+- [x] `docs/code-map.md`: Zeile „Aufbewahrung“ um die Oberfläche ergänzen (`src/features/retention/`, `src/lib/retention.ts`, Zeilen in `settingsCatalog.ts`, Hinweis in `ArchiveCard`).
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+**Stand:** umgesetzt am 29.11.2026, `pnpm check` grün.
+
+**Belegt (Prüfseite mit nachgestelltem Core, Edge, 1280 und 800 px, hell und dunkel):** die drei Zeilen im Abschnitt „Aufräumen“; der Regler erscheint beim Einschalten; nach dem Setzen auf 90 Tage wechselt die Vorschau-Zeile; die Suche findet über „Aufräumen“ und „löschen“; die Archiv-Karte zeigt Datum bzw. „beim nächsten Lauf“, ausgeschaltet nichts. Die Suche über „Archiv“ ist am Code geprüft (alle drei Texte enthalten das Wort).
+
+**Nicht ausgeführt:** die echte App; Wert nach Neustart; Bedienung per Tastatur (native Bauteile `Switch` und `Slider`).
+
+**Abweichungen:**
+
+- `ArchiveDialog` liest die Einstellungen aus dem Einstellungs-Store statt aus `useSettings`: der Hook lädt je Aufruf neu und sieht spätere Änderungen nicht.
+- Stichwörter als eigenes Feld `keywords` im Katalog: „Aufräumen“ steht in keinem Namen oder ⓘ-Text, „löschen“ nicht in dem des Ausdünnens.
+
