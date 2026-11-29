@@ -1,8 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
 
+use crate::artifacts::server::{ArtifactServer, SERVER_MISSING};
 use crate::db::Database;
 use crate::environment::{self, EnvironmentService, mirror, model::EnvironmentStatus};
 use crate::error::CommandError;
@@ -177,6 +179,21 @@ pub async fn vault_restore_file(
         (*mirror, *mirrored_status) = mirror_saved(&app, &database, &environment, &saved);
     }
     Ok(outcome)
+}
+
+/// Die Adresse einer Datei der Bibliothek im Artefakt-Server; ohne `?view=1` liefert er darunter
+/// die Datei selbst. Ob es sie gibt, prüft erst die Anfrage.
+#[tauri::command]
+pub async fn vault_preview_url(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<String, CommandError> {
+    let (root, layout) = library_folder(&app)?;
+    edit::path_allowed(&root, layout, &path).map_err(CommandError::Internal)?;
+    let server = app
+        .try_state::<ArtifactServer>()
+        .ok_or_else(|| CommandError::Internal(SERVER_MISSING.to_owned()))?;
+    Ok(server.library_file_url(&path))
 }
 
 /// Ordner der Bibliothek und sein Aufbau, wie er jetzt auf der Platte liegt. Bewusst nicht aus

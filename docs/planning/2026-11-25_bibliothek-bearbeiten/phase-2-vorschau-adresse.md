@@ -21,11 +21,20 @@
 
 ## Checkliste
 
-- [ ] `server.rs`: Konstante `LIBRARY_SCOPE: &str = "bibliothek"`; in `answer` nach dem Dekodieren von `session_part` verzweigen, bevor die Session-Registry gefragt wird; eigene Methode `answer_library(&self, relative: &str, wants_viewer: bool) -> Reply`. Wurzel und Layout aus `crate::vault::status(&self.app)` (nur `VaultState::Ready` mit `dir`, sonst 404); Layout über `vault::library::layout(&root)`.
-- [ ] `library_base_url` an `ArtifactServer`.
-- [ ] Befehl `vault_preview_url` in `commands/vault.rs`, registrieren, `pnpm bindings`, Wrapper.
-- [ ] Prüfen per Prüfprogramm ohne App geht hier nicht (Server braucht die App) — stattdessen in Phase 3 in der laufenden App; im Report-Back vermerken.
-- [ ] `docs/code-map.md`: Zeile „Artefakte“/„MCP-Zugang“ nicht anfassen; Zeile „Bibliothek“ um „Vorschau über den Artefakt-Server (`/bibliothek/`)“ ergänzen.
-- [ ] `pnpm check` grün.
+- [x] `server.rs`: Konstante `LIBRARY_SCOPE: &str = "bibliothek"`; eigene Methode `answer_library`, verzweigt in `answer` ohne die Session-Registry. Wurzel und Layout aus `crate::vault::status(&self.app)` (Abweichungen im Report-Back).
+- [x] `library_base_url` an `ArtifactServer`.
+- [x] Befehl `vault_preview_url` in `commands/vault.rs`, registrieren, `pnpm bindings`, Wrapper.
+- [x] Prüfen per Prüfprogramm ohne App geht hier nicht (Server braucht die App) — stattdessen in Phase 3 in der laufenden App; im Report-Back vermerken.
+- [x] `docs/code-map.md`: Zeile „Artefakte“/„MCP-Zugang“ nicht anfassen; Zeile „Bibliothek“ um „Vorschau über den Artefakt-Server (`/bibliothek/`)“ ergänzen.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+**Status:** complete (2026-11-29). `pnpm bindings` ohne Änderung, `pnpm check` grün. Die Vorschau-Adresse ist **nie ausgeführt** worden; Beleg erst in der laufenden App (Phase 3).
+
+Abweichungen:
+
+- **Eigener Zufalls-Token für die Bibliothek** statt des Tokens der Artefakte; die Adressform aus AK 1 und 4 bleibt. Grund: nach einer https-Umleitung prüft die CSP den Pfad nicht. Mit gemeinsamem Token hätte jede andere Vorschau-Seite die ratbaren Pfade der Bibliothek lesen können (aus der CSP-Regel hergeleitet, nicht nachgestellt). Die Weiche liegt deshalb in `answer` am Token, nicht hinter `session_part`.
+- **Kein Warten auf `VaultState::Ready`:** `vault::status` meldet während eines Abgleichs `Scanning`, und nach jedem Speichern läuft einer. Geliefert wird, sobald `dir` und `layout` da sind (wie bei den Befehlen); `layout` kommt aus dem Status.
+- `answer_library` bekommt `&Wanted` statt `wants_viewer`, damit `?list=1` abgewiesen wird und `Range` (Video, Audio) erhalten bleibt.
+- ADR 072 um die Vorschau ergänzt, samt Konsequenz: Skripte einer HTML-Datei der Bibliothek können jede freigegebene Datei lesen und über https verschicken (Folge aus AK 3).

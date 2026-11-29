@@ -9,7 +9,7 @@ Der Knopf „Bibliothek“ der Seitenleiste öffnet einen eigenen Bereich im Hau
 | Nr | Phase | Datei | Rating | Status |
 |---|---|---|---|---|
 | 1 | Kern: Baum, Lesen, Schreiben, Spiegeln | [phase-1-kern-lesen-schreiben.md](phase-1-kern-lesen-schreiben.md) | heikel | complete |
-| 2 | Kern: Vorschau-Adresse der Bibliothek | [phase-2-vorschau-adresse.md](phase-2-vorschau-adresse.md) | standard | pending |
+| 2 | Kern: Vorschau-Adresse der Bibliothek | [phase-2-vorschau-adresse.md](phase-2-vorschau-adresse.md) | standard | complete |
 | 3 | Oberfläche: Bereich, Baum, Übersicht, Ansicht | [phase-3-bereich-und-baum.md](phase-3-bereich-und-baum.md) | standard | pending |
 | 4 | Oberfläche: Editor, Speichern, Entwürfe | [phase-4-editor.md](phase-4-editor.md) | heikel | pending |
 | 5 | Oberfläche: Neue Datei und Löschen | [phase-5-neue-datei-und-loeschen.md](phase-5-neue-datei-und-loeschen.md) | standard | pending |

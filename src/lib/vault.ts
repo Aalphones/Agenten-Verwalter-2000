@@ -88,6 +88,14 @@ export function restoreVaultFile(trashId: string): Promise<VaultRestoreOutcome> 
   return invoke<VaultRestoreOutcome>('vault_restore_file', { trashId });
 }
 
+/** Die Adresse einer Datei der Bibliothek im Artefakt-Server, etwa als Quelle der HTML-Vorschau; mit
+ *  angehängtem `?view=1` liefert er stattdessen ihre Betrachter-Seite. Gilt bis zum Ende der App.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` mit einem Satz (Bibliothek
+ *    nicht bereit, außerhalb, nicht erlaubt, Server nicht gestartet) */
+export function vaultPreviewUrl(path: string): Promise<string> {
+  return invoke<string>('vault_preview_url', { path });
+}
+
 /** Ein eingelesenes Bild als `data:`-Adresse für die Vorschau.
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` (kein Bild, zu groß, nicht lesbar) */
 export function loadVaultImage(path: string): Promise<string> {

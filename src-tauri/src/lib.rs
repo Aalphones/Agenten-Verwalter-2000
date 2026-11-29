@@ -138,8 +138,8 @@ pub fn run() {
             app.manage(ViewHandles::default());
             app.manage(report::TidyRuns::default());
             app.manage(report::ReportNudges::default());
-            // Ohne Server fehlen nur Artefakte und Betrachter; `artifacts_list` und `file_view_url`
-            // melden das.
+            // Ohne Server fehlen nur Artefakte und Betrachter; `artifacts_list`, `file_view_url` und
+            // `vault_preview_url` melden das.
             match artifacts::server::start(app.handle().clone()) {
                 Ok(server) => {
                     app.manage(server);
@@ -326,6 +326,7 @@ pub fn run() {
             commands::vault::vault_write_text,
             commands::vault::vault_delete_file,
             commands::vault::vault_restore_file,
+            commands::vault::vault_preview_url,
             commands::codex::codex_models,
             commands::codex_account::codex_account_load,
             commands::codex_account::codex_account_login,

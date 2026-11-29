@@ -1,6 +1,6 @@
 //! Kleiner HTTP-Server auf `127.0.0.1` mit Zufalls-Port: liefert Dateien aus dem Ordner
-//! `.artefakte` eines Vorhabens und einzelne geprüfte Dateien an den abgeschotteten Rahmen der
-//! Vorschau (ADR 026, 071).
+//! `.artefakte` eines Vorhabens, einzelne geprüfte Dateien und Dateien der Bibliothek an den
+//! abgeschotteten Rahmen der Vorschau (ADR 026, 071, 072).
 //!
 //! Warum kein eigenes Tauri-Protokoll: Tauri stuft Seiten eines von der App registrierten
 //! Protokolls als „lokal“ ein und gibt ihnen die Rechte der App; die Init-Skripte samt Invoke-Key
@@ -8,10 +8,12 @@
 //! Herkunft — jeder Befehl wird ohne Remote-Capability abgewiesen, auch wenn er durchkäme.
 //!
 //! Adressen: `http://127.0.0.1:<port>/<token>/<session-id>/<pfad>` für die Artefakte,
-//! `…/<token>/~datei/<handle>/<name>` für eine einzelne Datei (`ViewHandles`). Der Zufalls-Token
+//! `…/<token>/~datei/<handle>/<name>` für eine einzelne Datei (`ViewHandles`),
+//! `…/<bibliothek-token>/bibliothek/<pfad>` für eine Datei der Bibliothek. Der Zufalls-Token
 //! hält andere Seiten (etwa im Browser) draußen, die Prüfung des `Host`-Kopfes DNS-Rebinding. Die
-//! CSP trennt die Bereiche; bei einer Umleitung prüft sie den Pfad aber nicht, dann schützt allein
-//! der zufällige Handle.
+//! CSP trennt die Bereiche; bei einer Umleitung prüft sie den Pfad aber nicht, dann schützt allein,
+//! was eine fremde Seite nicht kennt: Session-ID, Handle bzw. der eigene Token der Bibliothek —
+//! ihre Pfade sind ratbar.
 use std::fs;
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -28,10 +30,13 @@ use crate::error::CommandError;
 use crate::filesystem::native_path;
 use crate::session_files::handles::ViewHandles;
 use crate::sessions::registry::SessionRegistry;
+use crate::vault::{self, edit, model::VaultStatus};
 
 pub const SERVER_MISSING: &str = "Der Server für Artefakte ist nicht gestartet";
 /// Steht hinter dem Token vor den einzelnen Dateien; eine Session-ID heißt nie so.
 const FILE_SEGMENT: &str = "~datei";
+/// Steht hinter dem Token der Bibliothek vor ihren Dateien.
+const LIBRARY_SCOPE: &str = "bibliothek";
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 const TEXT_PLAIN: &str = "text/plain; charset=utf-8";
@@ -45,6 +50,8 @@ const STORAGE_SHIM_SCRIPT: &str = include_str!("storage-shim.js");
 pub struct ArtifactServer {
     origin: String,
     token: String,
+    /// Nur für die Bibliothek: Seiten der anderen Bereiche bekommen ihn nie zu sehen.
+    library_token: String,
 }
 
 impl ArtifactServer {
@@ -73,6 +80,22 @@ impl ArtifactServer {
             percent_encode(name)
         )
     }
+
+    /// Adresse des Bereichs der Bibliothek, mit `/` am Ende.
+    pub fn library_base_url(&self) -> String {
+        library_scope(&self.origin, &self.library_token)
+    }
+
+    /// Adresse einer Datei der Bibliothek; `path` ist relativ zu ihr, Trenner `/`. Ohne `?view=1`
+    /// liefert der Server die Datei selbst. Prüft nichts: das tun der Aufrufer und jede Anfrage.
+    pub fn library_file_url(&self, path: &str) -> String {
+        let segments: Vec<String> = path.split('/').map(percent_encode).collect();
+        format!("{}{}", self.library_base_url(), segments.join("/"))
+    }
+}
+
+fn library_scope(origin: &str, token: &str) -> String {
+    format!("{origin}/{token}/{LIBRARY_SCOPE}/")
 }
 
 /// Bindet an einen freien Port auf `127.0.0.1` und nimmt in einem eigenen Thread Verbindungen an.
@@ -82,9 +105,11 @@ pub fn start(app: AppHandle) -> io::Result<ArtifactServer> {
     let server = ArtifactServer {
         origin: format!("http://127.0.0.1:{port}"),
         token: uuid::Uuid::new_v4().simple().to_string(),
+        library_token: uuid::Uuid::new_v4().simple().to_string(),
     };
     let host = format!("127.0.0.1:{port}");
     let token = server.token.clone();
+    let library_token = server.library_token.clone();
     let origin = server.origin.clone();
     thread::Builder::new()
         .name("artifact-server".to_owned())
@@ -95,6 +120,7 @@ pub fn start(app: AppHandle) -> io::Result<ArtifactServer> {
                     host: host.clone(),
                     origin: origin.clone(),
                     token: token.clone(),
+                    library_token: library_token.clone(),
                 };
                 // Eine langsame Seite soll die nächste Anfrage nicht aufhalten.
                 let _ = thread::Builder::new()
@@ -110,6 +136,7 @@ struct Connection {
     host: String,
     origin: String,
     token: String,
+    library_token: String,
 }
 
 struct Reply {
@@ -157,10 +184,9 @@ impl Connection {
         }
         let target = target.split('#').next().unwrap_or_default();
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
-        let Some(rest) = path
+        let Some((token, rest)) = path
             .strip_prefix('/')
-            .and_then(|path: &str| path.strip_prefix(self.token.as_str()))
-            .and_then(|path: &str| path.strip_prefix('/'))
+            .and_then(|path: &str| path.split_once('/'))
         else {
             return not_found();
         };
@@ -169,12 +195,18 @@ impl Connection {
             list: query.split('&').any(|pair: &str| pair == "list=1"),
             range: header_value(head, "range"),
         };
-        let file_rest = rest
-            .strip_prefix(FILE_SEGMENT)
-            .and_then(|rest: &str| rest.strip_prefix('/'));
-        let mut reply = match file_rest {
-            Some(file_rest) => self.answer_file(file_rest, &wanted),
-            None => self.answer_artifact(rest, &wanted),
+        let mut reply = if token == self.token {
+            match segment_rest(rest, FILE_SEGMENT) {
+                Some(file_rest) => self.answer_file(file_rest, &wanted),
+                None => self.answer_artifact(rest, &wanted),
+            }
+        } else if token == self.library_token {
+            match segment_rest(rest, LIBRARY_SCOPE) {
+                Some(library_rest) => self.answer_library(library_rest, &wanted),
+                None => not_found(),
+            }
+        } else {
+            return not_found();
         };
         // Die Betrachter laufen mit leerer Herkunft: ohne diesen Kopf sähe ihr `fetch` statt eines
         // 404 nur einen Netzfehler. Erst hinter dem Token, sonst ertastete jede Seite den Server.
@@ -272,6 +304,39 @@ impl Connection {
         };
         file_reply(&target, wanted, &scope)
     }
+
+    /// Eine Datei der Bibliothek (ADR 072): `rest` ist ihr kodierter Pfad. Dateiliste und
+    /// Ordner-Ziele gibt es hier nicht.
+    fn answer_library(&self, rest: &str, wanted: &Wanted) -> Reply {
+        let Some(relative) = percent_decode(rest) else {
+            return not_found();
+        };
+        if wanted.list || relative.is_empty() || relative.ends_with('/') {
+            return not_found();
+        }
+        // Ordner und Aufbau stehen auch während eines Abgleichs und nach einem gescheiterten da.
+        // Auf den Zustand `Ready` zu warten, ließe die Vorschau gleich nach dem Speichern leer.
+        let status: VaultStatus = vault::status(&self.app);
+        let (Some(dir), Some(layout)) = (status.dir, status.layout) else {
+            return not_found();
+        };
+        let Ok(target) = edit::path_allowed(Path::new(&dir), layout, &relative) else {
+            return text_reply(403, "Forbidden", "Nicht erlaubt");
+        };
+        if !target.is_file() {
+            return not_found();
+        }
+        // Ohne Anfragetext, darf also in die CSP. Der ganze Bereich statt des Ordners der Datei:
+        // eine Seite lädt auch, was ein Verzeichnis höher liegt.
+        let scope = library_scope(&self.origin, &self.library_token);
+        file_reply(&target, wanted, &scope)
+    }
+}
+
+/// Was hinter dem Segment `segment/` am Anfang von `path` steht.
+fn segment_rest<'a>(path: &'a str, segment: &str) -> Option<&'a str> {
+    path.strip_prefix(segment)
+        .and_then(|rest: &str| rest.strip_prefix('/'))
 }
 
 /// Ob am geprüften Ort noch dieselbe Datei liegt. `path` ist kanonisch: eine später dorthin gelegte

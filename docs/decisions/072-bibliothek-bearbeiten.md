@@ -23,8 +23,11 @@ Skills, Befehle, Ausgabestile, `CLAUDE.md`, Gedächtnis und Wissen liegen in der
 - **Atomar:** Temp-Datei mit Punkt am Anfang im selben Ordner, `sync_all`, dann `rename` auf das Ziel.
 - **Spiegel-Meldung:** „gespiegelt“ steht nur da, wenn die Kopie in `~\.claude` denselben Inhalt hat. Der Abgleich übergeht Konfliktkopien und Skill-Ordner ohne `SKILL.md`; sein „keine Abweichung“ allein genügt dafür nicht.
 - **Löschen** nur einzelne Dateien, in den Papierkorb `<Datenordner>\bibliothek-papierkorb\<ms>-<Zufall>\` (`datei\<relativer Pfad>` und `eintrag.json`): erst kopieren und vergleichen, dann entfernen. Einträge, die älter als 30 Tage sind, räumt der Start der App weg. Eine Kopie in `~\.claude` mit gleichem Inhalt geht mit, eine abweichende oder hinter einer Verknüpfung liegende bleibt. Zurückholen überschreibt nichts und behält die Änderungszeit.
+- **Vorschau** kommt vom Artefakt-Server (ADR 026) unter `/<token>/bibliothek/<pfad>`, jede Anfrage durch dieselbe Pfadregel; keine Dateiliste, keine Ordner-Ziele. Der Token ist ein eigener, nur für die Bibliothek: nach einer Umleitung prüft die CSP den Pfad nicht, und mit dem Token der Artefakte könnte jede Seite einer anderen Vorschau die ratbaren Pfade der Bibliothek lesen. Die CSP erlaubt einer Seite den ganzen Bereich der Bibliothek, nicht nur ihren Ordner, damit auch Verweise in ein Verzeichnis höher laden; Session-Ordner und einzelne Dateien bleiben außen.
 
 ## Konsequenzen
+
+- Die Skripte einer HTML-Datei der Bibliothek, die in der Vorschau läuft, können jede freigegebene Datei lesen, deren Pfad sie kennen oder raten (etwa `CLAUDE.md`), und über https verschicken. Fremde HTML-Dateien in der Bibliothek sind damit wie fremder Code zu behandeln.
 
 - Der Verwalter schreibt jetzt in die Bibliothek; ADR 069 beschränkte das auf das Grundgerüst.
 - Speichern einer gespiegelten Datei kann weitere, in der Bibliothek neuere Dateien nach `~\.claude` mitkopieren.
