@@ -99,6 +99,9 @@ export function SessionHeader({
   );
   const sideQuestionCount: number = useSideQuestions(session.id).questions.length;
   const isTicking: boolean = session.runningSince !== null;
+  // Nur eine arbeitende Session lässt sich pausieren oder abbrechen.
+  const isActive: boolean =
+    session.status === 'starting' || session.status === 'running' || session.status === 'waiting';
 
   useEffect(() => {
     if (!isTicking) {
@@ -181,51 +184,77 @@ export function SessionHeader({
               setIsMoreOpen(false);
             }}
           >
+            {isActive && (
+              <button
+                type="button"
+                className="session-header__menu-item"
+                onClick={(): void => {
+                  setIsMoreOpen(false);
+                  runAction(pauseSession);
+                }}
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                  <rect x="2.8" y="2.2" width="2.2" height="7.6" rx="0.6" fill="currentColor" />
+                  <rect x="7" y="2.2" width="2.2" height="7.6" rx="0.6" fill="currentColor" />
+                </svg>
+                Pause
+              </button>
+            )}
             <button
               type="button"
-              className="session-header__menu-item session-header__menu-item--danger"
+              className={`session-header__menu-item${isBackgroundOpen ? ' session-header__menu-item--active' : ''}`}
+              aria-pressed={isBackgroundOpen}
+              title={SIDE_TITLE}
               onClick={(): void => {
                 setIsMoreOpen(false);
-                runAction(cancelSession);
+                onToggleBackground();
               }}
             >
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                <rect x="2.5" y="2.5" width="7" height="7" rx="1.2" fill="currentColor" />
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 14 14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="7" cy="7" r="5.5" />
+                <path d="M5.3 5.4a1.8 1.8 0 1 1 2.5 1.6c-.5.3-.8.6-.8 1.2v.3" />
+                <circle cx="7" cy="10.3" r=".7" fill="currentColor" stroke="none" />
               </svg>
-              Session abbrechen
+              {SIDE_LABEL}
+              {sideQuestionCount > 0 && (
+                <span className="session-header__menu-count">{String(sideQuestionCount)}</span>
+              )}
             </button>
+            {isActive && (
+              <button
+                type="button"
+                className="session-header__menu-item session-header__menu-item--danger"
+                onClick={(): void => {
+                  setIsMoreOpen(false);
+                  runAction(cancelSession);
+                }}
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                  <rect x="2.5" y="2.5" width="7" height="7" rx="1.2" fill="currentColor" />
+                </svg>
+                Session abbrechen
+              </button>
+            )}
           </Popover>
         )}
       </div>
     );
   }
 
-  function renderControls(): ReactElement | null {
-    switch (session.status) {
-      case 'starting':
-      case 'running':
-      case 'waiting':
-        return (
-          <div className="session-header__controls">
-            <button
-              type="button"
-              className="session-header__button session-header__button--icon"
-              aria-label="Pause"
-              title="Pause"
-              onClick={(): void => {
-                runAction(pauseSession);
-              }}
-            >
-              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                <rect x="2.8" y="2.2" width="2.2" height="7.6" rx="0.6" fill="currentColor" />
-                <rect x="7" y="2.2" width="2.2" height="7.6" rx="0.6" fill="currentColor" />
-              </svg>
-            </button>
-            {renderMoreMenu()}
-          </div>
-        );
-      case 'paused':
-        return (
+  function renderControls(): ReactElement {
+    return (
+      <div className="session-header__controls">
+        {session.status === 'paused' && (
           <button
             type="button"
             className="session-header__button session-header__button--accent"
@@ -238,13 +267,10 @@ export function SessionHeader({
             </svg>
             Fortsetzen
           </button>
-        );
-      case 'completed':
-      case 'cancelled':
-      case 'error':
-      case 'new':
-        return null;
-    }
+        )}
+        {renderMoreMenu()}
+      </div>
+    );
   }
 
   return (
@@ -339,36 +365,6 @@ export function SessionHeader({
           <span className="session-header__mono">&gt;_</span>
           {terminalCount > 0 && (
             <span className="session-header__background-count">{String(terminalCount)}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          className={`session-header__background${isBackgroundOpen ? ' session-header__background--active' : ''}`}
-          aria-pressed={isBackgroundOpen}
-          aria-label={
-            sideQuestionCount > 0 ? `${SIDE_LABEL}: ${String(sideQuestionCount)}` : SIDE_LABEL
-          }
-          title={SIDE_TITLE}
-          onClick={onToggleBackground}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 14 14"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="7" cy="7" r="5.5" />
-            <path d="M5.3 5.4a1.8 1.8 0 1 1 2.5 1.6c-.5.3-.8.6-.8 1.2v.3" />
-            <circle cx="7" cy="10.3" r=".7" fill="currentColor" stroke="none" />
-          </svg>
-          <span className="session-header__background-label">{SIDE_LABEL}</span>
-          {sideQuestionCount > 0 && (
-            <span className="session-header__background-count">{String(sideQuestionCount)}</span>
           )}
         </button>
         <SessionGauge session={session} runtime={formatRuntime(runningMs)} />
