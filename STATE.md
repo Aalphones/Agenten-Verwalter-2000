@@ -3,7 +3,7 @@
 **Aktiver Plan:** keiner. Geparkt: `docs/planning/2026-11-29_mermaid-ein-kern/`.
 **Nächster Schritt:** den geparkten Plan umsetzen, sobald er dran ist.
 
-**Zuletzt archiviert (Aufbewahrung):** `docs/archive/2026-11/2026-11-27_archiv-aufbewahrung/` (ADR 078, Migration 024), noch ohne Release — alle 4 Phasen complete; nicht in der laufenden App ausgeführt, die Datei-Schritte des Löschens sind nie gelaufen (Report-Back Phase 3); Follow-ups in der README.
+**Zuletzt archiviert (Aufbewahrung):** `docs/archive/2026-11/2026-11-27_archiv-aufbewahrung/` (ADR 078, Migration 024), Release `v0.79.0` — alle 4 Phasen complete; nicht in der laufenden App ausgeführt, die Datei-Schritte des Löschens sind nie gelaufen (Report-Back Phase 3); Follow-ups in der README.
 
 **Zuletzt archiviert (Bibliothek bearbeiten):** `docs/archive/2026-11/2026-11-25_bibliothek-bearbeiten/` (ADR 072, keine Migration), Release `v0.78.0` — alle 6 Phasen complete; nichts davon in der laufenden App ausgeführt; Follow-ups in der README, dort auch der Nebenbefund zu Listen in `<Markdown>`.
 
