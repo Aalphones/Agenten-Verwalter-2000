@@ -1,20 +1,26 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { LibraryFileView } from '@/features/vault/LibraryFileView';
 import { LibraryMissingFile } from '@/features/vault/LibraryMissingFile';
+import { LibraryNewFileDialog } from '@/features/vault/LibraryNewFileDialog';
 import { LibraryOverview } from '@/features/vault/LibraryOverview';
+import { folderArtifactOf, withPendingChanges } from '@/features/vault/libraryPending';
+import { deleteLibraryFile } from '@/features/vault/libraryRemove';
 import { buildLibraryRows, findLibraryFile, revealKeys } from '@/features/vault/libraryRows';
 import type { LibraryEntry, LibraryRow } from '@/features/vault/libraryRows';
 import { LibraryToolbar } from '@/features/vault/LibraryToolbar';
 import { LibraryTree } from '@/features/vault/LibraryTree';
+import { LibraryUndoBar } from '@/features/vault/LibraryUndoBar';
 import { useLibrarySearch } from '@/features/vault/useLibrarySearch';
 import type { LibrarySearch } from '@/features/vault/useLibrarySearch';
 import { useLibraryTree } from '@/features/vault/useLibraryTree';
 import { useVaultStatus } from '@/features/vault/useVaultStatus';
 import type { VaultTree } from '@/lib/bindings/VaultTree';
+import type { VaultTreeArtifact } from '@/lib/bindings/VaultTreeArtifact';
+import type { VaultTreeFile } from '@/lib/bindings/VaultTreeFile';
 import { useLibraryStore } from '@/stores/library';
-import type { LibraryPane } from '@/stores/library';
+import type { LibraryPane, LibraryPendingFile } from '@/stores/library';
 import { useSessionsStore } from '@/stores/sessions';
 import './LibraryView.css';
 
@@ -35,7 +41,30 @@ const SKELETON_ROWS: readonly (readonly [depth: number, width: number])[] = [
 /** Der Bereich „Bibliothek“ im Hauptfenster: links der Baum, rechts Übersicht oder Datei. */
 export function LibraryView(): ReactElement {
   const { status, error: statusError } = useVaultStatus();
-  const { tree, error: treeError, reload } = useLibraryTree();
+  const { tree: indexTree, error: treeError, reload } = useLibraryTree();
+  const pendingNew: LibraryPendingFile[] = useLibraryStore((state) => state.pendingNew);
+  const pendingDeleted: string[] = useLibraryStore((state) => state.pendingDeleted);
+  const createdPaths: string[] = useLibraryStore((state) => state.createdPaths);
+  const reconcilePending = useLibraryStore((state) => state.reconcilePending);
+  const clearRemoval = useLibraryStore((state) => state.clearRemoval);
+  const [newFile, setNewFile] = useState<{ artifact: VaultTreeArtifact; folder: string } | null>(
+    null,
+  );
+  const tree: VaultTree | null = useMemo(
+    () => (indexTree === null ? null : withPendingChanges(indexTree, pendingNew, pendingDeleted)),
+    [indexTree, pendingNew, pendingDeleted],
+  );
+
+  // Erst nach dem Anzeigen des neuen Index-Baums: früher fehlte eine angelegte Datei für ein Bild
+  // lang, und der Editor hinge sich aus.
+  useEffect(() => {
+    if (indexTree !== null) {
+      reconcilePending(indexTree);
+    }
+  }, [indexTree, reconcilePending]);
+
+  // Die Lösch-Leiste endet mit dem Verlassen des Bereichs.
+  useEffect(() => clearRemoval, [clearRemoval]);
   const openSettings = useSessionsStore((state) => state.openSettings);
   const openPath: string | null = useLibraryStore((state) => state.openPath);
   const pane: LibraryPane = useLibraryStore((state) => state.pane);
@@ -59,9 +88,9 @@ export function LibraryView(): ReactElement {
             expanded,
             { text: filter, contentHits: search.contentHits },
             openPath,
-            new Set(unsavedPaths),
+            { unsaved: new Set(unsavedPaths), created: new Set(createdPaths) },
           ),
-    [tree, expanded, filter, search.contentHits, openPath, unsavedPaths],
+    [tree, expanded, filter, search.contentHits, openPath, unsavedPaths, createdPaths],
   );
 
   const isScanning: boolean = status?.state === 'scanning' || search.isScanning;
@@ -74,6 +103,39 @@ export function LibraryView(): ReactElement {
       expand(revealKeys(tree, path));
     }
     openLibraryFile(path, line ?? undefined);
+  }
+
+  function showNewFileDialog(folder: string): void {
+    const artifact: VaultTreeArtifact | null =
+      tree === null ? null : folderArtifactOf(tree, folder);
+    if (artifact !== null) {
+      setNewFile({ artifact, folder });
+    }
+  }
+
+  function deleteFile(path: string): void {
+    const entry: LibraryEntry | null = tree === null ? null : findLibraryFile(tree, path);
+    if (entry !== null) {
+      deleteLibraryFile(entry);
+    }
+  }
+
+  function renderNewFileDialog(loaded: VaultTree): ReactElement | null {
+    if (newFile === null) {
+      return null;
+    }
+    return (
+      <LibraryNewFileDialog
+        artifact={newFile.artifact}
+        folder={newFile.folder}
+        existingPaths={loaded.artifacts.flatMap((artifact: VaultTreeArtifact) =>
+          artifact.files.map((file: VaultTreeFile) => file.path),
+        )}
+        onClose={(): void => {
+          setNewFile(null);
+        }}
+      />
+    );
   }
 
   function renderTreeBody(loaded: VaultTree | null): ReactElement {
@@ -100,7 +162,16 @@ export function LibraryView(): ReactElement {
         </p>
       );
     }
-    return <LibraryTree rows={rows} openPath={openPath} onToggle={toggle} onOpenFile={openFile} />;
+    return (
+      <LibraryTree
+        rows={rows}
+        openPath={openPath}
+        onToggle={toggle}
+        onOpenFile={openFile}
+        onNewFile={showNewFileDialog}
+        onDeleteFile={deleteFile}
+      />
+    );
   }
 
   function renderDetail(loaded: VaultTree): ReactElement {
@@ -129,7 +200,16 @@ export function LibraryView(): ReactElement {
       return <LibraryMissingFile path={openPath} />;
     }
     // Ohne `key`: beim Wechsel der Datei tauscht der Editor nur seinen Inhalt.
-    return <LibraryFileView entry={entry} libraryDir={status?.dir ?? null} onBack={showTree} />;
+    return (
+      <LibraryFileView
+        entry={entry}
+        libraryDir={status?.dir ?? null}
+        onBack={showTree}
+        onDelete={(): void => {
+          deleteLibraryFile(entry);
+        }}
+      />
+    );
   }
 
   function renderContent(): ReactElement {
@@ -198,13 +278,16 @@ export function LibraryView(): ReactElement {
                 </span>
               )}
             </button>
+            <LibraryUndoBar placement="tree" />
             {renderTreeBody(tree)}
           </div>
-          {/* Solange der Index lädt, wäre die Übersicht einer leeren Liste falsch. */}
           <div className="library__detail">
+            <LibraryUndoBar placement="detail" />
+            {/* Solange der Index lädt, wäre die Übersicht einer leeren Liste falsch. */}
             {tree !== null && !isTreeLoading && renderDetail(tree)}
           </div>
         </div>
+        {tree !== null && renderNewFileDialog(tree)}
       </>
     );
   }

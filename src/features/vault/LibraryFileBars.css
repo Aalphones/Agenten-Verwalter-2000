@@ -25,4 +25,20 @@
     flex: 1 1 220px;
     min-width: 0;
   }
+
+  &__undo-error {
+    color: var(--color-status-error);
+  }
+}
+
+/* Schmal ist neben dem Baum die rechte Seite ausgeblendet; die Lösch-Leiste steht dann über dem
+   Baum, sonst wäre „Rückgängig“ nach dem Löschen an der Zeile nicht zu sehen. */
+.library__bar.library__undo--tree {
+  display: none;
+}
+
+@container library (max-width: 780px) {
+  .library__bar.library__undo--tree {
+    display: flex;
+  }
 }

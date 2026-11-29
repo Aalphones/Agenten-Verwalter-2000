@@ -26,6 +26,7 @@ export type LibraryRow =
   | (RowBase & { kind: 'subgroup'; label: string; count: number; isOpen: boolean })
   | (RowBase & {
       kind: 'artifact';
+      path: string;
       label: string;
       title: string;
       count: number;
@@ -44,7 +45,15 @@ export type LibraryRow =
       textHitLine: number | null;
       isSelected: boolean;
       isUnsaved: boolean;
+      /** Gerade angelegt und noch nie gespeichert. */
+      isNew: boolean;
     });
+
+/** Was einzelne Dateien im Baum kennzeichnet. */
+export interface LibraryMarks {
+  unsaved: ReadonlySet<string>;
+  created: ReadonlySet<string>;
+}
 
 /** Ohne eigene Wahl sind nur die Gruppen aufgeklappt. */
 export function isLibraryExpanded(expanded: Record<string, boolean>, key: string): boolean {
@@ -96,16 +105,16 @@ export function pathInArtifact(artifact: VaultTreeArtifact, path: string): strin
 /** Die Zeilen, die offen sein müssen, damit die Datei im Baum zu sehen ist. */
 export function revealKeys(tree: VaultTree, path: string): string[] {
   const entry: LibraryEntry | null = findLibraryFile(tree, path);
-  if (entry === null) {
-    return [];
-  }
-  const { artifact }: LibraryEntry = entry;
+  return entry === null ? [] : revealKeysOf(entry);
+}
+
+export function revealKeysOf({ artifact, file }: LibraryEntry): string[] {
   const keys: string[] = [groupKey(artifact.group), subgroupKey(artifact.group, artifact.subgroup)];
   if (!artifact.isFolder) {
     return keys;
   }
   keys.push(artifactKey(artifact.path));
-  const folders: string[] = pathInArtifact(artifact, path).split('/').slice(0, -1);
+  const folders: string[] = pathInArtifact(artifact, file.path).split('/').slice(0, -1);
   let folder: string = artifact.path;
   for (const name of folders) {
     folder = `${folder}/${name}`;
@@ -122,7 +131,7 @@ interface BuildContext {
   needle: string;
   contentHits: ReadonlyMap<string, number>;
   openPath: string | null;
-  unsaved: ReadonlySet<string>;
+  marks: LibraryMarks;
 }
 
 function isRowOpen(context: BuildContext, key: string): boolean {
@@ -163,7 +172,8 @@ function pushFile(
     isArtifact,
     textHitLine: isTextOnly ? (context.contentHits.get(path) ?? null) : null,
     isSelected: path === context.openPath,
-    isUnsaved: context.unsaved.has(path),
+    isUnsaved: context.marks.unsaved.has(path),
+    isNew: context.marks.created.has(path),
   });
 }
 
@@ -231,11 +241,12 @@ function pushArtifact(context: BuildContext, artifact: VaultTreeArtifact): void 
     key,
     group: artifact.group,
     depth: ARTIFACT_DEPTH,
+    path: artifact.path,
     label: artifact.title,
     title: artifact.description === '' ? artifact.path : artifact.description,
     count: artifact.files.length,
     isOpen,
-    isUnsaved: artifact.files.some((file: VaultTreeFile) => context.unsaved.has(file.path)),
+    isUnsaved: artifact.files.some((file: VaultTreeFile) => context.marks.unsaved.has(file.path)),
   });
   if (isOpen) {
     pushFolder(
@@ -288,7 +299,7 @@ export function buildLibraryRows(
   expanded: Record<string, boolean>,
   filter: LibraryFilter,
   openPath: string | null,
-  unsaved: ReadonlySet<string>,
+  marks: LibraryMarks,
 ): LibraryRow[] {
   const needle: string = filter.text.trim().toLowerCase();
   const context: BuildContext = {
@@ -298,7 +309,7 @@ export function buildLibraryRows(
     needle,
     contentHits: filter.contentHits,
     openPath,
-    unsaved,
+    marks,
   };
   for (const definition of LIBRARY_GROUPS) {
     const artifacts: VaultTreeArtifact[] = tree.artifacts

@@ -120,6 +120,22 @@ export function FolderIcon({ size }: IconProps): ReactElement {
   );
 }
 
+export function PlusIcon({ size }: IconProps): ReactElement {
+  return (
+    <Frame size={size}>
+      <path d="M7 2.5v9M2.5 7h9" />
+    </Frame>
+  );
+}
+
+export function TrashIcon({ size }: IconProps): ReactElement {
+  return (
+    <Frame size={size}>
+      <path d="M2.5 3.5h9M5 3.5V2h4v1.5M3.5 3.5l.6 8.5h5.8l.6-8.5" />
+    </Frame>
+  );
+}
+
 export function InfoIcon({ size = 13 }: IconProps): ReactElement {
   return (
     <Frame size={size}>

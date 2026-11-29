@@ -13,6 +13,7 @@ import type { LibraryEntry } from '@/features/vault/libraryRows';
 import { saveLibraryDraft } from '@/features/vault/librarySave';
 import { useLibraryFile } from '@/features/vault/useLibraryFile';
 import { groupLabel, subgroupLabel } from '@/features/vault/vaultGroups';
+import { TrashIcon } from '@/features/vault/VaultIcons';
 import { commandErrorText } from '@/lib/errors';
 import { openVaultPath } from '@/lib/vault';
 import { useLibraryStore } from '@/stores/library';
@@ -35,6 +36,8 @@ interface LibraryFileViewProps {
   libraryDir: string | null;
   /** Zurück zum Baum (nur in schmaler Breite zu sehen). */
   onBack: () => void;
+  /** Ohne Rückfrage in den Papierkorb. */
+  onDelete: () => void;
 }
 
 function crumbsOf({ artifact, file }: LibraryEntry): string[] {
@@ -54,7 +57,12 @@ function fullPathOf(libraryDir: string | null, path: string): string {
 }
 
 /** Eine Datei der Bibliothek: Kopf mit Ort und Knöpfen, Meta-Zeile und Editor oder Ansicht. */
-export function LibraryFileView({ entry, libraryDir, onBack }: LibraryFileViewProps): ReactElement {
+export function LibraryFileView({
+  entry,
+  libraryDir,
+  onBack,
+  onDelete,
+}: LibraryFileViewProps): ReactElement {
   const [openFailure, setOpenFailure] = useState<{ path: string; message: string } | null>(null);
   const { file }: LibraryEntry = entry;
   const hasDraft: boolean = useLibraryStore((state) => state.drafts[file.path] !== undefined);
@@ -279,6 +287,17 @@ export function LibraryFileView({ entry, libraryDir, onBack }: LibraryFileViewPr
           {isEditable && renderSaveButtons()}
           {renderOpenButton(true, 'Im Ordner zeigen', 'Ordner')}
           {renderOpenButton(false, 'Extern öffnen', 'Extern')}
+          <button
+            type="button"
+            className="library__button library__button--small library__button--quiet library__button--danger"
+            title="In den Papierkorb des Verwalters, Rückgängig möglich"
+            aria-label="Löschen"
+            disabled={isSaving}
+            onClick={onDelete}
+          >
+            <TrashIcon size={12} />
+            <span className="library__label-long">Löschen</span>
+          </button>
         </span>
       </div>
       <LibraryFileMeta file={file} fullPath={fullPath} />

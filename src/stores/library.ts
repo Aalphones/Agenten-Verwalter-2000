@@ -1,6 +1,10 @@
 import { create } from 'zustand';
+import type { VaultDeleted } from '@/lib/bindings/VaultDeleted';
 import type { VaultMirror } from '@/lib/bindings/VaultMirror';
 import type { VaultText } from '@/lib/bindings/VaultText';
+import type { VaultTree } from '@/lib/bindings/VaultTree';
+import type { VaultTreeArtifact } from '@/lib/bindings/VaultTreeArtifact';
+import type { VaultTreeFile } from '@/lib/bindings/VaultTreeFile';
 import { readStoredDrafts, writeStoredDrafts } from '@/lib/libraryDrafts';
 import type { LibraryDraft, LibraryDrafts } from '@/lib/libraryDrafts';
 
@@ -19,8 +23,34 @@ interface PathMessage {
   message: string;
 }
 
+/** Eine Datei samt ihrem Eintrag, die der Baum aus dem Index noch nicht kennt. */
+export interface LibraryPendingFile {
+  artifact: VaultTreeArtifact;
+  file: VaultTreeFile;
+}
+
+/** Wie die Datei zuletzt auf die Platte kam. */
+export type LibraryWriteOrigin = 'saved' | 'created' | 'restored';
+
+interface LibraryDeletion {
+  kind: 'deleted';
+  deleted: VaultDeleted;
+  /** Zum Wiedereinfügen in den Baum, bevor der Abgleich die Datei wieder kennt. */
+  entry: LibraryPendingFile;
+  /** Der mit gelöschte Entwurf; „Rückgängig“ holt ihn mit zurück. */
+  draft: LibraryDraft | null;
+  isRestoring: boolean;
+  /** Was seither gescheitert ist; „Rückgängig“ bleibt dabei erreichbar. */
+  error: string | null;
+}
+
+/** Die Leiste nach dem Löschen. `restoreBlocked`: am alten Ort liegt wieder eine Datei. */
+export type LibraryRemoval =
+  LibraryDeletion | { kind: 'restoreBlocked' } | { kind: 'deleteFailed'; message: string };
+
 export interface LibrarySaved {
   path: string;
+  origin: LibraryWriteOrigin;
   savedAtMs: number;
   mirror: VaultMirror;
   /** „Erneut spiegeln“ wurde nach einem gescheiterten Spiegeln gedrückt. */
@@ -63,6 +93,13 @@ interface LibraryState {
   conflict: LibraryConflict | null;
   lastSaved: LibrarySaved | null;
   lastDiscarded: LibraryDiscarded | null;
+  /** Angelegt oder zurückgeholt, bis der Baum aus dem Index sie nachliefert. */
+  pendingNew: LibraryPendingFile[];
+  /** Gelöscht, bis sie im Baum aus dem Index fehlen. */
+  pendingDeleted: string[];
+  /** In diesem Lauf angelegt und noch nie gespeichert: im Baum „· neu“. */
+  createdPaths: string[];
+  removal: LibraryRemoval | null;
   openLibraryFile: (path: string, line?: number) => void;
   clearOpenLine: () => void;
   showOverview: () => void;
@@ -88,6 +125,38 @@ interface LibraryState {
   reportConflict: (path: string, modifiedMs: number) => void;
   closeConflict: () => void;
   retryMirror: () => void;
+  /** Nimmt eine angelegte oder zurückgeholte Datei in den Baum und öffnet sie im Editor. */
+  showArrivedFile: (
+    entry: LibraryPendingFile,
+    origin: Exclude<LibraryWriteOrigin, 'saved'>,
+    mirror: VaultMirror,
+  ) => void;
+  /** Die Datei ist gelöscht: Entwurf und Baumzeile weg; war sie offen, zur Übersicht. */
+  removeFile: (deleted: VaultDeleted, entry: LibraryPendingFile) => void;
+  failDelete: (message: string) => void;
+  startRestore: () => void;
+  /** Diese drei Antworten gelten nur der Leiste, aus der zurückgeholt wurde. */
+  finishRestore: (trashId: string) => void;
+  blockRestore: (trashId: string) => void;
+  failRestore: (trashId: string, message: string) => void;
+  clearRemoval: () => void;
+  /** Ein Baum aus dem Index ist da: was er schon richtig zeigt, ist nicht mehr nachzutragen. */
+  reconcilePending: (tree: VaultTree) => void;
+}
+
+function deletionOf(removal: LibraryRemoval | null, trashId: string): LibraryDeletion | null {
+  return removal?.kind === 'deleted' && removal.deleted.trashId === trashId ? removal : null;
+}
+
+function withoutPath(paths: readonly string[], path: string): string[] {
+  return paths.filter((candidate: string) => candidate !== path);
+}
+
+function withoutPending(
+  pending: readonly LibraryPendingFile[],
+  path: string,
+): LibraryPendingFile[] {
+  return pending.filter((candidate: LibraryPendingFile) => candidate.file.path !== path);
 }
 
 function withoutDraft(drafts: LibraryDrafts, path: string): LibraryDrafts {
@@ -119,6 +188,10 @@ export const useLibraryStore = create<LibraryState>((set) => ({
   conflict: null,
   lastSaved: null,
   lastDiscarded: null,
+  pendingNew: [],
+  pendingDeleted: [],
+  createdPaths: [],
+  removal: null,
   openLibraryFile: (path: string, line?: number): void => {
     set((state: LibraryState) => {
       const opened = { openPath: path, openLine: line ?? null, pane: 'detail' as const };
@@ -262,8 +335,15 @@ export const useLibraryStore = create<LibraryState>((set) => ({
         drafts,
         savingPath: null,
         loaded: state.openPath === file.path ? file : state.loaded,
-        lastSaved: { path: file.path, savedAtMs: Date.now(), mirror, isMirrorRetried: false },
+        lastSaved: {
+          path: file.path,
+          origin: 'saved',
+          savedAtMs: Date.now(),
+          mirror,
+          isMirrorRetried: false,
+        },
         lastDiscarded: null,
+        createdPaths: withoutPath(state.createdPaths, file.path),
       };
     });
   },
@@ -280,6 +360,136 @@ export const useLibraryStore = create<LibraryState>((set) => ({
     set((state: LibraryState) => ({
       lastSaved: state.lastSaved === null ? null : { ...state.lastSaved, isMirrorRetried: true },
     }));
+  },
+  showArrivedFile: (
+    entry: LibraryPendingFile,
+    origin: Exclude<LibraryWriteOrigin, 'saved'>,
+    mirror: VaultMirror,
+  ): void => {
+    set((state: LibraryState) => {
+      const { path } = entry.file;
+      const isCreated: boolean = origin === 'created';
+      return {
+        pendingNew: [...withoutPending(state.pendingNew, path), entry],
+        pendingDeleted: withoutPath(state.pendingDeleted, path),
+        createdPaths: isCreated ? [...state.createdPaths, path] : state.createdPaths,
+        openPath: path,
+        // Der Sprung in Zeile 1 gibt dem Editor einer neuen Datei den Fokus.
+        openLine: isCreated ? 1 : null,
+        pane: 'detail',
+        fileMode: 'edit',
+        loadError: null,
+        conflict: null,
+        saveError: null,
+        lastDiscarded: null,
+        lastSaved: { path, origin, savedAtMs: Date.now(), mirror, isMirrorRetried: false },
+      };
+    });
+  },
+  removeFile: (deleted: VaultDeleted, entry: LibraryPendingFile): void => {
+    set((state: LibraryState) => {
+      const { path } = deleted;
+      const isOpen: boolean = state.openPath === path;
+      return {
+        removal: {
+          kind: 'deleted',
+          deleted,
+          entry,
+          draft: state.drafts[path] ?? null,
+          isRestoring: false,
+          error: null,
+        },
+        drafts: withoutDraft(state.drafts, path),
+        pendingNew: withoutPending(state.pendingNew, path),
+        pendingDeleted: [...withoutPath(state.pendingDeleted, path), path],
+        createdPaths: withoutPath(state.createdPaths, path),
+        openPath: isOpen ? null : state.openPath,
+        openLine: isOpen ? null : state.openLine,
+        loaded: state.loaded?.path === path ? null : state.loaded,
+        lastSaved: state.lastSaved?.path === path ? null : state.lastSaved,
+        lastDiscarded: state.lastDiscarded?.path === path ? null : state.lastDiscarded,
+        saveError: state.saveError?.path === path ? null : state.saveError,
+        conflict: state.conflict?.path === path ? null : state.conflict,
+      };
+    });
+  },
+  failDelete: (message: string): void => {
+    set((state: LibraryState) => ({
+      // „Rückgängig“ ist der einzige Weg zurück; ein späterer Fehlschlag verdrängt es nicht.
+      removal:
+        state.removal?.kind === 'deleted'
+          ? { ...state.removal, error: message }
+          : { kind: 'deleteFailed', message },
+    }));
+  },
+  startRestore: (): void => {
+    set((state: LibraryState) =>
+      state.removal?.kind === 'deleted'
+        ? { removal: { ...state.removal, isRestoring: true, error: null } }
+        : {},
+    );
+  },
+  finishRestore: (trashId: string): void => {
+    set((state: LibraryState) => {
+      const removal: LibraryDeletion | null = deletionOf(state.removal, trashId);
+      if (removal === null) {
+        return {};
+      }
+      const { deleted, draft } = removal;
+      return {
+        removal: null,
+        drafts: draft === null ? state.drafts : { ...state.drafts, [deleted.path]: draft },
+      };
+    });
+  },
+  blockRestore: (trashId: string): void => {
+    set((state: LibraryState) => {
+      const removal: LibraryDeletion | null = deletionOf(state.removal, trashId);
+      if (removal === null) {
+        return {};
+      }
+      const { deleted, draft } = removal;
+      // Ein Entwurf überschreibt nichts, beim Speichern fragt die Konfliktprüfung. Ein neuerer
+      // Entwurf unter demselben Pfad bleibt.
+      let drafts: LibraryDrafts = state.drafts;
+      if (draft !== null && drafts[deleted.path] === undefined) {
+        drafts = { ...drafts, [deleted.path]: draft };
+      }
+      return {
+        removal: { kind: 'restoreBlocked' },
+        pendingDeleted: withoutPath(state.pendingDeleted, deleted.path),
+        drafts,
+      };
+    });
+  },
+  failRestore: (trashId: string, message: string): void => {
+    set((state: LibraryState) => {
+      const removal: LibraryDeletion | null = deletionOf(state.removal, trashId);
+      return removal === null
+        ? {}
+        : { removal: { ...removal, isRestoring: false, error: message } };
+    });
+  },
+  clearRemoval: (): void => {
+    set({ removal: null });
+  },
+  reconcilePending: (tree: VaultTree): void => {
+    set((state: LibraryState) => {
+      if (state.pendingNew.length === 0 && state.pendingDeleted.length === 0) {
+        return {};
+      }
+      const indexed = new Set<string>(
+        tree.artifacts.flatMap((artifact: VaultTreeArtifact) =>
+          artifact.files.map((file: VaultTreeFile) => file.path),
+        ),
+      );
+      return {
+        pendingNew: state.pendingNew.filter(
+          (pending: LibraryPendingFile) => !indexed.has(pending.file.path),
+        ),
+        pendingDeleted: state.pendingDeleted.filter((path: string) => indexed.has(path)),
+      };
+    });
   },
 }));
 

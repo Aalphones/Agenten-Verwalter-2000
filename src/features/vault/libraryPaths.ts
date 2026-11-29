@@ -65,6 +65,66 @@ const FILE_KINDS: Readonly<Record<string, FileKind>> = {
   pdf: { label: 'PDF', tone: 'error' },
 };
 
+/** Spiegelt `EDITABLE_EXTENSIONS` aus `src-tauri/src/vault/edit.rs` — Änderungen dort hier
+ *  nachziehen. */
+const EDITABLE_EXTENSIONS: ReadonlySet<string> = new Set(
+  (
+    'md txt html htm css js mjs cjs ts tsx jsx json yaml yml xml svg py cmd bat ps1 sh toml csv ' +
+    'ini cfg'
+  ).split(' '),
+);
+
+const FORBIDDEN_NAME_CHARS = /[\\/:*?"<>|]/;
+const NEW_NAME_HINT = 'Mit Endung: .md, .html, .css, .js, .py, .yaml …';
+export const NAME_TAKEN_TEXT = 'Gibt es schon — öffne sie im Baum.';
+
+export interface NewNameCheck {
+  /** `empty`: noch nichts getippt; nur `valid` lässt sich anlegen. */
+  state: 'empty' | 'invalid' | 'valid';
+  /** Der Satz unter dem Feld. */
+  message: string;
+}
+
+function nameProblem(path: string, name: string, existingPaths: readonly string[]): string | null {
+  if (FORBIDDEN_NAME_CHARS.test(name)) {
+    return 'Ohne \\ / : * ? " < > |';
+  }
+  if (name.startsWith('.')) {
+    return 'Dateien mit Punkt am Anfang liest die Bibliothek nicht.';
+  }
+  const extension: string = extensionOf(name);
+  if (extension === '') {
+    return 'Endung fehlt, z. B. .md';
+  }
+  if (!EDITABLE_EXTENSIONS.has(extension)) {
+    return `.${extension} bearbeitet der Verwalter nicht.`;
+  }
+  // Windows unterscheidet Groß und Klein nicht.
+  const wanted: string = path.toLowerCase();
+  if (existingPaths.some((existing: string) => existing.toLowerCase() === wanted)) {
+    return NAME_TAKEN_TEXT;
+  }
+  return null;
+}
+
+/** Prüft den Namen einer neuen Datei beim Tippen; `name` kommt ohne Leerzeichen am Rand. Die
+ *  Schreibgrenze selbst zieht der Kern; was er ablehnt, zeigt der Dialog mit seinem Satz. */
+export function validateNewName(
+  folder: string,
+  name: string,
+  existingPaths: readonly string[],
+): NewNameCheck {
+  if (name === '') {
+    return { state: 'empty', message: NEW_NAME_HINT };
+  }
+  const path = `${folder}/${name}`;
+  const problem: string | null = nameProblem(path, name, existingPaths);
+  if (problem !== null) {
+    return { state: 'invalid', message: problem };
+  }
+  return { state: 'valid', message: `Wird angelegt als ${path}` };
+}
+
 /** Das Typkürzel vor einem Dateinamen. */
 export function fileKindLabel(path: string): FileKind {
   return FILE_KINDS[extensionOf(path)] ?? OTHER_KIND;

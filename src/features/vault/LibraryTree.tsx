@@ -5,13 +5,15 @@ import { treeIndent } from '@/features/files/treeIndent';
 import { TreeToggle } from '@/features/files/TreeToggle';
 import { LibraryKindMark } from '@/features/vault/LibraryKindMark';
 import type { LibraryRow } from '@/features/vault/libraryRows';
-import { GroupIcon } from '@/features/vault/VaultIcons';
+import { fileNameOf } from '@/features/vault/libraryPaths';
+import { GroupIcon, PlusIcon, TrashIcon } from '@/features/vault/VaultIcons';
 import './LibraryTree.css';
 
 const OVERSCAN = 16;
 const ROW_HEIGHT = 24;
 const SUBGROUP_HEIGHT = 26;
 const GROUP_HEIGHT = 30;
+const ACTION_ICON_SIZE = 12;
 
 type RowOf<Kind extends LibraryRow['kind']> = Extract<LibraryRow, { kind: Kind }>;
 type FileRow = RowOf<'file'>;
@@ -22,6 +24,9 @@ interface LibraryTreeProps {
   /** `isOpen` ist der neue Zustand der Zeile. */
   onToggle: (key: string, isOpen: boolean) => void;
   onOpenFile: (path: string, line: number | null) => void;
+  /** „+“ an einem Ordner. */
+  onNewFile: (folder: string) => void;
+  onDeleteFile: (path: string) => void;
 }
 
 interface ItemProps {
@@ -55,6 +60,8 @@ export function LibraryTree({
   openPath,
   onToggle,
   onOpenFile,
+  onNewFile,
+  onDeleteFile,
 }: LibraryTreeProps): ReactElement {
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -215,7 +222,9 @@ export function LibraryTree({
       >
         <TreeToggle open={null} />
         <LibraryKindMark path={row.path} />
-        <span className="library__name">{row.label}</span>
+        <span className={`library__name${row.isNew ? ' library__name--new' : ''}`}>
+          {row.label}
+        </span>
         {row.textHitLine !== null && <span className="library__text-hit">im Text</span>}
         {row.isUnsaved && renderUnsaved()}
       </div>
@@ -255,6 +264,58 @@ export function LibraryTree({
         <span className="library__count">{row.count}</span>
       </div>
     );
+  }
+
+  /** Der Knopf rechts in der Zeile: Mülleimer an Dateien, „+“ an Ordnern. Er liegt neben der
+   *  Zeile, damit Klick und Tasten nicht auch sie treffen. */
+  function renderAction(row: LibraryRow | undefined, index: number): ReactElement | null {
+    if (row === undefined || row.kind === 'group' || row.kind === 'subgroup') {
+      return null;
+    }
+    const isDelete: boolean = row.kind === 'file';
+    const label: string = isDelete
+      ? `${fileNameOf(row.path)} löschen`
+      : `Neue Datei in ${row.label}`;
+    return (
+      <button
+        type="button"
+        className={`library__row-action${isDelete ? ' library__row-action--delete' : ''}`}
+        title={label}
+        aria-label={label}
+        // Mit Tab erreichbar von der Zeile aus, die gerade den Fokus der Pfeiltasten hat.
+        tabIndex={index === activeIndex ? 0 : -1}
+        onFocus={(): void => {
+          setActiveKey(row.key);
+        }}
+        onClick={(): void => {
+          if (isDelete) {
+            onDeleteFile(row.path);
+          } else {
+            onNewFile(row.path);
+          }
+        }}
+      >
+        {isDelete ? <TrashIcon size={ACTION_ICON_SIZE} /> : <PlusIcon size={ACTION_ICON_SIZE} />}
+      </button>
+    );
+  }
+
+  function itemClassName(row: LibraryRow | undefined): string {
+    if (row === undefined || row.kind === 'group') {
+      return 'library__item';
+    }
+    const classes: string[] = [
+      'library__item',
+      'library__item--body',
+      `library__item--${row.group}`,
+    ];
+    if (row.kind !== 'subgroup') {
+      classes.push('library__item--actionable');
+    }
+    if (row.kind === 'file' && row.isSelected) {
+      classes.push('library__item--selected');
+    }
+    return classes.join(' ');
   }
 
   function rowTitle(row: RowOf<'subgroup' | 'artifact' | 'folder'>): string {
@@ -307,19 +368,16 @@ export function LibraryTree({
       >
         {virtualizer.getVirtualItems().map((item: VirtualItem) => {
           const row: LibraryRow | undefined = rows[item.index];
-          const body: string =
-            row === undefined || row.kind === 'group'
-              ? ''
-              : ` library__item--body library__item--${row.group}`;
           return (
             <div
               key={item.key}
               ref={virtualizer.measureElement}
               data-index={item.index}
-              className={`library__item${body}`}
+              className={itemClassName(row)}
               style={{ transform: `translateY(${String(item.start)}px)` }}
             >
               {renderRow(row, item.index)}
+              {renderAction(row, item.index)}
             </div>
           );
         })}

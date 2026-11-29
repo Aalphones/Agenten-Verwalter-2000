@@ -12,7 +12,7 @@ Der Knopf „Bibliothek“ der Seitenleiste öffnet einen eigenen Bereich im Hau
 | 2 | Kern: Vorschau-Adresse der Bibliothek | [phase-2-vorschau-adresse.md](phase-2-vorschau-adresse.md) | standard | complete |
 | 3 | Oberfläche: Bereich, Baum, Übersicht, Ansicht | [phase-3-bereich-und-baum.md](phase-3-bereich-und-baum.md) | standard | complete |
 | 4 | Oberfläche: Editor, Speichern, Entwürfe | [phase-4-editor.md](phase-4-editor.md) | heikel | complete |
-| 5 | Oberfläche: Neue Datei und Löschen | [phase-5-neue-datei-und-loeschen.md](phase-5-neue-datei-und-loeschen.md) | standard | pending |
+| 5 | Oberfläche: Neue Datei und Löschen | [phase-5-neue-datei-und-loeschen.md](phase-5-neue-datei-und-loeschen.md) | standard | complete |
 | 6 | Suchdialog entfernen, Ctrl K umstellen | [phase-6-suchdialog-entfernen.md](phase-6-suchdialog-entfernen.md) | mechanisch | pending |
 
 ## Kontrakt (Tauri-Grenze)
@@ -130,5 +130,10 @@ Fehlerklassen geprüft: `sprachen/typescript` und `frameworks/react` — keine e
 - Phase 4: Eine Datei mit Entwurf bleibt bearbeitbar, auch wenn sie es auf der Platte nicht mehr ist. Fehlt sie im Baum, steht der Entwurf weiter in der Übersicht und lässt sich kopieren oder verwerfen.
 - Phase 4: Meta-Zeile ohne Uhrzeit hinter „gespiegelt nach ~\.claude“; bei offenem Abgleich steht „Abgleich offen: <Satz>“, weil der Satz eine andere Datei des Skills meinen kann.
 - Phase 4: Listenpunkte und -nummern stellt nur die Vorschau der Bibliothek wieder her (`LibraryMarkdownPreview.css`).
+- Phase 5: „· neu“ und „neu angelegt“ bleiben wie im Entwurf bis zum ersten Speichern, nicht nur bis der Index die Datei nachliefert.
+- Phase 5: „Rückgängig“ holt auch den ungespeicherten Entwurf zurück; die Leiste sagt „samt ungespeicherten Änderungen“.
+- Phase 5: Schmal (bis 780 px) steht die Lösch-Leiste zusätzlich über dem Baum, sonst wäre sie nach dem Löschen aus der Zeile nicht zu sehen.
+- Phase 5: Scheitert das Löschen, bleibt eine vorhandene „Rückgängig“-Leiste stehen; sonst nennt die Leiste den Fehler. Scheitert das Zurückholen, bleibt „Rückgängig“ nutzbar.
+- Phase 5: Während des Anlegens lässt sich der Dialog nicht schließen; während eine Datei gespeichert wird, lässt sie sich nicht löschen.
 
 ## Follow-ups

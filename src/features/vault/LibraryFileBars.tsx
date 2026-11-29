@@ -1,8 +1,14 @@
 import type { ReactElement } from 'react';
 import { useEnvironment } from '@/features/environment/useEnvironment';
 import { useLibraryStore } from '@/stores/library';
-import type { LibrarySaved } from '@/stores/library';
+import type { LibrarySaved, LibraryWriteOrigin } from '@/stores/library';
 import './LibraryFileBars.css';
+
+const UNMIRRORED_TITLES: Record<LibraryWriteOrigin, string> = {
+  saved: 'Gespeichert, aber nicht gespiegelt:',
+  created: 'Angelegt, aber nicht gespiegelt:',
+  restored: 'Zurückgeholt, aber nicht gespiegelt:',
+};
 
 interface LibraryFileBarsProps {
   path: string;
@@ -58,10 +64,10 @@ export function LibraryFileBars({
           {saveError}
         </p>
       )}
-      {problem !== null && (
+      {problem !== null && saved !== null && (
         <div className="library__bar library__bar--error" role="alert">
           <span className="library__bar-text">
-            <b>Gespeichert, aber nicht gespiegelt:</b> {problem}
+            <b>{UNMIRRORED_TITLES[saved.origin]}</b> {problem}
           </span>
           <button
             type="button"

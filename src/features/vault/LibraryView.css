@@ -175,6 +175,16 @@
       }
     }
 
+    /* Leise und gefährlich: ohne Rahmen, erst unter dem Zeiger in Fehlerfarbe umrandet. */
+    &--quiet&--danger {
+      border-color: transparent;
+      color: var(--color-status-error);
+
+      &:hover {
+        border-color: var(--color-status-error);
+      }
+    }
+
     /* Nach den Varianten: ein gesperrter Knopf sieht immer gleich aus. */
     &:disabled,
     &:disabled:hover {

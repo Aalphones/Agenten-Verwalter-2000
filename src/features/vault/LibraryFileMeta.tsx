@@ -21,6 +21,21 @@ export function LibraryFileMeta({ file, fullPath }: LibraryFileMetaProps): React
   );
   const hasDiscarded: boolean = useLibraryStore((state) => state.lastDiscarded?.path === file.path);
   const restoreDiscarded = useLibraryStore((state) => state.restoreDiscarded);
+  const isNew: boolean = useLibraryStore((state) => state.createdPaths.includes(file.path));
+
+  function renderState(): ReactElement {
+    if (saved?.origin === 'saved') {
+      return (
+        <span className="library__saved" role="status">
+          ✓ gespeichert {formatClock(saved.savedAtMs)}
+        </span>
+      );
+    }
+    if (isNew) {
+      return <span role="status">neu angelegt</span>;
+    }
+    return <span>geändert {changedText(file.modifiedMs, new Date())}</span>;
+  }
 
   function renderLocalOnly(): ReactElement {
     return (
@@ -91,13 +106,7 @@ export function LibraryFileMeta({ file, fullPath }: LibraryFileMetaProps): React
           </button>
         </span>
       )}
-      {saved === null ? (
-        <span>geändert {changedText(file.modifiedMs, new Date())}</span>
-      ) : (
-        <span className="library__saved" role="status">
-          ✓ gespeichert {formatClock(saved.savedAtMs)}
-        </span>
-      )}
+      {renderState()}
       {renderMirror()}
     </div>
   );

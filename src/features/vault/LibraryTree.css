@@ -150,6 +150,45 @@
     color: var(--color-fg-muted);
   }
 
+  &__name--new::after {
+    content: ' · neu';
+    font-weight: 400;
+    color: var(--color-status-completed);
+  }
+
+  &__row-action {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-fg-secondary);
+    cursor: pointer;
+    transform: translateY(-50%);
+
+    &:hover {
+      border-color: var(--color-accent);
+      color: var(--color-fg-primary);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: -2px;
+    }
+
+    &--delete:hover {
+      border-color: var(--color-status-error);
+      color: var(--color-status-error);
+    }
+  }
+
   &__text-hit {
     flex-shrink: 0;
     font-size: var(--font-size-2xs);
@@ -185,10 +224,41 @@
   color: var(--color-group-knowledge);
 }
 
+/* Der Knopf der Zeile zeigt sich beim Überfahren, bei Fokus in der Zeile und an der ausgewählten;
+   die Zeile macht ihm rechts Platz. */
+.library__item--actionable:hover,
+.library__item--actionable:focus-within,
+.library__item--selected {
+  .library__row {
+    padding-right: 32px;
+  }
+
+  .library__row-action {
+    display: inline-flex;
+  }
+}
+
+/* Über dem Knopf bleibt die Zeile hervorgehoben wie unter dem Zeiger. */
+.library__item--actionable:hover .library__row:not(.library__row--selected) {
+  background: var(--color-bg-hover);
+}
+
 @media (pointer: coarse) {
   .library__group,
   .library__row,
   .library__row--subgroup {
     height: 44px;
+  }
+
+  .library__item--actionable {
+    .library__row {
+      padding-right: 46px;
+    }
+
+    .library__row-action {
+      display: inline-flex;
+      width: 36px;
+      height: 36px;
+    }
   }
 }

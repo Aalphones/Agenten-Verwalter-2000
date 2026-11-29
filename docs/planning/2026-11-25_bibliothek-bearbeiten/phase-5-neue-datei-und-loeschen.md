@@ -23,10 +23,16 @@
 
 ## Checkliste
 
-- [ ] `libraryPaths.ts`: `EDITABLE_EXTENSIONS`, `validateNewName`.
-- [ ] `LibraryNewFileDialog.tsx` + `.css`; „+“ in `LibraryTree.tsx`; `library.ts`: `pendingNew: string[]` für lokal eingefügte Pfade, beim nächsten Baum aus dem Index bereinigen.
-- [ ] `LibraryUndoBar.tsx`; Mülleimer in `LibraryTree.tsx`, Knopf in `LibraryFileView.tsx`; `library.ts`: `lastDeleted: VaultDeleted | null`, Aktionen `deleteFile`, `undoDelete`.
+- [x] `libraryPaths.ts`: `EDITABLE_EXTENSIONS`, `validateNewName`.
+- [x] `LibraryNewFileDialog.tsx` + `.css`; „+“ in `LibraryTree.tsx`; `library.ts`: `pendingNew: string[]` für lokal eingefügte Pfade, beim nächsten Baum aus dem Index bereinigen.
+- [x] `LibraryUndoBar.tsx`; Mülleimer in `LibraryTree.tsx`, Knopf in `LibraryFileView.tsx`; `library.ts`: `lastDeleted: VaultDeleted | null`, Aktionen `deleteFile`, `undoDelete`.
 - [ ] In der laufenden App prüfen: Skill-Datei löschen → weg aus Bibliothek und `~\.claude`, Rückgängig → in beiden wieder da; neue `notizen.md` in einem Skill-Ordner → erscheint, öffnet, Speichern spiegelt nach `~\.claude\skills\<skill>\notizen.md`; Name `.x.md` und `x.exe` werden abgewiesen.
-- [ ] `pnpm check` grün.
+- [x] `pnpm check` grün.
+
+**Status:** complete (Lauf in der App offen)
 
 ## Report-Back
+
+- `pnpm check` grün. Anlegen, Löschen und Zurückholen liefen **nicht in der laufenden App** (privates Profil); die Oberfläche wurde auf einer Prüfseite mit nachgestelltem Core gesehen, hell und dunkel, 390 bis 1366 px. Die AK dieser Phase sind damit nur am Code und an der Oberfläche belegt.
+- Statt `pendingNew: string[]` hält der Store `pendingNew` mit Eintrag und Datei sowie `pendingDeleted`; `libraryPending.ts` legt beides über den Index-Baum. Statt `lastDeleted`, `deleteFile` und `undoDelete` gibt es `removal` im Store und `deleteLibraryFile`/`undoLibraryDelete` in `libraryRemove.ts`.
+- „Rückgängig“ holt auch den Entwurf zurück. Er ist verloren, sobald ein weiteres Löschen die Leiste ersetzt oder der Bereich verlassen wird; die Datei liegt weiter im Papierkorb.
