@@ -26,6 +26,7 @@ import { useActionError } from '@/lib/useActionError';
 import { needsAttention } from '@/features/environment/environmentTexts';
 import { useAppUpdateStore } from '@/stores/appUpdate';
 import { useEnvironmentStore } from '@/stores/environment';
+import { useLibraryStore } from '@/stores/library';
 import { useSessionsStore } from '@/stores/sessions';
 import type { RenameKind, RenameTarget } from '@/stores/sessions';
 import { useSettingsStore } from '@/stores/settings';
@@ -117,6 +118,8 @@ export function Sidebar({
   const needsEnvironmentAttention: boolean = useEnvironmentStore((state) =>
     needsAttention(state.status),
   );
+  // Die Anzahl, nicht die Entwürfe: sonst zeichnete jeder Tastendruck im Editor die Seitenleiste neu.
+  const unsavedCount: number = useLibraryStore((state) => Object.keys(state.drafts).length);
   const openStation = useOpenStation();
   const { error: actionError, run } = useActionError('sidebar');
   const listRef = useRef<HTMLDivElement>(null);
@@ -542,6 +545,13 @@ export function Sidebar({
                 <path d="M3 1.5h7.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H3.5A1.5 1.5 0 0 1 2 10.5v-8A1 1 0 0 1 3 1.5zM2 10.5A1.5 1.5 0 0 1 3.5 9h8" />
               </svg>
               <span>Bibliothek</span>
+              {unsavedCount > 0 && (
+                <span
+                  className="sidebar__settings-dot sidebar__settings-dot--unsaved"
+                  role="img"
+                  aria-label={`${String(unsavedCount)} ungespeichert`}
+                />
+              )}
             </button>
           )}
           <button type="button" className="sidebar__tool" title="Archiv" onClick={onOpenArchive}>

@@ -37,6 +37,11 @@ export function LibraryToolbar({
 }: LibraryToolbarProps): ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
   const mirrorError: string | null = useEnvironmentStore((state) => state.mirrorError);
+  const saveMirrorError: string | null = useLibraryStore((state) =>
+    state.lastSaved?.mirror.state === 'failed' && !state.lastSaved.isMirrorRetried
+      ? state.lastSaved.mirror.message
+      : null,
+  );
   const filter: string = useLibraryStore((state) => state.filter);
   const setFilter = useLibraryStore((state) => state.setFilter);
   const showTree = useLibraryStore((state) => state.showTree);
@@ -49,9 +54,11 @@ export function LibraryToolbar({
   }, [focusFilterTick]);
 
   function renderState(): ReactElement {
-    if (mirrorError !== null) {
+    // Scheitert das Spiegeln beim Speichern, stünde hier sonst „gespiegelt“ über der Fehlerleiste.
+    const failure: string | null = mirrorError ?? saveMirrorError;
+    if (failure !== null) {
       return (
-        <span className="library__state library__state--error" title={mirrorError}>
+        <span className="library__state library__state--error" title={failure}>
           Abgleich gescheitert
         </span>
       );

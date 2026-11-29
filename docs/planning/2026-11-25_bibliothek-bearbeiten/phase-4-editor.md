@@ -26,13 +26,22 @@
 
 ## Checkliste
 
-- [ ] Pakete installieren (AK 1), `pnpm why` prüfen, Ergebnis im Report-Back.
-- [ ] `src/features/vault/editor/setup.ts`, `src/features/vault/LibraryEditor.tsx` + `.css`.
-- [ ] `library.ts` um Entwürfe, `loaded: { path, hash, text, lineEnding, bom } | null`, `lastSaved`, `lastDiscarded` erweitern; `useLibraryFile(path)` lädt `readVaultText` beim Öffnen.
-- [ ] `LibraryFileView.tsx`: Segment, Knöpfe, Meta-Zeile, Leiste, Editor/Vorschau-Weiche; `LibraryConflictDialog.tsx` mit `Dialog` aus `src/components/Dialog.tsx` (Muster: `src/app/SessionDeleteDialog.tsx`).
-- [ ] Seitenleiste: Punkt am Knopf (AK 4).
+- [x] Pakete installieren (AK 1), `pnpm why` prüfen, Ergebnis im Report-Back.
+- [x] `src/features/vault/editor/setup.ts`, `src/features/vault/LibraryEditor.tsx` + `.css`.
+- [x] `library.ts` um Entwürfe, `loaded: { path, hash, text, lineEnding, bom } | null`, `lastSaved`, `lastDiscarded` erweitern; `useLibraryFile(path)` lädt `readVaultText` beim Öffnen.
+- [x] `LibraryFileView.tsx`: Segment, Knöpfe, Meta-Zeile, Leiste, Editor/Vorschau-Weiche; `LibraryConflictDialog.tsx` mit `Dialog` aus `src/components/Dialog.tsx` (Muster: `src/app/SessionDeleteDialog.tsx`).
+- [x] Seitenleiste: Punkt am Knopf (AK 4).
 - [ ] In der laufenden App prüfen und im Report-Back nennen: CRLF-Datei speichern → `git diff` in der Bibliothek zeigt nur die geänderte Zeile; Skill speichern → Datei in `~\.claude\skills\…` hat den neuen Inhalt; App mit Entwurf schließen und öffnen → Entwurf da.
-- [ ] `docs/code-map.md`: Editor-Bausteine in die Zeile „Bibliothek“; Abhängigkeiten in der Tabelle „Stack“ von `AGENTS.md` nicht nötig (kein neuer Layer).
-- [ ] `pnpm check` grün.
+- [x] `docs/code-map.md`: Editor-Bausteine in die Zeile „Bibliothek“; Abhängigkeiten in der Tabelle „Stack“ von `AGENTS.md` nicht nötig (kein neuer Layer).
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+**Status:** complete (2026-11-29). Die Schritte von `pnpm check` einzeln grün (Lint, Typen, Format, Build, rustfmt, clippy). Oberfläche auf einer Prüfseite mit nachgestelltem Core gesehen (hell/dunkel, 390 und 1366 px).
+
+- **Nicht belegt:** Die drei Prüfungen in der laufenden App (CRLF-Datei speichern → `git diff` nur in der geänderten Zeile; Skill speichern → neuer Inhalt in `~\.claude\skills\…`; Entwurf nach Neustart da) sind nicht gelaufen. Ebenso ungesehen: der Punkt am Knopf „Bibliothek“ (die App-Seitenleiste gehört nicht zur Prüfseite), die HTML-Vorschau mit echtem Artefakt-Server, die Tasten Strg S, Strg F und Strg H, das Zentrieren beim Sprung (Beispieldatei zu kurz).
+- **Pakete:** `pnpm why @codemirror/state @codemirror/language @lezer/highlight @codemirror/view` meldet je genau eine Version (6.7.6, 6.13.1, 1.2.5, 6.44.2). `@codemirror/lang-markdown` steht auf 6.5.2; 6.5.3 war jünger als ein Tag und an der Altersschranke von pnpm.
+- **Bundle:** Der Editor ist ein eigenes Paket (640 kB, gzip 227 kB), das erst mit der ersten bearbeitbaren Datei lädt.
+- **Auf der Prüfseite gefunden und behoben:** Listen der Markdown-Vorschau ohne Punkte und Nummern; Statuszeile „gespiegelt“ bei gescheitertem Spiegeln; Segment ohne Akzent-Strich.
+- **Abweichungen:** README → „Deviations from plan“.
+- **Parallele Arbeit:** Während der Phase entstand `docs/planning/2026-11-29_mermaid-ein-kern/` aus einer anderen Session (laut Benutzer nur Planung); nicht im Commit.

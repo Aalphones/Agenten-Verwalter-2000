@@ -1,0 +1,24 @@
+.library-conflict {
+  width: 520px;
+  padding: 18px var(--space-3xl) var(--space-2xl);
+
+  &__title {
+    margin: 0 0 var(--space-sm);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  &__text {
+    margin: 0 0 var(--space-lg);
+    color: var(--color-fg-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-md);
+    margin-top: var(--space-xs);
+  }
+}

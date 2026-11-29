@@ -154,6 +154,63 @@
       color: var(--color-fg-on-accent);
       font-weight: 600;
     }
+
+    &--quiet {
+      border-color: transparent;
+      background: transparent;
+      color: var(--color-fg-secondary);
+
+      &:hover {
+        border-color: transparent;
+        background: var(--color-bg-hover);
+      }
+    }
+
+    &--danger {
+      border-color: var(--color-status-error);
+      color: var(--color-status-error);
+
+      &:hover {
+        background: var(--color-status-error-subtle);
+      }
+    }
+
+    /* Nach den Varianten: ein gesperrter Knopf sieht immer gleich aus. */
+    &:disabled,
+    &:disabled:hover {
+      border-color: var(--color-border-subtle);
+      background: transparent;
+      color: var(--color-fg-muted);
+      font-weight: 400;
+      cursor: default;
+    }
+  }
+
+  &__button-kbd {
+    padding: 0 var(--space-xs);
+    border: 1px solid currentcolor;
+    border-radius: var(--radius-sm);
+    font: 10.5px var(--font-mono);
+  }
+
+  &__unsaved {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 3px;
+    font-size: var(--font-size-2xs);
+    font-weight: 400;
+    letter-spacing: normal;
+    color: var(--color-status-waiting);
+
+    &::before {
+      content: '●';
+      font-size: 9px;
+    }
+
+    &--end {
+      margin-left: auto;
+    }
   }
 }
 

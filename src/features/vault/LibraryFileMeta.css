@@ -1,0 +1,45 @@
+.library {
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-2xs) 14px;
+    min-height: 29px;
+    padding: 5px var(--space-xl);
+    border-bottom: 1px solid var(--color-border-subtle);
+    box-sizing: border-box;
+    font-size: var(--font-size-xs);
+    color: var(--color-fg-secondary);
+  }
+
+  /* `rtl` kürzt links: das Ende des Pfads bleibt lesbar. */
+  &__where {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    font: 11.5px var(--font-mono);
+    color: var(--color-fg-muted);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: left;
+    direction: rtl;
+  }
+
+  &__local {
+    color: var(--color-fg-muted);
+  }
+
+  &__saved {
+    color: var(--color-status-completed);
+  }
+
+  &__mirror--pending {
+    color: var(--color-status-waiting);
+  }
+
+  &__mirror--failed {
+    color: var(--color-status-error);
+  }
+}

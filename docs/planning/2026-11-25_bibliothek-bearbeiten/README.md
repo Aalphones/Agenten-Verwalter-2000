@@ -11,7 +11,7 @@ Der Knopf „Bibliothek“ der Seitenleiste öffnet einen eigenen Bereich im Hau
 | 1 | Kern: Baum, Lesen, Schreiben, Spiegeln | [phase-1-kern-lesen-schreiben.md](phase-1-kern-lesen-schreiben.md) | heikel | complete |
 | 2 | Kern: Vorschau-Adresse der Bibliothek | [phase-2-vorschau-adresse.md](phase-2-vorschau-adresse.md) | standard | complete |
 | 3 | Oberfläche: Bereich, Baum, Übersicht, Ansicht | [phase-3-bereich-und-baum.md](phase-3-bereich-und-baum.md) | standard | complete |
-| 4 | Oberfläche: Editor, Speichern, Entwürfe | [phase-4-editor.md](phase-4-editor.md) | heikel | pending |
+| 4 | Oberfläche: Editor, Speichern, Entwürfe | [phase-4-editor.md](phase-4-editor.md) | heikel | complete |
 | 5 | Oberfläche: Neue Datei und Löschen | [phase-5-neue-datei-und-loeschen.md](phase-5-neue-datei-und-loeschen.md) | standard | pending |
 | 6 | Suchdialog entfernen, Ctrl K umstellen | [phase-6-suchdialog-entfernen.md](phase-6-suchdialog-entfernen.md) | mechanisch | pending |
 
@@ -123,5 +123,12 @@ Fehlerklassen geprüft: `sprachen/typescript` und `frameworks/react` — keine e
 - Phase 3: Schmal hat auch die Übersicht „← Bibliothek“; im Entwurf führt von dort kein Weg zum Baum zurück.
 - Phase 3: HTML-Dateien zeigt die Ansicht als Seite (ohne `?view=1`, dafür gibt es keinen Betrachter); alles mit Betrachter mit `?view=1`.
 - Phase 3: Die Stile von `TreeToggle` liegen jetzt in `TreeToggle.css` statt in `RepoTree.css`.
+- Phase 4: „Verworfen · Rückgängig“ endet auch beim Weitertippen, nicht erst beim Öffnen einer anderen Datei; sonst überschriebe Rückgängig die neue Eingabe.
+- Phase 4: Gibt es die Datei beim Speichern nicht mehr, bietet der Konflikt-Dialog kein „Neu laden“. „Neu laden“ liest erst und verwirft dann, der Entwurf lässt sich zurückholen.
+- Phase 4: Strg H hat eine eigene Tastenbelegung (das Suchpaket belegt nur Strg F); die Suchleiste ist deutsch beschriftet.
+- Phase 4: `LibraryEditor` lädt nachträglich als eigenes Paket und bleibt in der Vorschau verdeckt eingehängt.
+- Phase 4: Eine Datei mit Entwurf bleibt bearbeitbar, auch wenn sie es auf der Platte nicht mehr ist. Fehlt sie im Baum, steht der Entwurf weiter in der Übersicht und lässt sich kopieren oder verwerfen.
+- Phase 4: Meta-Zeile ohne Uhrzeit hinter „gespiegelt nach ~\.claude“; bei offenem Abgleich steht „Abgleich offen: <Satz>“, weil der Satz eine andere Datei des Skills meinen kann.
+- Phase 4: Listenpunkte und -nummern stellt nur die Vorschau der Bibliothek wieder her (`LibraryMarkdownPreview.css`).
 
 ## Follow-ups

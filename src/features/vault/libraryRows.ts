@@ -30,6 +30,8 @@ export type LibraryRow =
       title: string;
       count: number;
       isOpen: boolean;
+      /** Eine Datei darin hat ungespeicherte Änderungen. */
+      isUnsaved: boolean;
     })
   | (RowBase & { kind: 'folder'; path: string; label: string; count: number; isOpen: boolean })
   | (RowBase & {
@@ -41,6 +43,7 @@ export type LibraryRow =
       /** Zeile der Fundstelle, wenn die Datei nur über ihren Inhalt passt; sonst `null`. */
       textHitLine: number | null;
       isSelected: boolean;
+      isUnsaved: boolean;
     });
 
 /** Ohne eigene Wahl sind nur die Gruppen aufgeklappt. */
@@ -119,6 +122,7 @@ interface BuildContext {
   needle: string;
   contentHits: ReadonlyMap<string, number>;
   openPath: string | null;
+  unsaved: ReadonlySet<string>;
 }
 
 function isRowOpen(context: BuildContext, key: string): boolean {
@@ -159,6 +163,7 @@ function pushFile(
     isArtifact,
     textHitLine: isTextOnly ? (context.contentHits.get(path) ?? null) : null,
     isSelected: path === context.openPath,
+    isUnsaved: context.unsaved.has(path),
   });
 }
 
@@ -230,6 +235,7 @@ function pushArtifact(context: BuildContext, artifact: VaultTreeArtifact): void 
     title: artifact.description === '' ? artifact.path : artifact.description,
     count: artifact.files.length,
     isOpen,
+    isUnsaved: artifact.files.some((file: VaultTreeFile) => context.unsaved.has(file.path)),
   });
   if (isOpen) {
     pushFolder(
@@ -282,6 +288,7 @@ export function buildLibraryRows(
   expanded: Record<string, boolean>,
   filter: LibraryFilter,
   openPath: string | null,
+  unsaved: ReadonlySet<string>,
 ): LibraryRow[] {
   const needle: string = filter.text.trim().toLowerCase();
   const context: BuildContext = {
@@ -291,6 +298,7 @@ export function buildLibraryRows(
     needle,
     contentHits: filter.contentHits,
     openPath,
+    unsaved,
   };
   for (const definition of LIBRARY_GROUPS) {
     const artifacts: VaultTreeArtifact[] = tree.artifacts

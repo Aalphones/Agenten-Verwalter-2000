@@ -198,6 +198,10 @@ export function LibraryTree({
     );
   }
 
+  function renderUnsaved(): ReactElement {
+    return <span className="library__unsaved">ungespeichert</span>;
+  }
+
   function renderFile(row: FileRow, index: number): ReactElement {
     return (
       <div
@@ -213,6 +217,7 @@ export function LibraryTree({
         <LibraryKindMark path={row.path} />
         <span className="library__name">{row.label}</span>
         {row.textHitLine !== null && <span className="library__text-hit">im Text</span>}
+        {row.isUnsaved && renderUnsaved()}
       </div>
     );
   }
@@ -246,6 +251,7 @@ export function LibraryTree({
       >
         <TreeToggle open={row.isOpen} />
         <span className="library__name">{row.label}</span>
+        {row.kind === 'artifact' && row.isUnsaved && renderUnsaved()}
         <span className="library__count">{row.count}</span>
       </div>
     );

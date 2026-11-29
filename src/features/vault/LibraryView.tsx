@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { LibraryFileView } from '@/features/vault/LibraryFileView';
+import { LibraryMissingFile } from '@/features/vault/LibraryMissingFile';
 import { LibraryOverview } from '@/features/vault/LibraryOverview';
 import { buildLibraryRows, findLibraryFile, revealKeys } from '@/features/vault/libraryRows';
 import type { LibraryEntry, LibraryRow } from '@/features/vault/libraryRows';
@@ -15,9 +17,6 @@ import { useLibraryStore } from '@/stores/library';
 import type { LibraryPane } from '@/stores/library';
 import { useSessionsStore } from '@/stores/sessions';
 import './LibraryView.css';
-
-/** Ungespeicherte Änderungen gibt es erst mit dem Editor. */
-const NO_UNSAVED: readonly string[] = [];
 
 /** Tiefe und Breite (Prozent) der Platzhalter-Zeilen, solange der Index lädt. */
 const SKELETON_ROWS: readonly (readonly [depth: number, width: number])[] = [
@@ -47,6 +46,8 @@ export function LibraryView(): ReactElement {
   const showTree = useLibraryStore((state) => state.showTree);
   const toggle = useLibraryStore((state) => state.toggle);
   const expand = useLibraryStore((state) => state.expand);
+  // Nur die Pfade: Tippen ändert den Text eines Entwurfs und soll den Bereich nicht neu zeichnen.
+  const unsavedPaths: string[] = useLibraryStore(useShallow((state) => Object.keys(state.drafts)));
   const search: LibrarySearch = useLibrarySearch(filter, String(status?.scannedAt ?? ''));
 
   const rows: LibraryRow[] = useMemo(
@@ -58,8 +59,9 @@ export function LibraryView(): ReactElement {
             expanded,
             { text: filter, contentHits: search.contentHits },
             openPath,
+            new Set(unsavedPaths),
           ),
-    [tree, expanded, filter, search.contentHits, openPath],
+    [tree, expanded, filter, search.contentHits, openPath, unsavedPaths],
   );
 
   const isScanning: boolean = status?.state === 'scanning' || search.isScanning;
@@ -114,7 +116,7 @@ export function LibraryView(): ReactElement {
           </button>
           <LibraryOverview
             tree={loaded}
-            unsavedPaths={NO_UNSAVED}
+            unsavedPaths={unsavedPaths}
             onOpenFile={(path: string): void => {
               openFile(path, null);
             }}
@@ -124,24 +126,10 @@ export function LibraryView(): ReactElement {
     }
     const entry: LibraryEntry | null = findLibraryFile(loaded, openPath);
     if (entry === null) {
-      return (
-        <div className="library__empty">
-          <b>Diese Datei steht nicht mehr in der Bibliothek</b>
-          <p>{openPath}</p>
-          <button type="button" className="library__button" onClick={showOverview}>
-            Zur Übersicht
-          </button>
-        </div>
-      );
+      return <LibraryMissingFile path={openPath} />;
     }
-    return (
-      <LibraryFileView
-        key={entry.file.path}
-        entry={entry}
-        libraryDir={status?.dir ?? null}
-        onBack={showTree}
-      />
-    );
+    // Ohne `key`: beim Wechsel der Datei tauscht der Editor nur seinen Inhalt.
+    return <LibraryFileView entry={entry} libraryDir={status?.dir ?? null} onBack={showTree} />;
   }
 
   function renderContent(): ReactElement {
@@ -181,7 +169,7 @@ export function LibraryView(): ReactElement {
           status={status}
           isLoading={isTreeLoading}
           isScanning={isScanning}
-          unsavedCount={NO_UNSAVED.length}
+          unsavedCount={unsavedPaths.length}
           searchError={search.error}
         />
         {treeError !== null && (
@@ -204,6 +192,11 @@ export function LibraryView(): ReactElement {
               onClick={showOverview}
             >
               Übersicht
+              {unsavedPaths.length > 0 && (
+                <span className="library__unsaved library__unsaved--end">
+                  {unsavedPaths.length} ungespeichert
+                </span>
+              )}
             </button>
             {renderTreeBody(tree)}
           </div>

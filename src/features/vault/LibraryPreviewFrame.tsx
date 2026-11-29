@@ -13,6 +13,8 @@ interface LibraryPreviewFrameProps {
   mode: Exclude<PreviewMode, null>;
   /** Letzte Änderung der Datei; ändert sie sich, lädt der Rahmen neu. */
   stamp: number;
+  /** Nur für `page`: ein neuer Wert lädt die Seite neu, auch ohne neuen `stamp`. */
+  revision?: string;
 }
 
 interface Loaded {
@@ -23,7 +25,12 @@ interface Loaded {
 
 /** Zeigt eine Datei der Bibliothek abgeschottet aus dem Artefakt-Server: HTML als Seite, alles
  *  andere in seiner Betrachter-Seite. */
-export function LibraryPreviewFrame({ path, mode, stamp }: LibraryPreviewFrameProps): ReactElement {
+export function LibraryPreviewFrame({
+  path,
+  mode,
+  stamp,
+  revision,
+}: LibraryPreviewFrameProps): ReactElement {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   // Die Adresse gilt nur bis zum Ende der App, deshalb wird sie bei jedem Öffnen neu geholt.
@@ -56,7 +63,8 @@ export function LibraryPreviewFrame({ path, mode, stamp }: LibraryPreviewFramePr
       </p>
     );
   }
-  const source: string = mode === 'viewer' ? `${loaded.url}${VIEWER_QUERY}` : loaded.url;
+  const pageQuery: string = revision === undefined ? '' : `?v=${revision}`;
+  const source = `${loaded.url}${mode === 'viewer' ? VIEWER_QUERY : pageQuery}`;
   return (
     <iframe
       key={`${source}|${String(stamp)}`}

@@ -1,0 +1,19 @@
+.library {
+  &__editor {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+
+    &--hidden {
+      display: none;
+    }
+  }
+}
+
+/* CodeMirror vergibt seine Klassen selbst; es füllt die Fläche und rollt in sich. */
+.library__editor > .cm-editor {
+  flex: 1 1 0;
+  min-height: 0;
+}

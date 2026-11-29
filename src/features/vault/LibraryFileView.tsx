@@ -1,20 +1,33 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
+import { LibraryConflictDialog } from '@/features/vault/LibraryConflictDialog';
+import { LibraryFileBars } from '@/features/vault/LibraryFileBars';
+import { LibraryFileMeta } from '@/features/vault/LibraryFileMeta';
+import { LibraryHtmlPreview } from '@/features/vault/LibraryHtmlPreview';
+import { LibraryMarkdownPreview } from '@/features/vault/LibraryMarkdownPreview';
 import { LibraryPreviewFrame } from '@/features/vault/LibraryPreviewFrame';
-import {
-  extensionOf,
-  fileNameOf,
-  isMirroredPath,
-  previewModeOf,
-} from '@/features/vault/libraryPaths';
+import { extensionOf, fileNameOf, previewModeOf } from '@/features/vault/libraryPaths';
 import type { PreviewMode } from '@/features/vault/libraryPaths';
 import { pathInArtifact } from '@/features/vault/libraryRows';
 import type { LibraryEntry } from '@/features/vault/libraryRows';
-import { changedText, librarySizeText } from '@/features/vault/libraryTexts';
+import { saveLibraryDraft } from '@/features/vault/librarySave';
+import { useLibraryFile } from '@/features/vault/useLibraryFile';
 import { groupLabel, subgroupLabel } from '@/features/vault/vaultGroups';
 import { commandErrorText } from '@/lib/errors';
 import { openVaultPath } from '@/lib/vault';
+import { useLibraryStore } from '@/stores/library';
+import type { LibraryFileMode } from '@/stores/library';
 import './LibraryFileView.css';
+
+// CodeMirror samt Sprachen lädt erst mit der ersten bearbeitbaren Datei, nicht beim Start der App.
+const LibraryEditor = lazy(() => import('@/features/vault/LibraryEditor'));
+
+const MARKDOWN_EXTENSION = 'md';
+
+const FILE_MODES: readonly { mode: LibraryFileMode; label: string }[] = [
+  { mode: 'edit', label: 'Bearbeiten' },
+  { mode: 'preview', label: 'Vorschau' },
+];
 
 interface LibraryFileViewProps {
   entry: LibraryEntry;
@@ -40,20 +53,62 @@ function fullPathOf(libraryDir: string | null, path: string): string {
   return libraryDir === null ? relative : `${libraryDir.replace(/[\\/]+$/, '')}\\${relative}`;
 }
 
-/** Eine Datei der Bibliothek: Kopf mit Ort und Knöpfen, Meta-Zeile und Ansicht. */
+/** Eine Datei der Bibliothek: Kopf mit Ort und Knöpfen, Meta-Zeile und Editor oder Ansicht. */
 export function LibraryFileView({ entry, libraryDir, onBack }: LibraryFileViewProps): ReactElement {
-  const [openError, setOpenError] = useState<string | null>(null);
+  const [openFailure, setOpenFailure] = useState<{ path: string; message: string } | null>(null);
   const { file }: LibraryEntry = entry;
+  const hasDraft: boolean = useLibraryStore((state) => state.drafts[file.path] !== undefined);
+  const isLoaded: boolean = useLibraryStore((state) => state.loaded?.path === file.path);
+  const loadError: string | null = useLibraryStore((state) =>
+    state.loadError?.path === file.path ? state.loadError.message : null,
+  );
+  const isSaving: boolean = useLibraryStore((state) => state.savingPath === file.path);
+  const conflictModifiedMs: number | null = useLibraryStore((state) =>
+    state.conflict?.path === file.path ? state.conflict.modifiedMs : null,
+  );
+  const fileMode: LibraryFileMode = useLibraryStore((state) => state.fileMode);
+  const setFileMode = useLibraryStore((state) => state.setFileMode);
+  const discardDraft = useLibraryStore((state) => state.discardDraft);
+  // Ein Entwurf bleibt bearbeitbar, auch wenn die Datei es auf der Platte nicht mehr ist.
+  const isEditable: boolean = file.editable || hasDraft;
+  const reload: () => void = useLibraryFile(file.path, file.modifiedMs, isEditable);
   const name: string = fileNameOf(file.path);
   const fullPath: string = fullPathOf(libraryDir, file.path);
   const previewMode: PreviewMode = previewModeOf(file.path);
-  const extension: string = extensionOf(file.path).toUpperCase();
+  const extension: string = extensionOf(file.path);
+  const isMarkdown: boolean = extension === MARKDOWN_EXTENSION;
+  const hasPreview: boolean = isEditable && (isMarkdown || previewMode === 'page');
+  const isPreview: boolean = hasPreview && fileMode === 'preview';
+  const openError: string | null = openFailure?.path === file.path ? openFailure.message : null;
+
+  // Strg S auch außerhalb des Editors, etwa in der Vorschau; im Editor hat dessen Tastenbelegung
+  // das Ereignis schon verbraucht.
+  useEffect(() => {
+    if (!isEditable) {
+      return undefined;
+    }
+    function handleKeyDown(event: KeyboardEvent): void {
+      const isSaveKey: boolean =
+        event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's';
+      if (isSaveKey && !event.defaultPrevented) {
+        event.preventDefault();
+        saveLibraryDraft(file.path, false);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return (): void => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [file.path, isEditable]);
 
   function open(reveal: boolean): void {
-    setOpenError(null);
+    setOpenFailure(null);
     openVaultPath(file.path, reveal).catch((reason: unknown) => {
       console.error('Datei der Bibliothek nicht geöffnet', reason);
-      setOpenError(`„${name}“ ließ sich nicht öffnen: ${commandErrorText(reason)}`);
+      setOpenFailure({
+        path: file.path,
+        message: `„${name}“ ließ sich nicht öffnen: ${commandErrorText(reason)}`,
+      });
     });
   }
 
@@ -73,7 +128,113 @@ export function LibraryFileView({ entry, libraryDir, onBack }: LibraryFileViewPr
     );
   }
 
+  function renderModeSwitch(): ReactElement {
+    return (
+      <span className="library__segment" role="group" aria-label="Ansicht der Datei">
+        {FILE_MODES.map(({ mode, label }: { mode: LibraryFileMode; label: string }) => (
+          <button
+            key={mode}
+            type="button"
+            className="library__segment-button"
+            aria-pressed={fileMode === mode}
+            onClick={(): void => {
+              setFileMode(mode);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </span>
+    );
+  }
+
+  function renderSaveButtons(): ReactElement {
+    return (
+      <>
+        <button
+          type="button"
+          className="library__button library__button--small library__button--primary"
+          title="Speichern (Strg S)"
+          disabled={!hasDraft || isSaving}
+          onClick={(): void => {
+            saveLibraryDraft(file.path, false);
+          }}
+        >
+          {saveLabel()}
+        </button>
+        {hasDraft && (
+          <button
+            type="button"
+            className="library__button library__button--small library__button--quiet"
+            disabled={isSaving}
+            onClick={(): void => {
+              discardDraft(file.path);
+            }}
+          >
+            Verwerfen
+          </button>
+        )}
+      </>
+    );
+  }
+
+  function saveLabel(): ReactElement | string {
+    if (isSaving) {
+      return 'Speichert …';
+    }
+    if (!hasDraft) {
+      return 'Gespeichert';
+    }
+    return (
+      <>
+        Speichern <kbd className="library__button-kbd">Strg S</kbd>
+      </>
+    );
+  }
+
+  function renderEditable(): ReactElement {
+    if (!hasDraft && !isLoaded) {
+      if (loadError === null) {
+        return <p className="library__frame-note">Datei wird geladen …</p>;
+      }
+      return (
+        <div className="library__empty" role="alert">
+          <b>Die Datei ließ sich nicht lesen</b>
+          <p>{loadError}</p>
+          <button type="button" className="library__button" onClick={reload}>
+            Erneut laden
+          </button>
+        </div>
+      );
+    }
+    return (
+      <>
+        <Suspense fallback={<p className="library__frame-note">Editor wird geladen …</p>}>
+          <LibraryEditor path={file.path} isHidden={isPreview} />
+        </Suspense>
+        {isPreview && renderPreview()}
+      </>
+    );
+  }
+
+  function renderPreview(): ReactElement {
+    if (isMarkdown) {
+      return <LibraryMarkdownPreview path={file.path} />;
+    }
+    return (
+      <LibraryHtmlPreview
+        key={file.path}
+        path={file.path}
+        stamp={file.modifiedMs}
+        hasDraft={hasDraft}
+      />
+    );
+  }
+
   function renderBody(): ReactElement {
+    if (isEditable) {
+      return renderEditable();
+    }
     if (previewMode !== null) {
       return <LibraryPreviewFrame path={file.path} mode={previewMode} stamp={file.modifiedMs} />;
     }
@@ -113,41 +274,29 @@ export function LibraryFileView({ entry, libraryDir, onBack }: LibraryFileViewPr
           ))}
           <b className="library__file-name">{name}</b>
         </span>
+        {hasPreview && renderModeSwitch()}
         <span className="library__actions">
+          {isEditable && renderSaveButtons()}
           {renderOpenButton(true, 'Im Ordner zeigen', 'Ordner')}
           {renderOpenButton(false, 'Extern öffnen', 'Extern')}
         </span>
       </div>
-      <div className="library__meta">
-        <span className="library__where" title={fullPath}>
-          <bdi dir="ltr">{fullPath}</bdi>
-        </span>
-        <span>{librarySizeText(file.size)}</span>
-        <span>geändert {changedText(file.modifiedMs, new Date())}</span>
-        {isMirroredPath(file.path) ? (
-          <span title="Nach dem Speichern kopiert der Abgleich die Datei nach ~\.claude">
-            gespiegelt nach ~\.claude
-          </span>
-        ) : (
-          <span
-            className="library__local"
-            title="Wissen und Gedächtnis lesen Agenten direkt aus der Bibliothek"
-          >
-            nur in der Bibliothek
-          </span>
-        )}
-      </div>
-      {openError !== null && (
-        <p className="library__open-error" role="alert">
-          {openError}
-        </p>
-      )}
-      {!file.editable && previewMode !== null && (
-        <p className="library__read-only">
-          Nur Ansicht — {extension}-Dateien bearbeitet der Verwalter nicht.
+      <LibraryFileMeta file={file} fullPath={fullPath} />
+      <LibraryFileBars
+        path={file.path}
+        hasDraft={hasDraft}
+        openError={openError}
+        onReload={reload}
+      />
+      {!isEditable && previewMode !== null && (
+        <p className="library__bar library__bar--plain">
+          Nur Ansicht — {extension.toUpperCase()}-Dateien bearbeitet der Verwalter nicht.
         </p>
       )}
       {renderBody()}
+      {conflictModifiedMs !== null && (
+        <LibraryConflictDialog path={file.path} name={name} modifiedMs={conflictModifiedMs} />
+      )}
     </>
   );
 }

@@ -1,0 +1,17 @@
+.library {
+  &__markdown {
+    box-sizing: border-box;
+    max-width: 760px;
+    padding: var(--space-2xl) var(--space-4xl) 40px;
+
+    /* Die Grundstile von Tailwind nehmen Listen die Zeichen. In einer Datei der Bibliothek sind
+       Schrittnummern Inhalt. Aufgabenlisten bleiben ohne: ihre eigene Regel steht am Eintrag. */
+    ul {
+      list-style: disc;
+    }
+
+    ol {
+      list-style: decimal;
+    }
+  }
+}

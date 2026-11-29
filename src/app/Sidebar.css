@@ -203,7 +203,8 @@
       background: var(--color-accent);
     }
 
-    &--environment {
+    &--environment,
+    &--unsaved {
       background: var(--color-status-waiting);
     }
 

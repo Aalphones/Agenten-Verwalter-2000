@@ -11,6 +11,7 @@ import './LibraryOverview.css';
 
 const RECENT_FILES = 8;
 const UNSAVED_TEXT = 'Änderungen nur hier im Verwalter — Speichern mit Strg S';
+const ORPHAN_TEXT = 'Ungespeichert, aber die Datei steht nicht mehr in der Bibliothek';
 
 interface LibraryOverviewProps {
   tree: VaultTree;
@@ -37,9 +38,6 @@ export function LibraryOverview({
   onOpenFile,
 }: LibraryOverviewProps): ReactElement {
   const recent: LibraryEntry[] = useMemo(() => recentEntries(tree), [tree]);
-  const unsaved: LibraryEntry[] = unsavedPaths.flatMap(
-    (path: string) => findLibraryFile(tree, path) ?? [],
-  );
   const now = new Date();
 
   function renderItem({ artifact, file }: LibraryEntry, description: string): ReactElement {
@@ -70,14 +68,36 @@ export function LibraryOverview({
     );
   }
 
+  // Auch ein Entwurf ohne Datei im Baum muss erreichbar bleiben, sonst ließe er sich nie verwerfen.
+  function renderUnsaved(path: string): ReactElement {
+    const entry: LibraryEntry | null = findLibraryFile(tree, path);
+    if (entry !== null) {
+      return renderItem(entry, UNSAVED_TEXT);
+    }
+    return (
+      <li key={path}>
+        <button
+          type="button"
+          className="library__recent"
+          title={path}
+          onClick={(): void => {
+            onOpenFile(path);
+          }}
+        >
+          <LibraryKindMark path={path} />
+          <span className="library__recent-title">{path}</span>
+          <span className="library__recent-description">{ORPHAN_TEXT}</span>
+        </button>
+      </li>
+    );
+  }
+
   return (
     <div className="library__overview">
-      {unsaved.length > 0 && (
+      {unsavedPaths.length > 0 && (
         <>
           <h2 className="library__heading">Ungespeichert</h2>
-          <ul className="library__recent-list">
-            {unsaved.map((entry: LibraryEntry) => renderItem(entry, UNSAVED_TEXT))}
-          </ul>
+          <ul className="library__recent-list">{unsavedPaths.map(renderUnsaved)}</ul>
         </>
       )}
       <h2 className="library__heading">Zuletzt geändert</h2>
