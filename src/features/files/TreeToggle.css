@@ -1,0 +1,29 @@
+.repo-tree {
+  &__toggle {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    color: var(--color-fg-muted);
+    transition: transform var(--duration-fast) var(--ease-out);
+
+    &--open {
+      transform: rotate(90deg);
+    }
+
+    &--none {
+      visibility: hidden;
+    }
+  }
+
+  &__chevron {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .repo-tree__toggle {
+    transition: none;
+  }
+}

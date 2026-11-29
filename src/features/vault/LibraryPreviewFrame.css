@@ -1,0 +1,20 @@
+.library {
+  &__frame {
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    background: var(--color-bg-base);
+  }
+
+  &__frame-note {
+    margin: 0;
+    padding: var(--space-xl);
+    font-size: var(--font-size-sm);
+    color: var(--color-fg-muted);
+
+    &--error {
+      color: var(--color-status-error);
+    }
+  }
+}

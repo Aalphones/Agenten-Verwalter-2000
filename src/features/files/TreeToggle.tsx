@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import './TreeToggle.css';
 
 interface TreeToggleProps {
   /** `null`: die Zeile klappt nicht; der Platz bleibt, damit die Spalten fluchten. */

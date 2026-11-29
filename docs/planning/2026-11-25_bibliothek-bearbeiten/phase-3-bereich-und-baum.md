@@ -27,13 +27,20 @@
 
 ## Checkliste
 
-- [ ] `src/stores/library.ts`: `openPath`, `openLine`, `expanded: Record<string, boolean>`, `filter`, `focusFilterTick`, Aktionen `openLibraryFile(path, line?)`, `toggle`, `setFilter`, `focusFilter`, `closeFile`.
-- [ ] `src/features/vault/libraryRows.ts`: reine Funktion `buildLibraryRows(tree, expanded, filter, openPath): LibraryRow[]` (Arten `group`, `subgroup`, `artifact`, `folder`, `file`, mit Tiefe, Anzahl, Schlüssel); `src/features/vault/libraryPaths.ts`: `isMirroredPath`, `fileKindLabel` (Typkürzel wie im Entwurf: MD, HTM, CSS, JS, PY, PS, CMD, YML, {}, XML, TXT, IMG, PDF, sonst …).
-- [ ] `src/features/vault/useLibraryTree.ts` (laden, `vault://changed`, Fehler).
-- [ ] Komponenten mit je eigener CSS-Datei (BEM-Block `library`): `LibraryView.tsx`, `LibraryToolbar.tsx`, `LibraryTree.tsx`, `LibraryOverview.tsx`, `LibraryFileView.tsx`, `LibraryPreviewFrame.tsx`.
-- [ ] `sessions.ts`, `App.tsx`, `Sidebar.tsx` wie AK 1; Suchfeld wie AK 2 in `LibraryToolbar.tsx`, Inhaltssuche in `useLibrarySearch.ts` (eigener Hook; `useVaultSearch.ts` nicht anfassen, Phase 6 entscheidet über ihn).
+- [x] `src/stores/library.ts`: `openPath`, `openLine`, `expanded: Record<string, boolean>`, `filter`, `focusFilterTick`, Aktionen `openLibraryFile(path, line?)`, `toggle`, `setFilter`, `focusFilter`, `closeFile`.
+- [x] `src/features/vault/libraryRows.ts`: reine Funktion `buildLibraryRows(tree, expanded, filter, openPath): LibraryRow[]` (Arten `group`, `subgroup`, `artifact`, `folder`, `file`, mit Tiefe, Anzahl, Schlüssel); `src/features/vault/libraryPaths.ts`: `isMirroredPath`, `fileKindLabel` (Typkürzel wie im Entwurf: MD, HTM, CSS, JS, PY, PS, CMD, YML, {}, XML, TXT, IMG, PDF, sonst …).
+- [x] `src/features/vault/useLibraryTree.ts` (laden, `vault://changed`, Fehler).
+- [x] Komponenten mit je eigener CSS-Datei (BEM-Block `library`): `LibraryView.tsx`, `LibraryToolbar.tsx`, `LibraryTree.tsx`, `LibraryOverview.tsx`, `LibraryFileView.tsx`, `LibraryPreviewFrame.tsx`.
+- [x] `sessions.ts`, `App.tsx`, `Sidebar.tsx` wie AK 1; Suchfeld wie AK 2 in `LibraryToolbar.tsx`, Inhaltssuche in `useLibrarySearch.ts` (eigener Hook; `useVaultSearch.ts` nicht anfassen, Phase 6 entscheidet über ihn).
 - [ ] Phase-2-Beleg in der laufenden App: `galerie.html` des Baukastens mit `?view=1` weglassen und direkt laden → CSS greift; Ergebnis im Report-Back.
-- [ ] `docs/code-map.md`: Zeile „Bibliothek“ um die Oberfläche (`LibraryView` …, Store `library.ts`) ergänzen; `docs/glossary.md`: „Bibliothek (Bereich)“ — Hauptansicht zum Ansehen und Bearbeiten der Bibliothek.
-- [ ] `pnpm check` grün.
+- [x] `docs/code-map.md`: Zeile „Bibliothek“ um die Oberfläche (`LibraryView` …, Store `library.ts`) ergänzen; `docs/glossary.md`: „Bibliothek (Bereich)“ — Hauptansicht zum Ansehen und Bearbeiten der Bibliothek.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+**Status:** complete (2026-11-29). `pnpm check` grün (mit `check.ps1 -SkipFormat`, siehe unten). Oberfläche auf einer Prüfseite mit nachgestelltem Core gesehen (hell/dunkel, 390/900/1366 px); nicht in der laufenden App.
+
+- **Phase-2-Beleg offen:** Die Vorschau-Adresse und `galerie.html` ohne `?view=1` sind ungeprüft; `pnpm tauri dev` liefe gegen die echte Datenbank.
+- **Auf der Prüfseite gefunden und behoben:** schmal leerer Baum nach „← Bibliothek“ (ausgeblendete Zeilen wurden mit Höhe 0 gemessen); fehlende Aufklapp-Zeichen (Stile lagen in `RepoTree.css`, jetzt `TreeToggle.css`); beim Laden stand rechts „Die Bibliothek ist noch leer.“.
+- **Abweichungen:** README → „Deviations from plan“.
+- **Parallele Arbeit:** Während der Phase änderte jemand anderes Dateien in `src/features/report/`; sie sind nicht im Commit. Der erste Lauf von `check.ps1` hat noch über den ganzen Baum formatiert.

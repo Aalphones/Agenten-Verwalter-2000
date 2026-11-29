@@ -1,0 +1,98 @@
+import { useMemo } from 'react';
+import type { ReactElement } from 'react';
+import { LibraryKindMark } from '@/features/vault/LibraryKindMark';
+import { findLibraryFile, pathInArtifact } from '@/features/vault/libraryRows';
+import type { LibraryEntry } from '@/features/vault/libraryRows';
+import { changedText } from '@/features/vault/libraryTexts';
+import type { VaultTree } from '@/lib/bindings/VaultTree';
+import type { VaultTreeArtifact } from '@/lib/bindings/VaultTreeArtifact';
+import type { VaultTreeFile } from '@/lib/bindings/VaultTreeFile';
+import './LibraryOverview.css';
+
+const RECENT_FILES = 8;
+const UNSAVED_TEXT = 'Änderungen nur hier im Verwalter — Speichern mit Strg S';
+
+interface LibraryOverviewProps {
+  tree: VaultTree;
+  /** Dateien mit ungespeicherten Änderungen. */
+  unsavedPaths: readonly string[];
+  onOpenFile: (path: string) => void;
+}
+
+function recentEntries(tree: VaultTree): LibraryEntry[] {
+  return tree.artifacts
+    .flatMap((artifact: VaultTreeArtifact) =>
+      artifact.files
+        .filter((file: VaultTreeFile) => file.editable)
+        .map((file: VaultTreeFile): LibraryEntry => ({ artifact, file })),
+    )
+    .sort((left: LibraryEntry, right: LibraryEntry) => right.file.modifiedMs - left.file.modifiedMs)
+    .slice(0, RECENT_FILES);
+}
+
+/** Die rechte Seite ohne offene Datei: Ungespeichertes und die zuletzt geänderten Dateien. */
+export function LibraryOverview({
+  tree,
+  unsavedPaths,
+  onOpenFile,
+}: LibraryOverviewProps): ReactElement {
+  const recent: LibraryEntry[] = useMemo(() => recentEntries(tree), [tree]);
+  const unsaved: LibraryEntry[] = unsavedPaths.flatMap(
+    (path: string) => findLibraryFile(tree, path) ?? [],
+  );
+  const now = new Date();
+
+  function renderItem({ artifact, file }: LibraryEntry, description: string): ReactElement {
+    return (
+      <li key={file.path}>
+        <button
+          type="button"
+          className="library__recent"
+          title={file.path}
+          onClick={(): void => {
+            onOpenFile(file.path);
+          }}
+        >
+          <LibraryKindMark path={file.path} />
+          <span className="library__recent-title">
+            {artifact.title}
+            {artifact.isFolder && (
+              <span className="library__recent-inner">
+                {' '}
+                · {pathInArtifact(artifact, file.path)}
+              </span>
+            )}
+          </span>
+          <span className="library__recent-description">{description}</span>
+          <span className="library__recent-when">{changedText(file.modifiedMs, now)}</span>
+        </button>
+      </li>
+    );
+  }
+
+  return (
+    <div className="library__overview">
+      {unsaved.length > 0 && (
+        <>
+          <h2 className="library__heading">Ungespeichert</h2>
+          <ul className="library__recent-list">
+            {unsaved.map((entry: LibraryEntry) => renderItem(entry, UNSAVED_TEXT))}
+          </ul>
+        </>
+      )}
+      <h2 className="library__heading">Zuletzt geändert</h2>
+      {recent.length === 0 ? (
+        <p className="library__overview-empty">Die Bibliothek ist noch leer.</p>
+      ) : (
+        <ul className="library__recent-list">
+          {recent.map((entry: LibraryEntry) =>
+            renderItem(
+              entry,
+              entry.artifact.description === '' ? entry.file.path : entry.artifact.description,
+            ),
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}

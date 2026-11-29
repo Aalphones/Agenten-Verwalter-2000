@@ -58,6 +58,7 @@ interface SidebarProps {
   activeImplementationId: string | null;
   showProjectOverview: boolean;
   isSettingsOpen: boolean;
+  isLibraryOpen: boolean;
   /** Satz zum Lade- oder Abo-Fehler der Listen; `null` ohne Fehler. */
   loadError: string | null;
   onSelectSession: (sessionId: string) => void;
@@ -67,7 +68,7 @@ interface SidebarProps {
   onNew: () => void;
   onOpenSettings: () => void;
   onOpenArchive: () => void;
-  onOpenVault: () => void;
+  onOpenLibrary: () => void;
   onArchived: (projectId: string) => void;
   onSessionDeleted: (session: SessionSummary, isProjectDeleted: boolean) => void;
 }
@@ -82,6 +83,7 @@ export function Sidebar({
   activeImplementationId,
   showProjectOverview,
   isSettingsOpen,
+  isLibraryOpen,
   loadError,
   onSelectSession,
   onSelectProject,
@@ -89,7 +91,7 @@ export function Sidebar({
   onNew,
   onOpenSettings,
   onOpenArchive,
-  onOpenVault,
+  onOpenLibrary,
   onArchived,
   onSessionDeleted,
 }: SidebarProps): ReactElement {
@@ -521,9 +523,10 @@ export function Sidebar({
           {hasVault && (
             <button
               type="button"
-              className="sidebar__tool"
-              title="Bibliothek durchsuchen (Ctrl K)"
-              onClick={onOpenVault}
+              className={`sidebar__tool${isLibraryOpen ? ' sidebar__tool--active' : ''}`}
+              title="Bibliothek"
+              aria-current={isLibraryOpen ? 'page' : undefined}
+              onClick={onOpenLibrary}
             >
               <svg
                 width="14"

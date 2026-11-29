@@ -10,7 +10,7 @@ Der Knopf „Bibliothek“ der Seitenleiste öffnet einen eigenen Bereich im Hau
 |---|---|---|---|---|
 | 1 | Kern: Baum, Lesen, Schreiben, Spiegeln | [phase-1-kern-lesen-schreiben.md](phase-1-kern-lesen-schreiben.md) | heikel | complete |
 | 2 | Kern: Vorschau-Adresse der Bibliothek | [phase-2-vorschau-adresse.md](phase-2-vorschau-adresse.md) | standard | complete |
-| 3 | Oberfläche: Bereich, Baum, Übersicht, Ansicht | [phase-3-bereich-und-baum.md](phase-3-bereich-und-baum.md) | standard | pending |
+| 3 | Oberfläche: Bereich, Baum, Übersicht, Ansicht | [phase-3-bereich-und-baum.md](phase-3-bereich-und-baum.md) | standard | complete |
 | 4 | Oberfläche: Editor, Speichern, Entwürfe | [phase-4-editor.md](phase-4-editor.md) | heikel | pending |
 | 5 | Oberfläche: Neue Datei und Löschen | [phase-5-neue-datei-und-loeschen.md](phase-5-neue-datei-und-loeschen.md) | standard | pending |
 | 6 | Suchdialog entfernen, Ctrl K umstellen | [phase-6-suchdialog-entfernen.md](phase-6-suchdialog-entfernen.md) | mechanisch | pending |
@@ -117,5 +117,11 @@ Fehlerklassen geprüft: `sprachen/typescript` und `frameworks/react` — keine e
 ## Commits
 
 ## Deviations from plan
+
+- Phase 3: `vault/search.rs` begrenzt `limit` jetzt auf 200 statt 50; sonst hätte die verlangte Inhaltssuche nur 50 Treffer bekommen.
+- Phase 3: Statt eines Abschnitts je Gruppe heftet der virtualisierte Baum immer nur einen Gruppenkopf an (wie `RepoTree`).
+- Phase 3: Schmal hat auch die Übersicht „← Bibliothek“; im Entwurf führt von dort kein Weg zum Baum zurück.
+- Phase 3: HTML-Dateien zeigt die Ansicht als Seite (ohne `?view=1`, dafür gibt es keinen Betrachter); alles mit Betrachter mit `?view=1`.
+- Phase 3: Die Stile von `TreeToggle` liegen jetzt in `TreeToggle.css` statt in `RepoTree.css`.
 
 ## Follow-ups

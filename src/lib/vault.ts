@@ -38,7 +38,7 @@ export function onVaultChanged(callback: (status: VaultStatus) => void): Promise
   });
 }
 
-/** Sucht im Vault für den Suchdialog; der Core begrenzt `limit` auf 1 bis 50.
+/** Sucht im Vault für den Suchdialog; der Core begrenzt `limit` auf 1 bis 200.
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` mit einem Satz, wenn der Vault
  *    nicht eingerichtet, nicht erreichbar oder der Index nicht lesbar ist */
 export function findInVault(query: VaultQuery): Promise<VaultSearchResult> {

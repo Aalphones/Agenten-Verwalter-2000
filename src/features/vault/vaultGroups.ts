@@ -109,7 +109,8 @@ function compareKnowledgeFolders(left: string, right: string): number {
   return left.localeCompare(right, 'de');
 }
 
-function subgroupOrder(group: string, subgroups: string[]): string[] {
+/** Die Untergruppen in der Reihenfolge von `LIBRARY_GROUPS`; im Wissen alphabetisch, der Hauptordner zuletzt. */
+export function subgroupOrder(group: string, subgroups: string[]): string[] {
   if (group === KNOWLEDGE_GROUP) {
     return [...subgroups].sort(compareKnowledgeFolders);
   }

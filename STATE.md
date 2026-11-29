@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-11-25_bibliothek-bearbeiten/` (ADR 072, keine Migration; läuft als Umsetzung im Verwalter)
-**Phase:** 3/6 — Oberfläche: Bereich, Baum, Übersicht, Ansicht (pending)
-**Nächster Schritt:** Phase 3 umsetzen. Aus Phase 1 und 2 nur kompiliert, nie ausgeführt: die sechs Befehle in der App, die Adresse `/bibliothek/` im Artefakt-Server, das Spiegeln nach dem Speichern, das Aufräumen des Papierkorbs.
+**Phase:** 4/6 — Oberfläche: Editor, Speichern, Entwürfe (pending)
+**Nächster Schritt:** Phase 4 umsetzen. Aus Phase 1 bis 3 nie in der App ausgeführt: die sechs Befehle, die Adresse `/bibliothek/` im Artefakt-Server (auch `galerie.html` ohne `?view=1`), das Spiegeln nach dem Speichern, das Aufräumen des Papierkorbs, der Bereich „Bibliothek“ (Oberfläche nur auf einer Prüfseite mit nachgestelltem Core).
 
 **Zuletzt archiviert (Dateien ohne Repository, Nebenfragen-Leiste):** `docs/archive/2026-11/2026-11-27_dateien-und-nebenfragen/` (ADR 076, Nachtrag ADR 071, keine Migration), Release `v0.77.0` — alle 3 Phasen complete; nicht in der laufenden App geprüft.
 

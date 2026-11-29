@@ -1,0 +1,33 @@
+.library {
+  &__kind {
+    flex-shrink: 0;
+    width: 24px;
+    font: 700 9px var(--font-mono);
+    letter-spacing: -0.3px;
+    text-align: center;
+
+    &--text {
+      color: var(--color-status-running);
+    }
+
+    &--web {
+      color: var(--color-accent-text);
+    }
+
+    &--code {
+      color: var(--color-group-skills);
+    }
+
+    &--data {
+      color: var(--color-status-completed);
+    }
+
+    &--muted {
+      color: var(--color-fg-muted);
+    }
+
+    &--error {
+      color: var(--color-status-error);
+    }
+  }
+}

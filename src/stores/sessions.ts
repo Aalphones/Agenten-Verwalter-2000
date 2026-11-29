@@ -35,6 +35,8 @@ interface SessionsState {
   newSessionPrefill: NewSessionPrefill | null;
   /** `true`: die Einstellungsseite statt Session, Übersicht oder „Neues Vorhaben“. */
   showSettings: boolean;
+  /** `true`: der Bereich „Bibliothek“ statt Session, Übersicht oder Einstellungen. */
+  showLibrary: boolean;
   activeProjectId: string | null;
   /** `true`: die Übersicht des Vorhabens `activeProjectId` statt einer Session. */
   showProjectOverview: boolean;
@@ -60,6 +62,8 @@ interface SessionsState {
   closeNewSession: () => void;
   openSettings: () => void;
   closeSettings: () => void;
+  openLibrary: () => void;
+  closeLibrary: () => void;
   setExpanded: (projectId: string, value: boolean) => void;
   setShowAllSessions: (projectId: string, value: boolean) => void;
   startRename: (kind: RenameKind, id: string) => void;
@@ -73,6 +77,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   showNewSession: false,
   newSessionPrefill: null,
   showSettings: false,
+  showLibrary: false,
   activeProjectId: null,
   showProjectOverview: false,
   showImplementation: false,
@@ -87,6 +92,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       activeSessionId: sessionId,
       activeView: state.viewBySession[sessionId] ?? 'chat',
       showNewSession: false,
+      showLibrary: false,
       showSettings: false,
       showProjectOverview: false,
       showImplementation: false,
@@ -99,6 +105,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       showImplementation: false,
       projectView: 'overview',
       showNewSession: false,
+      showLibrary: false,
       showSettings: false,
     });
   },
@@ -119,6 +126,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       activeImplementationId: implementationId,
       showImplementation: true,
       implementationView: 'flow',
+      showLibrary: false,
       showProjectOverview: false,
       showSettings: false,
       showNewSession: false,
@@ -131,6 +139,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
     set({
       showNewSession: true,
       newSessionPrefill: null,
+      showLibrary: false,
       showSettings: false,
       showProjectOverview: false,
       showImplementation: false,
@@ -140,6 +149,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
     set({
       showNewSession: true,
       newSessionPrefill: prefill,
+      showLibrary: false,
       showSettings: false,
       showProjectOverview: false,
       showImplementation: false,
@@ -151,6 +161,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   openSettings: (): void => {
     set({
       showSettings: true,
+      showLibrary: false,
       showNewSession: false,
       showProjectOverview: false,
       showImplementation: false,
@@ -158,6 +169,18 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   },
   closeSettings: (): void => {
     set({ showSettings: false });
+  },
+  openLibrary: (): void => {
+    set({
+      showLibrary: true,
+      showSettings: false,
+      showNewSession: false,
+      showProjectOverview: false,
+      showImplementation: false,
+    });
+  },
+  closeLibrary: (): void => {
+    set({ showLibrary: false });
   },
   setExpanded: (projectId: string, value: boolean): void => {
     set((state: SessionsState) => ({ expanded: { ...state.expanded, [projectId]: value } }));

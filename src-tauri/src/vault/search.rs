@@ -20,7 +20,7 @@ pub const MARK_END: char = '\u{E001}';
 /// Gewichte der FTS-Spalten: Pfad, Titel, Tags, Überschrift, Text.
 const RANK: &str = "bm25(sections_fts, 2.0, 5.0, 4.0, 3.0, 1.0)";
 const SNIPPET: &str = "snippet(sections_fts, 4, char(57344), char(57345), '…', 16)";
-const MAX_LIMIT: u32 = 50;
+const MAX_LIMIT: u32 = 200;
 
 #[derive(Debug, Clone, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

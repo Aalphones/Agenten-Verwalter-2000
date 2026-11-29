@@ -9,6 +9,7 @@ import { Sidebar } from '@/app/Sidebar';
 import { useAppUpdateCheck } from '@/features/appupdate/useAppUpdate';
 import { useEnvironmentCheck } from '@/features/environment/useEnvironment';
 import { ArchiveDialog } from '@/features/archive/ArchiveDialog';
+import { LibraryView } from '@/features/vault/LibraryView';
 import { VaultSearchDialog } from '@/features/vault/VaultSearchDialog';
 import { BackgroundPanel } from '@/features/background/BackgroundPanel';
 import { commandDurations, indexByToolUseId } from '@/features/background/backgroundItems';
@@ -125,6 +126,8 @@ export function App(): ReactElement {
   const openNewSession = useSessionsStore((state) => state.openNewSession);
   const closeNewSession = useSessionsStore((state) => state.closeNewSession);
   const openSettings = useSessionsStore((state) => state.openSettings);
+  const showLibrary: boolean = useSessionsStore((state) => state.showLibrary);
+  const openLibrary = useSessionsStore((state) => state.openLibrary);
   const [isArchiveOpen, setIsArchiveOpen] = useState<boolean>(false);
   const [isVaultOpen, setIsVaultOpen] = useState<boolean>(false);
   // Der Vault-Einstieg gilt nur mit gesetztem Ordner und eingeschaltetem Schalter.
@@ -167,6 +170,7 @@ export function App(): ReactElement {
         state.activeSessionId === event.fromSessionId &&
         !state.showNewSession &&
         !state.showSettings &&
+        !state.showLibrary &&
         !state.showProjectOverview &&
         !state.showImplementation
       ) {
@@ -198,7 +202,12 @@ export function App(): ReactElement {
     onArtifactShow((event: ArtifactShowEvent) => {
       useArtifactsStore.getState().select(event.projectId, event.file);
       const state = useSessionsStore.getState();
-      if (state.showNewSession || state.showSettings || state.showImplementation) {
+      if (
+        state.showNewSession ||
+        state.showSettings ||
+        state.showLibrary ||
+        state.showImplementation
+      ) {
         return;
       }
       if (state.showProjectOverview) {
@@ -229,8 +238,9 @@ export function App(): ReactElement {
     };
   }, []);
   useSessionOverlaps();
-  // „Neues Vorhaben“ und die Einstellungen ersetzen den Inhalt; Session und Übersicht sind dann nicht sichtbar.
-  const isMainReplaced: boolean = showNewSession || showSettings;
+  // „Neues Vorhaben“, die Einstellungen und die Bibliothek ersetzen den Inhalt; Session und Übersicht sind dann
+  // nicht sichtbar.
+  const isMainReplaced: boolean = showNewSession || showSettings || showLibrary;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
@@ -850,6 +860,9 @@ export function App(): ReactElement {
   }
 
   function renderMain(): ReactElement {
+    if (showLibrary) {
+      return <LibraryView />;
+    }
     if (showSettings) {
       return (
         <SettingsView
@@ -937,6 +950,7 @@ export function App(): ReactElement {
         activeImplementationId={isImplementation ? (shownImplementation?.id ?? null) : null}
         showProjectOverview={isOverview && !isImplementation}
         isSettingsOpen={showSettings}
+        isLibraryOpen={showLibrary}
         loadError={projectsError ?? sessionsError ?? implementationsError}
         onSelectSession={selectSession}
         onSelectProject={selectProject}
@@ -946,9 +960,7 @@ export function App(): ReactElement {
         onOpenArchive={(): void => {
           setIsArchiveOpen(true);
         }}
-        onOpenVault={(): void => {
-          setIsVaultOpen(true);
-        }}
+        onOpenLibrary={openLibrary}
         onArchived={handleArchived}
         onSessionDeleted={handleSessionDeleted}
       />
