@@ -1,6 +1,14 @@
-//! Typen, die das Kontingent des Claude-Abos über die Tauri-Grenze beschreiben.
-use serde::Serialize;
+//! Typen, die die Kontingente der Abos von Claude und Codex über die Tauri-Grenze beschreiben.
+use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+/// Das Abo, dessen Kontingent gemeint ist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum UsageProvider {
+    Claude,
+    Codex,
+}
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -66,9 +74,17 @@ pub struct UsageAlert {
 pub struct UsageStatus {
     /// Der letzte erfolgreiche Stand; ein fehlgeschlagener Abruf lässt ihn stehen.
     pub snapshot: Option<UsageSnapshot>,
-    /// Die Warnung der letzten Antwort; `None` bei `allowed` und nach einem Wechsel der Betriebsart.
+    /// Die Warnung der letzten Antwort; `None` bei `allowed`. Nur Claude meldet eine.
     pub alert: Option<UsageAlert>,
     /// Fehler des letzten Abrufs, `None` nach einem Erfolg.
     pub error: Option<String>,
     pub is_loading: bool,
+}
+
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageOverview {
+    pub claude: UsageStatus,
+    /// `None`, solange Codex nicht nutzbar ist.
+    pub codex: Option<UsageStatus>,
 }

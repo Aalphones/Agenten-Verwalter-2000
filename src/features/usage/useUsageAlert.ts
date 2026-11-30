@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { UsageAlert } from '@/lib/bindings/UsageAlert';
-import type { UsageStatus } from '@/lib/bindings/UsageStatus';
+import type { UsageOverview } from '@/lib/bindings/UsageOverview';
 import { loadUsage, onUsageChanged } from '@/lib/usage';
 
 /** Die Kontingent-Warnung der letzten Antwort (`null` ohne Warnung). Fragt nichts an: den Abruf
@@ -19,9 +19,9 @@ export function useUsageAlert(): UsageAlert | null {
       requestRef.current += 1;
       const request: number = requestRef.current;
       loadUsage()
-        .then((loaded: UsageStatus) => {
+        .then((loaded: UsageOverview) => {
           if (!controller.signal.aborted && requestRef.current === request) {
-            setAlert(loaded.alert);
+            setAlert(loaded.claude.alert);
           }
         })
         .catch((reason: unknown) => {

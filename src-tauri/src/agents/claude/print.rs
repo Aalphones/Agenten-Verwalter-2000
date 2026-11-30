@@ -21,6 +21,7 @@ use crate::db::Database;
 use crate::error::CommandError;
 use crate::filesystem::workspace::data_dir;
 use crate::processes::hide_console;
+use crate::sessions::registry::{PrintTarget, SessionRegistry};
 use crate::settings;
 use crate::settings::model::OperatingMode;
 
@@ -52,9 +53,9 @@ pub struct CodexTarget {
     pub model: Option<String>,
 }
 
-/// Das Programm, das einen Einmal-Aufruf beantwortet, samt der Betriebsart aus den Einstellungen:
-/// die Claude-Kommandozeile, in „Autark“ der eigene Agent (ADR 017), in „Codex“ der Übersetzer
-/// (ADR 031).
+/// Das Programm, das einen Einmal-Aufruf beantwortet, samt der Betriebsart der Session
+/// (ADR 079): die Claude-Kommandozeile, in „Autark“ der eigene Agent (ADR 017), in „Codex“ der
+/// Übersetzer (ADR 031).
 pub struct PrintProgram {
     pub exe: PathBuf,
     pub leading_args: Vec<String>,
@@ -62,25 +63,25 @@ pub struct PrintProgram {
     pub codex: Option<CodexTarget>,
 }
 
-/// Fragt LM Studio (höchstens 3 s), wenn die Betriebsart ein lokales Modell nutzt — nie unter einer
-/// Session-Sperre aufrufen.
-pub fn print_program(app: &AppHandle) -> Result<PrintProgram, CommandError> {
-    let database = app.state::<Arc<Database>>();
-    let settings = settings::load(&database)?;
-    if settings.operating_mode == OperatingMode::Codex {
+/// Fragt LM Studio (höchstens 3 s), wenn die Session ein lokales Modell nutzt — nie unter einer
+/// Session- oder Vorhaben-Sperre aufrufen.
+pub fn print_program(app: &AppHandle, session_id: &str) -> Result<PrintProgram, CommandError> {
+    let PrintTarget {
+        operating_mode,
+        backend,
+        codex_model,
+    } = app.state::<SessionRegistry>().print_target_of(session_id)?;
+    if operating_mode == OperatingMode::Codex {
         return Ok(PrintProgram {
             exe: codex::program()?,
             leading_args: codex::leading_args(),
             backend: None,
             codex: Some(CodexTarget {
                 exe: find_codex().ok_or(CommandError::CodexNotFound)?,
-                model: settings
-                    .default_codex_model
-                    .filter(|id: &String| !id.is_empty()),
+                model: codex_model_or_default(app, codex_model)?,
             }),
         });
     }
-    let backend = local::resolve(settings.operating_mode, settings.local_model.as_deref())?;
     let is_standalone = backend
         .as_ref()
         .is_some_and(|local: &LocalBackend| local.program == LocalProgram::Standalone);
@@ -98,6 +99,21 @@ pub fn print_program(app: &AppHandle) -> Result<PrintProgram, CommandError> {
         backend,
         codex: None,
     })
+}
+
+/// Das Codex-Modell der Session, ohne eines das Standardmodell aus den Einstellungen. `None`: das
+/// Standardmodell von Codex.
+fn codex_model_or_default(
+    app: &AppHandle,
+    session_model: Option<String>,
+) -> Result<Option<String>, CommandError> {
+    if let Some(model) = session_model.filter(|id: &String| !id.is_empty()) {
+        return Ok(Some(model));
+    }
+    let database = app.state::<Arc<Database>>();
+    Ok(settings::load(&database)?
+        .default_codex_model
+        .filter(|id: &String| !id.is_empty()))
 }
 
 /// Ein Einmal-Aufruf von Haiku bzw. des lokalen Modells.

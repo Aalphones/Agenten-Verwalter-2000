@@ -312,7 +312,7 @@ pub async fn git_suggest_message(
     // Haiku braucht bis zu einer Minute — nicht auf dem Thread der übrigen Befehle; auch die Frage
     // an LM Studio nach dem Programm (höchstens 3 s) gehört dorthin.
     tauri::async_runtime::spawn_blocking(move || {
-        let program = print_program(&app)?;
+        let program = print_program(&app, &session_id)?;
         let diff = actions::suggest_input(&dir, &paths)?;
         let request = HaikuRequest {
             system_prompt: actions::SUGGEST_SYSTEM_PROMPT,

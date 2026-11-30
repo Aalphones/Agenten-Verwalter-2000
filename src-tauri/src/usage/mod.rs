@@ -1,8 +1,8 @@
-//! Kontingent des Abos der Betriebsart (Claude oder Codex): Zwischenspeicher und Abruf über einen
-//! Hilfsprozess.
+//! Kontingente der Abos von Claude und Codex: je ein Zwischenspeicher, Abruf über einen
+//! Hilfsprozess (ADR 079).
 pub mod model;
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -14,10 +14,8 @@ use crate::agents::claude::protocol::get_usage;
 use crate::agents::claude::stats;
 use crate::agents::event::RateLimitInfo;
 use crate::codex::rate_limits;
-use crate::db::Database;
 use crate::filesystem::workspace::data_dir;
-use crate::settings::{self, model::OperatingMode};
-use model::{UsageAlert, UsageSnapshot, UsageStatus};
+use model::{UsageAlert, UsageOverview, UsageProvider, UsageSnapshot, UsageStatus};
 
 const MIN_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
 const HELPER_TIMEOUT: Duration = Duration::from_secs(20);
@@ -32,42 +30,37 @@ pub const USAGE_CHANGED_EVENT: &str = "usage://changed";
 /// Das Kontingent kommt von einem eigenen kurzlebigen `claude.exe`, nicht vom Agenten einer
 /// Session: ohne laufenden Agenten gäbe es sonst gar keine Zahl, und dieselbe Zahl bräuchte zwei
 /// Wege (ADR 008).
+#[derive(Default)]
 pub struct UsageService {
-    cache: Mutex<UsageCache>,
+    claude: Mutex<UsageCache>,
+    codex: Mutex<UsageCache>,
 }
 
+#[derive(Default)]
 struct UsageCache {
     snapshot: Option<UsageSnapshot>,
     alert: Option<UsageAlert>,
     error: Option<String>,
     is_loading: bool,
     last_started: Option<Instant>,
-    /// Zählt die Wechsel der Betriebsart; ein Abruf, der vor einem Wechsel begann, wird verworfen.
-    epoch: u64,
-}
-
-impl Default for UsageService {
-    fn default() -> Self {
-        UsageService::new()
-    }
 }
 
 impl UsageService {
     pub fn new() -> UsageService {
-        UsageService {
-            cache: Mutex::new(UsageCache {
-                snapshot: None,
-                alert: None,
-                error: None,
-                is_loading: false,
-                last_started: None,
-                epoch: 0,
-            }),
+        UsageService::default()
+    }
+
+    /// Beide Stände, ohne einen Abruf zu starten. Den von Codex gibt es nur, solange Codex
+    /// nutzbar ist.
+    pub fn overview(&self, is_codex_usable: bool) -> UsageOverview {
+        UsageOverview {
+            claude: self.status(UsageProvider::Claude),
+            codex: is_codex_usable.then(|| self.status(UsageProvider::Codex)),
         }
     }
 
-    pub fn status(&self) -> UsageStatus {
-        let cache = self.lock();
+    fn status(&self, provider: UsageProvider) -> UsageStatus {
+        let cache = self.lock(provider);
         UsageStatus {
             snapshot: cache.snapshot.clone(),
             alert: cache.alert.clone(),
@@ -76,11 +69,12 @@ impl UsageService {
         }
     }
 
-    /// Übernimmt den Stand aus dem `rate_limit_event` einer Antwort sofort, ohne Hilfsprozess:
-    /// Prozentwerte eines vorhandenen Stands und die Warnung. Ohne Stand bleibt nur die Warnung.
+    /// Übernimmt den Stand aus dem `rate_limit_event` einer Claude-Antwort sofort, ohne
+    /// Hilfsprozess: Prozentwerte eines vorhandenen Stands und die Warnung. Ohne Stand bleibt nur
+    /// die Warnung.
     pub fn apply_rate_limit(&self, app: &AppHandle, info: &RateLimitInfo) {
         {
-            let mut cache = self.lock();
+            let mut cache = self.lock(UsageProvider::Claude);
             if let Some(snapshot) = cache.snapshot.as_mut() {
                 set_percent(snapshot, KIND_SESSION, info.five_hour);
                 set_percent(snapshot, KIND_WEEKLY, info.seven_day);
@@ -90,11 +84,11 @@ impl UsageService {
         emit_changed(app);
     }
 
-    /// Startet einen Abruf im Hintergrund und kehrt sofort zurück. Nie zwei Abrufe gleichzeitig;
-    /// ohne `force` höchstens einer je `MIN_REFRESH_INTERVAL`.
-    pub fn refresh(&self, app: &AppHandle, force: bool) {
-        let epoch: u64 = {
-            let mut cache = self.lock();
+    /// Startet einen Abruf von `provider` im Hintergrund und kehrt sofort zurück. Nie zwei Abrufe
+    /// desselben Abos gleichzeitig; ohne `force` höchstens einer je `MIN_REFRESH_INTERVAL`.
+    pub fn refresh(&self, app: &AppHandle, provider: UsageProvider, force: bool) {
+        {
+            let mut cache = self.lock(provider);
             if cache.is_loading {
                 return;
             }
@@ -106,29 +100,30 @@ impl UsageService {
             }
             cache.is_loading = true;
             cache.last_started = Some(Instant::now());
-            cache.epoch
-        };
+        }
         emit_changed(app);
         let worker_app = app.clone();
         let spawned = thread::Builder::new()
             .name("usage-refresh".to_owned())
             .spawn(move || {
-                let result = fetch(&worker_app);
+                let result = fetch(&worker_app, provider);
                 worker_app
                     .state::<UsageService>()
-                    .finish(&worker_app, epoch, result);
+                    .finish(&worker_app, provider, result);
             });
         if let Err(error) = spawned {
-            self.finish(app, epoch, Err(format!("Abruf startet nicht: {error}")));
+            self.finish(app, provider, Err(format!("Abruf startet nicht: {error}")));
         }
     }
 
-    fn finish(&self, app: &AppHandle, epoch: u64, result: Result<UsageSnapshot, String>) {
+    fn finish(
+        &self,
+        app: &AppHandle,
+        provider: UsageProvider,
+        result: Result<UsageSnapshot, String>,
+    ) {
         {
-            let mut cache = self.lock();
-            if cache.epoch != epoch {
-                return;
-            }
+            let mut cache = self.lock(provider);
             match result {
                 Ok(snapshot) => {
                     cache.snapshot = Some(snapshot);
@@ -141,33 +136,19 @@ impl UsageService {
         emit_changed(app);
     }
 
-    /// Das Kontingent gehört zur Betriebsart: beim Wechsel fällt der Stand der alten weg und ein
-    /// frischer Abruf beginnt.
-    pub fn restart(&self, app: &AppHandle) {
-        {
-            let mut cache = self.lock();
-            cache.epoch += 1;
-            cache.snapshot = None;
-            cache.alert = None;
-            cache.error = None;
-            cache.is_loading = false;
-        }
-        self.refresh(app, true);
-    }
-
-    fn lock(&self) -> MutexGuard<'_, UsageCache> {
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self, provider: UsageProvider) -> MutexGuard<'_, UsageCache> {
+        let cache: &Mutex<UsageCache> = match provider {
+            UsageProvider::Claude => &self.claude,
+            UsageProvider::Codex => &self.codex,
+        };
+        cache.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
-fn fetch(app: &AppHandle) -> Result<UsageSnapshot, String> {
-    let database = app.state::<Arc<Database>>();
-    let operating_mode = settings::load(&database)
-        .map_err(|error| error.to_string())?
-        .operating_mode;
-    let mut snapshot = match operating_mode {
-        OperatingMode::Codex => rate_limits::fetch()?,
-        _ => fetch_claude(app)?,
+fn fetch(app: &AppHandle, provider: UsageProvider) -> Result<UsageSnapshot, String> {
+    let mut snapshot = match provider {
+        UsageProvider::Claude => fetch_claude(app)?,
+        UsageProvider::Codex => rate_limits::fetch()?,
     };
     snapshot.fetched_at = now_ms();
     Ok(snapshot)
@@ -214,7 +195,8 @@ fn alert_of(info: &RateLimitInfo) -> Option<UsageAlert> {
     })
 }
 
-fn emit_changed(app: &AppHandle) {
+/// Meldet, dass sich die Übersicht geändert hat; die Oberfläche lädt sie dann neu.
+pub(crate) fn emit_changed(app: &AppHandle) {
     if let Err(error) = app.emit(USAGE_CHANGED_EVENT, ()) {
         eprintln!("Kontingent-Ereignis nicht gesendet: {error}");
     }

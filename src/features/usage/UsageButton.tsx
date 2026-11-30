@@ -5,6 +5,7 @@ import { UsagePopover } from '@/features/usage/UsagePopover';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatResetAt } from '@/features/usage/usageTexts';
 import type { UsageLimit } from '@/lib/bindings/UsageLimit';
+import type { UsageOverview } from '@/lib/bindings/UsageOverview';
 import type { UsageStatus } from '@/lib/bindings/UsageStatus';
 import { severityOf } from '@/lib/severity';
 import type { Severity } from '@/lib/severity';
@@ -17,7 +18,8 @@ const BUTTON_TITLE = 'Kontingent deines Abos (5-Stunden-Fenster) — Klick für 
 /** Kontingent des Abos als Zeile im Fuß der Seitenleiste; es gilt dem Konto, nicht einer Session. */
 export function UsageButton(): ReactElement {
   const [isOpen, setIsOpen] = useState<boolean>(false);
-  const status: UsageStatus | null = useUsage(isOpen);
+  const overview: UsageOverview | null = useUsage(isOpen);
+  const status: UsageStatus | null = overview?.claude ?? null;
   // Beim Einhängen festgehalten; der Reset-Zeitpunkt im Tooltip braucht keine Sekundengenauigkeit.
   const [now] = useState<number>(() => Date.now());
   const sessionLimit: UsageLimit | undefined = status?.snapshot?.limits.find(

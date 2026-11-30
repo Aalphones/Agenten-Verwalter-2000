@@ -2,6 +2,7 @@
 use ts_rs::{Config, TS};
 use verwalter_lib::{
     account::model::{AccountInfo, AccountStatus},
+    agents::availability::AgentAvailability,
     agents::event::{
         Attachment, AttachmentKind, ChatEntry, Effort, Mode, ModelId, Question, QuestionAnswer,
         QuestionKind, QuestionOption, TodoItem, TodoState, ToolDetail, ToolState,
@@ -82,7 +83,8 @@ use verwalter_lib::{
         SessionTldrView, TldrChangedEvent,
     },
     usage::model::{
-        UsageAlert, UsageBreakdown, UsageLimit, UsageShare, UsageSnapshot, UsageStatus,
+        UsageAlert, UsageBreakdown, UsageLimit, UsageOverview, UsageProvider, UsageShare,
+        UsageSnapshot, UsageStatus,
     },
     vault::library::VaultLayout,
     vault::model::{
@@ -206,6 +208,9 @@ fn main() -> Result<(), ts_rs::ExportError> {
     UsageBreakdown::export_all(&cfg)?;
     UsageSnapshot::export_all(&cfg)?;
     UsageStatus::export_all(&cfg)?;
+    UsageProvider::export_all(&cfg)?;
+    UsageOverview::export_all(&cfg)?;
+    AgentAvailability::export_all(&cfg)?;
     AccountInfo::export_all(&cfg)?;
     AccountStatus::export_all(&cfg)?;
     CliUpdateOutcome::export_all(&cfg)?;

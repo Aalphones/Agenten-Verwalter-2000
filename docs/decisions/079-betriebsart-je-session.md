@@ -48,9 +48,17 @@ Gesetzt in der Planung:
 - Der Core lehnt den Wechsel der Betriebsart ab, sobald die Session einen Verlauf hat. Das lokale Modell lässt sich immer ändern.
 - Ein unbekannter gespeicherter Wert wird als `claude` gelesen, damit die Session ladbar bleibt.
 
+## Hilfsaufrufe, Kontingent, Verfügbarkeit
+
+- **Ein Einmal-Aufruf gehört immer zu einer Session** (`print_program(app, session_id)`): Sie bestimmt Betriebsart, Codex-Modell und lokales Modell. Wo ein Lauf mehrere Sessions bearbeitet (Retro, fehlende Session-TL;DRs vor dem Vorhaben-TL;DR), bekommt jede Session ihr eigenes Programm. So geht der Verlauf einer autarken Session nicht allein deshalb an Anthropic, weil nebenan eine Claude-Session zuletzt aktiv war.
+- **Die Ordnung des Review-Berichts** läuft in der Betriebsart der letzten Station der Phase, deren Session noch geladen ist, sonst der zuletzt aktiven Session des Vorhabens.
+- **Zwei Kontingente mit je eigenem Zwischenspeicher.** Weil beide nebeneinander gelten, wird beim Wechsel einer Betriebsart nichts mehr geleert. Abgerufen wird immer nur das verlangte; das `rate_limit_event` einer Claude-Antwort ändert nur das Claude-Kontingent. Das Codex-Kontingent steht nur in der Übersicht, solange Codex nutzbar ist.
+- **Verfügbarkeit liegt in einem eigenen Zwischenspeicher** (`agents/availability.rs`), weil ein Modellmenü beim Öffnen nicht auf einen `codex app-server` warten soll. Jeder gelesene Codex-Kontostand wird direkt übernommen, statt dafür einen zweiten Hilfsprozess zu starten. LM Studio wird ohne Sperre gefragt; als laufend zählt nur eine Antwort mit Status 200 und lesbarer Liste.
+
 ## Konsequenzen
 
 - **Es gibt keinen App-weiten Schalter „nichts geht an Anthropic“ mehr.** Wer das will, achtet darauf je Session.
+- **Das Vorhaben-TL;DR läuft in der Betriebsart der zuletzt aktiven Session und bekommt die Zusammenfassungen aller Sessions.** Ist das eine Claude- oder Codex-Session, gehen so auch die Zusammenfassungen lokaler Sessions an deren Anbieter.
 - Der Wechsel der Betriebsart geht nur vor dem Start; der frühere Wechsel mitten in einer Claude-Session auf LM Studio (ADR 016) entfällt.
 - Ersetzt den Punkt „Global in den Einstellungen, nicht je Session“ von [ADR 016](016-betriebsarten-und-lokales-modell.md) und den Punkt „Betriebsart global“ von [ADR 031](031-codex.md).
 - Die Umstellung läuft in Schritten: Solange nicht alle Nutzer umgezogen sind, liest ein Teil des Cores und der Oberfläche noch die globale Einstellung. Sie ist außerdem die Betriebsart, mit der ein neues Vorhaben angelegt wird.

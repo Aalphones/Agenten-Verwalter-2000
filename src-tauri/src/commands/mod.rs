@@ -4,6 +4,7 @@ pub mod app_update;
 pub mod archive;
 pub mod artifacts;
 pub mod attachments;
+pub mod availability;
 pub mod background;
 pub mod changes;
 pub mod chat;

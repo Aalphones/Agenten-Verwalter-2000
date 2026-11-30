@@ -8,7 +8,7 @@ export type UsageStatus = {
  */
 snapshot: UsageSnapshot | null, 
 /**
- * Die Warnung der letzten Antwort; `None` bei `allowed` und nach einem Wechsel der Betriebsart.
+ * Die Warnung der letzten Antwort; `None` bei `allowed`. Nur Claude meldet eine.
  */
 alert: UsageAlert | null, 
 /**

@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SkillInfo } from '@/lib/bindings/SkillInfo';
 import type { SkillUse } from '@/lib/bindings/SkillUse';
 
@@ -8,10 +9,14 @@ export function listSessionSkills(sessionId: string): Promise<SkillInfo[]> {
   return invoke<SkillInfo[]>('skill_list_for_session', { sessionId });
 }
 
-/** Wie `listSessionSkills`, aber für „Neue Session“: die Repository-Einträge stammen aus den Haupt-Checkouts.
+/** Wie `listSessionSkills`, aber für „Neue Session“: die Repository-Einträge stammen aus den
+ *  Haupt-Checkouts, die mitgelieferten Befehle aus `operatingMode`.
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` (unbekanntes Repository), `io` */
-export function listRepositorySkills(repositoryIds: string[]): Promise<SkillInfo[]> {
-  return invoke<SkillInfo[]>('skill_list_for_repositories', { repositoryIds });
+export function listRepositorySkills(
+  repositoryIds: string[],
+  operatingMode: OperatingMode,
+): Promise<SkillInfo[]> {
+  return invoke<SkillInfo[]>('skill_list_for_repositories', { repositoryIds, operatingMode });
 }
 
 /** Aufrufe je Skill in den letzten 30 Tagen; Skills ohne Aufruf fehlen in der Liste.

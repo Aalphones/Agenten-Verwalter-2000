@@ -35,7 +35,7 @@ pub async fn tldr_handoff_brief(
     let input: BriefInput = registry.handoff_brief_input(&session_id)?;
     // Haiku braucht bis zu anderthalb Minuten — nicht auf dem Thread der übrigen Befehle.
     tauri::async_runtime::spawn_blocking(move || {
-        let asked: Result<HandoffSummary, String> = print_program(&app)
+        let asked: Result<HandoffSummary, String> = print_program(&app, &session_id)
             .map_err(|error: CommandError| error.to_string())
             .and_then(|program: PrintProgram| {
                 let request = HaikuRequest {

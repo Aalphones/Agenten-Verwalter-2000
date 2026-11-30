@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import type { UsageStatus } from '@/lib/bindings/UsageStatus';
+import type { UsageOverview } from '@/lib/bindings/UsageOverview';
 import { loadUsage, onUsageChanged, refreshUsage } from '@/lib/usage';
 
 const REFRESH_INTERVAL_MS = 300_000;
@@ -11,10 +11,11 @@ function requestRefresh(force: boolean): void {
   });
 }
 
-/** Das Kontingent des Abos: beim Einhängen geladen und angefragt, bei jedem `usage://changed`
- *  nachgeladen, beim Öffnen des Fensters und alle 5 Minuten neu angefragt (nur bei sichtbarem Fenster). */
-export function useUsage(isOpen: boolean): UsageStatus | null {
-  const [status, setStatus] = useState<UsageStatus | null>(null);
+/** Die Kontingente: beim Einhängen geladen, bei jedem `usage://changed` nachgeladen. Angefragt wird
+ *  das von Claude: beim Einhängen, beim Öffnen des Fensters und alle 5 Minuten (nur bei sichtbarem
+ *  Fenster). */
+export function useUsage(isOpen: boolean): UsageOverview | null {
+  const [overview, setOverview] = useState<UsageOverview | null>(null);
   const requestRef = useRef<number>(0);
 
   useEffect(() => {
@@ -26,9 +27,9 @@ export function useUsage(isOpen: boolean): UsageStatus | null {
       requestRef.current += 1;
       const request: number = requestRef.current;
       loadUsage()
-        .then((loaded: UsageStatus) => {
+        .then((loaded: UsageOverview) => {
           if (!controller.signal.aborted && requestRef.current === request) {
-            setStatus(loaded);
+            setOverview(loaded);
           }
         })
         .catch((reason: unknown) => {
@@ -76,5 +77,5 @@ export function useUsage(isOpen: boolean): UsageStatus | null {
     }
   }, [isOpen]);
 
-  return status;
+  return overview;
 }

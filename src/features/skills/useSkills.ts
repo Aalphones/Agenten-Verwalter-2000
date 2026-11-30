@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent, useState } from 'react';
+import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SkillInfo } from '@/lib/bindings/SkillInfo';
 import { commandErrorText } from '@/lib/errors';
 import { listRepositorySkills, listSessionSkills, listSkillUses } from '@/lib/skills';
 import { usesByKey } from '@/features/skills/skillUses';
 
-export type SkillSource = { sessionId: string } | { repositoryIds: readonly string[] };
+export type SkillSource =
+  { sessionId: string } | { repositoryIds: readonly string[]; operatingMode: OperatingMode };
 
 interface SkillsResult {
   skills: readonly SkillInfo[];
@@ -19,13 +21,13 @@ export function useSkills(source: SkillSource, isActive: boolean): SkillsResult 
   const sourceKey: string =
     'sessionId' in source
       ? `session:${source.sessionId}`
-      : `repositories:${source.repositoryIds.join(',')}`;
+      : `repositories:${source.operatingMode}:${source.repositoryIds.join(',')}`;
 
   const fetchSkills = useEffectEvent((): Promise<SkillInfo[]> => {
     if ('sessionId' in source) {
       return listSessionSkills(source.sessionId);
     }
-    return listRepositorySkills([...source.repositoryIds]);
+    return listRepositorySkills([...source.repositoryIds], source.operatingMode);
   });
 
   useEffect(() => {

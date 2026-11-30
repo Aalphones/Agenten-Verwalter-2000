@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use super::model::{SkillInfo, SkillKind, SkillOrigin};
 use crate::db::{self, Database};
 use crate::error::CommandError;
-use crate::settings;
 use crate::settings::model::OperatingMode;
 
 const SETTINGS_KEY: &str = "claude_slash_commands";
@@ -140,13 +139,13 @@ fn owned(names: &[&str]) -> Vec<String> {
 }
 
 /// Die Einträge des `/`-Menüs: erst die Dateien, dann die mitgelieferten Befehle der Betriebsart
-/// aus den Einstellungen, nach Name sortiert.
+/// `mode`, nach Name sortiert.
 pub fn menu_entries(
     database: &Database,
     home: &Path,
     roots: &[(String, PathBuf)],
-) -> Result<Vec<SkillInfo>, CommandError> {
-    let mode: OperatingMode = settings::load(database)?.operating_mode;
+    mode: OperatingMode,
+) -> Vec<SkillInfo> {
     let mut files: Vec<SkillInfo> = super::collect(home, roots);
     let mut builtins: Vec<String> = names_for(database, mode);
     match mode {
@@ -165,7 +164,7 @@ pub fn menu_entries(
         kind: SkillKind::Command,
         origin: SkillOrigin::Builtin,
     }));
-    Ok(files)
+    files
 }
 
 fn describe(name: &str) -> String {

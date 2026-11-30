@@ -72,9 +72,8 @@ impl SessionRegistry {
         app: &AppHandle,
         project_id: &str,
     ) -> Result<RetroExport, CommandError> {
-        let program = print_program(app)?;
         let project_name = self.begin_retro(project_id)?;
-        let outcome = self.collect_retro(app, project_id, &project_name, &program);
+        let outcome = self.collect_retro(app, project_id, &project_name);
         self.finish_retro(project_id);
         outcome
     }
@@ -104,7 +103,6 @@ impl SessionRegistry {
         app: &AppHandle,
         project_id: &str,
         project_name: &str,
-        program: &PrintProgram,
     ) -> Result<RetroExport, CommandError> {
         let members = self.project_members(project_id);
         // Erst nach dem Freigeben der Vorhaben-Sperre, eine Session nach der anderen.
@@ -150,7 +148,7 @@ impl SessionRegistry {
             }
         }
 
-        let answers = ask_all(app, project_id, program, &prepared);
+        let answers = ask_all(app, project_id, &prepared);
         let mut traces: Vec<SessionTrace> = Vec::new();
         let mut tool_retros: Vec<Option<Result<ToolFindings, String>>> = Vec::new();
         let mut outcomes: Vec<MiniRetro> = Vec::with_capacity(answers.len());
@@ -307,13 +305,9 @@ fn prepare_session(session: &Session) -> Option<PreparedSession> {
 type SessionAnswer = (MiniRetro, Option<Result<ToolFindings, String>>);
 
 /// Die Retros in Blöcken zu `RETRO_PARALLEL` Threads, je Session erst die Mini-Retro, dann die
-/// Werkzeug-Retro; das Ergebnis steht an derselben Stelle wie die Session in `prepared`.
-fn ask_all(
-    app: &AppHandle,
-    project_id: &str,
-    program: &PrintProgram,
-    prepared: &[PreparedSession],
-) -> Vec<SessionAnswer> {
+/// Werkzeug-Retro, beide in der Betriebsart dieser Session (ADR 079); das Ergebnis steht an
+/// derselben Stelle wie die Session in `prepared`.
+fn ask_all(app: &AppHandle, project_id: &str, prepared: &[PreparedSession]) -> Vec<SessionAnswer> {
     let total = prepared
         .iter()
         .filter(|session: &&PreparedSession| session.texts.is_ok())
@@ -337,32 +331,45 @@ fn ask_all(
                                 Ok(texts) => texts,
                                 Err(error) => return (Err(error.clone()), None),
                             };
-                            let outcome = ask_model::<SessionFindings>(
-                                app,
-                                program,
-                                ModelId::Sonnet,
-                                &HaikuRequest {
-                                    system_prompt: SESSION_SYSTEM_PROMPT,
-                                    json_schema: SESSION_SCHEMA,
-                                    input: &texts.transcript,
-                                    timeout: RETRO_TIMEOUT,
-                                    cancel: None,
-                                },
-                            );
+                            let program: Result<PrintProgram, String> =
+                                print_program(app, &session.id)
+                                    .map_err(|error: CommandError| error.to_string());
+                            let outcome: MiniRetro = program
+                                .as_ref()
+                                .map_err(String::clone)
+                                .and_then(|program: &PrintProgram| {
+                                    ask_model::<SessionFindings>(
+                                        app,
+                                        program,
+                                        ModelId::Sonnet,
+                                        &HaikuRequest {
+                                            system_prompt: SESSION_SYSTEM_PROMPT,
+                                            json_schema: SESSION_SCHEMA,
+                                            input: &texts.transcript,
+                                            timeout: RETRO_TIMEOUT,
+                                            cancel: None,
+                                        },
+                                    )
+                                });
                             let finished = done.fetch_add(1, Ordering::SeqCst) + 1;
                             emit_progress(app, project_id, finished, total);
                             let tool_retro = session.trace.as_ref().map(|trace: &SessionTrace| {
-                                let retro = ask_haiku::<ToolFindings>(
-                                    app,
-                                    program,
-                                    &HaikuRequest {
-                                        system_prompt: TOOLS_SYSTEM_PROMPT,
-                                        json_schema: TOOLS_SCHEMA,
-                                        input: &tools::haiku_input(trace),
-                                        timeout: RETRO_TIMEOUT,
-                                        cancel: None,
-                                    },
-                                );
+                                let retro: Result<ToolFindings, String> = program
+                                    .as_ref()
+                                    .map_err(String::clone)
+                                    .and_then(|program: &PrintProgram| {
+                                        ask_haiku::<ToolFindings>(
+                                            app,
+                                            program,
+                                            &HaikuRequest {
+                                                system_prompt: TOOLS_SYSTEM_PROMPT,
+                                                json_schema: TOOLS_SCHEMA,
+                                                input: &tools::haiku_input(trace),
+                                                timeout: RETRO_TIMEOUT,
+                                                cancel: None,
+                                            },
+                                        )
+                                    });
                                 let finished = done.fetch_add(1, Ordering::SeqCst) + 1;
                                 emit_progress(app, project_id, finished, total);
                                 retro

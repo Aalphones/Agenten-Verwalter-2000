@@ -8,6 +8,7 @@ use crate::db::skill_uses as skill_use_rows;
 use crate::error::CommandError;
 use crate::filesystem::workspace::home_dir;
 use crate::sessions::registry::SessionRegistry;
+use crate::settings::model::OperatingMode;
 use crate::skills::{
     self,
     model::{SkillInfo, SkillUse},
@@ -25,7 +26,13 @@ pub async fn skill_list_for_session(
     session_id: String,
 ) -> Result<Vec<SkillInfo>, CommandError> {
     let roots = registry.skill_roots(&session_id)?;
-    skills::builtin::menu_entries(&database, &home_dir(&app)?, &roots)
+    let mode: OperatingMode = registry.operating_mode_of(&session_id)?;
+    Ok(skills::builtin::menu_entries(
+        &database,
+        &home_dir(&app)?,
+        &roots,
+        mode,
+    ))
 }
 
 /// Aufrufe je Skill in den letzten 30 Tagen (ADR 039).
@@ -49,6 +56,7 @@ pub async fn skill_list_for_repositories(
     app: tauri::AppHandle,
     database: tauri::State<'_, Arc<Database>>,
     repository_ids: Vec<String>,
+    operating_mode: OperatingMode,
 ) -> Result<Vec<SkillInfo>, CommandError> {
     let rows: Vec<RepositoryRow> =
         database.with(|connection| repository_rows::get_many(connection, &repository_ids))?;
@@ -56,5 +64,10 @@ pub async fn skill_list_for_repositories(
         .into_iter()
         .map(|row: RepositoryRow| (row.name, PathBuf::from(row.path)))
         .collect();
-    skills::builtin::menu_entries(&database, &home_dir(&app)?, &roots)
+    Ok(skills::builtin::menu_entries(
+        &database,
+        &home_dir(&app)?,
+        &roots,
+        operating_mode,
+    ))
 }

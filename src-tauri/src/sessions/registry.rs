@@ -209,6 +209,14 @@ impl ProjectState {
     }
 }
 
+/// Betriebsart, lokales Backend und Codex-Modell, mit denen ein Einmal-Aufruf zu einer Session
+/// läuft.
+pub(crate) struct PrintTarget {
+    pub operating_mode: OperatingMode,
+    pub backend: Option<LocalBackend>,
+    pub codex_model: Option<String>,
+}
+
 pub struct Session {
     pub id: String,
     /// Nach dem Anlegen unveränderlich, wie `number`.
@@ -564,6 +572,36 @@ impl SessionRegistry {
         };
         let backend = local::resolve(operating_mode, local_model.as_deref())?;
         Ok((operating_mode, backend))
+    }
+
+    /// Womit ein Einmal-Aufruf zur Session läuft. Fragt LM Studio wie `agent_backend_for` — nie
+    /// unter einer Session- oder Vorhaben-Sperre aufrufen.
+    pub(crate) fn print_target_of(&self, session_id: &str) -> Result<PrintTarget, CommandError> {
+        let session = self.get(session_id)?;
+        let (operating_mode, backend) = self.agent_backend_for(&session)?;
+        let codex_model: Option<String> = session.lock().codex_model.clone();
+        Ok(PrintTarget {
+            operating_mode,
+            backend,
+            codex_model,
+        })
+    }
+
+    pub fn operating_mode_of(&self, session_id: &str) -> Result<OperatingMode, CommandError> {
+        let session = self.get(session_id)?;
+        let operating_mode = session.lock().operating_mode;
+        Ok(operating_mode)
+    }
+
+    /// Die geladene Session des Vorhabens mit der jüngsten Aktivität: in ihrer Betriebsart laufen
+    /// die Hilfsaufrufe, die nur das Vorhaben kennen (ADR 079). Sperrt eine Session nach der
+    /// anderen.
+    pub fn latest_session_id(&self, project_id: &str) -> Option<String> {
+        self.project_members(project_id)
+            .iter()
+            .map(|session: &Arc<Session>| (session.lock().last_activity_at, session.id.clone()))
+            .max_by(|left: &(f64, String), right: &(f64, String)| left.0.total_cmp(&right.0))
+            .map(|(_, id): (f64, String)| id)
     }
 
     /// Legt ein Vorhaben mit seiner Session `#1` an: Workspace, Basis jedes Repositorys, beide

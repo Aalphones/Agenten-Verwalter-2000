@@ -86,7 +86,7 @@ impl SessionRegistry {
         app: &AppHandle,
         session_id: &str,
     ) -> Result<(), CommandError> {
-        let program = print_program(app)?;
+        let program = print_program(app, session_id)?;
         let session = self.get(session_id)?;
         let (transcript, seq) = {
             let mut state = session.lock_loaded()?;
@@ -107,12 +107,7 @@ impl SessionRegistry {
             });
         if let Err(error) = spawned {
             let message = format!("TL;DR startet nicht: {error}");
-            {
-                let mut state = session.lock();
-                state.tldr_running = false;
-                state.tldr_error = Some(message.clone());
-            }
-            emit_tldr_changed(app, &session.project_id, Some(&session.id));
+            fail_session_tldr(app, &session, message.clone());
             return Err(CommandError::Internal(message));
         }
         Ok(())
@@ -125,7 +120,10 @@ impl SessionRegistry {
         app: &AppHandle,
         project_id: &str,
     ) -> Result<(), CommandError> {
-        let program = print_program(app)?;
+        let latest: String = self
+            .latest_session_id(project_id)
+            .ok_or_else(|| project_not_found(project_id))?;
+        let program = print_program(app, &latest)?;
         {
             let mut projects = self.lock_projects();
             let project = projects
@@ -184,7 +182,7 @@ impl SessionRegistry {
     /// Nummer 1 auch das Vorhaben. Ein inzwischen von Hand gesetzter Name bleibt stehen, ein
     /// fehlgeschlagener Aufruf lässt den Namen aus dem ersten Satz.
     pub fn start_auto_title(&self, app: &AppHandle, session_id: &str, first_message: &str) {
-        let Ok(program) = print_program(app) else {
+        let Ok(program) = print_program(app, session_id) else {
             return;
         };
         let input: String = first_message.chars().take(TITLE_INPUT_CHARS).collect();
@@ -383,7 +381,8 @@ struct TitleAnswer {
 }
 
 /// Nacheinander im selben Thread: erst die fehlenden Session-TL;DRs, dann das des Vorhabens aus
-/// allen vorhandenen.
+/// allen vorhandenen. Jedes Session-TL;DR läuft in der Betriebsart seiner Session, damit ihr
+/// Verlauf nur an ihren Agenten geht; `program` beantwortet nur das des Vorhabens.
 fn run_project_tldr(app: &AppHandle, project_id: &str, program: &PrintProgram) {
     let registry = app.state::<SessionRegistry>();
     let members = registry.project_members(project_id);
@@ -392,7 +391,10 @@ fn run_project_tldr(app: &AppHandle, project_id: &str, program: &PrintProgram) {
             continue;
         };
         emit_tldr_changed(app, project_id, Some(&member.id));
-        run_session_tldr(app, &member.id, program, &transcript, seq);
+        match print_program(app, &member.id) {
+            Ok(own_program) => run_session_tldr(app, &member.id, &own_program, &transcript, seq),
+            Err(error) => fail_session_tldr(app, member, error.to_string()),
+        }
     }
     let sources: Vec<(u32, String, SessionStatus, SessionTldr)> = members
         .iter()
@@ -417,6 +419,16 @@ fn run_project_tldr(app: &AppHandle, project_id: &str, program: &PrintProgram) {
     };
     let source_count = u32::try_from(sources.len()).unwrap_or(u32::MAX);
     registry.finish_project_tldr(app, project_id, outcome, source_count);
+}
+
+/// Beendet einen als laufend markierten Lauf, der keine Antwort bekommt.
+fn fail_session_tldr(app: &AppHandle, session: &Session, message: String) {
+    {
+        let mut state = session.lock();
+        state.tldr_running = false;
+        state.tldr_error = Some(message);
+    }
+    emit_tldr_changed(app, &session.project_id, Some(&session.id));
 }
 
 /// Wie `start_session_tldr`, aber nur für eine Session mit Verlauf ohne TL;DR und ohne laufenden

@@ -123,7 +123,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
     isSuppressed: isStarting || openMenu !== null,
     buttonScope: 'skills',
     slashScope: 'skills',
-    skillSource: { repositoryIds },
+    skillSource: { repositoryIds, operatingMode },
     session: null,
   });
 

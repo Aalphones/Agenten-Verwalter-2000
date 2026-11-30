@@ -52,6 +52,7 @@ const TIDY_THREAD: &str = "report-tidy";
 const UNKNOWN_PHASE: &str = "Phase nicht gefunden:";
 const TIDY_REJECTED: &str = "Ordnung verworfen:";
 const HAIKU_FAILED: &str = "Haiku nicht erreichbar:";
+const NO_SESSION_TO_ORDER: &str = "keine Session des Vorhabens geladen";
 /// Der Fehlertext, mit dem die erste Fertigmeldung ohne Bericht zurückgeht (`completion_gap`).
 pub const NO_REPORT_HINT: &str = "Du hast Dateien geändert, aber nichts im Review-Bericht erklärt. Erkläre deine Änderungen jetzt mit mcp__verwalter__report_note (das Warum in zwei, drei Sätzen, at auf die Stelle) und melde dann erneut fertig. Eine zweite Meldung ohne Erklärung geht durch.";
 
@@ -618,7 +619,8 @@ fn tidy_phase(
     if to_order.is_empty() && is_spur_empty && unexplained.is_empty() {
         return registry.store_report_tidy_error(&view.id, &phase.id, None);
     }
-    let answer = print_program(app)
+    let answer = order_session_id(&registry, view, phase)
+        .and_then(|session_id: String| print_program(app, &session_id))
         .map_err(|error: CommandError| error.to_string())
         .and_then(|program| {
             ask_haiku::<TidyAnswer>(
@@ -673,6 +675,24 @@ fn tidy_phase(
         }
         Err(message) => registry.store_report_tidy_error(&view.id, &phase.id, Some(&message)),
     }
+}
+
+/// In deren Betriebsart die Ordnung läuft (ADR 079): die Session der letzten Station der Phase,
+/// die noch geladen ist, sonst die zuletzt aktive des Vorhabens.
+fn order_session_id(
+    registry: &SessionRegistry,
+    view: &ImplementationView,
+    phase: &PhaseView,
+) -> Result<String, CommandError> {
+    phase
+        .stations
+        .iter()
+        .rev()
+        .filter_map(|station: &StationView| station.session_id.as_ref())
+        .find(|session_id: &&String| registry.operating_mode_of(session_id).is_ok())
+        .cloned()
+        .or_else(|| registry.latest_session_id(&view.project_id))
+        .ok_or_else(|| CommandError::Internal(NO_SESSION_TO_ORDER.to_owned()))
 }
 
 /// Was der Bericht der Phase an Position `index` nach der Ordnung nur aus dem Diff zeigen wird.

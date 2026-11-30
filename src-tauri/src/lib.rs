@@ -56,6 +56,7 @@ use std::sync::Arc;
 use tauri::Manager;
 
 use account::AccountService;
+use agents::availability::AvailabilityService;
 use app_update::AppUpdateService;
 use cli_update::CliUpdateService;
 use codex::models::CodexService;
@@ -127,6 +128,10 @@ pub fn run() {
             app.manage(CodexService::new());
             app.manage(AccountService::new());
             app.manage(CodexAccountService::new());
+            app.manage(AvailabilityService::new());
+            // Im Hintergrund: Codex braucht für die Frage nach dem Konto bis zu 20 s.
+            app.state::<AvailabilityService>()
+                .refresh_codex(app.handle());
             app.manage(CliUpdateService::new());
             app.manage(EnvironmentService::new());
             app.manage(VaultService::new());
@@ -210,6 +215,7 @@ pub fn run() {
             commands::mcp::mcp_inspect,
             commands::usage::usage_load,
             commands::usage::usage_refresh,
+            commands::availability::agents_availability,
             commands::account::account_load,
             commands::account::account_login,
             commands::cli_update::cli_update_load,

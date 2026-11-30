@@ -5,7 +5,7 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -13,10 +13,9 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::agents::claude::locate::find_claude;
-use crate::db::Database;
 use crate::processes::{hide_console, show_console};
-use crate::settings::{self, model::OperatingMode};
 use crate::usage::UsageService;
+use crate::usage::model::UsageProvider;
 use model::{AccountInfo, AccountStatus};
 
 const STATUS_TIMEOUT: Duration = Duration::from_secs(15);
@@ -197,17 +196,10 @@ fn run_login() -> Result<(), String> {
         .map_err(|error| format!("Anmeldung nicht abgewartet: {error}"))
 }
 
-/// Das Kontingent hängt am Konto; in einer lokalen Betriebsart fragt der Verwalter Anthropic nicht
-/// (ADR 016).
+/// Das Kontingent hängt am Konto.
 fn refresh_usage(app: &AppHandle) {
-    let database = app.state::<Arc<Database>>();
-    match settings::load(&database) {
-        Ok(loaded) if loaded.operating_mode == OperatingMode::Claude => {
-            app.state::<UsageService>().refresh(app, true);
-        }
-        Ok(_) => {}
-        Err(error) => eprintln!("Kontingent nach der Anmeldung nicht abgerufen: {error}"),
-    }
+    app.state::<UsageService>()
+        .refresh(app, UsageProvider::Claude, true);
 }
 
 fn emit_changed(app: &AppHandle) {

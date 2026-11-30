@@ -87,10 +87,17 @@ fn get(base_url: &str, path: &str) -> Result<String, String> {
         .timeout_global(Some(TIMEOUT))
         .build()
         .into();
+    // 4xx und 5xx meldet `call` selbst als Fehler.
     let mut response = agent
         .get(&format!("{base_url}{path}"))
         .call()
         .map_err(|error: ureq::Error| error.to_string())?;
+    if response.status() != ureq::http::StatusCode::OK {
+        return Err(format!(
+            "LM Studio antwortet mit Status {}",
+            response.status()
+        ));
+    }
     response
         .body_mut()
         .read_to_string()

@@ -7,7 +7,7 @@ Heute gilt die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) für
 | Phase | Thema | Rating | Status |
 |---|---|---|---|
 | 1 | Betriebsart je Session im Core ([phase-1-core-betriebsart.md](phase-1-core-betriebsart.md)) | heikel | complete |
-| 2 | Hilfsaufrufe, Kontingent, Verfügbarkeit im Core ([phase-2-hilfsaufrufe-kontingent.md](phase-2-hilfsaufrufe-kontingent.md)) | standard | pending |
+| 2 | Hilfsaufrufe, Kontingent, Verfügbarkeit im Core ([phase-2-hilfsaufrufe-kontingent.md](phase-2-hilfsaufrufe-kontingent.md)) | standard | complete |
 | 3 | Anweisungspaket für Codex ([phase-3-codex-anweisungen.md](phase-3-codex-anweisungen.md)) | heikel | pending |
 | 4 | MCP-Server für Codex ([phase-4-codex-mcp.md](phase-4-codex-mcp.md)) | heikel | pending |
 | 5 | Hooks für Codex, Probe zuerst ([phase-5-codex-hooks.md](phase-5-codex-hooks.md)) | heikel | pending |

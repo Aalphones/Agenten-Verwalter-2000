@@ -1,7 +1,7 @@
 //! Codex-Konto: gelesen über `account/read`, angemeldet über `account/login/start` eines kurz
 //! gestarteten `codex app-server` (ADR 031).
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -10,11 +10,11 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::account::model::{AccountInfo, AccountStatus};
+use crate::agents::availability::AvailabilityService;
 use crate::codex::helper::{QUICK_TIME_LIMIT, with_listening_server, with_server};
 use crate::codex::rpc::{Incoming, RpcClient};
-use crate::db::Database;
-use crate::settings::{self, model::OperatingMode};
 use crate::usage::UsageService;
+use crate::usage::model::UsageProvider;
 
 pub const CODEX_ACCOUNT_CHANGED_EVENT: &str = "codex-account://changed";
 
@@ -92,11 +92,13 @@ impl CodexAccountService {
     fn finish_login(&self, app: &AppHandle, outcome: Result<(), String>) {
         self.lock().is_logging_in = false;
         // Das Konto wird auch nach einem Abbruch neu gelesen: es kann sich trotzdem geändert haben.
-        self.store(with_server(read_account));
+        let account: AccountStatus = self.store(with_server(read_account));
         if let Err(error) = outcome {
             self.lock().error = Some(error);
         }
         emit_changed(app);
+        app.state::<AvailabilityService>()
+            .apply_codex_account(app, &account);
         refresh_usage(app);
     }
 
@@ -215,16 +217,10 @@ fn wait_for_completion(
     }
 }
 
-/// Das Kontingent hängt am Konto; es wird nur in „Codex“ neu gefragt.
+/// Das Kontingent hängt am Konto.
 fn refresh_usage(app: &AppHandle) {
-    let database = app.state::<Arc<Database>>();
-    match settings::load(&database) {
-        Ok(loaded) if loaded.operating_mode == OperatingMode::Codex => {
-            app.state::<UsageService>().refresh(app, true);
-        }
-        Ok(_) => {}
-        Err(error) => eprintln!("Kontingent nach der Codex-Anmeldung nicht abgerufen: {error}"),
-    }
+    app.state::<UsageService>()
+        .refresh(app, UsageProvider::Codex, true);
 }
 
 fn emit_changed(app: &AppHandle) {
