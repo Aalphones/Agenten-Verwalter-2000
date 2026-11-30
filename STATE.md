@@ -1,7 +1,7 @@
 # STATE
 
-**Aktiver Plan:** keiner. Geparkt: `docs/planning/2026-11-29_mermaid-ein-kern/`.
-**Nächster Schritt:** den geparkten Plan umsetzen, sobald er dran ist.
+**Aktiver Plan:** `docs/planning/2026-11-30_modellwahl-je-session/` (ADR 079, Migration 025) — freigegeben am 30.11.2026, als Umsetzung im Verwalter angelegt; Phase 1 als Nächstes. Geparkt: `docs/planning/2026-11-29_mermaid-ein-kern/` (reserviert ADR 077).
+**Nächster Schritt:** Phase 1 (Betriebsart je Session im Core) über die Station der Umsetzung.
 
 **Zuletzt archiviert (Aufbewahrung):** `docs/archive/2026-11/2026-11-27_archiv-aufbewahrung/` (ADR 078, Migration 024), Release `v0.79.0` — alle 4 Phasen complete; nicht in der laufenden App ausgeführt, die Datei-Schritte des Löschens sind nie gelaufen (Report-Back Phase 3); Follow-ups in der README.
 

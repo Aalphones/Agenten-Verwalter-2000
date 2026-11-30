@@ -1,0 +1,152 @@
+// Probe gegen `codex app-server` ohne Verwalter: Thread mit Vorgaben, MCP-Servern und freiem `config`
+// anlegen, einen Turn schicken, Ereignisse zeilenweise drucken. Schlüssel aus Kopfzeilen werden nie
+// ausgegeben (mask). Nur Standardbibliothek von Node.
+//
+// node codex-probe.cjs --codex <codex.exe> --cwd <Ordner> --prompt "<Text>"
+//   [--mcp <MCP-Konfigurationsdatei des Verwalters, %USERPROFILE%\.verwalter\mcp\<Session-ID>.json>]
+//   [--config <JSON-Datei, wird in thread/start.config gemischt>]
+//   [--instructions <Textdatei für developerInstructions>]
+//   [--approval on-request|never]   (Standard on-request)
+//   [--accept-mcp]                  (MCP-Freigaben per mcpServer/elicitation/request annehmen)
+//
+// Stand 30.11.2026, codex-cli 0.169.0-alpha.11.1: der Server "verwalter" (HTTP mit Authorization-Kopf)
+// kam über config.mcp_servers auf "ready", artifact_list lief nach angenommener Freigabe durch.
+'use strict';
+const { spawn } = require('child_process');
+const fs = require('fs');
+
+function option(name, fallback) {
+  const index = process.argv.indexOf(name);
+  return index > 0 && index + 1 < process.argv.length ? process.argv[index + 1] : fallback;
+}
+const exe = option('--codex');
+const cwd = option('--cwd', process.cwd());
+const prompt = option('--prompt', 'Sag kurz Hallo.');
+const approval = option('--approval', 'on-request');
+const acceptMcp = process.argv.includes('--accept-mcp');
+if (!exe) {
+  console.log('--codex <codex.exe> fehlt');
+  process.exit(1);
+}
+
+const secrets = [];
+const config = {};
+const mcpFile = option('--mcp');
+if (mcpFile) {
+  const servers = JSON.parse(fs.readFileSync(mcpFile, 'utf8')).mcpServers || {};
+  config.mcp_servers = {};
+  for (const [name, server] of Object.entries(servers)) {
+    for (const value of Object.values(server.headers || {})) secrets.push(String(value), String(value).replace(/^Bearer\s+/i, ''));
+    config.mcp_servers[name] = server.url ? { url: server.url, http_headers: server.headers || {} } : { command: server.command, args: server.args || [], env: server.env || {} };
+  }
+}
+const configFile = option('--config');
+if (configFile) Object.assign(config, JSON.parse(fs.readFileSync(configFile, 'utf8')));
+const instructionsFile = option('--instructions');
+const instructions = instructionsFile ? fs.readFileSync(instructionsFile, 'utf8') : null;
+
+function mask(text) {
+  let out = String(text).replace(/Bearer\s+\S+/gi, 'Bearer ***');
+  for (const secret of secrets) if (secret.length > 8) out = out.split(secret).join('***');
+  return out;
+}
+function log(text) {
+  process.stdout.write(mask(text) + '\n');
+}
+
+const child = spawn(exe, ['app-server'], { stdio: ['pipe', 'pipe', 'pipe'] });
+const pending = new Map();
+let nextId = 1;
+let buffer = '';
+let finish;
+const finished = new Promise((resolve) => {
+  finish = resolve;
+});
+function write(message) {
+  child.stdin.write(JSON.stringify(message) + '\n');
+}
+function request(method, params) {
+  const id = nextId++;
+  write({ id, method, params });
+  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+}
+
+function onMessage(msg) {
+  if (msg.id !== undefined && !msg.method) {
+    const waiter = pending.get(msg.id);
+    if (waiter) {
+      pending.delete(msg.id);
+      if (msg.error) waiter.reject(msg.error);
+      else waiter.resolve(msg.result);
+    }
+    return;
+  }
+  if (msg.id !== undefined && msg.method) {
+    log('ANFRAGE ' + msg.method + ' ' + JSON.stringify(msg.params).slice(0, 600));
+    if (msg.method.endsWith('requestApproval')) write({ id: msg.id, result: { decision: 'accept' } });
+    else if (msg.method === 'mcpServer/elicitation/request') write({ id: msg.id, result: acceptMcp ? { action: 'accept', content: {} } : { action: 'decline' } });
+    else write({ id: msg.id, error: { code: -32601, message: 'nicht unterstuetzt' } });
+    return;
+  }
+  const method = msg.method || '';
+  if (method.includes('delta') || method.startsWith('account/') || method === 'thread/tokenUsage/updated') return;
+  if (method === 'mcpServer/startupStatus/updated') log('MCP-STATUS ' + JSON.stringify(msg.params).slice(0, 500));
+  else if (method === 'item/started' || method === 'item/completed') {
+    const item = msg.params.item || {};
+    if (item.type === 'agentMessage') {
+      if (method === 'item/completed') log('ANTWORT ' + String(item.text || '').slice(0, 1500));
+    } else log(method + ' ' + item.type + ' ' + JSON.stringify(item).slice(0, 700));
+  } else if (method === 'turn/completed') {
+    log('TURN ' + JSON.stringify(msg.params.turn ? msg.params.turn.status : msg.params));
+    finish();
+  } else log('NOTE ' + method + ' ' + JSON.stringify(msg.params || {}).slice(0, 400));
+}
+
+child.stdout.on('data', (chunk) => {
+  buffer += chunk.toString('utf8');
+  let index;
+  while ((index = buffer.indexOf('\n')) >= 0) {
+    const line = buffer.slice(0, index);
+    buffer = buffer.slice(index + 1);
+    if (!line.trim()) continue;
+    try {
+      onMessage(JSON.parse(line));
+    } catch (error) {
+      log('nicht lesbar: ' + line.slice(0, 200));
+    }
+  }
+});
+child.stderr.on('data', (chunk) => {
+  const text = chunk.toString('utf8');
+  if (/mcp|hook|error|warn/i.test(text)) log('stderr: ' + text.trim().slice(0, 500));
+});
+
+(async () => {
+  const timer = setTimeout(() => {
+    log('ZEITLIMIT nach 240 s');
+    child.kill();
+    process.exit(2);
+  }, 240000);
+  log('[1/3] initialize');
+  await request('initialize', { clientInfo: { name: 'verwalter-probe', version: '0.0.1' } });
+  write({ method: 'initialized' });
+  const params = { cwd, approvalPolicy: approval, sandbox: 'read-only', ephemeral: true };
+  if (Object.keys(config).length > 0) params.config = config;
+  if (instructions !== null) {
+    params.developerInstructions = instructions;
+    log('developerInstructions: ' + Buffer.byteLength(instructions, 'utf8') + ' Bytes');
+  }
+  log('[2/3] thread/start');
+  const started = await request('thread/start', params);
+  log('thread ' + started.thread.id + ' · Modell ' + started.model);
+  log('[3/3] turn/start');
+  await request('turn/start', { threadId: started.thread.id, effort: 'low', input: [{ type: 'text', text: prompt }] });
+  await finished;
+  clearTimeout(timer);
+  child.stdin.end();
+  setTimeout(() => process.exit(0), 3000);
+})().catch((error) => {
+  log('ABBRUCH ' + JSON.stringify(error).slice(0, 600));
+  child.kill();
+  process.exit(1);
+});

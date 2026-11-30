@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="de" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entwurf · Modellwahl je Session</title>
+<style>
+:root{
+  --bg-base:#fff;--bg-sidebar:#f8f8f8;--bg-surface:#fff;--bg-popover:#fff;--bg-hover:#f0f0f0;--bg-selected:#e4e6f1;--bg-outer:#ececec;
+  --border-subtle:#e5e5e5;--border:#cecece;
+  --fg:#3c3c3c;--fg2:#555;--fg-muted:#6e6e6e;
+  --accent:#a8461f;--accent-subtle:color-mix(in srgb,#c4572f 10%,transparent);--accent-text:#a8461f;--fg-on-accent:#fff;
+  --toggle-on:#c4572f;--toggle-off:#c8c8c8;--fg-on-toggle:#fff;
+  --ok:#16803c;--wait:#8a5700;--wait-subtle:color-mix(in srgb,#8a5700 10%,transparent);--err:#d23b33;--err-subtle:#fdeceb;--run:#2563eb;
+  --shadow:0 10px 30px rgb(0 0 0 / .14);
+  --font:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;--mono:'Cascadia Code',Consolas,ui-monospace,monospace;
+  color-scheme:light;
+}
+:root.dark{
+  --bg-base:#1f1f1f;--bg-sidebar:#181818;--bg-surface:#252526;--bg-popover:#252526;--bg-hover:#2e2e30;--bg-selected:#37373d;--bg-outer:#121212;
+  --border-subtle:#2b2b2b;--border:#3c3c3c;
+  --fg:#d4d4d4;--fg2:#b0b0b0;--fg-muted:#8f8f8f;
+  --accent:#e0825c;--accent-subtle:color-mix(in srgb,#e0825c 16%,transparent);--accent-text:#eea283;--fg-on-accent:#1d130e;
+  --toggle-on:#e0825c;--toggle-off:#4a4a4f;--fg-on-toggle:#f5f5f5;
+  --ok:#4cc38a;--wait:#f2b33d;--wait-subtle:color-mix(in srgb,#f2b33d 11%,transparent);--err:#f47067;--err-subtle:color-mix(in srgb,#f47067 11%,transparent);--run:#5b9dff;
+  --shadow:0 10px 30px rgb(0 0 0 / .45);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg-outer);color:var(--fg);font:13px/1.5 var(--font)}
+button,select,textarea{font:inherit;color:inherit}
+svg{flex:none}
+/* ---------- Entwurfsleiste: gehört nicht zur App ---------- */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;background:var(--bg-sidebar);border-bottom:1px dashed var(--border);font-size:12px}
+.bar__title{font-weight:600}
+.grp{display:flex;align-items:center;gap:6px}
+.lbl{color:var(--fg2)}
+.seg{display:inline-flex;margin:0;padding:0;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg-surface)}
+.seg label{display:block;cursor:pointer}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;min-height:26px;padding:0 9px;color:var(--fg2);border-left:1px solid var(--border)}
+.seg label:first-child span{border-left:0}
+.seg label:hover span{background:var(--bg-hover)}
+.seg input:checked+span{background:var(--accent-subtle);color:var(--accent-text);font-weight:600}
+.seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:-2px}
+.bbtn{min-height:26px;padding:0 9px;border:1px solid var(--border);border-radius:6px;background:var(--bg-surface);cursor:pointer}
+.bbtn:hover{background:var(--bg-hover)}
+.info{padding:10px 16px 12px;border-bottom:1px dashed var(--border);background:var(--bg-sidebar);font-size:12.5px}
+.info[hidden]{display:none}
+.info h3{margin:6px 0 2px;font-size:12.5px}
+.info ul{margin:0 0 4px;padding-left:18px}
+/* ---------- Bühne und App-Rahmen ---------- */
+.stage{display:flex;justify-content:center;padding:14px}
+.app{width:var(--w,100%);max-width:100%;height:700px;display:flex;background:var(--bg-base);border:1px solid var(--border);border-radius:8px;overflow:hidden;container:app/inline-size;position:relative}
+.side{width:236px;flex:none;display:flex;flex-direction:column;background:var(--bg-sidebar);border-right:1px solid var(--border-subtle)}
+.side__head{display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 12px;font-weight:600}
+.side__new{margin:0 8px 8px;height:30px;border:1px solid var(--border);border-radius:6px;background:transparent;cursor:pointer;color:var(--fg2);text-align:left;padding:0 10px}
+.side__list{flex:1;overflow:auto;padding:0 6px}
+.side__row{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;color:var(--fg2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side__row--proj{color:var(--fg);font-weight:500}
+.side__row--sub{padding-left:24px}
+.side__row--on{background:var(--bg-selected);color:var(--fg)}
+.sdot{width:7px;height:7px;border-radius:50%;background:var(--fg-muted);flex:none}
+.sdot--run{background:var(--run)}.sdot--ok{background:var(--ok)}.sdot--wait{background:var(--wait)}
+.side__foot{position:relative;display:flex;flex-direction:column;gap:2px;padding:6px;border-top:1px solid var(--border-subtle)}
+.side__btn{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg2);cursor:pointer;white-space:nowrap;width:100%}
+.side__btn:hover{background:var(--bg-hover)}
+.side__btn[aria-expanded=true]{background:var(--bg-selected)}
+.side__btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ub__name{flex-grow:1;text-align:left}
+.ub__bar{overflow:hidden;width:32px;height:4px;border-radius:999px;background:var(--bg-hover)}
+.ub__fill{display:block;height:4px;background:var(--fg2)}
+.ub__label{min-width:34px;font:11.5px var(--mono);text-align:right}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+.main__head{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 16px;border-bottom:1px solid var(--border-subtle)}
+.main__name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main__state{display:flex;align-items:center;gap:6px;color:var(--fg2);white-space:nowrap;margin-left:auto;font-size:12px}
+.main__body{flex:1;min-height:0;overflow:auto}
+@container app (max-width:700px){
+  .side{display:none}
+  .app--side .side{display:flex;width:100%}
+  .app--side .main{display:none}
+}
+/* ---------- Bauteile wie in der App ---------- */
+.pop{position:absolute;z-index:20;display:flex;flex-direction:column;gap:1px;padding:4px;width:min(var(--pw,340px),calc(100cqw - 16px));max-height:560px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg-popover);box-shadow:var(--shadow)}
+.pop--above{bottom:calc(100% + 8px)}.pop--below{top:calc(100% + 8px)}
+.pop--start{left:0}.pop--end{right:0}
+.anchor{position:relative;display:inline-flex}
+.mm-head{padding:6px 10px 4px;font-size:12px;color:var(--fg-muted)}
+.mm-foot{margin-top:3px;padding:7px 10px 5px;border-top:1px solid var(--border-subtle);font-size:12px;color:var(--fg-muted)}
+.mm-sep{margin:3px 0;border-top:1px solid var(--border-subtle)}
+.mm-item{display:flex;align-items:center;gap:10px;width:100%;padding:6px 10px;border:0;border-radius:5px;background:transparent;text-align:left;cursor:pointer;color:var(--fg)}
+.mm-item:hover,.mm-item--on{background:var(--bg-hover)}
+.mm-item:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mm-item:disabled{cursor:default;background:transparent}
+.mm-item:disabled .mm-name{color:var(--fg-muted)}
+.mm-text{display:flex;flex-grow:1;flex-direction:column;gap:1px;min-width:0}
+.mm-name{font-weight:500;overflow-wrap:anywhere}
+.mm-hint{font-size:12px;color:var(--fg-muted)}
+.mm-msg{padding:6px 10px;font-size:12px;color:var(--fg-muted)}
+.mm-msg b{color:var(--fg);font-weight:600}
+.mm-warn{display:flex;gap:8px;margin:4px 6px;padding:7px 10px;border-radius:6px;background:var(--wait-subtle);font-size:12px;color:var(--fg2)}
+.mm-warn svg{color:var(--wait);margin-top:2px}
+.mm-warn b{color:var(--fg);font-weight:600}
+.mm-group{display:flex;align-items:center;gap:6px;padding:8px 10px 2px;font-size:12px;font-weight:600;color:var(--fg)}
+.mm-group--off{color:var(--fg-muted)}
+.mm-more{padding:0 4px}
+.mm-more summary{list-style:none;cursor:pointer;padding:5px 6px;border-radius:5px;font-size:12px;color:var(--fg-muted)}
+.mm-more summary::-webkit-details-marker{display:none}
+.mm-more summary:hover{background:var(--bg-hover)}
+.mm-more summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mm-quiet{margin:2px 10px 6px;height:26px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:transparent;cursor:pointer;color:var(--fg2);align-self:flex-start}
+.mm-quiet:hover{background:var(--bg-hover)}
+.i{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--fg-muted);color:var(--fg-muted);font-size:10px;font-style:normal;line-height:1;cursor:help;flex:none}
+/* Reiter Claude / Codex / Lokal */
+.tabs{display:flex;gap:2px;margin:2px 6px 4px;padding:2px;border:1px solid var(--border-subtle);border-radius:8px}
+.tab{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:26px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg2);font-weight:500;cursor:pointer;white-space:nowrap}
+.tab:hover{background:var(--bg-hover)}
+.tab[aria-selected=true],.tab[aria-selected=true]:hover{background:var(--bg-selected);color:var(--fg)}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tab:disabled{color:var(--fg-muted);cursor:not-allowed;background:transparent}
+.tab__cur{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.sub{display:flex;gap:2px;margin:2px 10px 4px;padding:2px;border:1px solid var(--border-subtle);border-radius:8px}
+.sub .tab{height:24px;font-size:12px}
+/* Denkaufwand-Punkte */
+.dots{display:flex;align-items:center;gap:12px;padding:6px 10px}
+.dots__title{flex-grow:1}
+.dots__value{color:var(--fg-muted)}
+.dots__grp{display:flex;align-items:center;padding:3px 6px;border-radius:999px;background:var(--bg-hover)}
+.dots__btn{display:flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:0;background:transparent;cursor:pointer}
+.dots__btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dot{display:block;width:5px;height:5px;border-radius:50%;background:var(--fg-muted)}
+.dot--max{background:var(--accent)}
+.dot--on{width:12px;height:12px;background:var(--fg)}
+.dots--off{color:var(--fg-muted);font-size:12px}
+/* Modell-Knopf (Eingabeleiste, Neues Vorhaben) */
+.chipbtn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:1px solid transparent;border-radius:13px;background:transparent;color:var(--fg);font-size:12px;cursor:pointer;white-space:nowrap}
+.chipbtn:hover,.chipbtn[aria-expanded=true]{background:var(--bg-hover)}
+.chipbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chipbtn--boxed{border-color:var(--border);height:30px;padding:0 12px;border-radius:15px;font-size:12.5px}
+.muted{color:var(--fg-muted)}
+.eng{color:var(--fg2)}
+/* Stations-Chip wie heute */
+.schip{display:inline-flex;gap:5px;align-items:center;height:26px;padding:0 9px;border:1px solid transparent;border-radius:13px;background:var(--bg-hover);color:var(--fg);font-size:12px;white-space:nowrap;cursor:pointer}
+.schip--plan{border-style:dashed;border-color:var(--border);color:var(--fg-muted);background:transparent}
+.schip--ok{background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.schip--warn{background:color-mix(in srgb,var(--wait) 20%,transparent);color:var(--fg)}
+.schip--static{cursor:default}
+.schip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.schip:hover,button.schip[aria-expanded=true]{border-color:var(--border)}
+/* Chat und Eingabeleiste */
+.chat{max-width:860px;margin:0 auto;padding:18px 16px 8px}
+.ubox{padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-surface)}
+.atext{margin:12px 0 0;line-height:1.6}
+.composer{margin:8px 16px 14px;border:1px solid var(--border);border-radius:10px;background:var(--bg-surface)}
+.composer__field{display:block;width:100%;min-height:54px;padding:10px 12px 4px;border:0;background:transparent;resize:none;outline:0;color:var(--fg-muted)}
+.composer__bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 8px 8px}
+.ibtn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:var(--fg2);cursor:pointer}
+.ibtn:hover{background:var(--bg-hover)}
+.mode{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--fg2);font-size:12.5px;cursor:pointer}
+.mode:hover{background:var(--bg-hover)}
+.send{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;background:var(--accent);color:var(--fg-on-accent);cursor:pointer}
+.grow{flex-grow:1}
+.composer__end{display:inline-flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap}
+.browser{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border:0;border-radius:13px;background:transparent;color:var(--fg2);font-size:12px}
+/* Neues Vorhaben */
+.form{max-width:720px;margin:0 auto;padding:22px 20px}
+.form h1{margin:0 0 16px;font-size:18px;font-weight:600}
+.sec{margin-bottom:18px}
+.sec__head{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:600}
+.step{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--bg-hover);color:var(--fg2);font-size:12px}
+.task{width:100%;min-height:74px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-surface);resize:vertical}
+.repo{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg-surface)}
+.pickers{display:flex;flex-wrap:wrap;gap:8px}
+.form__foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:14px;border-top:1px solid var(--border-subtle)}
+.primary{height:32px;padding:0 14px;border:0;border-radius:6px;background:var(--accent);color:var(--fg-on-accent);font-weight:600;cursor:pointer}
+.quiet{height:32px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:transparent;cursor:pointer;color:var(--fg2)}
+.quiet:disabled,.primary:disabled{opacity:.5;cursor:not-allowed}
+.summary{color:var(--fg-muted);font-size:12px}
+/* Umsetzung */
+.impl{max-width:780px;margin:0 auto;padding:16px}
+.impl__head{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.impl__head b{font-size:15px}
+.card{display:grid;gap:10px;margin:8px 0;padding:14px 16px;border:1px solid var(--border-subtle);border-left:3px solid var(--border);border-radius:10px;background:var(--bg-surface);box-shadow:var(--shadow)}
+.card--done{border-left-color:var(--ok)}.card--run{border-left-color:var(--run)}.card--wait{border-color:var(--wait);border-left-color:var(--wait)}
+.card__head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.card__title{flex:1 1 180px;min-width:0;font-size:15px}
+.card__end{display:flex;gap:8px;align-items:center}
+.card__num{color:var(--fg-muted);font:12px var(--mono)}
+.card p{margin:0}
+.card__phase{color:var(--fg2)}
+.card__state{color:var(--fg-muted);font-size:12.5px}
+.card__state--warn{color:var(--wait)}
+.card__acts{display:flex;flex-wrap:wrap;gap:8px}
+.cbtn{height:28px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:transparent;cursor:pointer;color:var(--fg)}
+.cbtn--primary{border-color:var(--accent);background:var(--accent);color:var(--fg-on-accent);font-weight:600}
+.cbtn:disabled{opacity:.5;cursor:not-allowed}
+/* Einstellungen */
+.set{display:flex;height:100%}
+.set__nav{width:190px;flex:none;padding:12px 8px;border-right:1px solid var(--border-subtle)}
+.set__cat{display:flex;flex-direction:column;width:100%;padding:6px 10px;border:0;border-radius:0;background:transparent;text-align:left;cursor:pointer;border-left:2px solid transparent}
+.set__cat small{color:var(--fg-muted);font-size:11.5px}
+.set__cat[aria-current=page]{background:var(--bg-selected);border-left-color:var(--accent)}
+.set__body{flex:1;min-width:0;padding:16px 20px;overflow:auto}
+.set__title{margin:0 0 4px;font-size:13px;font-weight:600}
+.set__h{margin:14px 0 2px;font-size:11.5px;letter-spacing:.06em;color:var(--fg-muted)}
+.row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,300px);align-items:center;gap:16px;min-height:44px;padding:6px 0;border-bottom:1px solid var(--border-subtle)}
+.row__lbl{display:flex;align-items:center;gap:6px}
+.row__ctl{position:relative;display:flex;justify-content:flex-end}
+.selbtn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg-surface);cursor:pointer;text-align:left}
+.selbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sw{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.sw span{width:34px;height:20px;border-radius:999px;background:var(--toggle-on);position:relative}
+.sw span::after{content:'';position:absolute;top:2px;left:16px;width:16px;height:16px;border-radius:50%;background:var(--fg-on-toggle)}
+.acct{display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+@container app (max-width:700px){
+  .set__nav{display:none}
+  .row{grid-template-columns:1fr;gap:6px}
+  .row__ctl{justify-content:stretch}
+}
+/* Kontingent */
+.up{display:flex;flex-direction:column;gap:10px;padding:8px 10px;font-size:12px;color:var(--fg2)}
+.up__head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.up__title{margin:0;font-size:13px;font-weight:600;color:var(--fg)}
+.up__prov{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--border-subtle)}
+.up__prov b{font-size:12.5px;color:var(--fg)}
+.up__plan{color:var(--fg-muted)}
+.up__limits{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
+.up__lim{display:flex;flex-direction:column;gap:4px}
+.up__lh{display:flex;justify-content:space-between;color:var(--fg)}
+.up__pct{font:11px var(--mono)}
+.up__bar{overflow:hidden;height:6px;border-radius:999px;background:var(--bg-hover)}
+.up__fill{display:block;height:6px;background:var(--fg2)}
+.up__fill--warn{background:var(--wait)}
+.up__reset{font-size:11px;color:var(--fg-muted)}
+.up__err{margin:0;color:var(--err)}
+.up__note{margin:0;color:var(--fg-muted)}
+.up__foot{display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border-subtle);color:var(--fg-muted)}
+.up__foot button{height:26px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:transparent;cursor:pointer;color:var(--fg2)}
+.up__drv{display:flex;justify-content:space-between;color:var(--fg)}
+.ex{color:var(--fg-muted);font-style:italic}
+.bar[hidden]{display:none}
+/* Schmal: Menü an der Breite des Bereichs statt am Knopf, damit nichts übersteht */
+.composer,.card,.sec{position:relative}
+@container app (max-width:520px){
+  .composer .anchor,.card__end .anchor,.pickers .anchor{position:static}
+  .composer .pop,.card .pop,.sec .pop{left:8px;right:8px;width:auto}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="bar" role="toolbar" aria-label="Entwurfsleiste">
+  <strong class="bar__title">Entwurf · Modellwahl je Session</strong>
+  <div class="grp"><span class="lbl">Ansicht</span><fieldset class="seg" data-k="view"><label><input type="radio" name="b-view" value="chat"><span>Eingabeleiste</span></label><label><input type="radio" name="b-view" value="neu"><span>Neues Vorhaben</span></label><label><input type="radio" name="b-view" value="station"><span>Station</span></label><label><input type="radio" name="b-view" value="settings"><span>Einstellungen</span></label><label><input type="radio" name="b-view" value="usage"><span>Kontingent</span></label></fieldset></div>
+  <div class="grp"><span class="lbl">Session</span><fieldset class="seg" data-k="started"><label><input type="radio" name="b-started" value="0"><span>Neu</span></label><label><input type="radio" name="b-started" value="1"><span>Gestartet</span></label></fieldset></div>
+  <div class="grp"><span class="lbl">Codex</span><fieldset class="seg" data-k="codex"><label><input type="radio" name="b-codex" value="1"><span>Eingerichtet</span></label><label><input type="radio" name="b-codex" value="0"><span>Fehlt</span></label></fieldset></div>
+  <div class="grp"><span class="lbl">LM Studio</span><fieldset class="seg" data-k="lm"><label><input type="radio" name="b-lm" value="loaded"><span>Modell geladen</span></label><label><input type="radio" name="b-lm" value="none"><span>Keins geladen</span></label><label><input type="radio" name="b-lm" value="off"><span>Läuft nicht</span></label></fieldset></div>
+  <div class="grp"><span class="lbl">Reiter Lokal</span><fieldset class="seg" data-k="variant"><label><input type="radio" name="b-variant" value="a"><span>A Umschalter</span></label><label><input type="radio" name="b-variant" value="b"><span>B Gruppen</span></label></fieldset></div>
+  <div class="grp"><span class="lbl">Kontingent</span><fieldset class="seg" data-k="usage"><label><input type="radio" name="b-usage" value="ok"><span>Geladen</span></label><label><input type="radio" name="b-usage" value="err"><span>Codex-Fehler</span></label></fieldset></div>
+  <div class="grp"><span class="lbl">Breite</span><fieldset class="seg" data-k="w"><label><input type="radio" name="b-w" value="390"><span>390</span></label><label><input type="radio" name="b-w" value="860"><span>860</span></label><label><input type="radio" name="b-w" value="1366"><span>1366</span></label><label><input type="radio" name="b-w" value="full"><span>Voll</span></label></fieldset></div>
+  <div class="grp"><span class="lbl">Thema</span><fieldset class="seg" data-k="theme"><label><input type="radio" name="b-theme" value="light"><span>Hell</span></label><label><input type="radio" name="b-theme" value="dark"><span>Dunkel</span></label></fieldset></div>
+  <button class="bbtn" id="infoBtn" aria-expanded="false" aria-controls="info">ⓘ Aufgabe</button>
+</header>
+<section class="info" id="info" hidden>
+  <h3>Aufgabe je Ort</h3>
+  <ul>
+    <li><b>Eingabeleiste:</b> Modell der Session wählen. Vor dem Start jede Betriebsart, danach nur Modelle der eigenen.</li>
+    <li><b>Neues Vorhaben:</b> Betriebsart und Modell der ersten Session festlegen.</li>
+    <li><b>Station:</b> vor dem Start Betriebsart, Modell und Denkaufwand der Station korrigieren; der Plan schlägt sie vor.</li>
+    <li><b>Einstellungen:</b> Standardmodell neuer Vorhaben samt Betriebsart. Die Zeilen „Betriebsart“ und „Lokales Modell“ entfallen.</li>
+    <li><b>Kontingent:</b> unten nur Claude; geöffnet Claude und Codex (Codex nur, wenn eingerichtet).</li>
+  </ul>
+  <h3>Regeln</h3>
+  <ul>
+    <li>Codex-Reiter nur, wenn codex.exe gefunden und ein ChatGPT-Konto angemeldet ist.</li>
+    <li>Lokal-Reiter nur, wenn der Server von LM Studio antwortet.</li>
+    <li>Weder Codex noch LM Studio: keine Reiter, das Menü sieht aus und arbeitet wie heute.</li>
+    <li>Ist für Session oder Station eine Betriebsart gewählt, die gerade fehlt, sagt das ein Hinweis im Menü; die Station startet erst nach einem Wechsel.</li>
+    <li>Wählbar sind nur geladene LM-Studio-Modelle. Lokal ohne Denkaufwand.</li>
+    <li>Beispielwerte: Prozente, Uhrzeit, geladenes Modell, Abo „Max“ bei Claude. Echt: Codex-Modelle, Codex-Abo „Free“, LM-Studio-Kennungen.</li>
+  </ul>
+</section>
+<main class="stage"><div class="app" id="app"></div></main>
+<script>
+'use strict';
+const CLAUDE = [
+  {id:'fable',name:'Fable 5.2',hint:'Am stärksten, für Planung und Architektur'},
+  {id:'opus',name:'Opus 5.5',hint:'Gründlich, für schwierige Umsetzung'},
+  {id:'opusplan',name:'Opus Plan',hint:'Opus plant, Sonnet setzt um'},
+  {id:'sonnet',name:'Sonnet 5.5',hint:'Schnell und ausgewogen'},
+  {id:'haiku',name:'Haiku 5.5',hint:'Am schnellsten, für Kleinkram'}];
+const CODEX = [
+  {id:'gpt-6-luna',name:'GPT-6-Luna',hint:'Standard von Codex · Fast and affordable model for easier tasks.'},
+  {id:'gpt-5.6-terra',name:'GPT-5.6-Terra',hint:'Legacy balanced model for agentic coding.'},
+  {id:'gpt-5.6-luna',name:'GPT-5.6-Luna',hint:'Legacy fast model for simpler tasks.'}];
+const LOCAL = [
+  {id:'google/gemma-4-12b-qat',kind:'Text und Bild',ctx:'32.768',demoLoaded:true},
+  {id:'google/gemma-4-26b-a4b-qat',kind:'Text und Bild',ctx:'65.536'},
+  {id:'qwen2-5-vl-7b',kind:'Nur Text',ctx:'32.768'},
+  {id:'joycaption-alpha-two',kind:'Nur Text',ctx:'8.192'}];
+const EFFORTS = ['low','medium','high','xhigh','max'];
+const EFFORT_LABEL = {low:'Niedrig',medium:'Mittel',high:'Hoch',xhigh:'Sehr hoch',max:'Max'};
+const ENGINE_LABEL = {claude:'Claude',codex:'Codex',cc:'LM Studio',autark:'Autark'};
+const TAB_OF = {claude:'claude',codex:'codex',cc:'lokal',autark:'lokal'};
+const INFO_CC = 'Claude Code + LM Studio: dieselbe Claude-Kommandozeile mit Werkzeugen, Skills, Hooks und Anweisungen; das Modell läuft in LM Studio.';
+const INFO_AUTARK = 'Autark: eigener, kleinerer Agent des Verwalters mit dem lokalen Modell, ohne Claude-Kommandozeile und ohne Anthropic.';
+const NOTE = {
+  chatNew:'Gilt für den Start dieser Session. Danach ist die Betriebsart fest.',
+  chatLive:'Betriebsart seit dem Start fest. Das Modell gilt ab der nächsten Nachricht.',
+  neu:'Gilt für den Start dieser Session. Danach ist die Betriebsart fest.',
+  stationPlan:'Ändert den Plan dieser Station. Der Start nutzt diese Werte.',
+  stationLive:'Wirkt auf die laufende Session. Betriebsart seit dem Start fest.',
+  settings:'Gilt für neue Vorhaben; weitere Sessions übernehmen den Stand der letzten.'};
+const LOCK_TITLE = 'Betriebsart seit dem Start fest — für einen Wechsel eine neue Session anlegen';
+const S = {view:'chat',started:'0',codex:'1',lm:'loaded',variant:'a',usage:'ok',w:'full',theme:'dark',menu:true,tab:null,localAgent:null,cat:'agent',
+  sel:{chat:{engine:'claude',model:'sonnet',effort:'medium'},neu:{engine:'claude',model:'opus',effort:'medium'},station:{engine:'codex',model:'gpt-6-luna',effort:'high'},settings:{engine:'claude',model:'sonnet',effort:'medium'}}};
+const ICON = {
+  lock:'<svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2.5" y="5.5" width="7" height="5" rx="1"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>',
+  check:'<svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.4 6.3 4.9 8.7 9.6 3.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  warn:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2 15 14H1z"/><path d="M8 6.5v3.5M8 12v.01"/></svg>',
+  chev:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>',
+  gauge:'<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 10.5a5 5 0 1 1 10 0"/><path d="M7 10.5 9.2 6.8"/></svg>',
+  plus:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
+  slash:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 2.5 5.5 13.5"/></svg>',
+  send:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>',
+  globe:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>'};
+const $ = (q) => document.querySelector(q);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const short = (id) => id.slice(id.lastIndexOf('/') + 1);
+const codexOn = () => S.codex === '1';
+const lmOn = () => S.lm !== 'off';
+const isLocal = (engine) => engine === 'cc' || engine === 'autark';
+/* Wählt Plan oder Session eine Betriebsart, die hier gerade fehlt, sagt der Kasten es; sonst null. */
+function missingText(sel){
+  if(sel.engine === 'codex' && !codexOn()) return `<b>Codex fehlt hier.</b> Gewählt war Codex · ${esc(modelName(sel))}. Wähle eine andere Betriebsart.`;
+  if(isLocal(sel.engine) && !lmOn()) return `<b>LM Studio läuft nicht.</b> Gewählt war ${ENGINE_LABEL[sel.engine]} · ${esc(modelName(sel))}. Starte LM Studio oder wähle eine andere Betriebsart.`;
+  return null;
+}
+const lmLoaded = (m) => S.lm === 'loaded' && m.demoLoaded === true;
+function modelName(sel){
+  if(sel.engine === 'claude') return (CLAUDE.find((m) => m.id === sel.model) || {}).name || sel.model;
+  if(sel.engine === 'codex') return (CODEX.find((m) => m.id === sel.model) || {}).name || sel.model;
+  return short(sel.model);
+}
+function chipText(sel, withEffort){
+  const eff = (sel.engine === 'claude' || sel.engine === 'codex') && withEffort ? `<span class="muted">${EFFORT_LABEL[sel.effort]}</span>` : '';
+  return `<span class="eng">${ENGINE_LABEL[sel.engine]} ·</span> ${esc(modelName(sel))} ${eff}`;
+}
+function isLocked(){ return S.started === '1' && (S.view === 'chat' || S.view === 'station'); }
+function noteFor(){
+  if(S.view === 'chat') return isLocked() ? NOTE.chatLive : NOTE.chatNew;
+  if(S.view === 'station') return isLocked() ? NOTE.stationLive : NOTE.stationPlan;
+  return NOTE[S.view];
+}
+function headFor(){
+  if(S.view === 'station') return isLocked() ? 'Modell dieser Session' : 'Modell der Station (Plan)';
+  if(S.view === 'settings') return 'Standardmodell für neue Vorhaben';
+  return 'Modell für diese Session';
+}
+/* ---------- Modellmenü mit drei Reitern ---------- */
+function menu(place){
+  const sel = S.sel[place];
+  const locked = isLocked();
+  const curTab = TAB_OF[sel.engine];
+  let tab = S.tab || curTab;
+  if(tab === 'codex' && !codexOn()) tab = curTab === 'codex' ? 'claude' : curTab;
+  if(tab === 'codex' && !codexOn()) tab = 'claude';
+  if(tab === 'lokal' && !lmOn()) tab = 'claude';
+  const tabs = [['claude','Claude'], ...(codexOn() ? [['codex','Codex']] : []), ...(lmOn() ? [['lokal','Lokal']] : [])];
+  let h = '';
+  if(place === 'station') h += effortRow(sel) + '<div class="mm-sep"></div>';
+  h += `<div class="mm-head">${headFor()}</div>`;
+  if(tabs.length > 1){
+    h += `<div class="tabs" role="tablist" aria-label="Betriebsart">` + tabs.map(([id, label]) => {
+      const off = locked && id !== curTab;
+      return `<button type="button" role="tab" class="tab" data-tab="${id}" aria-selected="${id === tab}" ${off ? `disabled title="${LOCK_TITLE}"` : ''}>${off ? ICON.lock : ''}${label}${id === curTab ? '<span class="tab__cur" title="Aktuelle Wahl"></span>' : ''}</button>`;
+    }).join('') + '</div>';
+  }
+  const missing = missingText(sel);
+  if(missing !== null) h += `<div class="mm-warn" role="note">${ICON.warn}<span>${missing}</span></div>`;
+  h += `<div ${tabs.length > 1 ? 'role="tabpanel"' : ''}>${panel(tab, sel, place, locked)}</div>`;
+  h += `<div class="mm-foot">${noteFor()}</div>`;
+  return h;
+}
+function item(engine, m, sel, disabled, hint){
+  const on = sel.engine === engine && sel.model === m.id;
+  return `<button type="button" role="menuitemradio" aria-checked="${on}" class="mm-item${on ? ' mm-item--on' : ''}" data-pick="${engine}|${esc(m.id)}" ${disabled ? 'disabled' : ''}><span class="mm-text"><span class="mm-name">${esc(m.name || m.id)}</span><span class="mm-hint">${esc(hint ?? m.hint)}</span></span>${on ? ICON.check : ''}</button>`;
+}
+function panel(tab, sel, place, locked){
+  if(tab === 'claude') return CLAUDE.map((m) => item('claude', m, sel, false)).join('');
+  if(tab === 'codex') return CODEX.map((m) => item('codex', m, sel, false)).join('');
+  const loaded = LOCAL.filter(lmLoaded);
+  const rest = LOCAL.filter((m) => !lmLoaded(m));
+  const localLocked = locked && TAB_OF[sel.engine] === 'lokal';
+  const restBlock = (engine) => rest.length === 0 ? '' : `<details class="mm-more"><summary>${rest.length} nicht geladen — in LM Studio laden</summary>${rest.map((m) => item(engine, {id:m.id}, sel, true, 'Nicht geladen')).join('')}</details>`;
+  const loadedHint = (m) => `${m.kind} · Kontext ${m.ctx}`;
+  const none = loaded.length === 0 ? `<div class="mm-msg"><b>Kein Modell geladen.</b> Lade eins in LM Studio.</div>` : '';
+  if(S.variant === 'a'){
+    const agent = S.localAgent || (sel.engine === 'autark' ? 'autark' : 'cc');
+    const sw = [['cc','Claude Code + LM Studio',INFO_CC],['autark','Autark',INFO_AUTARK]].map(([id, label, info]) => {
+      const off = localLocked && id !== sel.engine;
+      return `<button type="button" role="tab" class="tab" data-agent="${id}" aria-selected="${id === agent}" title="${off ? LOCK_TITLE : info}" ${off ? 'disabled' : ''}>${off ? ICON.lock : ''}${label}</button>`;
+    }).join('');
+    return `<div class="sub" role="tablist" aria-label="Lokaler Agent">${sw}</div>${none}${loaded.map((m) => item(agent, {id:m.id}, sel, false, loadedHint(m))).join('')}${restBlock(agent)}`;
+  }
+  const group = (engine, label, info) => {
+    const off = localLocked && engine !== sel.engine;
+    return `<div class="mm-group${off ? ' mm-group--off' : ''}" ${off ? `title="${LOCK_TITLE}"` : ''}>${off ? ICON.lock : ''}${label} <i class="i" title="${info}">i</i></div>${loaded.map((m) => item(engine, {id:m.id}, sel, off, loadedHint(m))).join('')}`;
+  };
+  return none + group('cc', 'Claude Code + LM Studio', INFO_CC) + group('autark', 'Autark', INFO_AUTARK) + restBlock(sel.engine === 'autark' ? 'autark' : 'cc');
+}
+function effortRow(sel){
+  if(sel.engine === 'cc' || sel.engine === 'autark') return `<div class="dots dots--off"><span class="dots__title">Denkaufwand</span><span>entfällt bei lokalen Modellen</span></div>`;
+  const dots = EFFORTS.map((e) => `<button type="button" class="dots__btn" data-effort="${e}" aria-label="${EFFORT_LABEL[e]}" aria-pressed="${e === sel.effort}"><span class="dot${e === 'max' ? ' dot--max' : ''}${e === sel.effort ? ' dot--on' : ''}"></span></button>`).join('');
+  return `<div class="dots"><span class="dots__title">Denkaufwand</span><span class="dots__value">${EFFORT_LABEL[sel.effort]}</span><span class="dots__grp">${dots}</span></div>`;
+}
+function popover(place, pos){
+  if(!S.menu) return '';
+  return `<div class="pop ${pos}" role="dialog" aria-label="Modell" id="pop">${menu(place)}</div>`;
+}
+/* ---------- Rahmen ---------- */
+function sidebar(usageOpen){
+  return `<nav class="side" aria-label="Vorhaben">
+    <div class="side__head">Agenten Verwalter</div>
+    <button class="side__new" type="button">+ Neues Vorhaben</button>
+    <div class="side__list">
+      <div class="side__row side__row--proj">Modellwahl je Session</div>
+      <div class="side__row side__row--sub"><span class="sdot sdot--run"></span>Umsetzung · Phase 2</div>
+      <div class="side__row side__row--sub side__row--on"><span class="sdot sdot--ok"></span>#1 Analyse</div>
+      <div class="side__row side__row--proj">Archiv aufräumen</div>
+      <div class="side__row side__row--proj">Bibliothek bearbeiten</div>
+    </div>
+    <div class="side__foot">
+      <button class="side__btn" type="button">Archiv</button>
+      <button class="side__btn" type="button" data-act="usage" aria-expanded="${usageOpen}" title="Claude-Kontingent (5-Stunden-Fenster) — Klick zeigt Claude und Codex">${ICON.gauge}<span class="ub__name">Kontingent</span><span class="ub__bar"><span class="ub__fill" style="width:42%"></span></span><span class="ub__label">42 %</span></button>
+      <button class="side__btn" type="button">Einstellungen</button>
+      ${usageOpen ? usagePop() : ''}
+    </div>
+  </nav>`;
+}
+function usageLimit(name, pct, reset, warn){
+  return `<li class="up__lim"><div class="up__lh"><span>${name}</span><span class="up__pct">${pct} %</span></div><div class="up__bar"><span class="up__fill${warn ? ' up__fill--warn' : ''}" style="width:${pct}%"></span></div><span class="up__reset">Zurückgesetzt ${reset}</span></li>`;
+}
+function usagePop(){
+  const codex = !codexOn() ? '' : `<div class="up__prov"><b>Codex</b><span class="up__plan">Abo: Free</span></div>` + (S.usage === 'err'
+    ? `<p class="up__err">Codex-Kontingent nicht abrufbar: Codex antwortete nicht in 20 s.</p>`
+    : `<ul class="up__limits">${usageLimit('30-Tage-Fenster', 12, 'am 18.12. um 09:14')}</ul>`);
+  return `<div class="pop pop--above pop--start" style="--pw:380px" role="dialog" aria-label="Kontingent"><div class="up">
+    <div class="up__head"><h2 class="up__title">Kontingent</h2></div>
+    <div class="up__prov" style="border-top:0;padding-top:0"><b>Claude</b><span class="up__plan">Abo: Max</span></div>
+    <ul class="up__limits">${usageLimit('Session (5 Std.)', 42, 'heute um 14:00')}${usageLimit('Woche (alle Modelle)', 81, 'Mo. um 08:00', true)}${usageLimit('Woche (Opus)', 18, 'Mo. um 08:00')}</ul>
+    ${codex}
+    <div class="up__foot"><span>Stand 10:42</span><button type="button">Aktualisieren</button></div>
+  </div></div>`;
+}
+function mainHead(name, state){ return `<div class="main__head"><span class="main__name">${name}</span><span class="main__state">${state}</span></div>`; }
+/* ---------- Ansichten ---------- */
+function viewChat(){
+  const sel = S.sel.chat;
+  const live = S.started === '1';
+  const browser = sel.engine === 'claude' ? `<span class="browser">${ICON.globe}Browser</span>` : '';
+  const body = live
+    ? `<div class="chat"><div class="ubox">Lies die Doku zur Betriebsart und fass zusammen, was global ist.</div><p class="atext">Global ist nur eine Lesestelle: <code>agent_backend</code> liest die Einstellung. Der Rest hängt schon an der Session.</p></div>`
+    : `<div class="chat"><p class="atext muted">Neue Session im Vorhaben „Modellwahl je Session“. Schreib die erste Nachricht.</p></div>`;
+  return mainHead('#1 Analyse', live ? '<span class="sdot sdot--ok"></span>wartet auf dich' : 'Neu') +
+    `<div class="main__body">${body}</div>
+    <div class="composer"><textarea class="composer__field" rows="2" placeholder="Nachricht an den Agenten …"></textarea>
+      <div class="composer__bar">
+        <button class="ibtn" type="button" aria-label="Anhang">${ICON.plus}</button>
+        <button class="ibtn" type="button" aria-label="Befehle und Skills">${ICON.slash}</button>
+        <div class="anchor"><button type="button" class="chipbtn" data-act="menu" aria-haspopup="dialog" aria-expanded="${S.menu}">${chipText(sel, true)}</button>${popover('chat', 'pop--above pop--start')}</div>
+        ${browser}
+        <span class="composer__end"><button class="mode" type="button">ϟ Auto</button>
+        <button class="send" type="button" aria-label="Senden">${ICON.send}</button></span>
+      </div></div>`;
+}
+function viewNeu(){
+  const sel = S.sel.neu;
+  return mainHead('Neues Vorhaben', '') + `<div class="main__body"><form class="form" onsubmit="return false">
+    <section class="sec"><div class="sec__head"><span class="step">1</span>Aufgabe</div><textarea class="task">Modellwahl je Session: Stationen teils mit Claude, teils mit Codex umsetzen.</textarea></section>
+    <section class="sec"><div class="sec__head"><span class="step">2</span>Repositories</div><span class="repo">verwalter</span></section>
+    <section class="sec"><div class="sec__head"><span class="step">3</span>Agent</div><div class="pickers">
+      <div class="anchor"><button type="button" class="chipbtn chipbtn--boxed" data-act="menu" aria-haspopup="dialog" aria-expanded="${S.menu}">${chipText(sel, true)}</button>${popover('neu', 'pop--below pop--start')}</div>
+      <button type="button" class="chipbtn chipbtn--boxed">ϟ Auto</button></div></section>
+    <div class="form__foot"><button class="primary" type="button">Vorhaben starten</button><button class="quiet" type="button">Abbrechen</button><span class="summary">1 Repository · ${esc(ENGINE_LABEL[sel.engine])} · ${esc(modelName(sel))} · Auto</span></div>
+  </form></div>`;
+}
+function stationChip(sel, cls, suffix, interactive){
+  const effort = (sel.engine === 'claude' || sel.engine === 'codex') ? ` · ${EFFORT_LABEL[sel.effort].toLowerCase()}` : '';
+  const text = `${ENGINE_LABEL[sel.engine]} · ${esc(modelName(sel))}${effort}${suffix ? ' <span class="muted">(Plan)</span>' : ''}`;
+  if(!interactive) return `<span class="schip schip--static ${cls}">${text}</span>`;
+  return `<button type="button" class="schip ${cls}" data-act="menu" aria-haspopup="dialog" aria-expanded="${S.menu}">${text}</button>`;
+}
+function viewStation(){
+  const sel = S.sel.station;
+  const live = S.started === '1';
+  const missing = missingText(sel) !== null;
+  const cls = missing ? 'schip--warn' : live ? 'schip--ok' : 'schip--plan';
+  const state = missing ? `<p class="card__state card__state--warn">${sel.engine === 'codex' ? 'Codex fehlt hier' : 'LM Studio läuft nicht'} — Betriebsart am Chip ändern, dann starten.</p>`
+    : live ? '<p class="card__state">Läuft seit 4 Min.</p>' : '<p class="card__state">Bereit — Vorgänger fertig.</p>';
+  const acts = live ? '<button class="cbtn" type="button">Chat öffnen</button>' : `<button class="cbtn cbtn--primary" type="button" ${missing ? 'disabled' : ''}>Jetzt starten</button><button class="cbtn" type="button">Erledige ich selbst</button>`;
+  return mainHead('Umsetzung · Modellwahl je Session', '<span class="sdot sdot--run"></span>Phase 2 von 4') + `<div class="main__body"><div class="impl">
+    <article class="card card--done"><div class="card__head"><b class="card__title">Phase 1 · Umsetzung</b><div class="card__end">${stationChip({engine:'claude',model:'sonnet',effort:'medium'}, '', false, false)}<span class="card__num">1/4</span></div></div><p class="card__phase">Betriebsart je Session im Core</p><p class="card__state">Fertig um 09:58</p></article>
+    <article class="card ${live ? 'card--run' : missing ? 'card--wait' : ''}"><div class="card__head"><b class="card__title">Phase 2 · Umsetzung</b><div class="card__end"><div class="anchor">${stationChip(sel, cls, !live, true)}${popover('station', 'pop--below pop--end')}</div><span class="card__num">2/4</span></div></div><p class="card__phase">Gleichstand für Codex: Anweisungen, Skills, MCP</p>${state}<div class="card__acts">${acts}</div></article>
+    <article class="card"><div class="card__head"><b class="card__title">Phase 3 · Umsetzung</b><div class="card__end">${stationChip({engine:'cc',model:'google/gemma-4-12b-qat',effort:'medium'}, lmOn() ? 'schip--plan' : 'schip--warn', true, false)}<span class="card__num">3/4</span></div></div><p class="card__phase">Oberfläche: Modellmenü mit drei Reitern</p><p class="card__state">Wartet auf Phase 2</p></article>
+  </div></div>`;
+}
+function viewSettings(){
+  const sel = S.sel.settings;
+  const cats = [['general','Allgemein','Konto · Darstellung'],['agent','Agent','Modelle · Modus · Claude Code'],['skills','Bibliothek','Ordner · Abgleich · Suche'],['skins','Skins','Figuren · Stil · Pakete'],['app','App','Version · Ordner · Rechte · Aufräumen']];
+  const nav = cats.map(([id, label, sum]) => `<button type="button" class="set__cat" data-cat="${id}" ${S.cat === id ? 'aria-current="page"' : ''}>${label}<small>${sum}</small></button>`).join('');
+  const agent = `<h2 class="set__title">Agent</h2><div class="set__h">AGENT</div>
+    <div class="row"><span class="row__lbl">Standardmodell <i class="i" title="Mit dieser Betriebsart und diesem Modell startet die erste Session eines neuen Vorhabens; weitere Sessions übernehmen den Stand der letzten. In der Session vor dem Start über die Eingabeleiste änderbar.">i</i></span><div class="row__ctl"><button type="button" class="selbtn" data-act="menu" aria-haspopup="dialog" aria-expanded="${S.menu}"><span>${chipText(sel, false)}</span>${ICON.chev}</button>${popover('settings', 'pop--below pop--end')}</div></div>
+    <div class="row"><span class="row__lbl">Standard-Modus <i class="i" title="Wie selbstständig der Agent arbeitet und wie gründlich er nachdenkt. Gilt für neue Vorhaben.">i</i></span><div class="row__ctl"><button type="button" class="selbtn"><span>Auto · Denkaufwand Mittel</span>${ICON.chev}</button></div></div>
+    <div class="row"><span class="row__lbl">Angaben ohne Fundstelle <i class="i" title="Unterstreicht Pfade, Datei:Zeile und Zahlen ab zwei Ziffern, die in keiner Werkzeug-Ausgabe derselben Antwort vorkommen.">i</i></span><div class="row__ctl"><span class="sw"><span></span>Unterstreichen</span></div></div>
+    <div class="row"><span class="row__lbl">Automatisch zusammenfassen <i class="i" title="Gilt nur für Stationen einer Umsetzung.">i</i></span><div class="row__ctl"><span class="sw"><span></span>Stationen fassen selbst zusammen</span></div></div>`;
+  const codexRow = codexOn()
+    ? '<div class="acct"><span>ChatGPT · Free</span><button class="quiet" type="button">Konto wechseln</button></div>'
+    : '<div class="acct"><span class="muted">Nicht angemeldet</span><button class="quiet" type="button">Anmelden</button></div>';
+  const general = `<h2 class="set__title">Allgemein</h2><div class="set__h">KONTO</div>
+    <div class="row"><span class="row__lbl">Claude-Konto <i class="i" title="Das Konto, mit dem die Claude-Kommandozeile angemeldet ist.">i</i></span><div class="row__ctl"><div class="acct"><span>Max <span class="ex">(Beispiel)</span></span><button class="quiet" type="button">Konto wechseln</button></div></div></div>
+    <div class="row"><span class="row__lbl">Codex-Konto <i class="i" title="Meldet Codex mit deinem ChatGPT-Konto an. Erst dann bietet der Verwalter Codex in der Modellwahl an.">i</i></span><div class="row__ctl">${codexRow}</div></div>`;
+  const body = S.cat === 'general' ? general : S.cat === 'agent' ? agent : `<p class="muted">Unverändert — nicht Teil des Entwurfs.</p>`;
+  return mainHead('Einstellungen', '') + `<div class="main__body"><div class="set"><nav class="set__nav" aria-label="Kategorien">${nav}</nav><div class="set__body">${body}</div></div></div>`;
+}
+function viewUsage(){
+  return mainHead('#1 Analyse', '') + `<div class="main__body"><div class="chat"><p class="atext muted">Kontingent öffnen: unten in der Seitenleiste.</p></div></div>`;
+}
+/* ---------- Zeichnen und Bedienen ---------- */
+function render(){
+  document.documentElement.className = S.theme === 'dark' ? 'dark' : '';
+  const app = $('#app');
+  app.style.setProperty('--w', S.w === 'full' ? '100%' : S.w + 'px');
+  app.classList.toggle('app--side', S.view === 'usage');
+  const usageOpen = S.view === 'usage' && S.menu;
+  const views = {chat:viewChat, neu:viewNeu, station:viewStation, settings:viewSettings, usage:viewUsage};
+  app.innerHTML = sidebar(usageOpen) + `<div class="main">${views[S.view]()}</div>`;
+  document.querySelectorAll('.bar fieldset').forEach((fs) => {
+    const k = fs.dataset.k;
+    fs.querySelectorAll('input').forEach((input) => { input.checked = input.value === String(S[k]); });
+  });
+}
+document.querySelectorAll('.bar fieldset').forEach((fs) => fs.addEventListener('change', (e) => {
+  S[fs.dataset.k] = e.target.value;
+  if(fs.dataset.k === 'view' || fs.dataset.k === 'started'){ S.tab = null; S.localAgent = null; S.menu = true; }
+  render();
+}));
+$('#infoBtn').addEventListener('click', () => {
+  const box = $('#info'); box.hidden = !box.hidden; $('#infoBtn').setAttribute('aria-expanded', String(!box.hidden));
+});
+$('#app').addEventListener('click', (e) => {
+  const t = e.target.closest('button,summary');
+  if(!t || t.tagName === 'SUMMARY') return;
+  const place = S.view;
+  if(t.dataset.act === 'menu' || t.dataset.act === 'usage'){ S.menu = !S.menu; S.tab = null; S.localAgent = null; render(); return; }
+  if(t.dataset.tab){ S.tab = t.dataset.tab; render(); focusSel(`[data-tab="${t.dataset.tab}"]`); return; }
+  if(t.dataset.agent){ S.localAgent = t.dataset.agent; render(); focusSel(`[data-agent="${t.dataset.agent}"]`); return; }
+  if(t.dataset.effort){ S.sel[place].effort = t.dataset.effort; render(); return; }
+  if(t.dataset.cat){ S.cat = t.dataset.cat; render(); return; }
+  if(t.dataset.pick){
+    const [engine, model] = t.dataset.pick.split('|');
+    const sel = S.sel[place];
+    sel.engine = engine; sel.model = model;
+    if(engine === 'codex' && !EFFORTS.includes(sel.effort)) sel.effort = 'medium';
+    S.tab = null; S.localAgent = null; render();
+  }
+});
+$('#app').addEventListener('keydown', (e) => {
+  const t = e.target.closest('[role=tab]');
+  if(!t || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+  const list = [...t.parentElement.querySelectorAll('[role=tab]:not(:disabled)')];
+  const next = list[(list.indexOf(t) + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
+  if(next){ next.click(); e.preventDefault(); }
+});
+function focusSel(q){ const el = document.querySelector(q); if(el) el.focus(); }
+(function fromAddress(){
+  const p = new URLSearchParams(location.search);
+  ['view','started','codex','lm','variant','usage','w','theme','tab','cat'].forEach((k) => { if(p.has(k)) S[k] = p.get(k); });
+  if(p.get('menu') === '0') S.menu = false;
+  if(p.get('bar') === '0') document.querySelector('.bar').hidden = true;
+  if(p.has('engine')){ const sel = S.sel[S.view] || S.sel.chat; sel.engine = p.get('engine'); sel.model = p.get('model') || sel.model; }
+})();
+render();
+</script>
+</body>
+</html>
