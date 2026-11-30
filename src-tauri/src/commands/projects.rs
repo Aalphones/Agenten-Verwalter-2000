@@ -2,6 +2,7 @@ use crate::agents::event::{Effort, Mode, ModelId};
 use crate::error::CommandError;
 use crate::projects::model::{ProjectCreated, ProjectSummary};
 use crate::sessions::registry::{NewSession, SessionRegistry};
+use crate::settings::model::OperatingMode;
 use crate::terminal::TerminalService;
 
 // Die Commands sind `async`, damit der Prozessstart nicht auf dem Haupt-Thread läuft.
@@ -13,7 +14,8 @@ pub async fn project_list(
     Ok(registry.list_projects())
 }
 
-// Die Parameter sind die Aufrufform der Oberfläche (`createProject`); zwei davon stellt Tauri selbst.
+// Die Parameter sind die Aufrufform der Oberfläche (`createProject`); `app` und `registry` stellt
+// Tauri selbst.
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn project_create(
@@ -24,6 +26,8 @@ pub async fn project_create(
     repository_ids: Vec<String>,
     model: ModelId,
     codex_model: Option<String>,
+    operating_mode: OperatingMode,
+    local_model: Option<String>,
     effort: Effort,
     mode: Mode,
 ) -> Result<ProjectCreated, CommandError> {
@@ -35,6 +39,8 @@ pub async fn project_create(
             repository_ids: &repository_ids,
             model,
             codex_model,
+            operating_mode,
+            local_model,
             effort,
             mode,
         },

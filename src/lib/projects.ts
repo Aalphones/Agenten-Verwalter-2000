@@ -3,6 +3,7 @@ import { listen, type Event, type UnlistenFn } from '@tauri-apps/api/event';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { ModelId } from '@/lib/bindings/ModelId';
+import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { ProjectCreated } from '@/lib/bindings/ProjectCreated';
 import type { ProjectSummary } from '@/lib/bindings/ProjectSummary';
 
@@ -25,6 +26,8 @@ export function createProject(
   repositoryIds: string[],
   model: ModelId,
   codexModel: string | null,
+  operatingMode: OperatingMode,
+  localModel: string | null,
   effort: Effort,
   mode: Mode,
 ): Promise<ProjectCreated> {
@@ -34,6 +37,8 @@ export function createProject(
     repositoryIds,
     model,
     codexModel,
+    operatingMode,
+    localModel,
     effort,
     mode,
   });

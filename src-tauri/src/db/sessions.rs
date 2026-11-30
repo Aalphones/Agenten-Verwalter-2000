@@ -6,6 +6,7 @@ use crate::db::{enum_from_text, enum_to_text};
 use crate::error::CommandError;
 use crate::prompt_cache::model::PromptCache;
 use crate::sessions::model::SessionStatus;
+use crate::settings::model::OperatingMode;
 
 #[derive(Debug, Clone)]
 pub struct SessionRow {
@@ -52,6 +53,10 @@ pub struct SessionRow {
     /// Scratchpad-Ordner, den die Kommandozeile meldet (ADR 071); nur gelesen — geschrieben wird er
     /// über `set_cli_scratchpad`, `upsert` lässt ihn stehen.
     pub cli_scratchpad_dir: Option<String>,
+    /// Betriebsart dieser Session (ADR 079); ein unbekannter Text gilt als `Claude`.
+    pub operating_mode: OperatingMode,
+    /// Modell in LM Studio für die lokalen Betriebsarten; `None`, solange keins gewählt ist.
+    pub local_model: Option<String>,
 }
 
 /// Die Zeile, wie sie in der Datenbank steht; die Enum-Texte werden erst danach umgewandelt,
@@ -84,6 +89,8 @@ struct StoredRow {
     name_auto: bool,
     inquiry_of: Option<String>,
     cli_scratchpad_dir: Option<String>,
+    operating_mode: String,
+    local_model: Option<String>,
 }
 
 impl StoredRow {
@@ -116,6 +123,8 @@ impl StoredRow {
             name_auto: row.get(24)?,
             inquiry_of: row.get(25)?,
             cli_scratchpad_dir: row.get(26)?,
+            operating_mode: row.get(27)?,
+            local_model: row.get(28)?,
         })
     }
 
@@ -147,6 +156,10 @@ impl StoredRow {
             name_auto: self.name_auto,
             inquiry_of: self.inquiry_of,
             cli_scratchpad_dir: self.cli_scratchpad_dir,
+            // Anders als bei Modell und Modus: eine Betriebsart, die diese Version nicht kennt,
+            // soll nicht den Start der App verhindern.
+            operating_mode: enum_from_text(&self.operating_mode).unwrap_or(OperatingMode::Claude),
+            local_model: self.local_model,
             prompt_cache: self
                 .prompt_cache
                 .as_deref()
@@ -165,9 +178,9 @@ pub fn upsert(connection: &Connection, row: &SessionRow) -> Result<(), CommandEr
         "INSERT INTO sessions (id, name, status, model, effort, mode, created_at, running_ms, \
              context_used, context_window, has_agent_history, workspace_dir, scratchpad_dir, \
              project_id, number, last_activity_at, seen_at, handoff_line, chrome, codex_model, \
-             prompt_cache, name_auto, inquiry_of) \
+             prompt_cache, name_auto, inquiry_of, operating_mode, local_model) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, \
-             ?19, ?20, ?21, ?22, ?23) \
+             ?19, ?20, ?21, ?22, ?23, ?24, ?25) \
          ON CONFLICT(id) DO UPDATE SET \
              name = excluded.name, \
              status = excluded.status, \
@@ -185,7 +198,9 @@ pub fn upsert(connection: &Connection, row: &SessionRow) -> Result<(), CommandEr
              chrome = excluded.chrome, \
              codex_model = excluded.codex_model, \
              prompt_cache = excluded.prompt_cache, \
-             name_auto = excluded.name_auto",
+             name_auto = excluded.name_auto, \
+             operating_mode = excluded.operating_mode, \
+             local_model = excluded.local_model",
         params![
             row.id,
             row.name,
@@ -212,6 +227,8 @@ pub fn upsert(connection: &Connection, row: &SessionRow) -> Result<(), CommandEr
                 .and_then(|cache: &PromptCache| serde_json::to_string(cache).ok()),
             row.name_auto,
             row.inquiry_of,
+            enum_to_text(&row.operating_mode)?,
+            row.local_model,
         ],
     )?;
     Ok(())
@@ -254,7 +271,7 @@ pub fn load_active(connection: &Connection) -> Result<Vec<SessionRow>, CommandEr
              context_used, context_window, has_agent_history, workspace_dir, scratchpad_dir, \
              COALESCE(project_id, id), number, tldr, tldr_at, tldr_seq, last_activity_at, seen_at, \
              handoff_line, chrome, codex_model, prompt_cache, name_auto, inquiry_of, \
-             cli_scratchpad_dir \
+             cli_scratchpad_dir, operating_mode, local_model \
          FROM sessions WHERE archived_at IS NULL ORDER BY created_at DESC",
     )?;
     let stored: Vec<StoredRow> = statement
@@ -272,7 +289,8 @@ pub fn load_for_project(
         "SELECT id, name, status, model, effort, mode, created_at, running_ms, \
              context_used, context_window, has_agent_history, workspace_dir, scratchpad_dir, \
              project_id, number, tldr, tldr_at, tldr_seq, last_activity_at, seen_at, handoff_line, \
-             chrome, codex_model, prompt_cache, name_auto, inquiry_of, cli_scratchpad_dir \
+             chrome, codex_model, prompt_cache, name_auto, inquiry_of, cli_scratchpad_dir, \
+             operating_mode, local_model \
          FROM sessions WHERE project_id = ?1 ORDER BY number",
     )?;
     let stored: Vec<StoredRow> = statement

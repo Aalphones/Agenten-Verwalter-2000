@@ -5,6 +5,7 @@ use ts_rs::TS;
 use crate::agents::event::{ChatEntry, Effort, Mode, ModelId};
 use crate::prompt_cache::model::PromptCache;
 use crate::runs::model::{RunProgress, RunStatus};
+use crate::settings::model::OperatingMode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -36,6 +37,12 @@ pub struct SessionSummary {
     pub chrome: bool,
     /// Modell in der Betriebsart Codex; `None` = Standardmodell von Codex.
     pub codex_model: Option<String>,
+    /// Betriebsart dieser Session (ADR 079).
+    pub operating_mode: OperatingMode,
+    /// Modell in LM Studio für die lokalen Betriebsarten; `None`, solange keins gewählt ist.
+    pub local_model: Option<String>,
+    /// Der Agent hat schon einen Verlauf: die Betriebsart ist damit fest (ADR 079).
+    pub has_agent_history: bool,
     pub created_at: f64,
     /// Summe der abgeschlossenen Laufzeiten; ein laufender Abschnitt kommt über `running_since` dazu.
     pub running_ms: f64,

@@ -38,8 +38,9 @@ impl SessionRegistry {
         if question.is_empty() {
             return Err(CommandError::Internal(EMPTY_QUESTION.to_owned()));
         }
+        let session = self.get(session_id)?;
         // Vor jeder Sperre: fragt LM Studio bis zu 3 s.
-        let (operating_mode, backend) = self.agent_backend()?;
+        let (operating_mode, backend) = self.agent_backend_for(&session)?;
         if matches!(
             operating_mode,
             OperatingMode::Standalone | OperatingMode::Codex
@@ -47,7 +48,6 @@ impl SessionRegistry {
             return Err(CommandError::Internal(UNSUPPORTED_MODE.to_owned()));
         }
         let exe = find_claude().ok_or(CommandError::ClaudeNotFound)?;
-        let session = self.get(session_id)?;
         if !locate::has_transcript(&session.id) {
             return Err(CommandError::Internal(NO_HISTORY.to_owned()));
         }

@@ -5,7 +5,7 @@ use std::process::Command;
 use crate::error::CommandError;
 use crate::lmstudio;
 use crate::lmstudio::model::LocalModelKind;
-use crate::settings::model::{OperatingMode, Settings};
+use crate::settings::model::OperatingMode;
 use crate::standalone;
 
 /// LM Studio versteht jeden Schlüssel, solange „Require Authentication“ aus ist.
@@ -30,16 +30,18 @@ pub struct LocalBackend {
 
 /// `Ok(None)` in den Betriebsarten Claude und Codex. Fragt LM Studio (höchstens 3 s) — nie unter einer
 /// Session-Sperre aufrufen.
-pub fn resolve(settings: &Settings) -> Result<Option<LocalBackend>, CommandError> {
-    let program = match settings.operating_mode {
+pub fn resolve(
+    mode: OperatingMode,
+    local_model: Option<&str>,
+) -> Result<Option<LocalBackend>, CommandError> {
+    let program = match mode {
         OperatingMode::Claude | OperatingMode::Codex => return Ok(None),
         OperatingMode::ClaudeCodeLocal => LocalProgram::ClaudeCode,
         OperatingMode::Standalone => LocalProgram::Standalone,
     };
-    let Some(model) = settings.local_model.clone() else {
+    let Some(model) = local_model.map(str::to_owned) else {
         return Err(CommandError::LocalModelUnavailable(
-            "Kein lokales Modell gewählt — wähle eins in den Einstellungen unter „Lokales Modell“."
-                .to_owned(),
+            "Kein lokales Modell gewählt — wähle eins im Modellmenü unter „Lokal“.".to_owned(),
         ));
     };
     let base_url = lmstudio::base_url();

@@ -128,6 +128,7 @@ const MAX_LOG_LINES: usize = 300;
 const MAX_LOG_LINE_CHARS: usize = 500;
 const MAX_HISTORY_PAGE: u32 = 500;
 const RESUME_MESSAGE: &str = "Mach weiter.";
+const OPERATING_MODE_FIXED: &str = "Die Betriebsart lässt sich nach dem Start nicht mehr ändern.";
 /// Satz an den Agenten, wenn eine andere Session im selben Schreib-Ordner arbeitet (ADR 037).
 const OVERLAP_HINT: &str = "Hinweis des Verwalters: Eine andere Session arbeitet gerade im selben Ordner ({folder}, Session „{name}“). Ihre uncommitteten Änderungen dort sind nicht deine.";
 const ANSWER_SEPARATOR: &str = " · ";
@@ -243,6 +244,11 @@ struct SessionState {
     /// Modell in der Betriebsart Codex; `None` = Standardmodell von Codex. Das Claude-Modell darüber
     /// bleibt davon unberührt und gilt nach dem Zurückschalten.
     codex_model: Option<String>,
+    /// Gewählte Betriebsart (ADR 079); die des laufenden Prozesses steht in `process_mode`.
+    operating_mode: OperatingMode,
+    /// Modell in LM Studio für die lokalen Betriebsarten; was der laufende Prozess nutzt, steht in
+    /// `process_backend`.
+    local_model: Option<String>,
     effort: Effort,
     /// Denkaufwand, mit dem der laufende Prozess gestartet wurde — der lässt sich nur beim Start setzen.
     process_effort: Effort,
@@ -398,6 +404,9 @@ pub struct NewSession<'a> {
     pub model: ModelId,
     /// Modell in der Betriebsart Codex; `None` = Standardmodell von Codex.
     pub codex_model: Option<String>,
+    pub operating_mode: OperatingMode,
+    /// Modell in LM Studio für die lokalen Betriebsarten.
+    pub local_model: Option<String>,
     pub effort: Effort,
     pub mode: Mode,
 }
@@ -542,11 +551,19 @@ impl SessionRegistry {
         Ok(registry)
     }
 
-    /// Fragt in der lokalen Betriebsart LM Studio — nie unter einer Session- oder Vorhaben-Sperre
-    /// aufrufen.
-    fn agent_backend(&self) -> Result<(OperatingMode, Option<LocalBackend>), CommandError> {
-        let settings = settings::load(&self.database)?;
-        Ok((settings.operating_mode, local::resolve(&settings)?))
+    /// Betriebsart der Session und, in den lokalen Betriebsarten, das Backend aus LM Studio. Fragt
+    /// LM Studio — nie unter einer Session- oder Vorhaben-Sperre aufrufen; die eigene Sperre auf
+    /// die Session ist vor dem Aufruf wieder frei.
+    pub(crate) fn agent_backend_for(
+        &self,
+        session: &Session,
+    ) -> Result<(OperatingMode, Option<LocalBackend>), CommandError> {
+        let (operating_mode, local_model) = {
+            let state = session.lock();
+            (state.operating_mode, state.local_model.clone())
+        };
+        let backend = local::resolve(operating_mode, local_model.as_deref())?;
+        Ok((operating_mode, backend))
     }
 
     /// Legt ein Vorhaben mit seiner Session `#1` an: Workspace, Basis jedes Repositorys, beide
@@ -564,11 +581,13 @@ impl SessionRegistry {
             repository_ids,
             model,
             codex_model,
+            operating_mode,
+            local_model,
             effort,
             mode,
         } = request;
         // Vor dem Workspace: ein Fehler (LM Studio aus) lässt nichts zurück.
-        let (operating_mode, backend) = self.agent_backend()?;
+        let backend = local::resolve(operating_mode, local_model.as_deref())?;
         if operating_mode == OperatingMode::Codex {
             find_codex().ok_or(CommandError::CodexNotFound)?;
         } else if !is_standalone(backend.as_ref()) {
@@ -603,6 +622,8 @@ impl SessionRegistry {
         let mut state = SessionState::new(name.clone(), model, effort, mode);
         state.name_auto = true;
         state.codex_model = codex_model;
+        state.operating_mode = operating_mode;
+        state.local_model = local_model;
         state.ticket_roots = worktrees::ticket_roots(&repositories);
         let mut project = ProjectState::new(name, state.created_at);
         project.name_auto = true;
@@ -676,9 +697,9 @@ impl SessionRegistry {
         })
     }
 
-    /// Legt im Vorhaben eine Session im Status „Neu“ an: kein Agent, kein Verlauf. Modell,
-    /// Denkaufwand, Modus, Workspace und Repositories kommen von der Session mit der höchsten
-    /// Nummer. Gibt es schon eine nicht gestartete Session, kommt diese zurück.
+    /// Legt im Vorhaben eine Session im Status „Neu“ an: kein Agent, kein Verlauf. Betriebsart,
+    /// Modelle, Denkaufwand, Modus, Workspace und Repositories kommen von der Session mit der
+    /// höchsten Nummer. Gibt es schon eine nicht gestartete Session, kommt diese zurück.
     pub fn create_in_project(&self, project_id: &str) -> Result<SessionSummary, CommandError> {
         for member in self.project_sessions(project_id) {
             let state = member.lock();
@@ -702,11 +723,13 @@ impl SessionRegistry {
         else {
             return Err(project_not_found(project_id));
         };
-        let (model, codex_model, effort, mode) = {
+        let (model, codex_model, operating_mode, local_model, effort, mode) = {
             let state = latest.lock();
             (
                 state.model,
                 state.codex_model.clone(),
+                state.operating_mode,
+                state.local_model.clone(),
                 state.effort,
                 state.mode,
             )
@@ -715,6 +738,8 @@ impl SessionRegistry {
         let id = uuid::Uuid::new_v4().to_string();
         let mut state = SessionState::new(format!("Session {number}"), model, effort, mode);
         state.codex_model = codex_model;
+        state.operating_mode = operating_mode;
+        state.local_model = local_model;
         state.status = SessionStatus::New;
         // Die Vorhaben-Sperre hält ein gleichzeitiges `add_repository` an, bis die neue Session in
         // der Map steht — sonst verpasste sie das angehängte Repository. Die Sperre der neuen
@@ -1249,7 +1274,7 @@ impl SessionRegistry {
         limit_resume::cancel(app, session_id);
         // Vor `update`: die Abfrage bei LM Studio gehört nicht unter die Session-Sperre.
         let backend_result: Result<(OperatingMode, Option<LocalBackend>), String> = self
-            .agent_backend()
+            .agent_backend_for(&session)
             .map_err(|error: CommandError| error.to_string());
         review::validate(comments)?;
         // Dateizugriffe gehören nicht unter die Session-Sperre.
@@ -1640,7 +1665,7 @@ impl SessionRegistry {
 
     pub fn restart(&self, app: &AppHandle, session_id: &str) -> Result<(), CommandError> {
         let session = self.get(session_id)?;
-        let (operating_mode, backend) = self.agent_backend()?;
+        let (operating_mode, backend) = self.agent_backend_for(&session)?;
         update(
             app,
             &session,
@@ -1735,6 +1760,49 @@ impl SessionRegistry {
                         "model": codex_model.as_deref().unwrap_or_default(),
                     }),
                 )
+            },
+        )
+    }
+
+    /// Nur ohne Agenten-Verlauf (ADR 079): Claude, Codex und der autarke Agent führen getrennte
+    /// Verläufe, ein späterer Wechsel verlöre ihn. Wirkt mit dem nächsten Start des Agenten.
+    pub fn set_operating_mode(
+        &self,
+        app: &AppHandle,
+        session_id: &str,
+        operating_mode: OperatingMode,
+    ) -> Result<(), CommandError> {
+        let session = self.get(session_id)?;
+        update(
+            app,
+            &session,
+            |state: &mut SessionState, outbox: &mut Outbox| {
+                if state.has_agent_history {
+                    return Err(CommandError::Internal(OPERATING_MODE_FIXED.to_owned()));
+                }
+                state.operating_mode = operating_mode;
+                outbox.summary_dirty = true;
+                Ok(())
+            },
+        )
+    }
+
+    /// Gilt in den lokalen Betriebsarten ab dem nächsten Start des Agenten: `send` startet einen
+    /// ruhenden Agenten neu, sobald sich sein Backend unterscheidet.
+    pub fn set_local_model(
+        &self,
+        app: &AppHandle,
+        session_id: &str,
+        local_model: Option<String>,
+    ) -> Result<(), CommandError> {
+        let session = self.get(session_id)?;
+        update(
+            app,
+            &session,
+            |state: &mut SessionState, outbox: &mut Outbox| {
+                state.local_model = local_model;
+                outbox.summary_dirty = true;
+                Ok(())
             },
         )
     }
@@ -2471,6 +2539,8 @@ impl SessionState {
             status: SessionStatus::Starting,
             model,
             codex_model: None,
+            operating_mode: OperatingMode::Claude,
+            local_model: None,
             effort,
             process_effort: effort,
             process_chrome: false,
@@ -2571,6 +2641,8 @@ impl SessionState {
         state.has_agent_history = row.has_agent_history;
         state.chrome = row.chrome;
         state.codex_model = row.codex_model.clone();
+        state.operating_mode = row.operating_mode;
+        state.local_model = row.local_model.clone();
         state.process_chrome = row.chrome;
         state.scratchpad_dir = row.scratchpad_dir.clone();
         state.cli_scratchpad_dir = row.cli_scratchpad_dir.clone();
@@ -4150,6 +4222,8 @@ fn row_of(session: &Session, state: &SessionState) -> SessionRow {
         status: state.status,
         model: state.model,
         codex_model: state.codex_model.clone(),
+        operating_mode: state.operating_mode,
+        local_model: state.local_model.clone(),
         prompt_cache: state.prompt_cache.clone(),
         effort: state.effort,
         mode: state.mode,
@@ -4308,6 +4382,9 @@ fn summarize(session: &Session, state: &SessionState) -> SessionSummary {
         awaiting_subagent,
         model: state.model,
         codex_model: state.codex_model.clone(),
+        operating_mode: state.operating_mode,
+        local_model: state.local_model.clone(),
+        has_agent_history: state.has_agent_history,
         effort: state.effort,
         mode: state.mode,
         chrome: state.chrome,

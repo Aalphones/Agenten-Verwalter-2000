@@ -2,6 +2,7 @@ use crate::agents::event::{Effort, Mode, ModelId};
 use crate::error::CommandError;
 use crate::sessions::model::{SessionOverlap, SessionSummary};
 use crate::sessions::registry::SessionRegistry;
+use crate::settings::model::OperatingMode;
 
 // Die Commands sind `async`, damit der Prozessstart nicht auf dem Haupt-Thread läuft.
 
@@ -159,4 +160,25 @@ pub async fn session_set_codex_model(
     model: Option<String>,
 ) -> Result<(), CommandError> {
     registry.set_codex_model(&app, &session_id, model)
+}
+
+/// Nur, solange der Agent der Session noch keinen Verlauf hat (ADR 079).
+#[tauri::command]
+pub async fn session_set_operating_mode(
+    app: tauri::AppHandle,
+    registry: tauri::State<'_, SessionRegistry>,
+    session_id: String,
+    operating_mode: OperatingMode,
+) -> Result<(), CommandError> {
+    registry.set_operating_mode(&app, &session_id, operating_mode)
+}
+
+#[tauri::command]
+pub async fn session_set_local_model(
+    app: tauri::AppHandle,
+    registry: tauri::State<'_, SessionRegistry>,
+    session_id: String,
+    local_model: Option<String>,
+) -> Result<(), CommandError> {
+    registry.set_local_model(&app, &session_id, local_model)
 }

@@ -5,6 +5,7 @@ import type { Effort } from "./Effort";
 import type { HandoffLine } from "./HandoffLine";
 import type { Mode } from "./Mode";
 import type { ModelId } from "./ModelId";
+import type { OperatingMode } from "./OperatingMode";
 import type { PromptCache } from "./PromptCache";
 import type { RunStatus } from "./RunStatus";
 import type { SessionStatus } from "./SessionStatus";
@@ -25,7 +26,19 @@ chrome: boolean,
 /**
  * Modell in der Betriebsart Codex; `None` = Standardmodell von Codex.
  */
-codexModel: string | null, createdAt: number, 
+codexModel: string | null, 
+/**
+ * Betriebsart dieser Session (ADR 079).
+ */
+operatingMode: OperatingMode, 
+/**
+ * Modell in LM Studio für die lokalen Betriebsarten; `None`, solange keins gewählt ist.
+ */
+localModel: string | null, 
+/**
+ * Der Agent hat schon einen Verlauf: die Betriebsart ist damit fest (ADR 079).
+ */
+hasAgentHistory: boolean, createdAt: number, 
 /**
  * Summe der abgeschlossenen Laufzeiten; ein laufender Abschnitt kommt über `running_since` dazu.
  */

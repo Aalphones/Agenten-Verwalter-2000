@@ -80,7 +80,7 @@ pub fn print_program(app: &AppHandle) -> Result<PrintProgram, CommandError> {
             }),
         });
     }
-    let backend = local::resolve(&settings)?;
+    let backend = local::resolve(settings.operating_mode, settings.local_model.as_deref())?;
     let is_standalone = backend
         .as_ref()
         .is_some_and(|local: &LocalBackend| local.program == LocalProgram::Standalone);

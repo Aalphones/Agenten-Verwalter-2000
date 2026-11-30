@@ -1,0 +1,56 @@
+# 079 — Betriebsart je Session
+
+**Status:** angenommen · **Datum:** 2026-11-30
+
+## Kontext
+
+Die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) galt für die ganze App und wurde in den Einstellungen umgeschaltet (ADR 016, ADR 031). Damit konnten nicht zwei Sessions gleichzeitig mit verschiedenen Agenten arbeiten, und eine Umsetzung konnte nicht je Station ein anderes Konto nutzen. Die Analyse vom 30.11.2026 hat ergeben: Der Core merkt sich je laufendem Prozess schon Betriebsart und Backend; nur die Quelle der gewünschten Betriebsart ist global.
+
+## Optionen
+
+- **(a) Global in den Einstellungen wie bisher** — verworfen: zwei Agenten nebeneinander bleiben unmöglich.
+- **(b) Je Session, die Einstellung bleibt als Notschalter für die ganze App** — verworfen: Zwei Quellen für dieselbe Frage; an der Session stünde etwas anderes, als tatsächlich startet.
+- **(c) Je Session ohne App-weiten Schalter; die Einstellung ist nur noch die Vorgabe für neue Vorhaben** — gewählt.
+
+## Entscheidung
+
+Vorgaben des Benutzers:
+
+- Kein Umschalten der Betriebsart mehr in den Einstellungen; Betriebsart und Modell wählt jede Session, einzelne Session und Station gleichermaßen.
+- Modellmenü mit den Reitern Claude, Codex, Lokal; im Reiter Lokal ein Umschalter „Claude Code + LM Studio | Autark“, darunter die Modelle einmal.
+- Der Reiter Codex erscheint nur, wenn Codex eingerichtet und nutzbar ist, der Reiter Lokal nur, wenn LM Studio tatsächlich läuft. Fehlt beides, gibt es keine Reiter.
+- Die Betriebsart lässt sich nur vor dem Start ändern; danach nur das Modell innerhalb derselben Betriebsart.
+- Der Plan schlägt Betriebsart und Modell je Station vor; der Benutzer korrigiert auf der Karte vor dem Start.
+- Kontingent: die Schnellansicht zeigt nur Claude; geöffnet zeigt es Claude und, wenn eingerichtet, Codex.
+- Der Verwalter baut das Anweisungspaket für Codex selbst aus derselben Quelle wie für Claude; die Kopierlösung in `setup.cmd` entfällt.
+- „Nach Kontingent-Limit automatisch weiter“ gilt auch für Codex-Stationen.
+
+Gesetzt in der Planung:
+
+- **Der Begriff bleibt „Betriebsart“** mit den Werten `claude`, `claudeCodeLocal`, `standalone`, `codex` (`OperatingMode`). Der Reiter Lokal fasst die beiden LM-Studio-Betriebsarten zusammen.
+- **„Vor dem Start“ heißt: die Session hat noch keinen Agenten-Verlauf** (`has_agent_history`). Genau dann geht beim Wechsel kein Verlauf verloren; Claude, Codex und Autark führen getrennte Verläufe (ADR 017, 031).
+- **Bestehende Sessions bekommen die bisherige globale Betriebsart und das globale lokale Modell** (Migration 025): Für laufende Arbeit ändert sich nichts.
+- **Weitere Sessions eines Vorhabens und Stationen ohne Plan-Wert erben** Betriebsart und Modelle der Session mit der höchsten Nummer.
+- **„Codex nutzbar“** heißt: `codex.exe` gefunden und ein ChatGPT-Konto angemeldet. Geprüft beim App-Start im Hintergrund und nach jeder Änderung am Codex-Konto, mit Zwischenspeicher.
+- **„LM Studio läuft“** heißt: `GET /api/v0/models` antwortet mit einer lesbaren Liste. Geprüft, wenn ein Modellmenü öffnet, höchstens alle 30 s; ein geladenes Modell braucht nur die Wahl, nicht der Reiter.
+- **Fehlt die gewählte Betriebsart** (Codex abgemeldet, LM Studio aus), zeigt das Menü einen Hinweis, der Chip der Station ist gelb, die Station startet erst nach einem Wechsel; eine gestartete Session meldet den Fehler beim Senden.
+- **Hilfsaufrufe** (TL;DR, Retro, Commit-Vorschlag, Ordnung des Review-Berichts) laufen in der Betriebsart der Session, um die es geht; wo nur ein Vorhaben bekannt ist, in der seiner zuletzt aktiven Session. Nebenfragen gibt es weiter nur für Claude und Claude Code + LM Studio.
+- **Freigaben für MCP-Aufrufe unter Codex:** Werkzeuge des Verwalters ohne Rückfrage; andere Server im Modus Auto ohne Rückfrage, sonst als Rückfrage-Karte.
+- **Einstellungen:** „Betriebsart“ und „Lokales Modell“ entfallen als Zeilen. „Standardmodell“ bekommt das Modellmenü und gilt samt Betriebsart für neue Vorhaben. Die Schlüssel in der Tabelle `settings` bleiben.
+- **Konto-Anmeldung und Claude-Update** sind in jeder Lage erlaubt; die Sperre in „Autark“ entfällt mit der globalen Betriebsart.
+- **Hooks unter Codex** nur, wenn eine Probe zeigt, dass Codex einen Hook vor Shell-Befehlen auslöst und blockieren kann; sonst hält diese Entscheidung die Lücke fest.
+- **Planungs-Skill:** Die Betriebsart einer Station setzt der Planer nur, wenn der Benutzer sie in der Planung genannt hat; sonst erbt die Station.
+
+## Betriebsart an der Session
+
+- Betriebsart und lokales Modell sind Felder der Session (`sessions.operating_mode`, `sessions.local_model`). Jeder Agent-Start liest sie von dort (`agent_backend_for`); LM Studio wird weiter ohne Session-Sperre gefragt.
+- Der Neustart-Vergleich bleibt: Ein ruhender Agent startet beim nächsten Senden neu, wenn Betriebsart oder Backend vom laufenden Prozess abweichen.
+- Der Core lehnt den Wechsel der Betriebsart ab, sobald die Session einen Verlauf hat. Das lokale Modell lässt sich immer ändern.
+- Ein unbekannter gespeicherter Wert wird als `claude` gelesen, damit die Session ladbar bleibt.
+
+## Konsequenzen
+
+- **Es gibt keinen App-weiten Schalter „nichts geht an Anthropic“ mehr.** Wer das will, achtet darauf je Session.
+- Der Wechsel der Betriebsart geht nur vor dem Start; der frühere Wechsel mitten in einer Claude-Session auf LM Studio (ADR 016) entfällt.
+- Ersetzt den Punkt „Global in den Einstellungen, nicht je Session“ von [ADR 016](016-betriebsarten-und-lokales-modell.md) und den Punkt „Betriebsart global“ von [ADR 031](031-codex.md).
+- Die Umstellung läuft in Schritten: Solange nicht alle Nutzer umgezogen sind, liest ein Teil des Cores und der Oberfläche noch die globale Einstellung. Sie ist außerdem die Betriebsart, mit der ein neues Vorhaben angelegt wird.

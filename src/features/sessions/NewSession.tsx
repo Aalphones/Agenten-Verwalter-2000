@@ -165,7 +165,17 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
     setIsStarting(true);
     setErrorMessage(null);
     const attachmentIds: string[] = pending.map((attachment: Attachment) => attachment.id);
-    createProject(text.trim(), attachmentIds, repositoryIds, model, codexModel, effort, mode)
+    createProject(
+      text.trim(),
+      attachmentIds,
+      repositoryIds,
+      model,
+      codexModel,
+      operatingMode,
+      localModel,
+      effort,
+      mode,
+    )
       .then((created: ProjectCreated) => {
         // Die Dateien liegen jetzt im Workspace des Vorhabens.
         useAttachmentsStore.getState().clear(NEW_SESSION_KEY);

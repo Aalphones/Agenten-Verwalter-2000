@@ -4,6 +4,7 @@ import type { Effort } from '@/lib/bindings/Effort';
 import type { HandoffStartedEvent } from '@/lib/bindings/HandoffStartedEvent';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { ModelId } from '@/lib/bindings/ModelId';
+import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionOverlap } from '@/lib/bindings/SessionOverlap';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 
@@ -82,6 +83,22 @@ export async function setSessionModel(sessionId: string, model: ModelId): Promis
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `agentStopped` */
 export async function setSessionCodexModel(sessionId: string, model: string | null): Promise<void> {
   await invoke('session_set_codex_model', { sessionId, model });
+}
+
+/** Die Betriebsart der Session; nur, solange ihr Agent noch keinen Verlauf hat (ADR 079).
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `internal` (die Session hat schon Verlauf) */
+export async function setOperatingMode(
+  sessionId: string,
+  operatingMode: OperatingMode,
+): Promise<void> {
+  await invoke('session_set_operating_mode', { sessionId, operatingMode });
+}
+
+/** Das LM-Studio-Modell der Session; `null` heißt keines gewählt. Ein ruhender Agent startet dafür mit der
+ *  nächsten gesendeten Nachricht neu.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound` */
+export async function setLocalModel(sessionId: string, localModel: string | null): Promise<void> {
+  await invoke('session_set_local_model', { sessionId, localModel });
 }
 
 /** Wirkt sofort.

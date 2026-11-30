@@ -190,6 +190,8 @@ pub fn run() {
             commands::sessions::session_set_effort,
             commands::sessions::session_set_chrome,
             commands::sessions::session_set_codex_model,
+            commands::sessions::session_set_operating_mode,
+            commands::sessions::session_set_local_model,
             commands::sessions::session_log,
             commands::chat::chat_history,
             commands::chat::chat_send,
