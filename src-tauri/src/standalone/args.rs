@@ -2,6 +2,8 @@
 //! der Agent wertet aus, was er braucht, und überliest den Rest.
 use std::path::PathBuf;
 
+use serde_json::Value;
+
 use crate::agents::event::{Effort, Mode};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,6 +33,9 @@ pub struct AgentArgs {
     pub tools_disabled: bool,
     /// Nur der Übersetzer der Betriebsart Codex wertet ihn aus; der eigene Agent überliest ihn.
     pub effort: Option<Effort>,
+    /// `outputStyle` aus `--settings`; gilt statt des Stils aus den Einstellungsdateien. Nur der
+    /// Übersetzer der Betriebsart Codex wertet ihn aus.
+    pub output_style: Option<String>,
 }
 
 const OPTION_PREFIX: &str = "--";
@@ -47,6 +52,7 @@ pub fn parse(args: &[String]) -> Result<AgentArgs, String> {
     let mut json_schema: Option<String> = None;
     let mut tools_disabled = false;
     let mut effort: Option<Effort> = None;
+    let mut output_style: Option<String> = None;
     let mut index = 0;
     while index < args.len() {
         let option = args[index].as_str();
@@ -72,6 +78,7 @@ pub fn parse(args: &[String]) -> Result<AgentArgs, String> {
             "--system-prompt" => system_prompt = Some(value_of(args, &mut index)?),
             "--append-system-prompt" => append_system_prompt = Some(value_of(args, &mut index)?),
             "--json-schema" => json_schema = Some(value_of(args, &mut index)?),
+            "--settings" => output_style = output_style_of(&value_of(args, &mut index)?),
             // Ein Wert: der leere schaltet alle Werkzeuge ab.
             "--tools" => tools_disabled = value_of(args, &mut index)?.is_empty(),
             unknown => eprintln!("Unbekanntes Argument, überlesen: {unknown}"),
@@ -96,7 +103,17 @@ pub fn parse(args: &[String]) -> Result<AgentArgs, String> {
         json_schema,
         tools_disabled,
         effort,
+        output_style,
     })
+}
+
+/// Unlesbares JSON oder ein fehlender Schlüssel ergibt `None` — kein Fehler, der den Start abbräche.
+fn output_style_of(settings: &str) -> Option<String> {
+    serde_json::from_str::<Value>(settings)
+        .ok()?
+        .get("outputStyle")?
+        .as_str()
+        .map(str::to_owned)
 }
 
 /// Gegenstück zu `Effort::cli_value`; ein unbekannter Wert gilt als nicht angegeben.

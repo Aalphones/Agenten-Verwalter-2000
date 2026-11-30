@@ -1,4 +1,5 @@
-//! Der Output-Style, den der Benutzer in den Einstellungen gewählt hat (`outputStyle`).
+//! Output-Styles: der, den der Benutzer in den Einstellungen gewählt hat (`outputStyle`), oder
+//! einer, den der Aufrufer beim Namen nennt.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -21,11 +22,21 @@ pub fn load(home: &Path, cwd: &Path, add_dirs: &[PathBuf]) -> Option<(String, St
         .filter_map(|file: &PathBuf| settings::read(file))
         .filter_map(|content: Value| content.get(STYLE_KEY)?.as_str().map(str::to_owned))
         .next_back()?;
-    if name == DEFAULT_STYLE || !is_plain_name(&name) {
+    read_style(&[cwd, home], &name)
+}
+
+/// Wie `load`, aber für den genannten Stil des Benutzers statt für den aus den Einstellungen.
+pub fn load_named(home: &Path, name: &str) -> Option<(String, String)> {
+    read_style(&[home], name)
+}
+
+/// Der Stil `name` aus dem ersten Ordner, der ihn hat.
+fn read_style(roots: &[&Path], name: &str) -> Option<(String, String)> {
+    if name == DEFAULT_STYLE || !is_plain_name(name) {
         return None;
     }
     let file_name = format!("{name}.{STYLE_EXTENSION}");
-    [cwd, home]
+    roots
         .iter()
         .map(|root: &&Path| {
             root.join(settings::CLAUDE_DIR)
@@ -35,7 +46,7 @@ pub fn load(home: &Path, cwd: &Path, add_dirs: &[PathBuf]) -> Option<(String, St
         .find_map(|file: PathBuf| fs::read_to_string(file).ok())
         .map(|text: String| {
             let (_, body) = frontmatter::parse(&text);
-            (name, body.trim().to_owned())
+            (name.to_owned(), body.trim().to_owned())
         })
 }
 

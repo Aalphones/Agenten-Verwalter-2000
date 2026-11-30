@@ -17,7 +17,7 @@ Stand: `codex-cli 0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-
 |---|---|---|
 | `thread/start` | Thread anlegen | `cwd`, `model`, `approvalPolicy`, `approvalsReviewer`, `sandbox` (`read-only`/`workspace-write`), `developerInstructions`, `baseInstructions`, `ephemeral`; Antwort `thread.id`, `model` |
 | `thread/resume` | Thread fortsetzen | `threadId`, `cwd`, `developerInstructions` |
-| `turn/start` | Nachricht senden | `threadId`, `input` (Einträge `text`, `image`, `skill`), `model`, `effort`, `approvalPolicy`, `sandboxPolicy`, `outputSchema`; Antwort `turn.id` |
+| `turn/start` | Nachricht senden | `threadId`, `input` (Einträge `text`, `image`; den Eintrag `skill` benutzt der Übersetzer nicht), `model`, `effort`, `approvalPolicy`, `sandboxPolicy`, `outputSchema`; Antwort `turn.id` |
 | `turn/interrupt` | Turn abbrechen | `threadId`, `turnId`; der Turn endet danach mit `turn/completed` `interrupted` |
 | `thread/compact/start` | Thread zusammenfassen (`/compact`) | `threadId`; Antwort `{}`, die Turn-ID kommt mit `turn/started` |
 | `review/start` | Prüfung starten (`/codex-review`) | `threadId`, `delivery: "inline"`, `target: {type: "custom", instructions}`; Antwort `turn.id` |
@@ -44,7 +44,9 @@ Stand: `codex-cli 0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-
 
 ## Eigenheiten
 
-- **Skills:** Ein `skill`-Eintrag im `input` zählt nur, wenn sein Pfad im Katalog von Codex (`~/.codex/skills`) liegt; andere Pfade verwirft Codex ohne Meldung.
+- **Skills gehen als Text.** Ein `skill`-Eintrag im `input` zählt nur, wenn sein Pfad im Katalog von Codex (`~/.codex/skills`) liegt; andere Pfade verwirft Codex ohne Meldung. Der Übersetzer schickt deshalb den gerenderten Inhalt als `text` und nennt die verfügbaren Skills samt Pfad in `developerInstructions` ([ADR 079](../decisions/079-betriebsart-je-session.md)).
+- **Große `developerInstructions`** (belegt mit `0.169.0-alpha.11.1` am 2026-11-30): 61 648 Bytes kommen ungekürzt an (rund 16 700 Eingabe-Token mehr als ohne, Modellfenster 258 400). Prüfen lässt sich das am gespeicherten Verlauf: `thread/start` ohne `ephemeral`, die Antwort nennt `thread.path`, die JSONL-Datei dort enthält jede Nachricht an das Modell im Wortlaut. Fragen an das Modell nach „der letzten Datei“ oder einer Aufzählung taugen nicht als Beleg: es nennt den Block, den Codex dahinter anhängt, oder lässt Punkte aus.
+- **Eigene Vorgaben von Codex** stehen hinter `developerInstructions`: ein Block `<skills_instructions>` mit dem Katalog aus `~/.codex/skills` (`developer`) und `~/.codex/AGENTS.md` als `# AGENTS.md instructions` (`user`).
 - **Dateiänderungen** macht Codex meist über Shell-Befehle (`powershell.exe -Command '…'` um jeden Befehl), selten über `fileChange`.
 - **Modus Auto:** `approvalsReviewer: "auto_review"` — Codex' eigener Prüfer entscheidet, auch über Schreiben außerhalb des Arbeitsordners.
 - **`effort`** in `turn/start` ist nur gegen das Schema gebaut; Codex bestätigt ihn nicht.

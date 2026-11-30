@@ -55,6 +55,15 @@ Gesetzt in der Planung:
 - **Zwei Kontingente mit je eigenem Zwischenspeicher.** Weil beide nebeneinander gelten, wird beim Wechsel einer Betriebsart nichts mehr geleert. Abgerufen wird immer nur das verlangte; das `rate_limit_event` einer Claude-Antwort ändert nur das Claude-Kontingent. Das Codex-Kontingent steht nur in der Übersicht, solange Codex nutzbar ist.
 - **Verfügbarkeit liegt in einem eigenen Zwischenspeicher** (`agents/availability.rs`), weil ein Modellmenü beim Öffnen nicht auf einen `codex app-server` warten soll. Jeder gelesene Codex-Kontostand wird direkt übernommen, statt dafür einen zweiten Hilfsprozess zu starten. LM Studio wird ohne Sperre gefragt; als laufend zählt nur eine Antwort mit Status 200 und lesbarer Liste.
 
+## Anweisungspaket für Codex
+
+- **Eine Quelle für beide Agenten.** Der Übersetzer baut `developerInstructions` mit den Bausteinen des autarken Agenten, bei `thread/start` und bei `thread/resume` neu. Reihenfolge: Ausgabestil, Skill-Liste, Anweisungsdateien (`CLAUDE.md` samt `@`-Einbindungen, `standalone::memory::collect`), `AGENTS.md` der Repositories (über 32 KiB nur der Hinweis, sie zu lesen), Zusatz des Verwalters. Grundregeln und Umgebung des autarken Agenten gehen nicht mit: die bringt Codex selbst mit.
+- **Die Skill-Liste nennt je Skill den Pfad seiner Datei.** Codex hat kein Werkzeug `Skill`; das Modell liest die Datei selbst.
+- **Ein getipptes `/name` geht immer als gerenderter Text**, Skill wie Befehl. Der Übersetzer schickt keinen `skill`-Eintrag mehr und hängt damit nicht mehr an einer Kopie der Skills unter `~/.codex/skills`.
+- **Stationen bekommen den Ausgabestil `station` wie bei Claude.** Der Verwalter hängt `--settings {"outputStyle":"station"}` an, sobald der Stil installiert ist; der Übersetzer liest `outputStyle` daraus, und der genannte Stil ersetzt den aus den Einstellungsdateien. Unlesbares JSON gilt als nicht angegeben.
+- **Der Verwalter kürzt das Paket nicht.** Probe vom 30.11.2026 (`codex-cli 0.169.0-alpha.11.1`, `gpt-6-luna`): 61 648 Bytes stehen im gespeicherten Verlauf des Threads byte-genau und vollständig in einer `developer`-Nachricht; fünf über die Länge verteilte Prüfmarken nannte das Modell alle. Größere Pakete sind nicht geprüft.
+- **Codex legt eigene Vorgaben dahinter:** seinen Skill-Katalog aus `~/.codex/skills` und `~/.codex/AGENTS.md`. Solange die Kopien aus `setup.cmd` dort liegen, stehen Skills doppelt in den Vorgaben, und die Datei verlangt auch in Stationen den Stil des Benutzers.
+
 ## Konsequenzen
 
 - **Es gibt keinen App-weiten Schalter „nichts geht an Anthropic“ mehr.** Wer das will, achtet darauf je Session.

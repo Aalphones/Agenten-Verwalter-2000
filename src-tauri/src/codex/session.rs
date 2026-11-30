@@ -252,15 +252,11 @@ fn open_thread(
     }
 }
 
-/// Setzt `developerInstructions` — beim Fortsetzen neu, damit ein geändertes Scratchpad oder eine
-/// neue `AGENTS.md` gilt.
+/// Setzt `developerInstructions` — beim Fortsetzen neu, damit geänderte Anweisungsdateien, Skills
+/// oder ein anderes Scratchpad gelten.
 fn add_instructions(params: &mut Value, args: &AgentArgs, cwd: &Path) {
-    let instructions = instructions::developer_instructions(
-        args.append_system_prompt.as_deref(),
-        cwd,
-        &args.add_dirs,
-    );
-    if let Some(text) = instructions {
+    let home = home_dir().unwrap_or_default();
+    if let Some(text) = instructions::developer_instructions(args, cwd, &home) {
         params["developerInstructions"] = json!(text);
     }
 }

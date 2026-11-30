@@ -5,16 +5,12 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::skills;
-use crate::skills::model::{SkillInfo, SkillKind};
+use crate::skills::model::SkillInfo;
 use crate::standalone::invocation;
 
 const TEXT_BLOCK: &str = "text";
 const IMAGE_BLOCK: &str = "image";
 const DOCUMENT_BLOCK: &str = "document";
-const SKILL_INPUT: &str = "skill";
-const CODEX_DIR: &str = ".codex";
-const SKILLS_DIR: &str = "skills";
-const SKILL_FILE: &str = "SKILL.md";
 /// Codex nimmt nur Bilder an; die PDF-Blöcke des Verwalters würden sonst stumm verschwinden.
 const DOCUMENT_NOTE: &str = "[PDF-Anhang nicht übertragen: Codex nimmt nur Bilder an.]";
 
@@ -74,8 +70,10 @@ pub fn review_instructions(add_dirs: &[PathBuf], extra: &str) -> String {
     text
 }
 
-/// Einträge für `turn/start`. Ist der erste Text ein `/name …`, wird er ersetzt: ein Skill geht als
-/// `skill`-Eintrag samt Argumenten, ein Befehl als gerenderter Text. Leere Textblöcke entfallen.
+/// Einträge für `turn/start`. Ist der erste Text ein `/name …`, tritt an seine Stelle der gerenderte
+/// Text des Skills bzw. Befehls samt Argumenten. Einen `skill`-Eintrag schickt der Übersetzer nicht:
+/// Codex nimmt ihn nur aus seinem eigenen Katalog an und verwirft jeden anderen Pfad ohne Meldung.
+/// Leere Textblöcke entfallen.
 pub fn user_input(content: &Value, home: &Path, roots: &[(String, PathBuf)]) -> Vec<Value> {
     let mut entries: Vec<Value> = Vec::new();
     let mut is_first_text = true;
@@ -144,21 +142,7 @@ fn invocation_entries(text: &str, home: &Path, roots: &[(String, PathBuf)]) -> V
         .trim_start()
         .strip_prefix('/')
         .and_then(|invocation: &str| invocation.strip_prefix(invoked.name.as_str()))
-        .unwrap_or_default()
-        .trim();
-    if kind == SkillKind::Skill
-        && let Some(catalog_file) = codex_catalog_file(home, &invoked.name)
-    {
-        let mut entries = vec![json!({
-            "type": SKILL_INPUT,
-            "name": invoked.name,
-            "path": catalog_file.to_string_lossy(),
-        })];
-        if !args.is_empty() {
-            entries.push(text_entry(args));
-        }
-        return entries;
-    }
+        .unwrap_or_default();
     match invocation::render(kind, &file, args) {
         Ok(rendered) => vec![text_entry(&rendered)],
         Err(error) => {
@@ -166,16 +150,4 @@ fn invocation_entries(text: &str, home: &Path, roots: &[(String, PathBuf)]) -> V
             plain()
         }
     }
-}
-
-/// Die `SKILL.md` im Katalog von Codex (`~/.codex/skills`), falls der Skill dorthin gespiegelt ist.
-/// Codex spielt einen `skill`-Eintrag nur ein, wenn sein Pfad in diesem Katalog liegt — jeder andere
-/// wird ohne Meldung verworfen. Skills aus Repositories und ungespiegelte gehen deshalb als Text.
-fn codex_catalog_file(home: &Path, name: &str) -> Option<PathBuf> {
-    let file = home
-        .join(CODEX_DIR)
-        .join(SKILLS_DIR)
-        .join(name)
-        .join(SKILL_FILE);
-    file.is_file().then_some(file)
 }

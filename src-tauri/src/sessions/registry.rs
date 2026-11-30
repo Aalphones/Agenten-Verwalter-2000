@@ -4553,10 +4553,8 @@ fn start_process(
         } else {
             None
         };
-    let station_style = state.station_of.is_some()
-        && backend.is_none()
-        && codex_exe.is_none()
-        && locate::station_style_installed();
+    let station_style =
+        state.station_of.is_some() && backend.is_none() && locate::station_style_installed();
     // Nur Stationen sperren selten genutzte Werkzeuge (ADR 061).
     let lean_tools = state.station_of.is_some() && backend.is_none() && codex_exe.is_none();
     let report = lean_tools

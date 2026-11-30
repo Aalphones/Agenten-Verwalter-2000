@@ -57,8 +57,8 @@ pub struct SpawnOptions {
     /// Nur Stationen in der Betriebsart Claude (ADR 058): Fenster für das automatische
     /// Zusammenfassen; `None` = Standard der Kommandozeile.
     pub auto_compact_window: Option<u32>,
-    /// Nur Stationen in der Betriebsart Claude, nur wenn der Stil `station` installiert ist:
-    /// schlanker Ausgabestil statt des Benutzer-Stils.
+    /// Nur Stationen in den Betriebsarten Claude und Codex, nur wenn der Stil `station` installiert
+    /// ist: schlanker Ausgabestil statt des Benutzer-Stils.
     pub station_style: bool,
     /// Nur Stationen in der Betriebsart Claude (ADR 061): selten genutzte Werkzeuge sperren, damit
     /// ihre Beschreibungen nicht in jeder Anfrage mitgehen.

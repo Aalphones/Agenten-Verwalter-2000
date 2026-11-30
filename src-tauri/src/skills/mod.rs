@@ -21,11 +21,21 @@ const COMMAND_EXTENSION: &str = "md";
 /// Alle Skills und Befehle einer Session: erst die des Benutzers (`home`), dann je Repository
 /// in der gegebenen Reihenfolge. Doppelte Namen bleiben beide stehen — die Herkunft unterscheidet sie.
 pub fn collect(home: &Path, repositories: &[(String, PathBuf)]) -> Vec<SkillInfo> {
-    let mut found: Vec<SkillInfo> = Vec::new();
-    for (origin, root) in search_roots(home, repositories) {
-        found.extend(entries_in(root, &origin).into_iter().map(|(info, _)| info));
-    }
-    found
+    collect_with_files(home, repositories)
+        .into_iter()
+        .map(|(info, _)| info)
+        .collect()
+}
+
+/// Wie `collect`, je Eintrag mit seiner Datei (`SKILL.md` bzw. Befehlsdatei).
+pub fn collect_with_files(
+    home: &Path,
+    repositories: &[(String, PathBuf)],
+) -> Vec<(SkillInfo, PathBuf)> {
+    search_roots(home, repositories)
+        .into_iter()
+        .flat_map(|(origin, root)| entries_in(root, &origin))
+        .collect()
 }
 
 /// Die Datei (`SKILL.md` bzw. Befehlsdatei) des ersten Eintrags namens `name` — gleiche Ordner und
