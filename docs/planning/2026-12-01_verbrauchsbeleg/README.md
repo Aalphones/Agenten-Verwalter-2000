@@ -14,8 +14,9 @@ Der Verwalter zeigt heute, was den Kontext belegt (Kontext-Fenster), aber nicht,
 | 6 | Oberfläche: Verbrauch der Umsetzung ([phase-6-oberflaeche-umsetzung.md](phase-6-oberflaeche-umsetzung.md)) | standard | pending |
 | 7 | Oberfläche: Vergleich über alle Sessions ([phase-7-oberflaeche-vergleich.md](phase-7-oberflaeche-vergleich.md)) | standard | pending |
 | 8 | `session-review` leitet Maßnahmen ab und prüft ihre Wirkung ([phase-8-session-review.md](phase-8-session-review.md)) | standard | pending |
+| 9 | Werkzeuge für Retros: Kontingent-Verlauf, Startkontext-Probe, Was-wäre-wenn, Regel-Inventar ([phase-9-retro-werkzeuge.md](phase-9-retro-werkzeuge.md)) | standard | pending |
 
-**Reihenfolge:** 1 → 2 → 3 → 4, danach 5, 6, 7 und 8 in beliebiger Reihenfolge. **Start erst, wenn der Plan „Modellwahl je Session“ (`docs/planning/2026-11-30_modellwahl-je-session/`, Phasen 8–10 offen) archiviert ist** — er ändert dieselben Stellen (`print.rs`, Menü der Session-Kopfzeile, Betriebsart an der Session, Kontingent-Fenster).
+**Reihenfolge:** 1 → 2 → 3 → 4 → 9, danach 5, 6, 7 und 8 in beliebiger Reihenfolge (8 nutzt die Werkzeuge aus 9). **Start erst, wenn der Plan „Modellwahl je Session“ (`docs/planning/2026-11-30_modellwahl-je-session/`, Phasen 8–10 offen) archiviert ist** — er ändert dieselben Stellen (`print.rs`, Menü der Session-Kopfzeile, Betriebsart an der Session, Kontingent-Fenster).
 
 ## Entwurf und Referenz
 
@@ -30,6 +31,7 @@ Der Verwalter zeigt heute, was den Kontext belegt (Kontext-Fenster), aber nicht,
 - Ausdrücklich sichtbar: Screenshots, Aufrufe für den Review-Bericht, der Haiku-Lauf zum Ordnen des Reviews, Manager-Aufrufe getrennt nach Tickettexte lesen und Pflegen — Gliederung nach Thema, ein Werkzeug-Aufruf zählt mit Argumenten und Ergebnis.
 - Vergleichbarkeit: Kennzahlen jeder Session dauerhaft speichern und alle vorhandenen Verläufe einmal nachrechnen; Änderungen automatisch erkennen (Größensprung geladener Skills und Anweisungen) und von Hand markieren; im Beleg je Kennzahl der Median vergleichbarer Sessions, dazu eine eigene Vergleichsansicht; `session-review` und die Retro-Dateien greifen auf Werte und Vergleiche zu.
 - Entwurf zuerst; beide Runden freigegeben.
+- Zusätzlich (2026-12-01, nach der Quota-Analyse): Kontingent-Verlauf, Startkontext-Probe, Was-wäre-wenn-Rechner und Regel-Inventar als Werkzeuge für Mini-Retro, Vorhaben-Retro und `session-review` (Phase 9).
 
 ## Von mir gesetzt
 
@@ -48,6 +50,10 @@ Der Verwalter zeigt heute, was den Kontext belegt (Kontext-Fenster), aber nicht,
 - **MCP-Werkzeuge ohne Schalter**; Beleg standardmäßig als Kurzfassung (höchstens 4 000 Zeichen), Vergleich höchstens 6 000 Zeichen, weil beides selbst Kontext kostet.
 - **Live-Aktualisierung**, solange der Beleg offen ist und die Session läuft: auf `context://changed` derselben Session, höchstens alle 10 s.
 - **Kassenbuch nur ab Einführung**, nicht rückwirkend; Läufe ohne Claude-Betrag (Codex, LM Studio) mit Tokens, Betrag leer.
+- **Phase 9 ohne Oberfläche:** Kontingent-Verlauf, Probe, Was-wäre-wenn und Regel-Inventar gibt es nur als MCP-Werkzeuge, Probe-Modi und Abschnitte in `verbrauch.md`. Grund: Konsument sind die Retros; eine Ansicht braucht erst einen Entwurf.
+- **Kontingent rückwirkend nur über Limit-Meldungen:** Auslastungswerte gibt es erst ab Einführung; aus alten Transkripten kommen nur die Fenster, in denen das Limit erreicht wurde. Grund: mehr steht nicht in den Verläufen.
+- **Startkontext-Probe auf Haiku mit `/context`**, Stationsstil und gesperrten Stationswerkzeugen, ohne Persistenz. Grund: misst die Grundlast einer Station ohne Arbeitsauftrag; gemessen am 2026-12-01 mit 46,2k Tokens in facepass.
+- **Was-wäre-wenn ohne Zusammenfassungen gerechnet** (jede gestrichene Grundlast-Tokens zählt bei jedem Aufruf). Grund: einfache, nachrechenbare Obergrenze; die Ausgabe sagt das in der Zeile „Methode“.
 
 ## Kontrakt
 
@@ -124,8 +130,9 @@ Kennzahlen (`metric`): `usd` (Kosten je Session), `usd_per_call`, `start` (Start
 - Befehle: `consumption_session(session_id)` → `ConsumptionReceipt` · `consumption_implementation(implementation_id)` → `ImplementationConsumption` · `consumption_compare(filter: CompareFilter)` → `CompareView` · `consumption_backfill()` → `()` · `consumption_mark_add(date: String, label: String)` → `i64` · `consumption_mark_remove(id: i64)` → `()`.
 - Ereignis `consumption://backfill` mit `BackfillState`.
 - MCP-Satz `ConsumptionTools`: `consumption_receipt` `{ "session"?: number, "implementation"?: string, "detail"?: "kurz" | "voll" }` · `consumption_compare` `{ "stage"?: string, "model"?: string, "range_days"?: number }` · `consumption_mark` `{ "label": string, "date"?: "YYYY-MM-DD" }`. Ausgabe Markdown aus `render.rs`; `session` ist die Nummer im Vorhaben der aufrufenden Session.
+- Phase 9, ebenfalls im Satz `ConsumptionTools`: `quota_history` `{ "days"?: number }` · `context_probe` `{ "label"?: string }` · `consumption_whatif` `{ "base_minus_tokens"?: number, "stage"?: string, "model"?: "opus" | "sonnet" | "haiku" | "fable", "range_days"?: number }` · `consumption_rules` `{ "range_days"?: number }`. Typen in `consumption/model.rs`: `QuotaWindow { resets_at: i64, peak_share: f64, limited: bool, usd: f64, usd_per_percent: Option<f64>, sessions: u32, foreign_suspect: bool }` · `ContextProbe { at: f64, workspace: String, label: Option<String>, total: u32, categories: Vec<(String, u32)>, files: Vec<(String, u32)>, skills: Vec<(String, u32)> }` · `WhatIfResult { sessions: u32, usd: f64, saving_usd: f64, saving_share: f64, method: String }` · `RuleCost { key: String, loads: u32, tokens_per_load: u32, usd: f64, share: f64 }`, `RuleInventory { costs: Vec<RuleCost>, unused: Vec<(String, u32)> }`.
 - Retro-Ordner `<Workspace>\.retro\lauf-<ms>\`: `verbrauch-<N>.md` je Session, `verbrauch.md` als Querschnitt mit Vergleich und Marken.
-- Migration 026 (`026_consumption.sql`): `own_runs`, `consumption_summaries`, `consumption_marks` (Spalten in Phase 2). `own_runs.purpose` ∈ `report_tidy`, `tldr_session`, `tldr_project`, `title`, `commit_message`, `mini_retro`, `tool_retro`, `side_question`.
+- Migration 026 (`026_consumption.sql`): `own_runs`, `consumption_summaries`, `consumption_marks`, `quota_samples`, `context_probes` (Spalten in Phase 2). `own_runs.purpose` ∈ `report_tidy`, `tldr_session`, `tldr_project`, `title`, `commit_message`, `mini_retro`, `tool_retro`, `side_question`.
 
 ## Finale AK
 
@@ -141,6 +148,11 @@ Kennzahlen (`metric`): `usd` (Kosten je Session), `usd_per_call`, `start` (Start
 10. Ein Retro-Lauf schreibt `verbrauch-<N>.md` je Session und `verbrauch.md` mit Vergleich und Marken.
 11. `session-review` nennt je Hebel Ursache, Beleg, betroffene Skills und Sessions und geschätzte Ersparnis; prüft die Wirkung früherer Marken; setzt nach jeder umgesetzten Skill-Änderung eine Marke über `consumption_mark`.
 12. Der Beleg einer 24-MB-Session steht im Release-Bau in unter 2 s; ein zweiter Abruf ohne Änderung kommt in unter 50 ms aus dem Zwischenspeicher; das Nachrechnen aller Sessions dauert unter 60 s.
+13. Jede Kontingent-Angabe einer Claude-Antwort und jeder Abruf landet in `quota_samples`; nach dem Nachrechnen stehen dort auch die Limit-Fenster aus alten Transkripten; `quota_history` zeigt je Fenster den Betrag je Prozent Kontingent und den Wochentrend.
+14. `context_probe` liefert aus einer Session die zerlegte Grundlast einer Station samt Abweichung zur letzten Probe.
+15. `consumption_whatif` beziffert eine gestrichene Grundlast und einen Modellwechsel je Stufe gegen die gespeicherten Kennzahlen in Dollar und Prozent.
+16. `consumption_rules` zeigt je Regeldatei Ladungen, Tokens je Ladung, Kosten samt Mitschleppen und die Regeldateien ohne Ladung.
+17. Die Mini-Retro bekommt die Kurzfassung des Belegs und nennt bis zu drei Hebel mit Zahl; `verbrauch.md` hat die Abschnitte „Kontingent“ und „Regeldateien“.
 
 ## Folgepläne (nicht Teil dieses Plans)
 

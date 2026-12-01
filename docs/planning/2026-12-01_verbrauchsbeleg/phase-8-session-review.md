@@ -8,6 +8,7 @@ Rating: standard. Ergebnis: der Skill `session-review` des Benutzers wertet Bele
 - Der Skill liegt im Master `G:\Meine Ablage\U104_Agents\skills\session-review\` (`SKILL.md`, `WORK.md`); editiert wird dort, nie unter `~/.claude/skills/`.
 - Heutiger Abschnitt „Vorhaben-Retro“ in `SKILL.md` (Schritte 1–5) und die Micro-Retro (private) mit dem Satz „Kein JSONL-Parsen“.
 - Ausgabe von Phase 4: `verbrauch.md` (Querschnitt mit Marken und Wirkung), `verbrauch-<N>.md`, Werkzeuge `consumption_receipt`, `consumption_compare`, `consumption_mark`.
+- Ausgabe von Phase 9: Werkzeuge `quota_history`, `context_probe`, `consumption_whatif`, `consumption_rules`; Abschnitte „Kontingent“ und „Regeldateien“ in `verbrauch.md`; `token_levers` der Mini-Retro in `befunde.md`.
 
 ## AK dieser Phase
 
@@ -16,6 +17,7 @@ Rating: standard. Ergebnis: der Skill `session-review` des Benutzers wertet Bele
 3. Nach jedem umgesetzten Edit an einem Skill oder einer Anweisung ruft `session-review` `consumption_mark` mit `label` = „<Skill/Datei>: <Maßnahme in fünf Wörtern>“, sofern das Werkzeug verfügbar ist; sonst eine Zeile an den Benutzer, die Marke in der Vergleichsansicht zu setzen.
 4. Micro-Retro (private) und `WORK.md`: steht `consumption_receipt` zur Verfügung, holt die Retro den Beleg der laufenden Session (Kurzfassung) und `consumption_compare` für die Stufe der Session und nutzt Hebel-Katalog und Wirkungsprüfung wie in AK 1–2; der Satz „Kein JSONL-Parsen“ bleibt — der Beleg kommt aus dem Werkzeug.
 5. Eintrag im Decision-Log; Spiegeln nach `regeldateien.md` erledigt.
+6. Der Schritt „Verbrauch“ nutzt die Werkzeuge aus Phase 9, sofern verfügbar: `consumption_whatif` für die geschätzte Ersparnis jedes Hebels (statt der Faustrechnung aus AK 1), `consumption_rules` für Hebel 2 und für „nie geladen“ (Kandidat zum Löschen oder Zusammenlegen), `quota_history` für einen Satz zum Kontingent-Trend, `context_probe` direkt nach einem Edit an CLAUDE.md, Output-Style oder Skill-Beschreibungen (Wirkung sofort, nicht erst nach 7 Tagen).
 
 ## Hebel-Katalog (wird so in den Skill übernommen, je Zeile: woran erkennbar → typische Maßnahme)
 
@@ -33,7 +35,7 @@ Rating: standard. Ergebnis: der Skill `session-review` des Benutzers wertet Bele
 
 ## Checkliste
 
-- [ ] `SKILL.md`: Schritt „Verbrauch“ in „Vorhaben-Retro“ (AK 1–3) samt Hebel-Katalog; Micro-Retro um AK 4 ergänzen.
+- [ ] `SKILL.md`: Schritt „Verbrauch“ in „Vorhaben-Retro“ (AK 1–3, 6) samt Hebel-Katalog; Micro-Retro um AK 4 ergänzen; die `token_levers` aus `befunde.md` als Eingang des Schritts „Verbrauch“.
 - [ ] `WORK.md`: Abschnitt Token-Effizienz um Beleg, Vergleich und Wirkungsprüfung (AK 4).
 - [ ] Decision-Log-Eintrag; nach Edit per Werkzeug ist der Skill sofort gespiegelt (`regeldateien.md`).
 - [ ] Plan-README: Report-Back mit den geänderten Abschnitten.
