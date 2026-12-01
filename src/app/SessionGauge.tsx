@@ -5,7 +5,7 @@ import { ContextDonut } from '@/features/context/ContextDonut';
 import { ContextPanel } from '@/features/context/ContextPanel';
 import { useNow } from '@/features/background/useNow';
 import { PromptCachePanel } from '@/features/promptcache/PromptCachePanel';
-import { promptCacheState } from '@/features/promptcache/promptCacheState';
+import { hasPromptCache, promptCacheState } from '@/features/promptcache/promptCacheState';
 import type {
   KnownPromptCacheState,
   PromptCacheState,
@@ -13,7 +13,6 @@ import type {
 import { PromptCacheSymbol, promptCacheView } from '@/features/promptcache/PromptCacheSymbol';
 import type { PromptCache } from '@/lib/bindings/PromptCache';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
-import { useSettingsStore } from '@/stores/settings';
 import './SessionGauge.css';
 
 const GAUGE_POPOVER_WIDTH = 360;
@@ -29,11 +28,8 @@ interface SessionGaugeProps {
  *  Fenster mit allen Einzelheiten. Bei wenig Platz fallen Cache-Text und Laufzeit per CSS weg. */
 export function SessionGauge({ session, runtime }: SessionGaugeProps): ReactElement {
   const [isOpen, setIsOpen] = useState<boolean>(false);
-  // Den Prompt-Cache mit Haltedauer gibt es nur mit der Claude-Kommandozeile und dem Claude-Abo.
-  const hasPromptCache: boolean = useSettingsStore(
-    (state) => (state.settings?.operatingMode ?? 'claude') === 'claude',
-  );
-  const cacheNow: number = useNow(hasPromptCache && session.promptCache !== null);
+  const isCacheShown: boolean = hasPromptCache(session);
+  const cacheNow: number = useNow(isCacheShown && session.promptCache !== null);
   const cacheState: PromptCacheState = promptCacheState(
     session.promptCache,
     session.model,
@@ -42,7 +38,7 @@ export function SessionGauge({ session, runtime }: SessionGaugeProps): ReactElem
   const contextPercent: number =
     session.contextWindow === 0 ? 0 : (session.contextUsed / session.contextWindow) * 100;
   const cache: PromptCache | null =
-    hasPromptCache && cacheState.kind !== 'unknown' ? session.promptCache : null;
+    isCacheShown && cacheState.kind !== 'unknown' ? session.promptCache : null;
   const knownCacheState: KnownPromptCacheState | null =
     cacheState.kind === 'unknown' ? null : cacheState;
 

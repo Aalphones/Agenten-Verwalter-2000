@@ -7,6 +7,7 @@ import { formatThousands } from '@/features/context/formatTokens';
 import {
   COLD_HINT_MIN_TOKENS,
   formatIdle,
+  hasPromptCache,
   promptCacheState,
 } from '@/features/promptcache/promptCacheState';
 import type { PromptCacheState } from '@/features/promptcache/promptCacheState';
@@ -19,7 +20,6 @@ import { commandErrorText } from '@/lib/errors';
 import { modelName } from '@/lib/labels';
 import { createSessionInProject, setSessionModel } from '@/lib/sessions';
 import { createHandoffBrief } from '@/lib/tldr';
-import { useSettingsStore } from '@/stores/settings';
 import './CacheColdHint.css';
 
 const ICON_SIZE = 14;
@@ -49,11 +49,8 @@ export function CacheColdHint({
 }: CacheColdHintProps): ReactElement | null {
   const [phase, setPhase] = useState<ContinuePhase>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  // Cache gibt es nur mit der Claude-Kommandozeile und dem Claude-Abo.
-  const hasPromptCache: boolean = useSettingsStore(
-    (state) => (state.settings?.operatingMode ?? 'claude') === 'claude',
-  );
-  const now: number = useNow(hasPromptCache && session.promptCache !== null);
+  const isCacheShown: boolean = hasPromptCache(session);
+  const now: number = useNow(isCacheShown && session.promptCache !== null);
   const cache: PromptCache | null = session.promptCache;
   const state: PromptCacheState = promptCacheState(cache, session.model, now);
 
@@ -118,7 +115,7 @@ export function CacheColdHint({
   }
 
   if (
-    !hasPromptCache ||
+    !isCacheShown ||
     cache === null ||
     state.kind !== 'cold' ||
     cache.tokens < COLD_HINT_MIN_TOKENS ||

@@ -37,7 +37,6 @@ import type { Artifact } from '@/lib/bindings/Artifact';
 import type { ArtifactList } from '@/lib/bindings/ArtifactList';
 import type { BackgroundItem } from '@/lib/bindings/BackgroundItem';
 import type { ChatEntry } from '@/lib/bindings/ChatEntry';
-import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { QuestionAnswer } from '@/lib/bindings/QuestionAnswer';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { SkinPack } from '@/lib/bindings/SkinPack';
@@ -47,7 +46,6 @@ import type { TodoItem } from '@/lib/bindings/TodoItem';
 import { isTextTarget } from '@/lib/keyTargets';
 import { useArtifactsStore } from '@/stores/artifacts';
 import { useSessionsStore } from '@/stores/sessions';
-import { useSettingsStore } from '@/stores/settings';
 import { useSkinsStore } from '@/stores/skins';
 import './ChatTimeline.css';
 
@@ -122,10 +120,7 @@ export function ChatTimeline({
   // Halbe Antworten liegen aus demselben Grund im Chat-Store (`questionDrafts`).
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [selectionMenu, setSelectionMenu] = useState<SelectionMenuState | null>(null);
-  const operatingMode: OperatingMode = useSettingsStore(
-    (state) => state.settings?.operatingMode ?? 'claude',
-  );
-  const isClaude: boolean = operatingMode === 'claude';
+  const isClaude: boolean = session.operatingMode === 'claude';
   const answering: QuestionAnswering = useQuestionAnswer(session.id);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottomRef = useRef<boolean>(true);
@@ -562,7 +557,7 @@ export function ChatTimeline({
       {selectionMenu !== null && (
         <SelectionMenu
           sessionId={session.id}
-          operatingMode={operatingMode}
+          operatingMode={session.operatingMode}
           text={selectionMenu.text}
           x={selectionMenu.x}
           y={selectionMenu.y}

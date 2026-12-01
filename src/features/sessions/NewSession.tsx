@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent, ReactElement, SubmitEvent } from 'react';
 import { ModeMenu } from '@/components/ModeMenu';
-import { ModelMenu } from '@/components/ModelMenu';
 import { AttachMenu } from '@/features/attachments/AttachMenu';
 import { AttachmentRow } from '@/features/attachments/AttachmentRow';
 import { useAttachmentInput } from '@/features/attachments/useAttachmentInput';
@@ -9,32 +8,25 @@ import { CommandMenu } from '@/features/chat/CommandMenu';
 import { applySkillToDraft } from '@/features/chat/commandMenuRows';
 import type { CommandRow } from '@/features/chat/commandMenuRows';
 import { useCommandMenu } from '@/features/chat/useCommandMenu';
-import {
-  codexEffort,
-  codexEfforts,
-  codexModelLabel,
-  codexModelOptions,
-  selectedCodexModel,
-} from '@/features/codex/codexModels';
+import { codexEffort, codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
 import { useCodexModels } from '@/features/codex/useCodexModels';
 import { RepositoryPicker } from '@/features/repositories/RepositoryPicker';
+import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
 import { VoiceButton } from '@/features/voice/VoiceButton';
+import { choiceLabel, choiceParts, isLocalMode, NOTE_BEFORE_START } from '@/lib/agentChoice';
+import type { AgentChoice } from '@/lib/agentChoice';
 import type { Attachment } from '@/lib/bindings/Attachment';
 import type { CommandError } from '@/lib/bindings/CommandError';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
-import type { ModelId } from '@/lib/bindings/ModelId';
 import type { ProjectCreated } from '@/lib/bindings/ProjectCreated';
+import type { Settings } from '@/lib/bindings/Settings';
 import { discardAttachment } from '@/lib/attachments';
 import {
   CODEX_NOT_FOUND_MESSAGE,
   effortLabel,
-  isLocalOperatingMode,
-  localModelLabel,
-  MODEL_OPTIONS,
   modeOption,
-  modelName,
   repositoryCountLabel,
 } from '@/lib/labels';
 import { createProject } from '@/lib/projects';
@@ -67,13 +59,11 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
     () => useSessionsStore.getState().newSessionPrefill,
   );
   const [text, setText] = useState<string>(prefill?.task ?? '');
+  const [pickedAgent, setPickedAgent] = useState<AgentChoice | null>(null);
+  const settings: Settings | null = useSettingsStore((state) => state.settings);
+  // Bis zur ersten eigenen Wahl folgt der Startwert den Einstellungen, auch wenn sie erst später laden.
+  const choice: AgentChoice = pickedAgent ?? startChoice(settings, prefill);
   // Startwerte aus den Einstellungen; sind sie noch nicht geladen, gelten die eingebauten Standardwerte.
-  const [model, setModel] = useState<ModelId>(
-    () => prefill?.model ?? useSettingsStore.getState().settings?.defaultModel ?? 'sonnet',
-  );
-  const [codexModel, setCodexModel] = useState<string | null>(
-    () => useSettingsStore.getState().settings?.defaultCodexModel ?? null,
-  );
   const [effort, setEffort] = useState<Effort>(
     () => useSettingsStore.getState().settings?.defaultEffort ?? 'high',
   );
@@ -89,21 +79,18 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
     (state) => state.pending[NEW_SESSION_KEY] ?? NO_ATTACHMENTS,
   );
   const removeAttachment = useAttachmentsStore((state) => state.remove);
-  const operatingMode = useSettingsStore((state) => state.settings?.operatingMode ?? 'claude');
-  const localModel: string | null = useSettingsStore((state) => state.settings?.localModel ?? null);
-  const isLocal: boolean = isLocalOperatingMode(operatingMode);
-  const isCodex: boolean = operatingMode === 'codex';
+  const isLocal: boolean = isLocalMode(choice.operatingMode);
+  const isCodex: boolean = choice.operatingMode === 'codex';
   const codexModels = useCodexModels(isCodex);
   const codexList: readonly CodexModel[] = codexModels.models?.models ?? NO_CODEX_MODELS;
-  const chosenCodexModel: CodexModel | null = selectedCodexModel(codexList, codexModel);
-  const codexEmptyText: string =
-    codexModels.models === null
-      ? 'Modelle werden geladen …'
-      : (codexModels.models.error ?? 'Keine Modelle verfügbar.');
-  const modelText: string = isCodex
-    ? `Codex · ${codexModelLabel(codexList, codexModel)}`
-    : `Claude · ${modelName(model)}`;
+  const chosenCodexModel: CodexModel | null = selectedCodexModel(codexList, choice.codexModel);
+  const shownAgent = choiceParts(choice, codexList);
   const shownEffort: Effort = isCodex ? codexEffort(chosenCodexModel, effort) : effort;
+  // Lokale Modelle kennen keine Denkaufwand-Stufen.
+  const effortText: string | null = isLocal ? null : effortLabel(shownEffort);
+  const modelButtonLabel = `Modell: ${shownAgent.engine} · ${shownAgent.model}${
+    effortText === null ? '' : `, Denkaufwand ${effortText}`
+  }`;
 
   // Während des Diktats wächst der Text an der Stelle des Cursors: Tippen und Starten würden sie verschieben.
   const isDictating: boolean = useVoiceStore(
@@ -123,12 +110,17 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
     isSuppressed: isStarting || openMenu !== null,
     buttonScope: 'skills',
     slashScope: 'skills',
-    skillSource: { repositoryIds, operatingMode },
+    skillSource: { repositoryIds, operatingMode: choice.operatingMode },
     session: null,
   });
 
   function closeMenu(): void {
     setOpenMenu(null);
+  }
+
+  function changeAgent(next: AgentChoice): void {
+    setPickedAgent(next);
+    closeMenu();
   }
 
   function toggleMenu(menu: 'model' | 'mode' | 'plus' | 'command'): void {
@@ -169,10 +161,10 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
       text.trim(),
       attachmentIds,
       repositoryIds,
-      model,
-      codexModel,
-      operatingMode,
-      localModel,
+      choice.model,
+      choice.codexModel,
+      choice.operatingMode,
+      choice.localModel,
       effort,
       mode,
     )
@@ -329,54 +321,40 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
           </p>
         </section>
         <RepositoryPicker selectedIds={repositoryIds} onChange={setRepositoryIds} />
-        <section className="new-session__section">
+        <section className="new-session__section new-session__section--agent">
           <div className="new-session__heading">
             <span className="new-session__step">3</span>
             Agent
           </div>
           <div className="new-session__pickers">
-            {isLocal ? (
-              <span className="new-session__model new-session__model--static">
-                LM Studio · {localModelLabel(localModel)}
-              </span>
-            ) : (
-              <div className="new-session__anchor">
-                <button
-                  type="button"
-                  className="new-session__model"
-                  aria-haspopup="dialog"
-                  aria-expanded={openMenu === 'model'}
-                  aria-label={`Modell: ${modelText}, Denkaufwand ${effortLabel(shownEffort)}`}
-                  onClick={(): void => {
-                    toggleMenu('model');
-                  }}
-                >
-                  {modelText}{' '}
-                  <span className="new-session__effort">{effortLabel(shownEffort)}</span>
-                </button>
-                {openMenu === 'model' && isCodex && (
-                  <ModelMenu
-                    options={codexModelOptions(codexList)}
-                    value={chosenCodexModel?.id ?? ''}
-                    onChange={setCodexModel}
-                    onClose={closeMenu}
-                    placement="below"
-                    note="Gilt für den Start dieser Session. Später im Chat änderbar."
-                    emptyText={codexEmptyText}
-                  />
-                )}
-                {openMenu === 'model' && !isCodex && (
-                  <ModelMenu
-                    options={MODEL_OPTIONS}
-                    value={model}
-                    onChange={setModel}
-                    onClose={closeMenu}
-                    placement="below"
-                    note="Gilt für den Start dieser Session. Später im Chat änderbar."
-                  />
-                )}
-              </div>
-            )}
+            <div className="model-picker__anchor">
+              <button
+                type="button"
+                className="new-session__model"
+                aria-haspopup="dialog"
+                aria-expanded={openMenu === 'model'}
+                aria-label={modelButtonLabel}
+                onClick={(): void => {
+                  toggleMenu('model');
+                }}
+              >
+                <span className="new-session__engine">{shownAgent.engine} ·</span>
+                {shownAgent.model}
+                {effortText !== null && <span className="new-session__effort">{effortText}</span>}
+              </button>
+              {openMenu === 'model' && (
+                <LiveModelPicker
+                  place="new"
+                  value={choice}
+                  lockedMode={null}
+                  onChange={changeAgent}
+                  onClose={closeMenu}
+                  placement="below"
+                  align="start"
+                  note={NOTE_BEFORE_START}
+                />
+              )}
+            </div>
             <div className="new-session__anchor">
               <button
                 type="button"
@@ -416,7 +394,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
           <span className="new-session__summary">
             {isStarting && repositoryIds.length > 0
               ? 'Session wird angelegt …'
-              : `${repositoryCountLabel(repositoryIds.length)} · ${isLocal ? localModelLabel(localModel) : modelText} · ${currentMode.label}`}
+              : `${repositoryCountLabel(repositoryIds.length)} · ${choiceLabel(choice, codexList)} · ${currentMode.label}`}
           </span>
         </div>
         {errorMessage !== null && (
@@ -427,6 +405,16 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
       </form>
     </div>
   );
+}
+
+/** Die Wahl, mit der das Formular beginnt; eine Einstiegszeile bringt ihr Claude-Modell mit. */
+function startChoice(settings: Settings | null, prefill: NewSessionPrefill | null): AgentChoice {
+  return {
+    operatingMode: settings?.operatingMode ?? 'claude',
+    model: prefill?.model ?? settings?.defaultModel ?? 'sonnet',
+    codexModel: settings?.defaultCodexModel ?? null,
+    localModel: settings?.localModel ?? null,
+  };
 }
 
 function isCommandError(reason: unknown): reason is CommandError {

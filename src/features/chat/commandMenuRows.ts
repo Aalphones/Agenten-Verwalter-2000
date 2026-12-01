@@ -2,7 +2,7 @@ import type { SessionStatus } from '@/lib/bindings/SessionStatus';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { SkillInfo } from '@/lib/bindings/SkillInfo';
 import { sortByUse, useCount } from '@/features/skills/skillUses';
-import { modelName } from '@/lib/labels';
+import { choiceOf, choiceParts } from '@/lib/agentChoice';
 
 /** `full`: Knopf `/` in der Eingabeleiste · `slash`: `/` am Feldanfang · `skills`: nur Skills („Neue Session“). */
 export type CommandScope = 'full' | 'slash' | 'skills';
@@ -46,7 +46,8 @@ export function rowText(row: CommandRow, session: SessionSummary | null): RowTex
     case 'model':
       return {
         label: 'Modell wechseln …',
-        description: session === null ? '' : modelName(session.model),
+        // Ohne geladene Codex-Liste steht dort die Kennung des Modells.
+        description: session === null ? '' : choiceParts(choiceOf(session), []).model,
       };
     case 'effort':
       return { label: 'Denkaufwand', description: '' };
@@ -98,7 +99,6 @@ export function buildCommandSections(
   skills: readonly SkillInfo[],
   session: SessionSummary | null,
   hasBrowser: boolean,
-  hasMcp: boolean,
   uses: ReadonlyMap<string, number> | null,
   isUnusedOpen: boolean | null,
 ): CommandSection[] {
@@ -129,7 +129,7 @@ export function buildCommandSections(
         .filter((skill: SkillInfo) => skill.origin.kind === 'builtin')
         .map((skill: SkillInfo): CommandRow => ({ kind: 'skill', skill, count: null })),
     },
-    { title: 'Session', rows: scope === 'skills' ? [] : sessionRows(session, hasBrowser, hasMcp) },
+    { title: 'Session', rows: scope === 'skills' ? [] : sessionRows(session, hasBrowser) },
   ];
 
   // Ein exakt getippter Session-Befehl gewinnt gegen Skills, die den Namen nur enthalten.
@@ -186,11 +186,7 @@ function skillRows(
   return isUnusedOpen ? [...usedRows, toggle, ...unusedRows] : [...usedRows, toggle];
 }
 
-function sessionRows(
-  session: SessionSummary | null,
-  hasBrowser: boolean,
-  hasMcp: boolean,
-): CommandRow[] {
+function sessionRows(session: SessionSummary | null, hasBrowser: boolean): CommandRow[] {
   if (session === null) {
     return [];
   }
@@ -198,9 +194,7 @@ function sessionRows(
   if (session.repositoryCount > 0) {
     rows.push({ kind: 'session', command: 'files' });
   }
-  if (hasMcp) {
-    rows.push({ kind: 'session', command: 'mcp' });
-  }
+  rows.push({ kind: 'session', command: 'mcp' });
   if (hasBrowser) {
     rows.push({ kind: 'session', command: 'chrome' });
   }

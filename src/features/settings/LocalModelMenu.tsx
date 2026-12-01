@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { Popover } from '@/components/Popover';
-import { formatThousands } from '@/features/context/formatTokens';
+import { localModelHint } from '@/features/settings/localModelHint';
 import type { LocalModel } from '@/lib/bindings/LocalModel';
 import type { LocalModels } from '@/lib/bindings/LocalModels';
 import './LocalModelMenu.css';
@@ -44,9 +44,8 @@ export function LocalModelMenu({
 
   function renderModel(model: LocalModel): ReactElement {
     const isChecked: boolean = model.id === value;
-    const kindText: string = model.kind === 'vlm' ? 'Text und Bild' : 'Nur Text';
     const hint: string = model.isLoaded
-      ? `${kindText} · Kontext ${formatThousands(model.loadedContextLength ?? model.maxContextLength)}`
+      ? localModelHint(model)
       : 'Nicht geladen — in LM Studio laden';
     return (
       <button

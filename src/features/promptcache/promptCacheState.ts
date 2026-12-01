@@ -1,5 +1,6 @@
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { PromptCache } from '@/lib/bindings/PromptCache';
+import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 
 /**
  * Ab so vielen Token im Cache warnt die Eingabeleiste vor der nächsten Nachricht. Die Grundlast
@@ -24,6 +25,12 @@ export type PromptCacheState =
 
 /** Ein Zustand, zu dem es etwas anzuzeigen gibt. */
 export type KnownPromptCacheState = Exclude<PromptCacheState, { kind: 'unknown' }>;
+
+/** Den Prompt-Cache führt der Verwalter nur für Claude: unter jeder anderen Betriebsart der
+ *  Session gibt es weder Anzeige noch Warnung. */
+export function hasPromptCache(session: Readonly<Pick<SessionSummary, 'operatingMode'>>): boolean {
+  return session.operatingMode === 'claude';
+}
 
 /** Zustand des Prompt-Caches zum Zeitpunkt `now` (ms seit 1970) für eine Session mit `model`. */
 export function promptCacheState(

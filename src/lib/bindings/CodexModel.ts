@@ -6,6 +6,10 @@ import type { Effort } from "./Effort";
  */
 export type CodexModel = { id: string, displayName: string, 
 /**
+ * Der Satz, mit dem Codex das Modell beschreibt; leer, wenn er fehlt.
+ */
+description: string, 
+/**
  * Die Denkaufwand-Stufen, die das Modell kennt und der Verwalter anbietet (`ultra` fehlt hier).
  */
 efforts: Array<Effort>, defaultEffort: Effort, isDefault: boolean, };

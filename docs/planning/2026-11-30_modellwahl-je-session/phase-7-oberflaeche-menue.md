@@ -34,14 +34,35 @@ Struktur nach Entwurf (prüfbar):
 
 ## Checkliste
 
-- [ ] `src/lib/agentChoice.ts`: Typ `AgentChoice` (Kontrakt), `choiceLabel(choice, codexModels)`, `tabOf(mode)` (`claude` | `codex` | `lokal`), `isLocalMode` (ersetzt `isLocalOperatingMode` in `labels.ts`, Aufrufer umstellen).
-- [ ] `src/features/sessions/useAgentAvailability.ts`: lädt beim Einhängen mit `refresh`, abonniert `availability://changed`.
-- [ ] `src/components/ModelPicker.tsx` + `ModelPicker.css` (BEM `model-picker__…`, Tokens wie `ModelMenu.css`; Zeilen über die vorhandenen Klassen `model-menu__item`/`__text`/`__name`/`__hint` oder deren Kopie, nicht neu erfinden). Die Liste lokaler Modelle nutzt `useLocalModels`.
-- [ ] `Composer.tsx`: Modell-Knopf → `ModelPicker` mit `place="session"`, `lockedMode = session.hasAgentHistory ? session.operatingMode : null` (Feld aus Phase 1); Wahl ruft je nach Änderung `setOperatingMode`, `changeModel`/`changeCodexModel`/`setLocalModel`. `hasBrowser`, `hasMcp`, `isCodex`, `isLocal` aus `session.operatingMode`; `/mcp` jetzt auch für Codex (Phase 4).
-- [ ] `NewSession.tsx`: Schritt „Agent“ mit `ModelPicker` `place="new"`; Startwert aus den Einstellungen; die Wahl geht mit `operatingMode`, `model`, `codexModel`, `localModel` in die Anlage (Phase 1); `skill_list_for_repositories` bekommt die gewählte Betriebsart (Phase 2); Zusammenfassung im Fuß mit `choiceLabel`.
-- [ ] Übrige Leser aus dem Kontext auf `session.operatingMode` umstellen (`App.tsx` nimmt die Session des Chats; `ChatTimeline`, `SessionGauge`, `CacheAwareModelMenu`, `CacheColdHint`, `useCommandMenu`, `SideWindow`, `SelectionMenu`, `openSide`).
-- [ ] Prüfseite unter `src/` nach dem Muster früherer Phasen (Vite-Seite mit nachgestellten Commands), Bilder bei 390/860/1366 hell und dunkel, Abgleich mit dem Entwurf; Prüfseite danach wieder entfernen.
-- [ ] `docs/code-map.md`: `ModelPicker` in `src/components/`, Zeilen Chat und Sessions; `docs/glossary.md`: „Modellmenü“.
-- [ ] `pnpm check` grün.
+- [x] `src/lib/agentChoice.ts`: Typ `AgentChoice` (Kontrakt), `choiceLabel(choice, codexModels)`, `tabOf(mode)` (`claude` | `codex` | `lokal`), `isLocalMode` (ersetzt `isLocalOperatingMode` in `labels.ts`, Aufrufer umstellen).
+- [x] `src/features/sessions/useAgentAvailability.ts`: lädt beim Einhängen mit `refresh`, abonniert `availability://changed`.
+- [x] `src/components/ModelPicker.tsx` + `ModelPicker.css` (BEM `model-picker__…`, Tokens wie `ModelMenu.css`; Zeilen über die vorhandenen Klassen `model-menu__item`/`__text`/`__name`/`__hint` oder deren Kopie, nicht neu erfinden). Die Liste lokaler Modelle nutzt `useLocalModels`.
+- [x] `Composer.tsx`: Modell-Knopf → `ModelPicker` mit `place="session"`, `lockedMode = session.hasAgentHistory ? session.operatingMode : null` (Feld aus Phase 1); Wahl ruft je nach Änderung `setOperatingMode`, `changeModel`/`changeCodexModel`/`setLocalModel`. `hasBrowser`, `hasMcp`, `isCodex`, `isLocal` aus `session.operatingMode`; `/mcp` jetzt auch für Codex (Phase 4).
+- [x] `NewSession.tsx`: Schritt „Agent“ mit `ModelPicker` `place="new"`; Startwert aus den Einstellungen; die Wahl geht mit `operatingMode`, `model`, `codexModel`, `localModel` in die Anlage (Phase 1); `skill_list_for_repositories` bekommt die gewählte Betriebsart (Phase 2); Zusammenfassung im Fuß mit `choiceLabel`.
+- [x] Übrige Leser aus dem Kontext auf `session.operatingMode` umstellen (`App.tsx` nimmt die Session des Chats; `ChatTimeline`, `SessionGauge`, `CacheAwareModelMenu`, `CacheColdHint`, `useCommandMenu`, `SideWindow`, `SelectionMenu`, `openSide`).
+- [x] Prüfseite unter `src/` nach dem Muster früherer Phasen (Vite-Seite mit nachgestellten Commands), Bilder bei 390/860/1366 hell und dunkel, Abgleich mit dem Entwurf; Prüfseite danach wieder entfernen.
+- [x] `docs/code-map.md`: `ModelPicker` in `src/components/`, Zeilen Chat und Sessions; `docs/glossary.md`: „Modellmenü“.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+Stand 01.12.2026.
+
+**Belegt:** `pnpm check` grün (Exit 0 samt Build, `cargo fmt --check` und `clippy -D warnings`; einzige Meldung ist der Vite-Hinweis zur Chunk-Größe). Oberfläche auf einer Prüfseite (Vite) mit nachgestelltem Core in Chrome, inzwischen wieder entfernt: keine Konsolenmeldungen, Menüs innerhalb des Fensters (340 px, bei 390 px 308 bis 310 px), kein waagerechtes Überlaufen. Fünf Verhaltensproben bestanden: Wechsel auf Codex im Chat ruft `session_set_operating_mode` und danach `session_set_codex_model`, schließt das Menü und der Knopf zeigt „Codex · GPT-5.6-Terra Mittel“; in der gestarteten Session sind die anderen Reiter gesperrt; Pfeil rechts wechselt den Reiter samt Fokus, Esc schließt; „Neues Vorhaben“ gibt mit Codex `operatingMode: 'codex'`, `codexModel: 'gpt-6-luna'`, `localModel: null`, `model: 'sonnet'` in `project_create`, mit Autark `operatingMode: 'standalone'`, `localModel: 'google/gemma-4-12b-qat'`, `codexModel: null`. **Nicht in der laufenden App ausprobiert**, nicht gegen echtes Codex-Konto oder LM Studio.
+
+**Bilder:** `C:\Users\sasch\.verwalter\workspaces\6d389218\.scratchpad\a57171fa-a091-4386-be45-09f57aa3b75f\shots-phase7\` (`app-*.png` gebaut, `entwurf-*.png` Vorlage; Eingabeleiste und „Neues Vorhaben“ je 390/860/1366 hell und dunkel, dazu die Zustände gestartet, Codex-Reiter, Lokal, kein Modell geladen, ohne Reiterleiste, Codex bzw. LM Studio fehlt). Gegenüberstellung als Artefakt `phase-7-modellmenue-abnahme.html`, weil die `report_*`-Werkzeuge in der Station fehlten.
+
+**AK „kein Leser von `settings.operatingMode` außer `NewSession.tsx`“:** erfüllt bis auf `src/app/Sidebar.tsx` (Kontingent) und `SettingsView.tsx`/`settingsCatalog.ts`. Beide stehen als eigene Punkte in der Checkliste von Phase 8. `openSide.ts` und `SelectionMenu.tsx` blieben unverändert: sie bekommen die Betriebsart als Parameter, und die Aufrufer reichen jetzt die der Session durch.
+
+**Core (zwei Änderungen):** `set_operating_mode` lehnt den Wechsel auch ab, solange der Agent arbeitet (`!is_resting()`), weil `has_agent_history` erst mit der Bereit-Meldung wahr wird. `CodexModel` trägt zusätzlich `description` für den Hinweis in der Modellliste.
+
+**Entfernt:** `hasMcp` (blendete `/mcp` und den MCP-Hinweis unter Codex aus; seit Phase 4 überholt) und `isLocalOperatingMode` (jetzt `isLocalMode`).
+
+**Abweichungen von Phasen-Datei und Entwurf**
+
+- Die Sperre kommt aus `lockedModeOf` (Agenten-Verlauf oder arbeitender Agent) statt aus `session.hasAgentHistory` allein.
+- `ModelPicker` hat zusätzlich `warning?` für die Cache-Warnung; neu ist außerdem `useAvailabilityPrimer` (App-Start), sonst fehlten beim ersten Öffnen die Reiter.
+- `+`, `/`, Browser und Senden behalten die heutigen Maße (30 px, Radius md). Der MCP-Hinweis, den der Entwurf nicht zeigt, sitzt zwischen Modellknopf und Senden und ändert den Umbruch bei 390 px. Senden ist bei leerer Eingabe wie bisher blass.
+- Die Kontextgröße steht im vorhandenen App-Format („33k“ statt „32.768“).
+- Fällt LM Studio nach dem Start weg, zeigt der Entwurf die Claude-Zeilen, die App keine (die Betriebsart ist fest, ein Klick würde abgelehnt); die Warnung endet bei „Starte LM Studio.“
+- „Neues Vorhaben“ bei 390 px: das Menü klappt mangels Platz nach oben, die Zusammenfassung im Fuß bekommt eine eigene Zeile. Aufgabe, Repositories und Fuß entsprechen sonst der heutigen Seite.

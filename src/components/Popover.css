@@ -6,6 +6,7 @@
   gap: 1px;
   box-sizing: border-box;
   padding: var(--space-xs);
+  width: var(--popover-width);
   max-height: var(--popover-max-height, none);
   overflow-y: auto;
   border: 1px solid var(--color-border);

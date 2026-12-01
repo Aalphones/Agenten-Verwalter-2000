@@ -5,6 +5,10 @@
 
   &__box {
     position: relative;
+    /* Die Leiste misst ihre eigene Breite: schmal hängt das Modellmenü an ihren Rändern. Der
+       Container stapelt selbst, ohne `z-index` lägen seine Menüs unter dem Nebenfragen-Fenster. */
+    z-index: var(--z-dropdown);
+    container: model-host / inline-size;
     display: flex;
     flex-direction: column;
     border: 1px solid var(--color-border);
@@ -57,6 +61,7 @@
 
   &__bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-xs);
     padding: var(--space-xs) var(--space-sm) var(--space-sm);
@@ -64,10 +69,15 @@
 
   &__anchor {
     position: relative;
+  }
 
-    &--end {
-      margin-left: auto;
-    }
+  &__end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-xs);
+    margin-left: auto;
   }
 
   &__icon-button {
@@ -128,18 +138,15 @@
     border-radius: 13px;
     color: var(--color-fg-primary);
     font-size: var(--font-size-xs);
-
-    &--static {
-      cursor: default;
-
-      &:hover {
-        background: transparent;
-      }
-    }
+    white-space: nowrap;
 
     &--fallback {
       color: var(--color-status-waiting);
     }
+  }
+
+  &__engine {
+    color: var(--color-fg-secondary);
   }
 
   &__effort {
@@ -158,7 +165,6 @@
   &__browser {
     gap: var(--space-sm);
     height: 30px;
-    margin-left: auto;
     padding: 0 var(--space-lg);
     border-radius: var(--radius-md);
     color: var(--color-fg-secondary);
@@ -168,11 +174,6 @@
       background: var(--color-accent-subtle);
       color: var(--color-accent);
     }
-  }
-
-  /* Der Browser-Knopf schiebt sich und den Modus-Knopf nach rechts; im lokalen Betrieb übernimmt der Anker das. */
-  &__browser + &__anchor--end {
-    margin-left: 0;
   }
 
   &__mode-icon {

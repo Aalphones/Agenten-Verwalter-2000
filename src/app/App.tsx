@@ -49,6 +49,7 @@ import { NewSession } from '@/features/sessions/NewSession';
 import { OverlapBar } from '@/features/sessions/OverlapBar';
 import { useSessionOverlaps } from '@/features/sessions/useSessionOverlaps';
 import { useSessionSummaries } from '@/features/sessions/useSessionSummaries';
+import { useAvailabilityPrimer } from '@/features/sessions/useAgentAvailability';
 import { openSide } from '@/features/side/openSide';
 import { TerminalDock } from '@/features/terminal/TerminalDock';
 import { useProjectTerminals } from '@/features/terminal/useProjectTerminals';
@@ -140,13 +141,6 @@ export function App(): ReactElement {
     error: settingsError,
     reload: reloadSettings,
   } = useSettings();
-  // Kontingent-Warnungen kommen nur von der Claude-Kommandozeile mit dem Claude-Abo.
-  const operatingMode: OperatingMode = useSettingsStore(
-    (state) => state.settings?.operatingMode ?? 'claude',
-  );
-  const isClaude: boolean = useSettingsStore(
-    (state) => (state.settings?.operatingMode ?? 'claude') === 'claude',
-  );
   const sidebarWidth = usePanelWidth('sidebar');
   const backgroundWidth = usePanelWidth('background');
   useVoiceModel();
@@ -157,6 +151,8 @@ export function App(): ReactElement {
   useAppUpdateCheck();
   // Dito für die Umgebung: der Punkt an „Einstellungen“ liest den Store.
   useEnvironmentCheck();
+  // Damit schon das erste geöffnete Modellmenü seine Reiter hat.
+  useAvailabilityPrimer();
 
   // „Automatisch weiter“ (ADR 040): wer gerade die alte Session ansieht, landet in der neuen. Die
   // neue Session selbst kommt über `session://changed` in die Liste.
@@ -593,6 +589,8 @@ export function App(): ReactElement {
     visibleSession !== null && !isFilesView && !isArtifactsView && !isNoteTab && !isReportView
       ? visibleSession.id
       : null;
+  // Ohne sichtbare Session bleibt der Wert ungenutzt: dann gibt es auch kein `chatSessionId`.
+  const chatOperatingMode: OperatingMode = visibleSession?.operatingMode ?? 'claude';
   useEffect(() => {
     if (chatSessionId === null) {
       return undefined;
@@ -600,14 +598,14 @@ export function App(): ReactElement {
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.ctrlKey && !event.altKey && event.key === ';' && chatSessionId !== null) {
         event.preventDefault();
-        openSide(chatSessionId, operatingMode);
+        openSide(chatSessionId, chatOperatingMode);
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return (): void => {
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [chatSessionId, operatingMode]);
+  }, [chatSessionId, chatOperatingMode]);
 
   // Der Core sendet für den Anfangsstatus keine Änderung — die Rückgabe von `createProject` muss selbst in die Liste.
   function handleCreated(created: ProjectCreated): void {
@@ -929,7 +927,8 @@ export function App(): ReactElement {
             />
           )}
           <SessionActionError sessionId={currentSession.id} />
-          {isClaude && <UsageAlertBar />}
+          {/* Kontingent-Warnungen kommen nur von der Claude-Kommandozeile mit dem Claude-Abo. */}
+          {currentSession.operatingMode === 'claude' && <UsageAlertBar />}
           <OverlapBar sessionId={currentSession.id} projectId={currentSession.projectId} />
           {renderSessionBody(currentSession)}
         </Fragment>

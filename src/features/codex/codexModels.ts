@@ -5,6 +5,7 @@ import type { ModelOption } from '@/lib/labels';
 
 const DEFAULT_SUFFIX = 'Standard';
 const UNKNOWN_DEFAULT_LABEL = 'Codex-Standard';
+const DEFAULT_MODEL_HINT = 'Standard von Codex';
 
 /** Das Modell, das für `id` gilt: das gewählte, bei `null` das Standardmodell von Codex.
  *  `null`, solange die Liste fehlt oder die Kennung nicht darin steht. */
@@ -32,8 +33,18 @@ export function codexModelOptions(models: readonly CodexModel[]): ModelOption<st
   return models.map((model: CodexModel) => ({
     id: model.id,
     name: model.displayName,
-    hint: model.isDefault ? DEFAULT_SUFFIX : effortRange(model.efforts),
+    hint: codexModelHint(model),
   }));
+}
+
+/** Die Beschreibung von Codex; fehlt sie, steht die Spanne des Denkaufwands da. */
+function codexModelHint(model: CodexModel): string {
+  if (model.isDefault) {
+    return model.description === ''
+      ? DEFAULT_MODEL_HINT
+      : `${DEFAULT_MODEL_HINT} · ${model.description}`;
+  }
+  return model.description === '' ? effortRange(model.efforts) : model.description;
 }
 
 /** Die Stufen, die das Menü anbietet; ohne Liste alle (`undefined`). */

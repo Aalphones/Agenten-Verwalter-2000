@@ -20,6 +20,8 @@ const CACHE_LIFETIME: Duration = Duration::from_secs(10 * 60);
 pub struct CodexModel {
     pub id: String,
     pub display_name: String,
+    /// Der Satz, mit dem Codex das Modell beschreibt; leer, wenn er fehlt.
+    pub description: String,
     /// Die Denkaufwand-Stufen, die das Modell kennt und der Verwalter anbietet (`ultra` fehlt hier).
     pub efforts: Vec<Effort>,
     pub default_effort: Effort,
@@ -73,6 +75,11 @@ fn parse_model(entry: &Value) -> Option<CodexModel> {
             .get("displayName")
             .and_then(Value::as_str)
             .unwrap_or(id)
+            .to_owned(),
+        description: entry
+            .get("description")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
             .to_owned(),
         efforts,
         default_effort,

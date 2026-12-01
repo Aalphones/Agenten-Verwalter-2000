@@ -1815,7 +1815,9 @@ impl SessionRegistry {
     }
 
     /// Nur ohne Agenten-Verlauf (ADR 079): Claude, Codex und der autarke Agent führen getrennte
-    /// Verläufe, ein späterer Wechsel verlöre ihn. Wirkt mit dem nächsten Start des Agenten.
+    /// Verläufe, ein späterer Wechsel verlöre ihn. Ein arbeitender Agent zählt schon dazu, weil
+    /// `has_agent_history` erst mit seiner Bereit-Meldung wahr wird. Wirkt mit dem nächsten Start
+    /// des Agenten.
     pub fn set_operating_mode(
         &self,
         app: &AppHandle,
@@ -1827,7 +1829,7 @@ impl SessionRegistry {
             app,
             &session,
             |state: &mut SessionState, outbox: &mut Outbox| {
-                if state.has_agent_history {
+                if state.has_agent_history || !state.is_resting() {
                     return Err(CommandError::Internal(OPERATING_MODE_FIXED.to_owned()));
                 }
                 state.operating_mode = operating_mode;

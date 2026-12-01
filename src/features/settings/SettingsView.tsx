@@ -62,15 +62,9 @@ import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { Settings } from '@/lib/bindings/Settings';
 import type { SettingsOverview } from '@/lib/bindings/SettingsOverview';
+import { isLocalMode } from '@/lib/agentChoice';
 import { commandErrorText } from '@/lib/errors';
-import {
-  effortLabel,
-  isLocalOperatingMode,
-  localModelLabel,
-  MODEL_OPTIONS,
-  modeOption,
-  modelName,
-} from '@/lib/labels';
+import { effortLabel, localModelLabel, MODEL_OPTIONS, modeOption, modelName } from '@/lib/labels';
 import { useSettingsStore } from '@/stores/settings';
 import { useSettingsNavStore } from '@/stores/settingsNav';
 import { useSkinsStore } from '@/stores/skins';
@@ -125,8 +119,7 @@ export function SettingsView({
         });
     },
   );
-  const isLocalOperation: boolean =
-    settings !== null && isLocalOperatingMode(settings.operatingMode);
+  const isLocalOperation: boolean = settings !== null && isLocalMode(settings.operatingMode);
   const localModels = useLocalModels(isLocalOperation);
   const codexModels = useCodexModels(settings?.operatingMode === 'codex');
   const terms: string[] = useMemo(() => searchTerms(query), [query]);

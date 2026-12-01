@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent, ReactElement } from 'react';
 import { ModeMenu } from '@/components/ModeMenu';
-import { ModelMenu } from '@/components/ModelMenu';
 import { AttachMenu } from '@/features/attachments/AttachMenu';
 import { AttachmentRow } from '@/features/attachments/AttachmentRow';
 import { useAttachmentInput } from '@/features/attachments/useAttachmentInput';
@@ -9,20 +8,14 @@ import { CommandMenu } from '@/features/chat/CommandMenu';
 import { applySkillToDraft } from '@/features/chat/commandMenuRows';
 import type { CommandRow, SessionCommand } from '@/features/chat/commandMenuRows';
 import { useCommandMenu } from '@/features/chat/useCommandMenu';
-import {
-  codexEffort,
-  codexEfforts,
-  codexModelLabel,
-  codexModelOptions,
-  selectedCodexModel,
-} from '@/features/codex/codexModels';
+import { codexEffort, codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
 import { useCodexModels } from '@/features/codex/useCodexModels';
 import { McpDialog } from '@/features/mcp/McpDialog';
 import { McpProblemChip } from '@/features/mcp/McpProblemChip';
-import { CacheAwareModelMenu } from '@/features/promptcache/CacheAwareModelMenu';
 import { CacheColdHint } from '@/features/promptcache/CacheColdHint';
 import { LimitResumeHint } from './LimitResumeHint';
 import { ReviewCommentList } from '@/features/review/ReviewCommentList';
+import { SessionModelPicker } from '@/features/sessions/SessionModelPicker';
 import { openSide } from '@/features/side/openSide';
 import { SideWindow } from '@/features/side/SideWindow';
 import { VoiceButton } from '@/features/voice/VoiceButton';
@@ -31,47 +24,39 @@ import type { CommandError } from '@/lib/bindings/CommandError';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
-import type { ModelId } from '@/lib/bindings/ModelId';
 import type { SessionStatus } from '@/lib/bindings/SessionStatus';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
+import { choiceOf, choiceParts, isLocalMode } from '@/lib/agentChoice';
+import type { AgentChoice } from '@/lib/agentChoice';
 import { sendMessage } from '@/lib/chat';
 import {
   CODEX_NOT_FOUND_MESSAGE,
   MODE_OPTIONS,
   effortLabel,
-  isLocalOperatingMode,
-  localModelLabel,
   modeOption,
-  modelName,
   reportedModelName,
 } from '@/lib/labels';
 import type { ModeOption } from '@/lib/labels';
 import {
+  applyAgentChoice,
   pauseSession,
   setSessionChrome,
-  setSessionCodexModel,
   setSessionEffort,
   setSessionMode,
-  setSessionModel,
 } from '@/lib/sessions';
 import { useAttachmentsStore } from '@/stores/attachments';
 import { useChatStore } from '@/stores/chat';
 import { NO_COMMENTS, useReviewStore } from '@/stores/review';
 import type { CollectedComment } from '@/stores/review';
 import { useSessionsStore } from '@/stores/sessions';
-import { useSettingsStore } from '@/stores/settings';
 import { useSideStore } from '@/stores/side';
 import { useVoiceStore } from '@/stores/voice';
 import './Composer.css';
 
 const NO_CODEX_MODELS: readonly CodexModel[] = [];
 
-const LOCAL_MODEL_TITLE =
-  'Modell der Betriebsart „Claude Code + LM Studio“ — ändern in den Einstellungen';
 const FALLBACK_MODEL_TITLE =
   'Claude ist nach einer Markierung durch den Sicherheitsfilter auf dieses Modell ausgewichen. Wähle ein Modell, um zurückzuwechseln.';
-const LOCAL_MODEL_PICK_HINT =
-  'Das Modell wählst du in der Betriebsart „Claude Code + LM Studio“ in den Einstellungen.';
 const NOTE_WHILE_ACTIVE =
   'Gilt ab der nächsten Nachricht an den Agenten. Der bisherige Verlauf bleibt erhalten.';
 const NOTE_WHILE_IDLE = 'Gilt ab der nächsten Nachricht in dieser Session.';
@@ -112,14 +97,10 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   const sideNotice: string | null = useSideStore((state) => state.notices[session.id] ?? null);
   const showView = useSessionsStore((state) => state.showView);
   const startRename = useSessionsStore((state) => state.startRename);
-  const operatingMode = useSettingsStore((state) => state.settings?.operatingMode ?? 'claude');
-  const localModel: string | null = useSettingsStore((state) => state.settings?.localModel ?? null);
-  const isLocal: boolean = isLocalOperatingMode(operatingMode);
+  const isLocal: boolean = isLocalMode(session.operatingMode);
+  const isCodex: boolean = session.operatingMode === 'codex';
   // Claude in Chrome gibt es nur mit der Claude-Kommandozeile und dem Claude-Abo.
-  const hasBrowser: boolean = operatingMode === 'claude';
-  // Codex nutzt seine eigenen MCP-Server aus `~/.codex/config.toml`; die Hinweise gelten nur für die der Claude-Kommandozeile.
-  const hasMcp: boolean = operatingMode !== 'codex';
-  const isCodex: boolean = operatingMode === 'codex';
+  const hasBrowser: boolean = session.operatingMode === 'claude';
   const codexModels = useCodexModels(isCodex);
   const codexList: readonly CodexModel[] = codexModels.models?.models ?? NO_CODEX_MODELS;
   const sessionCodexModel: CodexModel | null = selectedCodexModel(codexList, session.codexModel);
@@ -136,19 +117,16 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   const currentMode = modeOption(session.mode);
   // Nach einer Markierung durch den Sicherheitsfilter antwortet nur die Claude-Kommandozeile mit einem Ersatzmodell.
   const fallbackModel: string | null = isCodex || isLocal ? null : session.fallbackModel;
-  let modelLabel: string = modelName(session.model);
-  if (isCodex) {
-    modelLabel = codexModelLabel(codexList, session.codexModel);
-  } else if (fallbackModel !== null) {
-    modelLabel = `${reportedModelName(session.fallbackModelId, fallbackModel)} · Ersatz`;
-  }
-  const effortText: string = effortLabel(
-    isCodex ? codexEffort(sessionCodexModel, session.effort) : session.effort,
-  );
-  const codexEmptyText: string =
-    codexModels.models === null
-      ? 'Modelle werden geladen …'
-      : (codexModels.models.error ?? 'Keine Modelle verfügbar.');
+  const { engine, model: chosenModel } = choiceParts(choiceOf(session), codexList);
+  const modelLabel: string =
+    fallbackModel === null
+      ? chosenModel
+      : `${reportedModelName(session.fallbackModelId, fallbackModel)} · Ersatz`;
+  // Modelle in LM Studio kennen keine Denkaufwand-Stufen.
+  const effortText: string | null = isLocal
+    ? null
+    : effortLabel(isCodex ? codexEffort(sessionCodexModel, session.effort) : session.effort);
+  const effortSuffix: string = effortText === null ? '' : `, Denkaufwand ${effortText}`;
   const modelNote: string = ACTIVE_STATUSES.includes(session.status)
     ? NOTE_WHILE_ACTIVE
     : NOTE_WHILE_IDLE;
@@ -221,16 +199,10 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
       });
   }
 
-  function changeModel(model: ModelId): void {
+  function changeAgent(choice: AgentChoice): void {
     closeMenu();
     setErrorMessage(null);
-    setSessionModel(session.id, model).catch(report);
-  }
-
-  function changeCodexModel(model: string): void {
-    closeMenu();
-    setErrorMessage(null);
-    setSessionCodexModel(session.id, model).catch(report);
+    applyAgentChoice(session, choice).catch(report);
   }
 
   function changeMode(mode: Mode): void {
@@ -266,7 +238,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
       setSessionChrome(session.id, !session.chrome).catch(report);
     } else if (command === 'btw') {
       setErrorMessage(null);
-      openSide(session.id, operatingMode);
+      openSide(session.id, session.operatingMode);
     } else {
       setErrorMessage(null);
       pauseSession(session.id).catch(report);
@@ -279,11 +251,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
     if (row.kind === 'attach') {
       openPicker();
     } else if (row.kind === 'model') {
-      if (isLocal) {
-        setErrorMessage(LOCAL_MODEL_PICK_HINT);
-      } else {
-        setOpenMenu('model');
-      }
+      setOpenMenu('model');
     } else if (row.kind === 'skill') {
       setDraft(session.id, applySkillToDraft(draft, row.skill.name));
       inputRef.current?.focus();
@@ -417,51 +385,37 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
           >
             <SlashIcon />
           </button>
-          {isLocal ? (
-            <span className="composer__model composer__model--static" title={LOCAL_MODEL_TITLE}>
-              {localModelLabel(localModel)}
-            </span>
-          ) : (
-            <div className="composer__anchor">
-              <button
-                type="button"
-                className={
-                  fallbackModel === null
-                    ? 'composer__model'
-                    : 'composer__model composer__model--fallback'
-                }
-                title={fallbackModel === null ? undefined : FALLBACK_MODEL_TITLE}
-                aria-haspopup="dialog"
-                aria-expanded={openMenu === 'model'}
-                aria-label={`Modell: ${modelLabel}, Denkaufwand ${effortText}`}
-                onClick={(): void => {
-                  toggleMenu('model');
-                }}
-              >
-                <span>{modelLabel}</span>
-                <span className="composer__effort">{effortText}</span>
-              </button>
-              {openMenu === 'model' && !isCodex && (
-                <CacheAwareModelMenu
-                  session={session}
-                  onChange={changeModel}
-                  onClose={closeMenu}
-                  note={modelNote}
-                />
-              )}
-              {openMenu === 'model' && isCodex && (
-                <ModelMenu
-                  options={codexModelOptions(codexList)}
-                  value={sessionCodexModel?.id ?? ''}
-                  onChange={changeCodexModel}
-                  onClose={closeMenu}
-                  placement="above"
-                  note={modelNote}
-                  emptyText={codexEmptyText}
-                />
-              )}
-            </div>
-          )}
+          <div className="model-picker__anchor">
+            <button
+              type="button"
+              className={
+                fallbackModel === null
+                  ? 'composer__model'
+                  : 'composer__model composer__model--fallback'
+              }
+              title={fallbackModel === null ? undefined : FALLBACK_MODEL_TITLE}
+              aria-haspopup="dialog"
+              aria-expanded={openMenu === 'model'}
+              aria-label={`Modell: ${engine} · ${modelLabel}${effortSuffix}`}
+              onClick={(): void => {
+                toggleMenu('model');
+              }}
+            >
+              <span className="composer__engine">{engine} ·</span>
+              <span>{modelLabel}</span>
+              {effortText !== null && <span className="composer__effort">{effortText}</span>}
+            </button>
+            {openMenu === 'model' && (
+              <SessionModelPicker
+                session={session}
+                place="session"
+                onChange={changeAgent}
+                onClose={closeMenu}
+                placement="above"
+                align="start"
+              />
+            )}
+          </div>
           {hasBrowser && (
             <button
               type="button"
@@ -476,51 +430,52 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
               <span>Browser</span>
             </button>
           )}
-          <div className="composer__anchor composer__anchor--end">
-            <button
-              type="button"
-              className="composer__mode"
-              aria-haspopup="dialog"
-              aria-expanded={openMenu === 'mode'}
-              aria-label={`Modus: ${currentMode.label}`}
-              onClick={(): void => {
-                toggleMenu('mode');
-              }}
-            >
-              <span className="composer__mode-icon">{currentMode.icon}</span>
-              <span>{currentMode.label}</span>
-            </button>
-            {openMenu === 'mode' && (
-              <ModeMenu
-                mode={session.mode}
-                effort={session.effort}
-                onModeChange={changeMode}
-                onEffortChange={changeEffort}
-                onClose={closeMenu}
-                placement="above"
-                showEffort={!isLocal}
-                efforts={isCodex ? codexEfforts(sessionCodexModel) : undefined}
-              />
-            )}
-          </div>
-          {hasMcp && (
+          {/* Bricht die Leiste um, bleibt diese Gruppe zusammen und rechtsbündig. */}
+          <div className="composer__end">
+            <div className="composer__anchor">
+              <button
+                type="button"
+                className="composer__mode"
+                aria-haspopup="dialog"
+                aria-expanded={openMenu === 'mode'}
+                aria-label={`Modus: ${currentMode.label}`}
+                onClick={(): void => {
+                  toggleMenu('mode');
+                }}
+              >
+                <span className="composer__mode-icon">{currentMode.icon}</span>
+                <span>{currentMode.label}</span>
+              </button>
+              {openMenu === 'mode' && (
+                <ModeMenu
+                  mode={session.mode}
+                  effort={session.effort}
+                  onModeChange={changeMode}
+                  onEffortChange={changeEffort}
+                  onClose={closeMenu}
+                  placement="above"
+                  showEffort={!isLocal}
+                  efforts={isCodex ? codexEfforts(sessionCodexModel) : undefined}
+                />
+              )}
+            </div>
             <McpProblemChip
               count={session.mcpProblems}
               onOpen={(): void => {
                 setOpenMenu('mcp');
               }}
             />
-          )}
-          <button
-            type="button"
-            className="composer__send"
-            aria-label="Senden (Enter)"
-            title="Senden (Enter) – Umschalt+Enter für einen Zeilenumbruch"
-            disabled={!canSend}
-            onClick={send}
-          >
-            <SendArrow />
-          </button>
+            <button
+              type="button"
+              className="composer__send"
+              aria-label="Senden (Enter)"
+              title="Senden (Enter) – Umschalt+Enter für einen Zeilenumbruch"
+              disabled={!canSend}
+              onClick={send}
+            >
+              <SendArrow />
+            </button>
+          </div>
         </div>
         {commandMenu.isOpen && (
           <CommandMenu

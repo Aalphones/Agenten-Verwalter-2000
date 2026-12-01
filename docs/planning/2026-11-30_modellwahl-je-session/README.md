@@ -13,7 +13,7 @@ Heute gilt die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) für
 | 5 | Hooks für Codex, Probe zuerst ([phase-5-codex-hooks.md](phase-5-codex-hooks.md)) | heikel | complete |
 | 6 | Stationen mit Betriebsart ([phase-6-stationen.md](phase-6-stationen.md)) | standard | complete |
 | 6b | Codex-Stationen nach dem Kontingent-Limit automatisch weiter ([phase-6b-codex-limit-weiter.md](phase-6b-codex-limit-weiter.md)) | standard | complete |
-| 7 | Oberfläche: Modellmenü, Eingabeleiste, Neues Vorhaben ([phase-7-oberflaeche-menue.md](phase-7-oberflaeche-menue.md)) | standard | pending |
+| 7 | Oberfläche: Modellmenü, Eingabeleiste, Neues Vorhaben ([phase-7-oberflaeche-menue.md](phase-7-oberflaeche-menue.md)) | standard | complete |
 | 8 | Oberfläche: Station, Einstellungen, Kontingent ([phase-8-oberflaeche-station-einstellungen-kontingent.md](phase-8-oberflaeche-station-einstellungen-kontingent.md)) | standard | pending |
 | 9 | Globale Betriebsart entfernen, Doku ([phase-9-alte-form-entfernen.md](phase-9-alte-form-entfernen.md)) | mechanisch | pending |
 | 10 | Master-Ordner: Codex-Kopien entfernen, Planungs-Skill ([phase-10-master-ordner.md](phase-10-master-ordner.md)) | mechanisch | pending |
@@ -37,7 +37,7 @@ Schnitt nach „neue Form neben der alten, Nutzer umziehen, alte Form entfernen�
 ## Von mir gesetzt
 
 - **Begriff bleibt „Betriebsart“** (Glossar), Werte `claude`, `claudeCodeLocal`, `standalone`, `codex` wie heute (`OperatingMode`). Der Reiter Lokal fasst `claudeCodeLocal` und `standalone` zusammen.
-- **„Vor dem Start“ heißt: die Session hat noch keinen Agenten-Verlauf** (`SessionState.has_agent_history == false`). Grund: genau dann geht beim Wechsel kein Verlauf verloren; Claude, Codex und Autark führen getrennte Verläufe (ADR 017, 031).
+- **„Vor dem Start“ heißt: die Session hat noch keinen Agenten-Verlauf** (`SessionState.has_agent_history == false`). Grund: genau dann geht beim Wechsel kein Verlauf verloren; Claude, Codex und Autark führen getrennte Verläufe (ADR 017, 031). Seit Phase 7 lehnt der Core den Wechsel auch ab, solange der Agent arbeitet: `has_agent_history` wird erst mit seiner Bereit-Meldung wahr.
 - **Bestehende Sessions bekommen in Migration 025 die bisherige globale Betriebsart und das globale lokale Modell.** Grund: nichts ändert sich für laufende Arbeit.
 - **Weitere Sessions eines Vorhabens und Stationen ohne Plan-Wert erben Betriebsart und Modelle der Session mit der höchsten Nummer**, wie heute Modell und Codex-Modell (`create_fresh_in_project`).
 - **„Codex nutzbar“ heißt: `codex.exe` gefunden und ein ChatGPT-Konto angemeldet** (`account/read` liefert ein Konto). Geprüft beim App-Start im Hintergrund und nach jeder Änderung am Codex-Konto; Ergebnis im Zwischenspeicher.
@@ -75,12 +75,12 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 | `SessionRegistry::agent_backend_for(&Session) -> Result<(OperatingMode, Option<LocalBackend>), CommandError>` | ersetzt `agent_backend()`; liest Betriebsart und lokales Modell unter kurzer Session-Sperre, fragt LM Studio danach ohne Sperre |
 | `local::resolve(mode: OperatingMode, local_model: Option<&str>)` | ersetzt `resolve(&Settings)` |
 | `NewSession` | zusätzlich `operating_mode: OperatingMode`, `local_model: Option<String>` |
-| Command `session_set_operating_mode(session_id, operating_mode)` | Fehler `CommandError::Internal("Die Betriebsart lässt sich nach dem Start nicht mehr ändern.")`, wenn `has_agent_history` |
+| Command `session_set_operating_mode(session_id, operating_mode)` | Fehler `CommandError::Internal("Die Betriebsart lässt sich nach dem Start nicht mehr ändern.")`, wenn `has_agent_history` oder der Agent arbeitet (`!is_resting()`, seit Phase 7) |
 | Command `session_set_local_model(session_id, local_model)` | speichert; der nächste Start nutzt es (Neustart beim Senden über den vorhandenen Vergleich `process_backend`) |
 
 ### Verfügbarkeit (Core, Phase 2)
 
-`src-tauri/src/agents/availability.rs`: `AgentAvailability { codex: bool, local: bool }` (TS-Binding), `AvailabilityService` im Tauri-Zustand. Command `agents_availability(refresh: bool) -> AgentAvailability` in `src-tauri/src/commands/availability.rs`; Ereignis `availability://changed`. Wrapper `src/lib/availability.ts`, Hook `src/features/sessions/useAgentAvailability.ts`.
+`src-tauri/src/agents/availability.rs`: `AgentAvailability { codex: bool, local: bool }` (TS-Binding), `AvailabilityService` im Tauri-Zustand. Command `agents_availability(refresh: bool) -> AgentAvailability` in `src-tauri/src/commands/availability.rs`; Ereignis `availability://changed`. Wrapper `src/lib/availability.ts`, Hooks in `src/features/sessions/useAgentAvailability.ts` (Phase 7): `useAgentAvailability(currentMode)` fragt beim Einhängen eines Menüs mit `refresh: true`, `useAvailabilityPrimer()` hält den Stand ab dem App-Start bereit.
 
 ### Kontingent (Phase 2)
 
@@ -96,7 +96,7 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 
 ### Oberfläche (Phase 7)
 
-`src/components/ModelPicker.tsx` (+ `ModelPicker.css`): ein Menü für alle vier Orte. Props: `place: 'session' | 'new' | 'station' | 'settings'`, `value: AgentChoice`, `lockedMode: OperatingMode | null`, `availability: AgentAvailability`, `onChange(choice: AgentChoice)`, `onClose`, `placement`, `align`, `note`, `leading?`. `AgentChoice = { operatingMode, model: ModelId, codexModel: string | null, localModel: string | null }` in `src/lib/agentChoice.ts` samt `choiceLabel(choice)` („Claude · Sonnet 5.5“, „Codex · GPT-6-Luna“, „LM Studio · gemma-4-12b-qat“, „Autark · gemma-4-12b-qat“).
+`src/components/ModelPicker.tsx` (+ `ModelPicker.css`): ein Menü für alle vier Orte. Props: `place: 'session' | 'new' | 'station' | 'settings'`, `value: AgentChoice`, `lockedMode: OperatingMode | null`, `availability: AgentAvailability`, `onChange(choice: AgentChoice)`, `onClose`, `placement`, `align`, `note`, `leading?`, `warning?` (Cache-Warnung vor einem Modellwechsel). `AgentChoice = { operatingMode, model: ModelId, codexModel: string | null, localModel: string | null }` in `src/lib/agentChoice.ts` samt `choiceLabel(choice, codexModels)` („Claude · Sonnet 5.5“, „Codex · GPT-6-Luna“, „LM Studio · gemma-4-12b-qat“, „Autark · gemma-4-12b-qat“), `choiceOf(session)`, `lockedModeOf(session)` (fest bei Agenten-Verlauf oder arbeitendem Agenten) und den Fußnoten `NOTE_BEFORE_START`/`NOTE_AFTER_START`. `CodexModel` trägt zusätzlich `description: String`. Fertige Bausteine in `src/features/sessions/`: `LiveModelPicker` (`ModelPicker` ohne `availability`) und `SessionModelPicker` (`session`, `place: 'session' | 'station'`, `onChange`, `onClose`, `placement`, `align`, `leading?`); übertragen wird eine Wahl mit `applyAgentChoice(session, choice)` aus `src/lib/sessions.ts`.
 
 ## Finale Akzeptanzkriterien
 

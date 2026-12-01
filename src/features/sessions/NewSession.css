@@ -36,6 +36,14 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-md);
+
+    /* Der Abschnitt misst seine eigene Breite: schmal hängt das Modellmenü an seinen Rändern.
+       Positioniert, aber ohne `z-index`: so liegt er über der Fußzeile und lässt die Auswahl der
+       Repositories darüber. */
+    &--agent {
+      position: relative;
+      container: model-host / inline-size;
+    }
   }
 
   &__heading {
@@ -142,6 +150,7 @@
 
   &__pickers {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-md);
   }
 
@@ -155,14 +164,18 @@
     align-items: center;
     gap: var(--space-sm);
     height: 30px;
-    padding: 0 var(--space-lg);
+    padding: 0 var(--space-xl);
     border: 1px solid var(--color-border);
+    border-radius: 15px;
     background: transparent;
+    color: var(--color-fg-primary);
     font: inherit;
     font-size: var(--font-size-sm);
+    white-space: nowrap;
     cursor: pointer;
 
-    &:hover {
+    &:hover,
+    &[aria-expanded='true'] {
       background: var(--color-bg-hover);
     }
 
@@ -173,20 +186,10 @@
   }
 
   &__model {
-    border-radius: 15px;
-    color: var(--color-fg-primary);
-
-    &--static {
-      cursor: default;
-
-      &:hover {
-        background: transparent;
-      }
-    }
+    gap: 5px;
   }
 
-  &__mode {
-    border-radius: var(--radius-md);
+  &__engine {
     color: var(--color-fg-secondary);
   }
 
@@ -200,6 +203,7 @@
 
   &__footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-lg);
     padding-top: 18px;
@@ -211,6 +215,7 @@
     height: 32px;
     border-radius: var(--radius-md);
     font: inherit;
+    white-space: nowrap;
     cursor: pointer;
 
     &:focus-visible {

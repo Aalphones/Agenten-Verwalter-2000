@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type Event, type UnlistenFn } from '@tauri-apps/api/event';
+import { tabOf } from '@/lib/agentChoice';
+import type { AgentChoice, AgentTab } from '@/lib/agentChoice';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { HandoffStartedEvent } from '@/lib/bindings/HandoffStartedEvent';
 import type { Mode } from '@/lib/bindings/Mode';
@@ -85,8 +87,28 @@ export async function setSessionCodexModel(sessionId: string, model: string | nu
   await invoke('session_set_codex_model', { sessionId, model });
 }
 
-/** Die Betriebsart der Session; nur, solange ihr Agent noch keinen Verlauf hat (ADR 079).
- *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `internal` (die Session hat schon Verlauf) */
+/** Überträgt eine Wahl aus dem Modellmenü: erst die Betriebsart, falls sie sich ändert, dann das
+ *  Modell ihrer Seite — auch ein unverändertes, weil die erneute Wahl ein Ausweichmodell beendet.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} wie die einzelnen Befehle */
+export async function applyAgentChoice(
+  session: Readonly<Pick<SessionSummary, 'id' | 'operatingMode'>>,
+  choice: Readonly<AgentChoice>,
+): Promise<void> {
+  if (choice.operatingMode !== session.operatingMode) {
+    await setOperatingMode(session.id, choice.operatingMode);
+  }
+  const tab: AgentTab = tabOf(choice.operatingMode);
+  if (tab === 'claude') {
+    await setSessionModel(session.id, choice.model);
+  } else if (tab === 'codex') {
+    await setSessionCodexModel(session.id, choice.codexModel);
+  } else {
+    await setLocalModel(session.id, choice.localModel);
+  }
+}
+
+/** Die Betriebsart der Session; nur, solange ihr Agent nicht arbeitet und noch keinen Verlauf hat (ADR 079).
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `internal` (die Betriebsart ist fest) */
 export async function setOperatingMode(
   sessionId: string,
   operatingMode: OperatingMode,

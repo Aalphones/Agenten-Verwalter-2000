@@ -1,5 +1,5 @@
+import { isLocalMode } from '@/lib/agentChoice';
 import type { Settings } from '@/lib/bindings/Settings';
-import { isLocalOperatingMode } from '@/lib/labels';
 
 // Alle Zeilen der Einstellungsseite: Name, ⓘ-Text, Kategorie, Abschnitt (ADR 054).
 // Neue Zeile = Eintrag hier + Zweig in `renderRow`.
@@ -40,8 +40,8 @@ function isNotStandalone(settings: Settings): boolean {
   return settings.operatingMode !== 'standalone';
 }
 
-function isLocalMode(settings: Settings): boolean {
-  return isLocalOperatingMode(settings.operatingMode);
+function usesLocalModel(settings: Settings): boolean {
+  return isLocalMode(settings.operatingMode);
 }
 
 function isClaudeMode(settings: Settings): boolean {
@@ -96,7 +96,7 @@ const ENTRY_DATA = {
     section: 'Agent',
     label: 'Lokales Modell',
     info: 'Ein in LM Studio geladenes Modell. Die Kontextlänge, mit der es dort geladen ist, gilt als Kontextfenster der Sessions. Adresse des Servers: Umgebungsvariable VERWALTER_LMSTUDIO_URL, sonst http://localhost:1234.',
-    isShown: isLocalMode,
+    isShown: usesLocalModel,
   },
   defaultModel: {
     category: 'agent',

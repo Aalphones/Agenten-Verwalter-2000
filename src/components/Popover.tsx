@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { FOCUSABLE_SELECTOR } from '@/lib/focus';
 import './Popover.css';
@@ -14,7 +14,8 @@ interface PopoverProps {
   /** Breite in px oder `'anchor'` für die volle Breite des Elements, das das Menü trägt. */
   width: number | 'anchor';
   onClose: () => void;
-  /** `false`: der Fokus bleibt, wo er ist (Menü, das ein Textfeld begleitet). Standard `true`. */
+  /** `false`: der Fokus bleibt, wo er ist (Menü, das ein Textfeld begleitet). Standard `true`: er
+   *  geht auf das Element mit `data-autofocus`, ohne ein solches auf das erste fokussierbare. */
   autoFocus?: boolean;
   className?: string;
   /** `true`: das Menü hängt am `body` und liegt per `position: fixed` am Auslöser. Nötig, wenn ein
@@ -56,7 +57,10 @@ export function Popover({
     }
     const previouslyFocused: Element | null = document.activeElement;
     if (shouldTakeFocusRef.current) {
-      root.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
+      const target: HTMLElement | null =
+        root.querySelector<HTMLElement>('[data-autofocus]') ??
+        root.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      target?.focus();
     }
 
     // Capture-Phase und preventDefault: der Esc-Listener des Chats prüft `defaultPrevented`
@@ -100,7 +104,8 @@ export function Popover({
   // Seite nicht, klappt es auf die andere, und die Höhe wird auf den verfügbaren Platz begrenzt.
   useLayoutEffect(() => {
     const root: HTMLDivElement | null = rootRef.current;
-    const anchor: HTMLElement | null = (detached ? markerRef.current : root)?.parentElement ?? null;
+    const anchor: Element | null =
+      root === null ? null : frameOf(root, markerRef.current, detached);
     if (root === null || anchor === null) {
       return undefined;
     }
@@ -162,7 +167,7 @@ export function Popover({
       className={classNames}
       role="dialog"
       aria-label={label}
-      style={width === 'anchor' ? undefined : { width: `${String(width)}px` }}
+      style={width === 'anchor' ? undefined : widthStyle(width)}
     >
       {children}
     </div>
@@ -178,6 +183,20 @@ export function Popover({
       {createPortal(dialog, document.body)}
     </>
   );
+}
+
+/** Woran das Menü gemessen wird. Im Fluss ist das der positionierte Vorfahre, an dem es per CSS
+ *  hängt — meist der Auslöser, in einem schmalen Container dessen Wirt. */
+function frameOf(root: HTMLElement, marker: HTMLElement | null, detached: boolean): Element | null {
+  if (detached) {
+    return marker?.parentElement ?? null;
+  }
+  return root.offsetParent ?? root.parentElement;
+}
+
+/** Die Breite geht als Variable ins Menü, damit CSS sie für schmale Container ersetzen kann. */
+function widthStyle(width: number): CSSProperties {
+  return { '--popover-width': `${String(width)}px` } as CSSProperties;
 }
 
 /** Setzt ein `position: fixed`-Menü an den Auslöser und hält es im Fenster. */

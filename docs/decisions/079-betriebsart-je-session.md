@@ -28,7 +28,7 @@ Vorgaben des Benutzers:
 Gesetzt in der Planung:
 
 - **Der Begriff bleibt „Betriebsart“** mit den Werten `claude`, `claudeCodeLocal`, `standalone`, `codex` (`OperatingMode`). Der Reiter Lokal fasst die beiden LM-Studio-Betriebsarten zusammen.
-- **„Vor dem Start“ heißt: die Session hat noch keinen Agenten-Verlauf** (`has_agent_history`). Genau dann geht beim Wechsel kein Verlauf verloren; Claude, Codex und Autark führen getrennte Verläufe (ADR 017, 031).
+- **„Vor dem Start“ heißt: die Session hat noch keinen Agenten-Verlauf** (`has_agent_history`). Genau dann geht beim Wechsel kein Verlauf verloren; Claude, Codex und Autark führen getrennte Verläufe (ADR 017, 031). Zusätzlich lehnt der Core den Wechsel ab, solange der Agent arbeitet: `has_agent_history` wird erst mit seiner Bereit-Meldung wahr, ein Wechsel dazwischen verlöre den entstehenden Verlauf.
 - **Bestehende Sessions bekommen die bisherige globale Betriebsart und das globale lokale Modell** (Migration 025): Für laufende Arbeit ändert sich nichts.
 - **Weitere Sessions eines Vorhabens und Stationen ohne Plan-Wert erben** Betriebsart und Modelle der Session mit der höchsten Nummer.
 - **„Codex nutzbar“** heißt: `codex.exe` gefunden und ein ChatGPT-Konto angemeldet. Geprüft beim App-Start im Hintergrund und nach jeder Änderung am Codex-Konto, mit Zwischenspeicher.

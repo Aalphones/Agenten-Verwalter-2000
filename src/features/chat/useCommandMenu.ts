@@ -10,7 +10,6 @@ import type { CommandRow, CommandScope, CommandSection } from '@/features/chat/c
 import { useSkills } from '@/features/skills/useSkills';
 import type { SkillSource } from '@/features/skills/useSkills';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
-import { useSettingsStore } from '@/stores/settings';
 
 const SLASH_AT_START = /^\/(\S*)$/;
 
@@ -67,14 +66,7 @@ export function useCommandMenu({
   const [isSlashDismissed, setIsSlashDismissed] = useState<boolean>(false);
   const [isUnusedOpen, setIsUnusedOpen] = useState<boolean>(false);
   // Claude in Chrome gibt es nur mit der Claude-Kommandozeile und dem Claude-Abo.
-  const hasBrowser: boolean = useSettingsStore(
-    (state) => (state.settings?.operatingMode ?? 'claude') === 'claude',
-  );
-
-  // Codex nutzt seine eigenen MCP-Server aus `~/.codex/config.toml`; der Dialog zeigt nur die der Claude-Kommandozeile.
-  const hasMcp: boolean = useSettingsStore(
-    (state) => (state.settings?.operatingMode ?? 'claude') !== 'codex',
-  );
+  const hasBrowser: boolean = session?.operatingMode === 'claude';
 
   const slashMatch: RegExpExecArray | null = SLASH_AT_START.exec(draft);
   if (slashMatch === null && isSlashDismissed) {
@@ -99,7 +91,6 @@ export function useCommandMenu({
     skills,
     session,
     hasBrowser,
-    hasMcp,
     uses,
     isFoldable ? isUnusedOpen : null,
   );
