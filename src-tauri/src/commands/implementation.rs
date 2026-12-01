@@ -3,10 +3,11 @@ use tauri::AppHandle;
 use crate::agents::event::{Effort, ModelId};
 use crate::error::CommandError;
 use crate::implementation::model::{
-    ImplementationView, InquiryCreated, PhaseView, StationState, StationView,
+    ImplementationView, InquiryCreated, PhaseView, StationPlan, StationState, StationView,
 };
 use crate::implementation::{self, announce, announce_removed, changes, now_ms, start};
 use crate::sessions::registry::SessionRegistry;
+use crate::settings::model::OperatingMode;
 
 /// Alle Umsetzungen nicht archivierter Vorhaben, neueste zuerst (ADR 048). `async`, damit die
 /// Datenbank nicht auf dem Haupt-Thread gelesen wird.
@@ -113,15 +114,22 @@ pub async fn implementation_cancel_countdown(
     Ok(())
 }
 
-/// Ändert Modell und Denkaufwand einer Station, die noch keine Session hat (ADR 057). Danach
-/// zeigt die Karte den neuen Plan.
+/// Ändert Betriebsart, Modelle und Denkaufwand einer Station, die noch keine Session hat
+/// (ADR 057, ADR 079). Alle Werte gelten zusammen; `None` heißt Standard. Danach zeigt die Karte
+/// den neuen Plan.
+// Die Parameter sind die Aufrufform der Oberfläche (`setStationPlan`); `app` und `registry` stellt
+// Tauri selbst.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn implementation_set_station_plan(
     app: AppHandle,
     registry: tauri::State<'_, SessionRegistry>,
     id: String,
     station_id: String,
+    operating_mode: Option<OperatingMode>,
     model: Option<ModelId>,
+    codex_model: Option<String>,
+    local_model: Option<String>,
     effort: Option<Effort>,
 ) -> Result<(), CommandError> {
     let view = registry.implementation_view(&id)?;
@@ -143,7 +151,14 @@ pub async fn implementation_set_station_plan(
             "Die Station hat schon begonnen.".to_owned(),
         ));
     }
-    registry.set_station_plan(&station_id, model, effort)?;
+    let plan = StationPlan {
+        operating_mode,
+        model,
+        codex_model,
+        local_model,
+        effort,
+    };
+    registry.set_station_plan(&station_id, &plan)?;
     announce(&app, &registry.implementation_view(&id)?);
     Ok(())
 }

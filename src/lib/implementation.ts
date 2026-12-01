@@ -1,11 +1,10 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type Event, type UnlistenFn } from '@tauri-apps/api/event';
-import type { Effort } from '@/lib/bindings/Effort';
-import type { ModelId } from '@/lib/bindings/ModelId';
 import type { ImplementationChangedEvent } from '@/lib/bindings/ImplementationChangedEvent';
 import type { ImplementationRemovedEvent } from '@/lib/bindings/ImplementationRemovedEvent';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
 import type { InquiryCreated } from '@/lib/bindings/InquiryCreated';
+import type { StationView } from '@/lib/bindings/StationView';
 
 const IMPLEMENTATION_CHANGED_EVENT = 'implementation://changed';
 const IMPLEMENTATION_REMOVED_EVENT = 'implementation://removed';
@@ -82,15 +81,20 @@ export async function completeStationByUser(
   await invoke('implementation_complete_station', { id, stationId, result });
 }
 
-/** Ändert Modell und Denkaufwand einer Station, die noch keine Session hat; `null` heißt Standard.
+/** Womit eine Station laufen soll (ADR 057, ADR 079). */
+export type StationPlan = Pick<
+  StationView,
+  'operatingMode' | 'model' | 'codexModel' | 'localModel' | 'effort'
+>;
+
+/** Ändert die Plan-Werte einer Station, die noch keine Session hat. Alle gelten zusammen; `null` heißt Standard.
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `implementation` (Station hat begonnen oder ist des Benutzers), `database` */
 export async function setStationPlan(
   id: string,
   stationId: string,
-  model: ModelId | null,
-  effort: Effort | null,
+  plan: StationPlan,
 ): Promise<void> {
-  await invoke('implementation_set_station_plan', { id, stationId, model, effort });
+  await invoke('implementation_set_station_plan', { id, stationId, ...plan });
 }
 
 /** Meldet, dass eine Umsetzung gelöscht wurde (ADR 060); der Aufrufer nimmt sie aus seinen Listen. */

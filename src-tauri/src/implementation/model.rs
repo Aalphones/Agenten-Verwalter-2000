@@ -5,6 +5,7 @@ use ts_rs::TS;
 use crate::agents::event::{Attachment, Effort, ModelId, Question, QuestionKind};
 use crate::db::enum_from_text;
 use crate::sessions::model::SessionSummary;
+use crate::settings::model::OperatingMode;
 
 pub const MAX_NAME_CHARS: usize = 80;
 pub const MAX_SOURCE_CHARS: usize = 300;
@@ -15,6 +16,8 @@ pub const MAX_STAGE_CHARS: usize = 40;
 pub const MAX_SKILL_CHARS: usize = 40;
 pub const MAX_BRIEF_CHARS: usize = 1000;
 pub const MAX_CANCEL_REASON_CHARS: usize = 300;
+/// Für die Kennungen von Codex und LM Studio; die Claude-Namen sind eine feste Liste.
+pub const MAX_MODEL_CHARS: usize = 200;
 
 /// Eine neue Rückfrage: die Session und der Lagebericht, der als ungesendeter Anhang an ihr hängt.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -86,7 +89,12 @@ pub struct StationView {
     pub id: String,
     pub position: u32,
     pub stage: String,
+    /// Geplante Betriebsart; `None`: die Station erbt sie beim Start (ADR 079).
+    pub operating_mode: Option<OperatingMode>,
+    /// Geplantes Claude-Modell.
     pub model: Option<ModelId>,
+    pub codex_model: Option<String>,
+    pub local_model: Option<String>,
     pub effort: Option<Effort>,
     pub by_user: bool,
     pub skill: Option<String>,
@@ -110,6 +118,30 @@ pub struct StationView {
     /// Laufzeit der Session in ms (abgeschlossene Abschnitte + laufender).
     #[ts(type = "number")]
     pub running_ms: f64,
+}
+
+impl StationView {
+    pub fn plan(&self) -> StationPlan {
+        StationPlan {
+            operating_mode: self.operating_mode,
+            model: self.model,
+            codex_model: self.codex_model.clone(),
+            local_model: self.local_model.clone(),
+            effort: self.effort,
+        }
+    }
+}
+
+/// Womit eine Station laufen soll (ADR 057, ADR 079). Jedes `None` heißt: die frische Session
+/// behält den geerbten Wert. Die Werkzeuge des Agenten füllen von den drei Modellen nur das der
+/// Betriebsart.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StationPlan {
+    pub operating_mode: Option<OperatingMode>,
+    pub model: Option<ModelId>,
+    pub codex_model: Option<String>,
+    pub local_model: Option<String>,
+    pub effort: Option<Effort>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -236,9 +268,22 @@ pub struct PhaseInput {
 pub struct StationInput {
     #[serde(default)]
     pub stage: String,
-    /// Als Text, damit ein unbekannter Name in `validate` mit seinem Feld gemeldet wird.
+    /// Wie `model` als Text. Heißt in den Werkzeugen wie `fix_needed` mit Unterstrich.
+    #[serde(
+        default,
+        rename = "operating_mode",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[ts(
+        optional,
+        type = "'claude' | 'codex' | 'claudeCodeLocal' | 'standalone'"
+    )]
+    pub operating_mode: Option<String>,
+    /// Modell in der Betriebsart der Station: ohne `operating_mode` und bei `claude` ein
+    /// Claude-Name, sonst die Kennung von Codex oder LM Studio. Als Text, damit `validate` einen
+    /// unbekannten Namen mit seinem Feld meldet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional, type = "'fable' | 'opusplan' | 'opus' | 'sonnet' | 'haiku'")]
+    #[ts(optional, type = "string")]
     pub model: Option<String>,
     /// Wie `model` als Text, damit `validate` ein unbekanntes Wort mit seinem Feld meldet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -260,10 +305,52 @@ const BY_USER: &str = "you";
 
 impl StationInput {
     /// Nur nach `validate` aufrufen: dann ist ein gesetzter Name bekannt.
+    pub fn operating_mode(&self) -> Option<OperatingMode> {
+        self.operating_mode
+            .as_deref()
+            .and_then(|name: &str| enum_from_text::<OperatingMode>(name).ok())
+    }
+
+    /// Das Claude-Modell; `None`, wenn `model` für eine andere Betriebsart gilt. Nur nach
+    /// `validate` aufrufen: dann ist ein gesetzter Name bekannt.
     pub fn model_id(&self) -> Option<ModelId> {
+        if !matches!(self.operating_mode(), None | Some(OperatingMode::Claude)) {
+            return None;
+        }
         self.model
             .as_deref()
             .and_then(|name: &str| enum_from_text::<ModelId>(name).ok())
+    }
+
+    pub fn codex_model(&self) -> Option<String> {
+        match self.operating_mode() {
+            Some(OperatingMode::Codex) => self.model_text(),
+            _ => None,
+        }
+    }
+
+    pub fn local_model(&self) -> Option<String> {
+        match self.operating_mode() {
+            Some(OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone) => self.model_text(),
+            _ => None,
+        }
+    }
+
+    fn model_text(&self) -> Option<String> {
+        self.model
+            .as_deref()
+            .map(|model: &str| model.trim().to_owned())
+    }
+
+    /// Nur nach `validate` aufrufen.
+    pub fn plan(&self) -> StationPlan {
+        StationPlan {
+            operating_mode: self.operating_mode(),
+            model: self.model_id(),
+            codex_model: self.codex_model(),
+            local_model: self.local_model(),
+            effort: self.effort_id(),
+        }
     }
 
     /// Nur nach `validate` aufrufen: dann ist ein gesetzter Name bekannt.
@@ -286,10 +373,24 @@ impl StationInput {
     }
 }
 
-/// Prüft Längen, Eindeutigkeit der Schlüssel, Modell- und Bearbeiter-Namen. Der Satz nennt das Feld.
-/// Ohne Stationen darf nur eine Phase aus `begun_keys` stehen: dort streicht die leere Liste die
-/// noch nicht gestarteten Stationen (ADR 059).
-pub fn validate(phases: &[PhaseInput], begun_keys: &[&str]) -> Result<(), String> {
+/// Was die Prüfung der Stationen vom Rechner wissen muss — als Werte, damit `validate` ohne
+/// laufende App auskommt.
+#[derive(Debug, Clone, Default)]
+pub struct StationCheckContext {
+    pub codex_available: bool,
+    /// Kennungen aus der Modellliste von Codex; `None`, wenn sie nicht abrufbar ist — dann gilt
+    /// jede nicht leere Kennung.
+    pub codex_models: Option<Vec<String>>,
+}
+
+/// Prüft Längen, Eindeutigkeit der Schlüssel, Betriebsart-, Modell- und Bearbeiter-Namen. Der Satz
+/// nennt das Feld. Ohne Stationen darf nur eine Phase aus `begun_keys` stehen: dort streicht die
+/// leere Liste die noch nicht gestarteten Stationen (ADR 059).
+pub fn validate(
+    phases: &[PhaseInput],
+    begun_keys: &[&str],
+    context: &StationCheckContext,
+) -> Result<(), String> {
     if phases.is_empty() {
         return Err("phases: mindestens eine Phase".to_owned());
     }
@@ -323,25 +424,43 @@ pub fn validate(phases: &[PhaseInput], begun_keys: &[&str]) -> Result<(), String
             return Err(format!("{field}.stations: mindestens eine Station"));
         }
         for (station_index, station) in phase.stations.iter().enumerate() {
-            validate_station(&format!("{field}.stations[{station_index}]"), station)?;
+            validate_station(
+                &format!("{field}.stations[{station_index}]"),
+                station,
+                context,
+            )?;
         }
     }
     Ok(())
 }
 
-fn validate_station(field: &str, station: &StationInput) -> Result<(), String> {
+fn validate_station(
+    field: &str,
+    station: &StationInput,
+    context: &StationCheckContext,
+) -> Result<(), String> {
     check_length(
         &format!("{field}.stage"),
         station.stage.trim(),
         1,
         MAX_STAGE_CHARS,
     )?;
-    if let Some(model) = &station.model
-        && enum_from_text::<ModelId>(model).is_err()
+    if let Some(name) = &station.operating_mode
+        && station.operating_mode().is_none()
     {
         return Err(format!(
-            "{field}.model: unbekanntes Modell „{model}“ (fable, opusplan, opus, sonnet, haiku)"
+            "{field}.operating_mode: unbekannte Betriebsart „{name}“ (claude, codex, \
+             claudeCodeLocal, standalone)"
         ));
+    }
+    let operating_mode: Option<OperatingMode> = station.operating_mode();
+    if operating_mode == Some(OperatingMode::Codex) && !context.codex_available {
+        return Err(format!(
+            "{field}.operating_mode: Codex ist auf diesem Rechner nicht eingerichtet"
+        ));
+    }
+    if let Some(model) = &station.model {
+        check_model(&format!("{field}.model"), model, operating_mode, context)?;
     }
     if let Some(effort) = &station.effort
         && enum_from_text::<Effort>(effort).is_err()
@@ -368,6 +487,39 @@ fn validate_station(field: &str, station: &StationInput) -> Result<(), String> {
     }
     if let Some(brief) = &station.brief {
         check_length(&format!("{field}.brief"), brief, 0, MAX_BRIEF_CHARS)?;
+    }
+    Ok(())
+}
+
+/// Welche Modellnamen gelten, hängt an der Betriebsart; ohne Angabe ist es ein Claude-Name.
+fn check_model(
+    field: &str,
+    model: &str,
+    operating_mode: Option<OperatingMode>,
+    context: &StationCheckContext,
+) -> Result<(), String> {
+    match operating_mode {
+        None | Some(OperatingMode::Claude) => {
+            if enum_from_text::<ModelId>(model).is_err() {
+                return Err(format!(
+                    "{field}: unbekanntes Modell „{model}“ (fable, opusplan, opus, sonnet, haiku)"
+                ));
+            }
+        }
+        Some(OperatingMode::Codex) => {
+            check_length(field, model.trim(), 1, MAX_MODEL_CHARS)?;
+            if let Some(known) = &context.codex_models
+                && !known.iter().any(|id: &String| id == model.trim())
+            {
+                return Err(format!(
+                    "{field}: unbekanntes Codex-Modell „{model}“ ({})",
+                    known.join(", ")
+                ));
+            }
+        }
+        Some(OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone) => {
+            check_length(field, model.trim(), 1, MAX_MODEL_CHARS)?;
+        }
     }
     Ok(())
 }

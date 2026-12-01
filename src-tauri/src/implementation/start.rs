@@ -7,18 +7,27 @@ use tauri::{AppHandle, Manager};
 
 use super::model::{ImplementationView, PhaseView, StationState, StationView};
 use super::{START_DELAY, StationRef, announce, find_station, now_ms, schedule};
-use crate::agents::event::{Effort, ModelId};
+use crate::agents::availability::AvailabilityService;
+use crate::agents::claude::local;
 use crate::changes::model::ChangesReach;
 use crate::error::CommandError;
 use crate::git::model::{GitEntryStatus, GitOperation, GitOwnCommit, GitSessionStatus};
 use crate::git::status;
+use crate::lmstudio;
 use crate::sessions::model::SessionSummary;
 use crate::sessions::registry::SessionRegistry;
+use crate::settings::model::OperatingMode;
 use crate::vault;
 
 const HELD_BY_CANCEL: &str =
     "Eine Anfrage zum Abbrechen liegt vor; erst bestätigen oder verwerfen.";
 const IS_CANCELLED: &str = "Die Umsetzung ist abgebrochen.";
+const CODEX_UNAVAILABLE: &str = "Codex ist auf diesem Rechner nicht eingerichtet — wähle auf der \
+    Karte eine andere Betriebsart.";
+const LM_STUDIO_OFF: &str =
+    "LM Studio läuft nicht — starte es oder wähle auf der Karte eine andere Betriebsart.";
+const NO_LOCAL_MODEL: &str =
+    "Kein lokales Modell gewählt — wähle auf der Karte eins oder eine andere Betriebsart.";
 
 /// Mehr Commit-Betreffe je Eintrag würden die erste Nachricht aufblähen.
 const MAX_GIT_COMMITS: usize = 3;
@@ -220,7 +229,7 @@ fn fire(app: &AppHandle, implementation_id: &str, station_id: &str, token: u64) 
     }
 }
 
-/// Startet die Station sofort: frische Session, Name, Modell, Bindung, erste Nachricht. Ein
+/// Startet die Station sofort: frische Session, Bindung, Name, Plan-Werte, erste Nachricht. Ein
 /// laufender Countdown wird beendet.
 pub fn start_now(
     app: &AppHandle,
@@ -271,6 +280,8 @@ fn start_claimed(
             "Die Vorgänger dieser Station sind noch nicht fertig.".to_owned(),
         ));
     }
+    // Vor dem Anlegen: sonst bliebe bei einer fehlenden Betriebsart eine leere Session zurück.
+    let mode: OperatingMode = startable_mode(app, registry, &view.project_id, station)?;
     let created: SessionSummary = registry.create_fresh_in_project(&view.project_id)?;
     registry.bind_station(app, implementation_id, station_id, &created.id)?;
     if phase.mark.is_some() {
@@ -281,16 +292,7 @@ fn start_claimed(
         &created.id,
         &format!("Phase {} · {}", phase.key, station.stage),
     )?;
-    if let Some(model) = station.model
-        && model != created.model
-    {
-        set_model(app, registry, &created.id, model)?;
-    }
-    if let Some(effort) = station.effort
-        && effort != created.effort
-    {
-        set_effort(app, registry, &created.id, effort)?;
-    }
+    apply_plan(app, registry, &created, station, mode)?;
     announce(app, &registry.implementation_view(implementation_id)?);
     let git: Vec<String> = match registry
         .changes_input(&created.id, ChangesReach::Project)
@@ -325,30 +327,97 @@ fn start_claimed(
     Ok(())
 }
 
-fn set_model(
+/// Die Betriebsart, mit der die Station liefe — die eigene, sonst die geerbte —, sofern sie auf
+/// diesem Rechner gerade starten kann (ADR 079). Fragt bei den lokalen Betriebsarten LM Studio.
+fn startable_mode(
     app: &AppHandle,
     registry: &SessionRegistry,
-    session_id: &str,
-    model: ModelId,
-) -> Result<(), CommandError> {
-    registry
-        .set_model(app, session_id, model)
-        .map_err(|error: CommandError| {
-            registry.log_session_line(session_id, format!("Modell nicht umgestellt: {error}"));
-            error
-        })
+    project_id: &str,
+    station: &StationView,
+) -> Result<OperatingMode, CommandError> {
+    let (inherited_mode, inherited_local_model) = registry.inherited_agent(project_id)?;
+    let mode: OperatingMode = station.operating_mode.unwrap_or(inherited_mode);
+    let local_model: Option<&str> = station
+        .local_model
+        .as_deref()
+        .or(inherited_local_model.as_deref());
+    let obstacle: Option<String> = match mode {
+        OperatingMode::Claude => None,
+        OperatingMode::Codex => (!app.state::<AvailabilityService>().is_codex_usable())
+            .then(|| CODEX_UNAVAILABLE.to_owned()),
+        OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
+            local::resolve(mode, local_model)
+                .is_err()
+                .then(|| local_obstacle(local_model))
+        }
+    };
+    match obstacle {
+        Some(reason) => Err(CommandError::Implementation(reason)),
+        None => Ok(mode),
+    }
 }
 
-fn set_effort(
+/// Warum eine lokale Betriebsart nicht startet. Eigene Sätze, weil die von `local::resolve` zum
+/// erneuten Senden raten und hier noch nichts gesendet ist.
+fn local_obstacle(local_model: Option<&str>) -> String {
+    if lmstudio::list().error.is_some() {
+        return LM_STUDIO_OFF.to_owned();
+    }
+    match local_model {
+        Some(model) => format!(
+            "Das Modell „{model}“ ist in LM Studio nicht geladen — lade es dort oder wähle auf der \
+             Karte eine andere Betriebsart."
+        ),
+        None => NO_LOCAL_MODEL.to_owned(),
+    }
+}
+
+/// Überträgt die Plan-Werte vor der ersten Nachricht auf die frische Session; `mode` ist die
+/// Betriebsart, mit der sie läuft. Den Denkaufwand kennen nur Claude und Codex.
+fn apply_plan(
     app: &AppHandle,
     registry: &SessionRegistry,
-    session_id: &str,
-    effort: Effort,
+    created: &SessionSummary,
+    station: &StationView,
+    mode: OperatingMode,
 ) -> Result<(), CommandError> {
-    registry
-        .set_effort(app, session_id, effort)
-        .map_err(|error: CommandError| {
-            registry.log_session_line(session_id, format!("Denkaufwand nicht umgestellt: {error}"));
-            error
-        })
+    let id: &str = &created.id;
+    // Zuerst die Betriebsart: von ihr hängt ab, was die übrigen Werte bewirken.
+    if mode != created.operating_mode {
+        let outcome = registry.set_operating_mode(app, id, mode);
+        logged(registry, id, "Betriebsart", outcome)?;
+    }
+    if let Some(model) = station.model
+        && model != created.model
+    {
+        logged(registry, id, "Modell", registry.set_model(app, id, model))?;
+    }
+    if station.codex_model.is_some() && station.codex_model != created.codex_model {
+        let outcome = registry.set_codex_model(app, id, station.codex_model.clone());
+        logged(registry, id, "Modell", outcome)?;
+    }
+    if station.local_model.is_some() && station.local_model != created.local_model {
+        let outcome = registry.set_local_model(app, id, station.local_model.clone());
+        logged(registry, id, "Modell", outcome)?;
+    }
+    if let Some(effort) = station.effort
+        && effort != created.effort
+        && matches!(mode, OperatingMode::Claude | OperatingMode::Codex)
+    {
+        let outcome = registry.set_effort(app, id, effort);
+        logged(registry, id, "Denkaufwand", outcome)?;
+    }
+    Ok(())
+}
+
+/// Hält im Verlauf der Session fest, welcher Plan-Wert sich nicht setzen ließ.
+fn logged(
+    registry: &SessionRegistry,
+    session_id: &str,
+    what: &str,
+    outcome: Result<(), CommandError>,
+) -> Result<(), CommandError> {
+    outcome.inspect_err(|error: &CommandError| {
+        registry.log_session_line(session_id, format!("{what} nicht umgestellt: {error}"));
+    })
 }

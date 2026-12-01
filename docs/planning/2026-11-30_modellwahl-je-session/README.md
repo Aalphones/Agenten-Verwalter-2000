@@ -11,7 +11,7 @@ Heute gilt die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) für
 | 3 | Anweisungspaket für Codex ([phase-3-codex-anweisungen.md](phase-3-codex-anweisungen.md)) | heikel | complete |
 | 4 | MCP-Server für Codex ([phase-4-codex-mcp.md](phase-4-codex-mcp.md)) | heikel | complete |
 | 5 | Hooks für Codex, Probe zuerst ([phase-5-codex-hooks.md](phase-5-codex-hooks.md)) | heikel | complete |
-| 6 | Stationen mit Betriebsart ([phase-6-stationen.md](phase-6-stationen.md)) | standard | pending |
+| 6 | Stationen mit Betriebsart ([phase-6-stationen.md](phase-6-stationen.md)) | standard | complete |
 | 6b | Codex-Stationen nach dem Kontingent-Limit automatisch weiter ([phase-6b-codex-limit-weiter.md](phase-6b-codex-limit-weiter.md)) | standard | pending |
 | 7 | Oberfläche: Modellmenü, Eingabeleiste, Neues Vorhaben ([phase-7-oberflaeche-menue.md](phase-7-oberflaeche-menue.md)) | standard | pending |
 | 8 | Oberfläche: Station, Einstellungen, Kontingent ([phase-8-oberflaeche-station-einstellungen-kontingent.md](phase-8-oberflaeche-station-einstellungen-kontingent.md)) | standard | pending |
@@ -136,3 +136,4 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 - Dateiänderungen über `apply_patch` und MCP-Aufrufe laufen unter Codex ohne Hook; `guard-skill-edit.sh` und `guard-project-skill.sh` wirken dort nicht (Phase 5, [ADR 079](../../decisions/079-betriebsart-je-session.md#hooks-unter-codex)).
 - Mit den fünf Benutzer-Hooks dauert jeder Shell-Befehl unter Codex rund 1,1 s länger (Phase 5).
 - Beim Fortsetzen eines Threads meldet der Übersetzer `thread/goal/cleared` auf stderr als noch nicht übersetzt (Nebenbefund Phase 5).
+- `report_note` ohne `at` sucht den letzten Edit nur in Write-/Edit-Zeilen (`report/anchor.rs`, `last_edit_anchor`); Codex ändert Dateien meist über Shell-Befehle. Ob die Berichts-Anleitung für Codex-Stationen `at` verlangen muss, ist an keiner echten Codex-Station geprüft ([ADR 079](../../decisions/079-betriebsart-je-session.md#mcp-unter-codex); offen aus Phase 4, in Phase 6 nicht prüfbar).

@@ -17,14 +17,21 @@ Fehlerklassen geprüft (Vault: `systeme/sqlite`): keine einschlägig (Spalten ka
 
 ## Checkliste
 
-- [ ] `implementation/model.rs`: `Station` um `operating_mode: Option<OperatingMode>`, `codex_model: Option<String>`, `local_model: Option<String>`; `StationInput` um `operating_mode: Option<String>` (`#[ts(optional, type = "'claude' | 'codex' | 'claudeCodeLocal' | 'standalone'")]`), `model` bleibt Text (`#[ts(optional, type = "string")]`, Doc: je Betriebsart). `validate` bekommt die Verfügbarkeit und die Codex-Modellliste als Parameter (Typ `StationCheckContext { codex_available: bool, codex_models: Option<Vec<String>> }`), damit die Prüfung ohne `AppHandle` testbar bleibt; Hilfen `operating_mode()`, `codex_model()`, `local_model()` neben `model_id()`.
-- [ ] `implementation/tools.rs`: Kontext vor dem Prüfen aus `AvailabilityService` und `CodexService` holen; Schemas und Beschreibungen um `operating_mode` ergänzen („Betriebsart der Station; ohne Angabe erbt sie die der letzten Session. model gilt für diese Betriebsart.“).
-- [ ] `db/implementations.rs`: drei Spalten lesen und schreiben (Muster `model`).
-- [ ] `implementation/mod.rs`: `StationView` um die drei Felder; Fix-Runden erben sie. `implementation/changes.rs`: Vergleich erweitert um Betriebsart und das Modell der Betriebsart.
-- [ ] `implementation/start.rs` `start_claimed`: Prüfung der Verfügbarkeit vor dem Anlegen (Codex: `AvailabilityService`; lokal: `local::resolve(mode, model)` liefert `Ok`), dann `set_operating_mode` und die Modell-Setter nach AK; Fehlertexte: „Codex ist auf diesem Rechner nicht eingerichtet — wähle auf der Karte eine andere Betriebsart.“, „LM Studio läuft nicht — starte es oder wähle auf der Karte eine andere Betriebsart.“
-- [ ] `commands/implementation.rs` `implementation_set_station_plan`: drei neue Parameter; Wrapper `setStationPlan` in `src/lib/implementation.ts` mit Objekt-Parameter `{ operatingMode, model, codexModel, localModel, effort }`; Aufrufer in `ImplementationView.tsx` reicht bis Phase 8 `operatingMode: station.operatingMode, codexModel: station.codexModel, localModel: station.localModel` unverändert durch.
-- [ ] `examples/implementation-probe.rs`: `create` druckt je Station Betriebsart und Modell; Probe nach AK an einer Datenbank-Kopie (`scripts/db-copy.ps1`).
-- [ ] `pnpm bindings`; ADR 079 Abschnitt „Stationen“, ADR 057 Zeile „erweitert durch ADR 079“; `docs/code-map.md` Zeile Umsetzung.
-- [ ] `pnpm check` grün.
+- [x] `implementation/model.rs`: `Station` um `operating_mode: Option<OperatingMode>`, `codex_model: Option<String>`, `local_model: Option<String>`; `StationInput` um `operating_mode: Option<String>` (`#[ts(optional, type = "'claude' | 'codex' | 'claudeCodeLocal' | 'standalone'")]`), `model` bleibt Text (`#[ts(optional, type = "string")]`, Doc: je Betriebsart). `validate` bekommt die Verfügbarkeit und die Codex-Modellliste als Parameter (Typ `StationCheckContext { codex_available: bool, codex_models: Option<Vec<String>> }`), damit die Prüfung ohne `AppHandle` testbar bleibt; Hilfen `operating_mode()`, `codex_model()`, `local_model()` neben `model_id()`.
+- [x] `implementation/tools.rs`: Kontext vor dem Prüfen aus `AvailabilityService` und `CodexService` holen; Schemas und Beschreibungen um `operating_mode` ergänzen („Betriebsart der Station; ohne Angabe erbt sie die der letzten Session. model gilt für diese Betriebsart.“).
+- [x] `db/implementations.rs`: drei Spalten lesen und schreiben (Muster `model`).
+- [x] `implementation/mod.rs`: `StationView` um die drei Felder; Fix-Runden erben sie. `implementation/changes.rs`: Vergleich erweitert um Betriebsart und das Modell der Betriebsart.
+- [x] `implementation/start.rs` `start_claimed`: Prüfung der Verfügbarkeit vor dem Anlegen (Codex: `AvailabilityService`; lokal: `local::resolve(mode, model)` liefert `Ok`), dann `set_operating_mode` und die Modell-Setter nach AK; Fehlertexte: „Codex ist auf diesem Rechner nicht eingerichtet — wähle auf der Karte eine andere Betriebsart.“, „LM Studio läuft nicht — starte es oder wähle auf der Karte eine andere Betriebsart.“
+- [x] `commands/implementation.rs` `implementation_set_station_plan`: drei neue Parameter; Wrapper `setStationPlan` in `src/lib/implementation.ts` mit Objekt-Parameter `{ operatingMode, model, codexModel, localModel, effort }`; Aufrufer in `ImplementationView.tsx` reicht bis Phase 8 `operatingMode: station.operatingMode, codexModel: station.codexModel, localModel: station.localModel` unverändert durch.
+- [x] `examples/implementation-probe.rs`: `create` druckt je Station Betriebsart und Modell; Probe nach AK an einer Datenbank-Kopie (`scripts/db-copy.ps1`).
+- [x] `pnpm bindings`; ADR 079 Abschnitt „Stationen“, ADR 057 Zeile „erweitert durch ADR 079“; `docs/code-map.md` Zeile Umsetzung.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+Stand 01.12.2026.
+
+- **Gebaut:** wie in der Checkliste. Die Plan-Werte einer Station liegen als `StationPlan` an einer Stelle; Fix-Runden, Plan-Vergleich, Zeilen und der Befehl der Karte nutzen sie. In TypeScript ist `StationPlan` ein Ausschnitt von `StationView`.
+- **Belege:** `pnpm check` grün; die 9 vorhandenen Umsetzungs-Tests grün. Prüfprogramm an einer Datenbank-Kopie: zweite Station „Codex · gpt-6-luna“ wird angelegt und mit Betriebsart und Modell gedruckt; `codex` mit `sonnet` → `phases[0].stations[1].model: unbekanntes Codex-Modell „sonnet“ (gpt-6-luna, gpt-5.6-terra, gpt-5.6-luna)`; Betriebsart `gemini` → `phases[0].stations[0].operating_mode: unbekannte Betriebsart „gemini“ (claude, codex, claudeCodeLocal, standalone)`.
+- **Nur am Code belegt:** der Start einer Station mit Betriebsart (Prüfung vor dem Anlegen, Reihenfolge der Plan-Werte), der Befehl der Karte und der Fehlersatz „Codex ist auf diesem Rechner nicht eingerichtet“.
+- **Präzisiert gegenüber der Checkliste:** Vor dem Start wird die wirksame Betriebsart geprüft, also auch eine geerbte. Für lokale Betriebsarten gibt es neben „LM Studio läuft nicht“ zwei weitere Sätze (Modell nicht geladen, kein Modell gewählt), weil die Sätze aus `local::resolve` zum erneuten Senden raten.

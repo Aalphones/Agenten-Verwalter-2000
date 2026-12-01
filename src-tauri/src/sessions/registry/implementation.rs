@@ -14,7 +14,7 @@ use super::{
     Outbox, PendingRequest, ProjectState, Session, SessionRegistry, SessionState, now_ms,
     summarize, update,
 };
-use crate::agents::event::{Attachment, Effort, ModelId};
+use crate::agents::event::Attachment;
 use crate::attachments;
 use crate::changes::{self, model::ChangesReach};
 use crate::db::implementations::{
@@ -26,7 +26,7 @@ use crate::file_links;
 use crate::implementation::changes as implementation_changes;
 use crate::implementation::model::{
     ImplementationView, InquiryCreated, OpenQuestion, PendingCancel, PhaseInput, PhaseView,
-    StationView,
+    StationPlan, StationView,
 };
 use crate::implementation::report::{self, Extras};
 use crate::implementation::{Countdowns, SessionLive, build_view, new_rows};
@@ -222,16 +222,15 @@ impl SessionRegistry {
         })
     }
 
-    /// Ändert Modell und Aufwand einer Station, die noch nicht begonnen hat. Hat sie zwischen
+    /// Ändert die Plan-Werte einer Station, die noch nicht begonnen hat. Hat sie zwischen
     /// Prüfung und Schreiben begonnen, ändert die Datenbank nichts und es kommt derselbe Fehler.
     pub fn set_station_plan(
         &self,
         station_id: &str,
-        model: Option<ModelId>,
-        effort: Option<Effort>,
+        plan: &StationPlan,
     ) -> Result<(), CommandError> {
         let changed: usize = self.database.with(|connection| {
-            implementation_rows::set_station_plan(connection, station_id, model, effort)
+            implementation_rows::set_station_plan(connection, station_id, plan)
         })?;
         if changed == 0 {
             return Err(CommandError::Implementation(

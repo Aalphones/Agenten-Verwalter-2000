@@ -14,7 +14,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::agents::event::{Effort, ModelId};
+use crate::agents::event::ModelId;
 use crate::db::implementations::{
     ChangeRow, ImplementationRow, PhaseRow, StationRow, StoredImplementation,
 };
@@ -24,7 +24,7 @@ use crate::sessions::registry::SessionRegistry;
 use model::{
     ChangeSummary, ChangeView, ImplementationChangedEvent, ImplementationRemovedEvent,
     ImplementationView, OpenQuestion, PendingCancel, PhaseInput, PhaseView, StationInput,
-    StationState, StationView,
+    StationPlan, StationState, StationView,
 };
 
 pub const IMPLEMENTATION_CHANGED_EVENT: &str = "implementation://changed";
@@ -272,9 +272,9 @@ fn fix_rounds(phase: &PhaseView) -> usize {
         .count()
 }
 
-/// Fix-Runde (Modell, Aufwand und Skill der letzten Umsetzungs-Station der Phase, sonst der
-/// letzten Abschluss-Station, sonst `implement` auf Sonnet) und danach noch einmal die Stufe der
-/// meldenden Station.
+/// Fix-Runde (Betriebsart, Modell, Aufwand und Skill der letzten Umsetzungs-Station der Phase,
+/// sonst der letzten Abschluss-Station, sonst `implement` auf Sonnet) und danach noch einmal die
+/// Stufe der meldenden Station.
 fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
     let last_of = |stage: &str| {
         phase
@@ -283,26 +283,28 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
             .rev()
             .find(|station: &&StationView| station.stage == stage)
     };
-    let (fix_model, fix_effort, fix_skill): (Option<ModelId>, Option<Effort>, Option<String>) =
+    // Ohne Vorbild bleibt die Betriebsart offen: die Fix-Runde erbt sie beim Start.
+    let (fix_plan, fix_skill): (StationPlan, Option<String>) =
         match last_of(BUILD_STAGE).or_else(|| last_of(CLOSING_STAGE)) {
-            Some(source) => (source.model, source.effort, source.skill.clone()),
+            Some(source) => (source.plan(), source.skill.clone()),
             None => (
-                Some(FALLBACK_FIX_MODEL),
-                None,
+                StationPlan {
+                    model: Some(FALLBACK_FIX_MODEL),
+                    ..StationPlan::default()
+                },
                 Some(FALLBACK_FIX_SKILL.to_owned()),
             ),
         };
-    let row = |stage: String,
-               model: Option<ModelId>,
-               effort: Option<Effort>,
-               skill: Option<String>,
-               brief: String| StationRow {
+    let row = |stage: String, plan: StationPlan, skill: Option<String>, brief: String| StationRow {
         id: uuid::Uuid::new_v4().to_string(),
         phase_id: phase.id.clone(),
         position: 0,
         stage,
-        model,
-        effort,
+        model: plan.model,
+        effort: plan.effort,
+        operating_mode: plan.operating_mode,
+        codex_model: plan.codex_model,
+        local_model: plan.local_model,
         by_user: false,
         skill,
         brief,
@@ -314,15 +316,13 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
     vec![
         row(
             FIX_STAGE.to_owned(),
-            fix_model,
-            fix_effort,
+            fix_plan,
             fix_skill,
             FIX_BRIEF.to_owned(),
         ),
         row(
             reporting.stage.clone(),
-            reporting.model,
-            reporting.effort,
+            reporting.plan(),
             reporting.skill.clone(),
             reporting.brief.clone(),
         ),
@@ -461,7 +461,10 @@ fn station_view(station: &StationRow, live: &HashMap<String, SessionLive>) -> St
         id: station.id.clone(),
         position: station.position,
         stage: station.stage.clone(),
+        operating_mode: station.operating_mode,
         model: station.model,
+        codex_model: station.codex_model.clone(),
+        local_model: station.local_model.clone(),
         effort: station.effort,
         by_user: station.by_user,
         skill: station.skill.clone(),
@@ -633,20 +636,26 @@ pub fn phase_rows(
 pub fn station_rows(phase_id: &str, inputs: &[StationInput]) -> Vec<StationRow> {
     (0..)
         .zip(inputs)
-        .map(|(position, station): (u32, &StationInput)| StationRow {
-            id: uuid::Uuid::new_v4().to_string(),
-            phase_id: phase_id.to_owned(),
-            position,
-            stage: station.stage.trim().to_owned(),
-            model: station.model_id(),
-            effort: station.effort_id(),
-            by_user: station.is_by_user(),
-            skill: station.skill_name(),
-            brief: station.brief.clone().unwrap_or_default().trim().to_owned(),
-            session_id: None,
-            started_at: None,
-            completed_at: None,
-            result: None,
+        .map(|(position, station): (u32, &StationInput)| {
+            let plan: StationPlan = station.plan();
+            StationRow {
+                id: uuid::Uuid::new_v4().to_string(),
+                phase_id: phase_id.to_owned(),
+                position,
+                stage: station.stage.trim().to_owned(),
+                model: plan.model,
+                effort: plan.effort,
+                operating_mode: plan.operating_mode,
+                codex_model: plan.codex_model,
+                local_model: plan.local_model,
+                by_user: station.is_by_user(),
+                skill: station.skill_name(),
+                brief: station.brief.clone().unwrap_or_default().trim().to_owned(),
+                session_id: None,
+                started_at: None,
+                completed_at: None,
+                result: None,
+            }
         })
         .collect()
 }

@@ -2,9 +2,18 @@
 import type { Effort } from "./Effort";
 import type { ModelId } from "./ModelId";
 import type { OpenQuestion } from "./OpenQuestion";
+import type { OperatingMode } from "./OperatingMode";
 import type { StationState } from "./StationState";
 
-export type StationView = { id: string, position: number, stage: string, model: ModelId | null, effort: Effort | null, byUser: boolean, skill: string | null, brief: string, sessionId: string | null, sessionNumber: number | null, state: StationState, 
+export type StationView = { id: string, position: number, stage: string, 
+/**
+ * Geplante Betriebsart; `None`: die Station erbt sie beim Start (ADR 079).
+ */
+operatingMode: OperatingMode | null, 
+/**
+ * Geplantes Claude-Modell.
+ */
+model: ModelId | null, codexModel: string | null, localModel: string | null, effort: Effort | null, byUser: boolean, skill: string | null, brief: string, sessionId: string | null, sessionNumber: number | null, state: StationState, 
 /**
  * Ende des Countdowns, ms seit der Epoche.
  */

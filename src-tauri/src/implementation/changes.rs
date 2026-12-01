@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 use tauri::{AppHandle, Manager};
 
 use super::model::{
-    ChangeSummary, ImplementationView, PhaseInput, PhaseMark, PhaseView, StationInput,
-    StationState, StationView, validate,
+    ChangeSummary, ImplementationView, PhaseInput, PhaseMark, PhaseView, StationCheckContext,
+    StationInput, StationState, StationView, validate,
 };
 use super::{announce, now_ms, phase_rows, start, station_rows};
 use crate::db::implementations::{BegunPhaseChange, ChangeRow, PhaseRow, StationRow};
@@ -182,8 +182,7 @@ fn has_same_upcoming(phase: &PhaseView, input: &PhaseInput) -> bool {
 
 fn is_same_station(station: &StationView, wanted: &StationInput) -> bool {
     station.stage == wanted.stage.trim()
-        && station.model == wanted.model_id()
-        && station.effort == wanted.effort_id()
+        && station.plan() == wanted.plan()
         && station.by_user == wanted.is_by_user()
         && station.skill == wanted.skill_name()
         && station.brief == wanted.brief.as_deref().unwrap_or_default().trim()
@@ -211,12 +210,17 @@ pub fn describe(summary: &ChangeSummary) -> String {
 /// `implementation_set_phases`: gilt sofort (ADR 064). Vor dem ersten Start ist es die erste
 /// Planung ohne Vermerk; danach steht die Änderung als Karte „Plan geändert“ im Verlauf. Gibt den
 /// Satz für den Agenten zurück.
-pub fn propose(app: &AppHandle, session_id: &str, inputs: &[PhaseInput]) -> Result<String, String> {
+pub fn propose(
+    app: &AppHandle,
+    session_id: &str,
+    inputs: &[PhaseInput],
+    context: &StationCheckContext,
+) -> Result<String, String> {
     let registry = app.state::<SessionRegistry>();
     let view = registry
         .require_implementation_of_session(session_id)
         .map_err(|error: CommandError| error.to_string())?;
-    validate(inputs, &begun_keys(&view))?;
+    validate(inputs, &begun_keys(&view), context)?;
     if view.finished_at.is_some() {
         return Err(IS_FINISHED.to_owned());
     }

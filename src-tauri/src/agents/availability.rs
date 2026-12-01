@@ -26,6 +26,15 @@ pub struct AgentAvailability {
     pub local: bool,
 }
 
+/// „Codex nutzbar“: `codex.exe` gefunden und ein ChatGPT-Konto angemeldet.
+pub fn is_codex_account_usable(account: &AccountStatus) -> bool {
+    let is_logged_in: bool = account
+        .info
+        .as_ref()
+        .is_some_and(|info: &AccountInfo| info.logged_in);
+    is_logged_in && find_codex().is_some()
+}
+
 #[derive(Default)]
 pub struct AvailabilityService {
     state: Mutex<AvailabilityState>,
@@ -84,11 +93,7 @@ impl AvailabilityService {
 
     /// Übernimmt einen eben gelesenen Stand des Codex-Kontos.
     pub fn apply_codex_account(&self, app: &AppHandle, account: &AccountStatus) {
-        let is_logged_in: bool = account
-            .info
-            .as_ref()
-            .is_some_and(|info: &AccountInfo| info.logged_in);
-        let is_usable: bool = is_logged_in && find_codex().is_some();
+        let is_usable: bool = is_codex_account_usable(account);
         let has_changed: bool = self.change(app, |state: &mut AvailabilityState| {
             state.current.codex = is_usable;
         });

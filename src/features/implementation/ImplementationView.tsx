@@ -256,6 +256,28 @@ export function ImplementationView({
     );
   }
 
+  // Die Karte wählt bisher nur Claude-Modell und Aufwand; die übrigen Plan-Werte bleiben stehen.
+  function pickPlan(stationId: string, model: ModelId | null, effort: Effort | null): void {
+    const found: StationRef | undefined = stations.find(
+      (ref: StationRef) => ref.station.id === stationId,
+    );
+    if (found === undefined) {
+      return;
+    }
+    const { operatingMode, codexModel, localModel } = found.station;
+    run(
+      () =>
+        setStationPlan(implementationId, stationId, {
+          operatingMode,
+          model,
+          codexModel,
+          localModel,
+          effort,
+        }),
+      'Plan nicht geändert',
+    );
+  }
+
   function openChat(stationId: string): void {
     const sessionId: string | null = sessionIdOf(stationId);
     if (sessionId !== null) {
@@ -296,12 +318,7 @@ export function ImplementationView({
         now={now}
         changesCount={hasChanges ? stationChangesCount : null}
         session={focusedSession}
-        onPickPlan={(stationId: string, model: ModelId | null, effort: Effort | null): void => {
-          run(
-            () => setStationPlan(implementationId, stationId, model, effort),
-            'Plan nicht geändert',
-          );
-        }}
+        onPickPlan={pickPlan}
         onPickModel={(stationId: string, model: ModelId): void => {
           const sessionId: string | null = sessionIdOf(stationId);
           if (sessionId !== null) {

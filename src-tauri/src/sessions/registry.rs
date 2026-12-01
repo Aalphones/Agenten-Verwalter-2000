@@ -748,19 +748,31 @@ impl SessionRegistry {
         self.create_fresh_in_project(project_id)
     }
 
+    /// Die Session mit der höchsten Nummer; von ihr erbt die nächste.
+    fn latest_in_project(&self, project_id: &str) -> Result<Arc<Session>, CommandError> {
+        self.project_sessions(project_id)
+            .into_iter()
+            .max_by_key(|session: &Arc<Session>| session.number)
+            .ok_or_else(|| project_not_found(project_id))
+    }
+
+    /// Betriebsart und lokales Modell, die eine frische Session des Vorhabens erbte (ADR 079).
+    pub fn inherited_agent(
+        &self,
+        project_id: &str,
+    ) -> Result<(OperatingMode, Option<String>), CommandError> {
+        let latest: Arc<Session> = self.latest_in_project(project_id)?;
+        let state = latest.lock();
+        Ok((state.operating_mode, state.local_model.clone()))
+    }
+
     /// Wie `create_in_project`, legt aber immer eine neue Session an — auch wenn eine im Status
     /// „Neu“ wartet (Stationen einer Umsetzung, ADR 048).
     pub fn create_fresh_in_project(
         &self,
         project_id: &str,
     ) -> Result<SessionSummary, CommandError> {
-        let Some(latest) = self
-            .project_sessions(project_id)
-            .into_iter()
-            .max_by_key(|session: &Arc<Session>| session.number)
-        else {
-            return Err(project_not_found(project_id));
-        };
+        let latest: Arc<Session> = self.latest_in_project(project_id)?;
         let (model, codex_model, operating_mode, local_model, effort, mode) = {
             let state = latest.lock();
             (

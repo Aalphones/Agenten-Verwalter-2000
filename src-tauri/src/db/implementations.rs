@@ -6,7 +6,8 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use crate::agents::event::{Effort, ModelId};
 use crate::db::{enum_from_text, enum_to_text};
 use crate::error::CommandError;
-use crate::implementation::model::{PendingCancel, PhaseMark};
+use crate::implementation::model::{PendingCancel, PhaseMark, StationPlan};
+use crate::settings::model::OperatingMode;
 
 #[derive(Debug, Clone)]
 pub struct ImplementationRow {
@@ -55,6 +56,9 @@ pub struct StationRow {
     pub completed_at: Option<f64>,
     pub result: Option<String>,
     pub effort: Option<Effort>,
+    pub operating_mode: Option<OperatingMode>,
+    pub codex_model: Option<String>,
+    pub local_model: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -84,7 +88,8 @@ const IMPLEMENTATION_COLUMNS: &str = "id, project_id, name, source, created_by_s
      pending_cancel";
 const PHASE_COLUMNS: &str = "id, implementation_id, position, key, title, description, wave, mark";
 const STATION_COLUMNS: &str = "s.id, s.phase_id, s.position, s.stage, s.model, s.by_user, \
-     s.skill, s.brief, s.session_id, s.started_at, s.completed_at, s.result, s.effort";
+     s.skill, s.brief, s.session_id, s.started_at, s.completed_at, s.result, s.effort, \
+     s.operating_mode, s.codex_model, s.local_model";
 
 /// Legt die Umsetzung mit ihren Phasen und Stationen in einem Zug an.
 pub fn insert(
@@ -145,8 +150,9 @@ fn insert_phases(
     for station in stations {
         connection.execute(
             "INSERT INTO implementation_stations (id, phase_id, position, stage, model, by_user, \
-                 skill, brief, session_id, started_at, completed_at, result, effort) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                 skill, brief, session_id, started_at, completed_at, result, effort, \
+                 operating_mode, codex_model, local_model) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 station.id,
                 station.phase_id,
@@ -161,6 +167,13 @@ fn insert_phases(
                 station.completed_at,
                 station.result,
                 station.effort.as_ref().map(enum_to_text).transpose()?,
+                station
+                    .operating_mode
+                    .as_ref()
+                    .map(enum_to_text)
+                    .transpose()?,
+                station.codex_model,
+                station.local_model,
             ],
         )?;
     }
@@ -328,11 +341,13 @@ impl StoredPhase {
     }
 }
 
-/// Die Zeile, wie sie in der Datenbank steht; `model` und `effort` werden erst danach umgewandelt.
+/// Die Zeile, wie sie in der Datenbank steht; `model`, `effort` und `operating_mode` werden erst
+/// danach umgewandelt.
 struct StoredStation {
     row: StationRow,
     model: Option<String>,
     effort: Option<String>,
+    operating_mode: Option<String>,
 }
 
 impl StoredStation {
@@ -352,9 +367,13 @@ impl StoredStation {
                 completed_at: row.get(10)?,
                 result: row.get(11)?,
                 effort: None,
+                operating_mode: None,
+                codex_model: row.get(14)?,
+                local_model: row.get(15)?,
             },
             model: row.get(4)?,
             effort: row.get(12)?,
+            operating_mode: row.get(13)?,
         })
     }
 
@@ -362,6 +381,11 @@ impl StoredStation {
         Ok(StationRow {
             model: self.model.as_deref().map(enum_from_text).transpose()?,
             effort: self.effort.as_deref().map(enum_from_text).transpose()?,
+            operating_mode: self
+                .operating_mode
+                .as_deref()
+                .map(enum_from_text)
+                .transpose()?,
             ..self.row
         })
     }
@@ -399,16 +423,19 @@ pub fn set_station_session(
 pub fn set_station_plan(
     connection: &Connection,
     station_id: &str,
-    model: Option<ModelId>,
-    effort: Option<Effort>,
+    plan: &StationPlan,
 ) -> Result<usize, CommandError> {
     let changed: usize = connection.execute(
-        "UPDATE implementation_stations SET model = ?2, effort = ?3 \
+        "UPDATE implementation_stations SET model = ?2, effort = ?3, operating_mode = ?4, \
+             codex_model = ?5, local_model = ?6 \
          WHERE id = ?1 AND session_id IS NULL AND completed_at IS NULL",
         params![
             station_id,
-            model.as_ref().map(enum_to_text).transpose()?,
-            effort.as_ref().map(enum_to_text).transpose()?,
+            plan.model.as_ref().map(enum_to_text).transpose()?,
+            plan.effort.as_ref().map(enum_to_text).transpose()?,
+            plan.operating_mode.as_ref().map(enum_to_text).transpose()?,
+            plan.codex_model,
+            plan.local_model,
         ],
     )?;
     Ok(changed)
@@ -453,7 +480,8 @@ pub fn complete_station_with_followups(
         for (offset, followup) in (1..).zip(followups) {
             transaction.execute(
                 "INSERT INTO implementation_stations (id, phase_id, position, stage, model, \
-                     by_user, skill, brief, effort) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                     by_user, skill, brief, effort, operating_mode, codex_model, local_model) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![
                     followup.id,
                     phase_id,
@@ -464,6 +492,13 @@ pub fn complete_station_with_followups(
                     followup.skill,
                     followup.brief,
                     followup.effort.as_ref().map(enum_to_text).transpose()?,
+                    followup
+                        .operating_mode
+                        .as_ref()
+                        .map(enum_to_text)
+                        .transpose()?,
+                    followup.codex_model,
+                    followup.local_model,
                 ],
             )?;
         }

@@ -10,6 +10,8 @@
 //! Plan-Änderung `{ "phases": [...] }` ein und druckt Unterschiede sowie die Stationen vorher und
 //! nachher).
 //! Die JSON-Datei hat die Form der Eingabe von `implementation_create` (`name`, `source`, `phases`).
+//! Geprüft wird wie in der App: ob Codex nutzbar ist, und — nennt eine Station ein Codex-Modell —
+//! gegen die Modellliste von Codex. `create` druckt zusätzlich Betriebsart und Modell je Station.
 //! Druckt den Lagebericht; Stationen gelten als nicht gestartet, weil keine Session läuft. Fehler
 //! als `FEHLER: <Satz>`.
 use std::collections::HashMap;
@@ -19,6 +21,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde::Deserialize;
+use verwalter_lib::agents::availability::is_codex_account_usable;
+use verwalter_lib::codex::models::CodexService;
+use verwalter_lib::codex_account::CodexAccountService;
 use verwalter_lib::db::Database;
 use verwalter_lib::db::implementations::{self, StoredImplementation};
 use verwalter_lib::db::sessions::{self, SessionRow};
@@ -28,11 +33,11 @@ use verwalter_lib::implementation::model::{
     ImplementationView, PhaseView, StationState, StationView,
 };
 use verwalter_lib::implementation::model::{
-    MAX_NAME_CHARS, MAX_SOURCE_CHARS, PhaseInput, check_length, validate,
+    MAX_NAME_CHARS, MAX_SOURCE_CHARS, PhaseInput, StationCheckContext, check_length, validate,
 };
 use verwalter_lib::implementation::report::Extras;
 use verwalter_lib::implementation::{
-    build_view, changes, new_rows, now_ms, plan_completion, report,
+    build_view, changes, new_rows, now_ms, plan_completion, report, tools,
 };
 
 const USAGE: &str = "Aufruf: implementation-probe <Datenbank-Kopie> create <Session-ID> <JSON-Datei> | show <Umsetzungs-ID> | report <Umsetzungs-ID> | complete <Umsetzungs-ID> <Station-ID> \"<Ergebnis>\" [--fix] | set-phases <Umsetzungs-ID> <JSON-Datei>";
@@ -123,7 +128,7 @@ fn create(database_path: &Path, session_id: &str, json_file: &Path) -> Result<St
     check_length("name", input.name.trim(), 1, MAX_NAME_CHARS)?;
     let source = input.source.unwrap_or_default();
     check_length("source", source.trim(), 0, MAX_SOURCE_CHARS)?;
-    validate(&input.phases, &[])?;
+    validate(&input.phases, &[], &check_context(&input.phases))?;
     let database = Database::open(database_path).map_err(|error| error.to_string())?;
     let id = database
         .with(|connection| {
@@ -154,8 +159,44 @@ fn create(database_path: &Path, session_id: &str, json_file: &Path) -> Result<St
             Ok(implementation.id)
         })
         .map_err(|error| error.to_string())?;
-    let text = report_of(&database, &id)?;
-    Ok(format!("Umsetzung {id} angelegt.\n\n{text}"))
+    let view = view_of(&database, &id)?;
+    let text = report::text(&view, now_ms(), false);
+    Ok(format!(
+        "Umsetzung {id} angelegt.\n\nPlan je Station:\n{}\n\n{text}",
+        station_plans(&view)
+    ))
+}
+
+/// Was `validate` vom Rechner wissen muss; die App liest die Verfügbarkeit aus ihrem
+/// Zwischenspeicher, das Prüfprogramm fragt direkt.
+fn check_context(phases: &[PhaseInput]) -> StationCheckContext {
+    let codex_available: bool = is_codex_account_usable(&CodexAccountService::new().load());
+    tools::check_context(phases, codex_available, &CodexService::new())
+}
+
+/// „Phase · Stufe · Betriebsart · Modell“ je Station; „erbt“ steht für keinen Plan-Wert.
+fn station_plans(view: &ImplementationView) -> String {
+    view.phases
+        .iter()
+        .flat_map(|phase: &PhaseView| {
+            phase.stations.iter().map(move |station: &StationView| {
+                let mode: String = station
+                    .operating_mode
+                    .map_or_else(|| "erbt".to_owned(), |mode| format!("{mode:?}"));
+                let model: String = station
+                    .model
+                    .map(|model| format!("{model:?}"))
+                    .or_else(|| station.codex_model.clone())
+                    .or_else(|| station.local_model.clone())
+                    .unwrap_or_else(|| "erbt".to_owned());
+                format!(
+                    "  Phase {} · {} · Betriebsart {mode} · Modell {model}",
+                    phase.key, station.stage
+                )
+            })
+        })
+        .collect::<Vec<String>>()
+        .join("\n")
 }
 
 fn complete(
@@ -230,7 +271,11 @@ fn set_phases(
         serde_json::from_str(&json).map_err(|error| format!("Eingabe nicht lesbar: {error}"))?;
     let database = Database::open(database_path).map_err(|error| error.to_string())?;
     let before = view_of(&database, implementation_id)?;
-    validate(&input.phases, &changes::begun_keys(&before))?;
+    validate(
+        &input.phases,
+        &changes::begun_keys(&before),
+        &check_context(&input.phases),
+    )?;
     let summary = changes::diff(&before, &input.phases)?;
     let is_proposal: bool = before.phases.iter().any(changes::is_begun);
     let record = is_proposal.then(|| changes::Record {

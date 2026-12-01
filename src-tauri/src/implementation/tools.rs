@@ -2,13 +2,16 @@
 //! Lagebericht und beschreibt Phasen. Jeder Aufruf wirkt im Vorhaben der aufrufenden Session.
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tauri::{Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use super::model::{
     ImplementationChangedEvent, ImplementationView, MAX_CANCEL_REASON_CHARS, MAX_DESCRIPTION_CHARS,
-    MAX_NAME_CHARS, MAX_SOURCE_CHARS, MAX_TITLE_CHARS, PhaseInput, check_length, validate,
+    MAX_MODEL_CHARS, MAX_NAME_CHARS, MAX_SOURCE_CHARS, MAX_TITLE_CHARS, PhaseInput,
+    StationCheckContext, StationInput, check_length, validate,
 };
 use super::{IMPLEMENTATION_CHANGED_EVENT, changes};
+use crate::agents::availability::AvailabilityService;
+use crate::codex::models::{CodexModel, CodexModels, CodexService};
 use crate::mcp_access::tools::{ToolCall, ToolResult, ToolSet, ToolSpec};
 use crate::sessions::registry::SessionRegistry;
 
@@ -176,8 +179,9 @@ fn phases_schema(min_stations: u32) -> Value {
                         "type": "object",
                         "properties": {
                             "stage": { "type": "string", "minLength": 1, "maxLength": 40, "description": "z. B. Test, Umsetzung, Review" },
-                            "model": { "type": "string", "enum": ["fable", "opusplan", "opus", "sonnet", "haiku"] },
-                            "effort": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "description": "Denkaufwand der Session; ohne Angabe gilt der Standard" },
+                            "operating_mode": { "type": "string", "enum": ["claude", "codex", "claudeCodeLocal", "standalone"], "description": "Betriebsart der Station; ohne Angabe erbt sie die der letzten Session. model gilt für diese Betriebsart." },
+                            "model": { "type": "string", "minLength": 1, "maxLength": MAX_MODEL_CHARS, "description": "claude oder ohne operating_mode: fable, opusplan, opus, sonnet, haiku; codex: Kennung aus der Modellliste von Codex; claudeCodeLocal und standalone: Kennung des Modells in LM Studio" },
+                            "effort": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "description": "Denkaufwand der Session (Claude und Codex); ohne Angabe gilt der Standard" },
                             "by": { "type": "string", "enum": ["agent", "you"], "description": "\"you\": der Benutzer erledigt die Station selbst" },
                             "skill": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Skill ohne \"/\", mit dem die Session beginnt" },
                             "brief": { "type": "string", "maxLength": 1000, "description": "Auftrag an die Session" },
@@ -209,9 +213,49 @@ struct SetPhasesArguments {
     phases: Vec<PhaseInput>,
 }
 
+/// Was `validate` vom Rechner wissen muss. Die Modellliste wird nur geholt, wenn eine
+/// Codex-Station ein Modell nennt — die Abfrage kann einen `codex app-server` starten.
+pub fn check_context(
+    phases: &[PhaseInput],
+    codex_available: bool,
+    codex: &CodexService,
+) -> StationCheckContext {
+    let names_codex_model: bool = phases
+        .iter()
+        .flat_map(|phase: &PhaseInput| phase.stations.iter())
+        .any(|station: &StationInput| station.codex_model().is_some());
+    let codex_models: Option<Vec<String>> = (codex_available && names_codex_model)
+        .then(|| codex.models())
+        .filter(|list: &CodexModels| list.error.is_none() && !list.models.is_empty())
+        .map(|list: CodexModels| {
+            list.models
+                .into_iter()
+                .map(|model: CodexModel| model.id)
+                .collect()
+        });
+    StationCheckContext {
+        codex_available,
+        codex_models,
+    }
+}
+
+fn context_in_app(app: &AppHandle, phases: &[PhaseInput]) -> StationCheckContext {
+    let codex_available: bool = app
+        .try_state::<AvailabilityService>()
+        .is_some_and(|availability| availability.is_codex_usable());
+    match app.try_state::<CodexService>() {
+        Some(codex) => check_context(phases, codex_available, &codex),
+        None => StationCheckContext {
+            codex_available,
+            codex_models: None,
+        },
+    }
+}
+
 fn set_phases(call: &ToolCall) -> Result<ToolResult, String> {
     let arguments: SetPhasesArguments = parse(call.arguments)?;
-    let text = changes::propose(call.app, call.session_id, &arguments.phases)?;
+    let context: StationCheckContext = context_in_app(call.app, &arguments.phases);
+    let text = changes::propose(call.app, call.session_id, &arguments.phases, &context)?;
     Ok(ToolResult::Ok {
         text,
         structured: None,
@@ -233,7 +277,11 @@ fn create(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolResult, Str
     check_length("name", arguments.name.trim(), 1, MAX_NAME_CHARS)?;
     let source = arguments.source.unwrap_or_default();
     check_length("source", source.trim(), 0, MAX_SOURCE_CHARS)?;
-    validate(&arguments.phases, &[])?;
+    validate(
+        &arguments.phases,
+        &[],
+        &context_in_app(call.app, &arguments.phases),
+    )?;
     let view = registry
         .create_implementation(call.session_id, &arguments.name, &source, &arguments.phases)
         .map_err(|error| error.to_string())?;

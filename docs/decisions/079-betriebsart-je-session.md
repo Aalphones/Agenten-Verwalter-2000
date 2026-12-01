@@ -89,6 +89,14 @@ Die Probe vom 01.12.2026 (`codex-cli 0.169.0-alpha.11.1`) hat alle drei Bedingun
 - **Weitere Grenzen:** Der Druckmodus (Hilfsaufrufe) bekommt keine Hooks. Ein gesperrter Befehl erscheint nicht als Zeile im Chat, nur das Modell nennt die Sperre. Geprobt ist nur Windows; die Befehlszeile für macOS und Linux ist ungeprüft. Mit den fünf Hooks oben dauert jeder Shell-Befehl rund 1,1 s länger (gemessen, sie laufen nebeneinander).
 - **Probe des Übersetzers** (Entwicklungs-Bau, im PE-Kopf wie der Release-Bau auf „GUI“ gestellt, neuer und fortgesetzter Thread): Ein Testhook mit Exit 2 sperrte `git --version`, `guard-shell-grep.sh` sperrte `echo eins && echo zwei`, `Get-Date` lief; Umlaute im Sperrgrund kamen unverändert an; `config.toml` blieb unverändert. Aus der App ist noch keine Codex-Session mit Hooks gelaufen.
 
+## Stationen
+
+- **Eine Station kann ihre Betriebsart planen** (`operating_mode`, in den Werkzeugen optional; erweitert [ADR 057](057-modell-und-aufwand-der-station.md)). `model` gilt für diese Betriebsart und liegt in ihrer Spalte (`model`, `codex_model`, `local_model`). Ohne `operating_mode` ist `model` ein Claude-Name, und die Station erbt die Betriebsart der Session mit der höchsten Nummer. Erbt sie so Codex oder eine lokale Betriebsart, wirkt das Claude-Modell nicht.
+- **Geprüft wird beim Schreiben.** `codex` wird abgewiesen, wenn Codex nicht nutzbar ist. Eine Codex-Kennung muss in der Modellliste von Codex stehen; ist die Liste nicht abrufbar, gilt jede nicht leere. Eine Kennung für LM Studio muss nur nicht leer sein: das Modell darf erst vor dem Start geladen werden.
+- **Geprüft wird noch einmal vor dem Start, und zwar die wirksame Betriebsart** (die eigene, sonst die geerbte): Codex nutzbar bzw. LM Studio erreichbar und Modell geladen. Sonst startet nichts, die Station bleibt bereit, und es entsteht keine leere Session. „Codex nutzbar“ ist der zwischengespeicherte Stand; direkt nach dem App-Start kann er noch fehlen.
+- **Reihenfolge auf der frischen Session, vor der ersten Nachricht:** Betriebsart, Modelle, Denkaufwand (nur Claude und Codex). Fix-Runden erben alle Plan-Werte wie bisher das Modell.
+- **`implementation_set_station_plan` setzt alle Plan-Werte zusammen** (`operating_mode`, `model`, `codex_model`, `local_model`, `effort`); die Regeln aus ADR 057 gelten unverändert.
+
 ## Konsequenzen
 
 - **Es gibt keinen App-weiten Schalter „nichts geht an Anthropic“ mehr.** Wer das will, achtet darauf je Session.

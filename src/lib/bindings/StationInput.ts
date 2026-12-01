@@ -2,9 +2,15 @@
 
 export type StationInput = { stage: string, 
 /**
- * Als Text, damit ein unbekannter Name in `validate` mit seinem Feld gemeldet wird.
+ * Wie `model` als Text. Heißt in den Werkzeugen wie `fix_needed` mit Unterstrich.
  */
-model?: 'fable' | 'opusplan' | 'opus' | 'sonnet' | 'haiku', 
+operating_mode?: 'claude' | 'codex' | 'claudeCodeLocal' | 'standalone', 
+/**
+ * Modell in der Betriebsart der Station: ohne `operating_mode` und bei `claude` ein
+ * Claude-Name, sonst die Kennung von Codex oder LM Studio. Als Text, damit `validate` einen
+ * unbekannten Namen mit seinem Feld meldet.
+ */
+model?: string, 
 /**
  * Wie `model` als Text, damit `validate` ein unbekanntes Wort mit seinem Feld meldet.
  */

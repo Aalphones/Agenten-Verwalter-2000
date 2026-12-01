@@ -1,6 +1,6 @@
 # 057 — Modell und Denkaufwand der Station auf der Karte
 
-**Status:** angenommen · **Datum:** 2026-11-06
+**Status:** angenommen · **Datum:** 2026-11-06 · erweitert durch [ADR 079](079-betriebsart-je-session.md#stationen) (Betriebsart und Modell je Betriebsart)
 
 ## Kontext
 
