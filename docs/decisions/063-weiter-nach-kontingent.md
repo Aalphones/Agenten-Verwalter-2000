@@ -2,6 +2,8 @@
 
 **Status:** angenommen · **Datum:** 2026-11-11
 
+Gilt auch für Codex ([ADR 079](079-betriebsart-je-session.md#weiter-nach-dem-kontingent-limit-unter-codex)); „Claude-Session“ und „Kommandozeile“ meinen unten dort die Codex-Session und den Übersetzer.
+
 ## Kontext
 
 Eine Umsetzung soll über Nacht ohne Benutzer durchlaufen. Rennt eine Station ins Kontingent-Limit (5-Stunden- oder Wochenfenster), beendet Claude Code die Antwort mit einer Fehler-`result`-Zeile („You've hit your session limit · resets 2:10pm (Europe/Berlin)“). Der Verwalter machte daraus „Fehler vom Agenten“ und den Status `Error`; `Error` sperrt jedes weitere Senden. Die Station blieb tot, bis der Benutzer eingriff — auch wenn das Kontingent längst wieder frei war.

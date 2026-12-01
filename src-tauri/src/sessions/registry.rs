@@ -2811,6 +2811,12 @@ impl SessionState {
         self.process_mode == OperatingMode::Claude && self.process_backend.is_none()
     }
 
+    /// Ein Limit-Stopp lässt die Session aufs Kontingent warten (ADR 063): beim Claude-Abo und
+    /// unter Codex.
+    fn has_limit_resume(&self) -> bool {
+        self.is_claude_process() || self.process_mode == OperatingMode::Codex
+    }
+
     /// Hält fest, wann der Cache zuletzt beschrieben oder gelesen wurde. Eine Antwort kommt in
     /// mehreren Zeilen; nur die erste einer neuen `message.id` setzt den Anker.
     fn note_prompt_cache(
@@ -3464,12 +3470,14 @@ impl SessionState {
             AgentEvent::CompactSummary(text) => self.note_compact_summary(outbox, text),
             // Ohne `wake_if_idle`: der Stand des Kontingents ist keine Arbeit des Agenten.
             AgentEvent::RateLimit(info) => {
+                if self.has_limit_resume()
+                    && info.status == "rejected"
+                    && let Some(reset) = info.resets_at
+                {
+                    self.limit_reset_at = Some(reset);
+                }
+                // Warnung und Zwischenspeicher gelten dem Kontingent des Claude-Abos.
                 if self.is_claude_process() {
-                    if info.status == "rejected"
-                        && let Some(reset) = info.resets_at
-                    {
-                        self.limit_reset_at = Some(reset);
-                    }
                     outbox.rate_limit = Some(info);
                 }
             }
@@ -3976,7 +3984,7 @@ impl SessionState {
             // dem Limit aber ansprechbar bleiben (ADR 063). `turn_completed` bleibt aus, damit
             // „Automatisch weiter“ keine Einstiegszeile aus einer abgebrochenen Antwort startet.
             TurnEnd::Failed(text)
-                if self.is_claude_process() && limit_resume::is_limit_stop(&text, reset_at) =>
+                if self.has_limit_resume() && limit_resume::is_limit_stop(&text, reset_at) =>
             {
                 self.interrupt_running_tools(outbox);
                 self.abandon_pending(outbox, "Nicht beantwortet");

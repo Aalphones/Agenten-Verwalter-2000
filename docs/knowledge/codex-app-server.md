@@ -27,13 +27,21 @@ Stand: `codex-cli 0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-
 | `account/read` | Konto | `account.type` (`chatgpt`), `planType`, `email` |
 | `account/login/start` | Anmeldung | `type: "chatgpt"`; Antwort enthält die Anmelde-Adresse; Ende über `account/login/completed` |
 | `account/login/cancel` | Anmeldung abbrechen | `loginId` |
-| `account/rateLimits/read` | Kontingent | `primary`/`secondary` mit `usedPercent`, `windowDurationMins`, `resetsAt`; im Probelauf nur `primary` (30 Tage), `secondary` ist `null` |
+| `account/rateLimits/read` | Kontingent | `primary`/`secondary` mit `usedPercent`, `windowDurationMins`, `resetsAt` (Unix-Sekunden); im Probelauf nur `primary` (30 Tage), `secondary` ist `null` |
 
 ## Benutzte Benachrichtigungen
 
 `item/started`, `item/completed` (Elemente `agentMessage`, `reasoning`, `commandExecution`, `fileChange`, `mcpToolCall`, `webSearch`, `contextCompaction` als Trennzeile `compact_boundary`, `enteredReviewMode` und `exitedReviewMode` still), `turn/started` (der Übersetzer übernimmt die Turn-ID für `turn/interrupt`), `turn/plan/updated`, `thread/tokenUsage/updated` (`last.inputTokens`, `last.outputTokens`, `modelContextWindow`), `turn/completed` (`status` `completed`/`failed`/`interrupted`, `error.message`), `error` (`willRetry`), `serverRequest/resolved`, `account/login/completed`, `mcpServer/startupStatus/updated` (siehe [MCP-Server](#mcp-server)), `hook/completed` (siehe [Hooks](#hooks)). Alles andere — Stück-für-Stück-Ausgaben (`…/delta`), Statusmeldungen (`thread/status/changed`, `hook/started`), `turn/diff/updated` — überliest der Übersetzer still. Eine unbekannte Benachrichtigung steht einmal auf stderr.
 
 `thread/tokenUsage/updated` kommt **nach** der `agentMessage` des Turns, nicht davor.
+
+## Fehler eines Turns und Kontingent-Limit
+
+Schema `0.169.0-alpha.11.1` und Quelltext `codex-rs/` zum Tag `rust-v0.169.0-alpha.11`, gelesen am 2026-12-01; an einem echten Limit nicht beobachtet. Die Regeln des Übersetzers stehen in [ADR 079](../decisions/079-betriebsart-je-session.md#weiter-nach-dem-kontingent-limit-unter-codex).
+
+- **`turn.error`** (nur bei `status: "failed"`) trägt `message` und `codexErrorInfo`: meist ein Text (`usageLimitExceeded`, `rateLimitExceeded`, `serverOverloaded`, `contextWindowExceeded`, `unauthorized`, …), bei Verbindungsfehlern ein Objekt (`{"httpConnectionFailed": {…}}`).
+- **`usageLimitExceeded`** entsteht aus erreichtem Nutzungslimit, aufgebrauchtem Kontingent und „nicht im Tarif“ (`protocol/src/error.rs`, `to_codex_protocol_error`). **`rateLimitExceeded`** ist eine wiederholbare Drosselung innerhalb des Antwortstroms (`rate_limit_exceeded`, `slow_down`).
+- **`account/rateLimits/updated`:** `rateLimits` mit `primary`/`secondary` wie bei `account/rateLimits/read`, dazu `limitId`. 🔴 Die Meldung trägt **keine `threadId`** und fällt sonst an einem Filter auf den Thread weg. Laut Schema ist sie lückenhaft: ein `null` löscht den früheren Stand nicht. Beim erreichten Nutzungslimit schickt Codex den Stand, bevor der Turn scheitert (`core/src/session/turn.rs`; `app-server/src/bespoke_event_handling.rs` macht daraus die Meldung).
 
 ## Anfragen von Codex an den Client
 

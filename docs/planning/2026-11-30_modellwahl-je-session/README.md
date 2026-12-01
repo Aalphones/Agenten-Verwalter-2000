@@ -12,7 +12,7 @@ Heute gilt die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) für
 | 4 | MCP-Server für Codex ([phase-4-codex-mcp.md](phase-4-codex-mcp.md)) | heikel | complete |
 | 5 | Hooks für Codex, Probe zuerst ([phase-5-codex-hooks.md](phase-5-codex-hooks.md)) | heikel | complete |
 | 6 | Stationen mit Betriebsart ([phase-6-stationen.md](phase-6-stationen.md)) | standard | complete |
-| 6b | Codex-Stationen nach dem Kontingent-Limit automatisch weiter ([phase-6b-codex-limit-weiter.md](phase-6b-codex-limit-weiter.md)) | standard | pending |
+| 6b | Codex-Stationen nach dem Kontingent-Limit automatisch weiter ([phase-6b-codex-limit-weiter.md](phase-6b-codex-limit-weiter.md)) | standard | complete |
 | 7 | Oberfläche: Modellmenü, Eingabeleiste, Neues Vorhaben ([phase-7-oberflaeche-menue.md](phase-7-oberflaeche-menue.md)) | standard | pending |
 | 8 | Oberfläche: Station, Einstellungen, Kontingent ([phase-8-oberflaeche-station-einstellungen-kontingent.md](phase-8-oberflaeche-station-einstellungen-kontingent.md)) | standard | pending |
 | 9 | Globale Betriebsart entfernen, Doku ([phase-9-alte-form-entfernen.md](phase-9-alte-form-entfernen.md)) | mechanisch | pending |
@@ -30,6 +30,7 @@ Schnitt nach „neue Form neben der alten, Nutzer umziehen, alte Form entfernen�
 - Kontingent: die Schnellansicht unten zeigt nur Claude; geöffnet zeigt es Claude und Codex (Codex nur, wenn eingerichtet).
 - Der Verwalter baut das Anweisungspaket für Codex selbst aus derselben Quelle wie für Claude. Die Kopierlösung für Codex in `setup.cmd` wird entfernt und die Ordner bereinigt — als letzte Phase, vollständig.
 - „Nach Kontingent-Limit automatisch weiter“ gilt auch für Codex-Stationen (eigene Phase 6b).
+- Bei Codex' `rateLimitExceeded` (kurze Drosselung) gibt es keine Reset-Zeit: neuer Versuch nach 15 min; nur `usageLimitExceeded` wartet bis zum Zurücksetzen (01.12.2026, Phase 6b).
 - Plan freigegeben am 30.11.2026.
 - Die vorgemerkte, nie committete Datei `docs/planning/developer-vault-konzept.md` wurde auf Wunsch des Benutzers aus dem Index entfernt (30.11.2026, vor diesem Plan).
 
@@ -136,4 +137,5 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 - Dateiänderungen über `apply_patch` und MCP-Aufrufe laufen unter Codex ohne Hook; `guard-skill-edit.sh` und `guard-project-skill.sh` wirken dort nicht (Phase 5, [ADR 079](../../decisions/079-betriebsart-je-session.md#hooks-unter-codex)).
 - Mit den fünf Benutzer-Hooks dauert jeder Shell-Befehl unter Codex rund 1,1 s länger (Phase 5).
 - Beim Fortsetzen eines Threads meldet der Übersetzer `thread/goal/cleared` auf stderr als noch nicht übersetzt (Nebenbefund Phase 5).
+- Der Limit-Stopp unter Codex ist an keinem echten Limit gelaufen; bei einer Drosselung sprechen Verlauf, Hinweis-Leiste und Weiter-Nachricht trotzdem vom „Kontingent“ (Phase 6b, [ADR 079](../../decisions/079-betriebsart-je-session.md#weiter-nach-dem-kontingent-limit-unter-codex)).
 - `report_note` ohne `at` sucht den letzten Edit nur in Write-/Edit-Zeilen (`report/anchor.rs`, `last_edit_anchor`); Codex ändert Dateien meist über Shell-Befehle. Ob die Berichts-Anleitung für Codex-Stationen `at` verlangen muss, ist an keiner echten Codex-Station geprüft ([ADR 079](../../decisions/079-betriebsart-je-session.md#mcp-unter-codex); offen aus Phase 4, in Phase 6 nicht prüfbar).

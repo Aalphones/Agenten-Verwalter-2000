@@ -17,6 +17,7 @@ use serde_json::{Map, Value, json};
 
 use super::approvals::{self, Answer, Approvals};
 use super::hook_registration::{self, HookRegistration};
+use super::limits::{self, LimitWindows};
 use super::mcp::{self, McpStatus};
 use super::models::{self, CodexModel};
 use super::rpc::{Incoming, RpcClient};
@@ -113,6 +114,8 @@ struct Session {
     models: Vec<CodexModel>,
     /// Letzte Token-Zählung des Threads; `None`, bis Codex die erste meldet.
     tokens: Option<TokenCount>,
+    /// Kontingent-Fenster des Kontos, für die Reset-Zeit eines Limit-Stopps.
+    limit_windows: LimitWindows,
     mode: Mode,
     cwd: PathBuf,
     add_dirs: Vec<PathBuf>,
@@ -198,6 +201,7 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
         requested_effort: args.effort,
         models,
         tokens: None,
+        limit_windows: LimitWindows::default(),
         mode: args.mode,
         cwd,
         skill_roots: args
@@ -672,6 +676,11 @@ impl Session {
             self.mcp.update(params);
             return;
         }
+        // Muss vor dem Thread-Filter stehen: die Meldung trägt keine `threadId`.
+        if method == limits::UPDATE_NOTIFICATION {
+            self.limit_windows.update(params);
+            return;
+        }
         if thread_id != Some(self.thread_id.as_str()) {
             return;
         }
@@ -958,7 +967,12 @@ impl Session {
                     .map(str::to_owned)
                     .or(turn.error)
                     .unwrap_or_else(|| UNKNOWN_FAILURE.to_owned());
-                self.result_error(&error)
+                let failure = limits::failure(finished, error, &self.limit_windows);
+                // Vor der Fehlerzeile: der Verwalter braucht die Reset-Zeit beim Ende der Antwort.
+                if let Some(limit_line) = &failure.limit_line {
+                    self.output.line(limit_line);
+                }
+                self.result_error(&failure.text)
             }
         };
         self.output.line(&line);

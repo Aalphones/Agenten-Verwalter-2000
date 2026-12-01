@@ -97,6 +97,13 @@ Die Probe vom 01.12.2026 (`codex-cli 0.169.0-alpha.11.1`) hat alle drei Bedingun
 - **Reihenfolge auf der frischen Session, vor der ersten Nachricht:** Betriebsart, Modelle, Denkaufwand (nur Claude und Codex). Fix-Runden erben alle Plan-Werte wie bisher das Modell.
 - **`implementation_set_station_plan` setzt alle Plan-Werte zusammen** (`operating_mode`, `model`, `codex_model`, `local_model`, `effort`); die Regeln aus ADR 057 gelten unverändert.
 
+## Weiter nach dem Kontingent-Limit unter Codex
+
+- **[ADR 063](063-weiter-nach-kontingent.md) gilt auch für Codex**, mit derselben Einstellung, Wartezeit, Bremse und Anzeige. Der Verwalter bekommt dafür keinen zweiten Weg: der Übersetzer schreibt vor die Fehlerzeile eines am Limit gescheiterten Turns dieselbe Zeile `rate_limit_event` (Status `rejected`) wie die Claude-Kommandozeile und beginnt den Fehlersatz mit „Codex usage limit reached:“. Die Kontingent-Warnung und der Zwischenspeicher des Claude-Kontingents bleiben Claude vorbehalten.
+- **Erkannt wird am Fehlercode des Turns** (`turn.error.codexErrorInfo`): `usageLimitExceeded` und `rateLimitExceeded`. Jeder andere Fehler bleibt „Fehler vom Agenten“.
+- **Eine Reset-Zeit gibt es nur beim aufgebrauchten Kontingent** (`usageLimitExceeded`): die des vollsten Fensters aus `account/rateLimits/updated`, bei gleich vollen die spätere. `rateLimitExceeded` ist laut Codex-Quelltext (`rust-v0.169.0-alpha.11`) eine kurze Drosselung innerhalb des Antwortstroms (`rate_limit_exceeded`, `slow_down`); die Fenster sagen nichts darüber, wann sie endet, und ein Fenster läuft bis zu 30 Tage. Deshalb wartet die Session dort 15 Minuten (Entscheidung des Benutzers vom 01.12.2026; der Plan hatte auch hier das vollste Fenster vorgesehen). Ohne Reset-Zeit erkennt der Verwalter den Stopp nur am Wortlaut des Fehlersatzes.
+- **Grenzen:** `usageLimitExceeded` meldet Codex auch, wenn Warten nichts ändert (Kontingent eines API-Kontos aufgebraucht, Codex nicht im Tarif). Dort greift nur die Bremse nach 8 Versuchen. Nachgestellt ist der Weg mit `codex-limit-probe` und dem Zeilen-Übersetzer des Verwalters; an einem echten Codex-Limit ist er nicht gelaufen.
+
 ## Konsequenzen
 
 - **Es gibt keinen App-weiten Schalter „nichts geht an Anthropic“ mehr.** Wer das will, achtet darauf je Session.

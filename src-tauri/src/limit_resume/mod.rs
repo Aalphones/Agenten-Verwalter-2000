@@ -33,8 +33,10 @@ pub struct LimitStop {
 }
 
 /// Wahr, wenn die Antwort am Kontingent-Limit endete: entweder kam in ihr ein
-/// `rate_limit_event` mit Status `rejected`, oder der Fehlertext der Kommandozeile nennt das Limit.
-/// Der Text ist der Rückfall, weil die Reihenfolge von Ereignis und `result`-Zeile nicht belegt ist.
+/// `rate_limit_event` mit Status `rejected`, oder der Fehlertext (Claude-Kommandozeile oder
+/// Codex-Übersetzer) nennt das Limit. Der Text ist der Rückfall, weil bei der Kommandozeile die
+/// Reihenfolge von Ereignis und `result`-Zeile nicht belegt ist, und der einzige Weg bei einem
+/// Stopp ohne Reset-Zeit.
 pub fn is_limit_stop(text: &str, rejected_reset_at: Option<i64>) -> bool {
     if rejected_reset_at.is_some() {
         return true;
