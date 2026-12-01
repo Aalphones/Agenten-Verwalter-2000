@@ -69,4 +69,7 @@ Die Funktion schreibt `disabledMcpServers` in `~/.claude.json`, also in eine Cla
 
 - `/mcp` zeigt verbundene Codex-Server mit „0 Werkzeuge“: Die Startmeldung nennt keine Namen. `mcpServerStatus/list` könnte sie liefern, liegt außerhalb der AK.
 - `report_note` ohne `at` findet in Codex-Stationen Shell-Änderungen nicht (`report/anchor.rs`, `last_edit_anchor`); nicht in einer echten Codex-Station probiert (`FINDINGS.md` → Phase 6).
-- Nebenbefund außerhalb der Phase: Der autarke Agent filtert nur seine eigene Liste (`standalone/mcp/mod.rs`, `McpServers::start`) und übergeht `disabledMcpServers`. Server, die im Verwalter ohne laufenden Agenten oder „überall aus“ geschaltet sind, verbindet er trotzdem. Nur am Code belegt, nicht behoben.
+
+### Nachtrag 01.12.2026: Nebenbefund behoben (Entscheidung des Benutzers)
+
+Der autarke Agent filterte nur seine eigene Liste und verband Server, die im Verwalter ohne laufenden Agenten oder „überall aus“ abgeschaltet waren. Er und der Übersetzer lesen jetzt über `config::switched_off` beide Listen. Einschalten räumt beide: bei laufendem autarken Agenten nimmt der Core zusätzlich den Eintrag aus `~/.claude.json`, ohne Agent zusätzlich den aus der eigenen Liste des autarken Agenten (sonst bliebe ein dort abgeschalteter Server für Autark und Codex aus). Belegt nur durch die Prüfkette.

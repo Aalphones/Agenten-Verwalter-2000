@@ -162,7 +162,7 @@ pub fn run(args: AgentArgs) -> i32 {
         &args.mcp_configs,
         &settings::files(&home, &cwd, &add_dirs),
     );
-    let mcp_servers = McpServers::start(mcp_configs, &cwd);
+    let mcp_servers = McpServers::start(mcp_configs, &home, &cwd);
     let output = Arc::new(Output::default());
     output.line(&output::init(
         &session_id,

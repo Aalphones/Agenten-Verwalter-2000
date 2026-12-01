@@ -52,8 +52,8 @@ pub struct McpServers {
 
 impl McpServers {
     /// Startet je eingeschaltetem Server einen Thread, der verbindet — der Agent wartet nicht darauf.
-    pub fn start(configs: Vec<ServerConfig>, cwd: &Path) -> Arc<McpServers> {
-        let disabled = config::disabled(cwd);
+    pub fn start(configs: Vec<ServerConfig>, home: &Path, cwd: &Path) -> Arc<McpServers> {
+        let disabled = config::switched_off(home, cwd);
         let servers: Vec<Server> = configs
             .into_iter()
             .map(|config: ServerConfig| {

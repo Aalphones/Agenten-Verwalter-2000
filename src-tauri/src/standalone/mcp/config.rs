@@ -311,9 +311,18 @@ pub(crate) fn is_variable_reference(text: &str) -> bool {
         .is_some_and(|found: regex::Match<'_>| found.start() == 0 && found.end() == text.len())
 }
 
+/// Was in diesem Arbeitsordner abgeschaltet ist: die eigene Liste des autarken Agenten und
+/// `disabledMcpServers` aus `~/.claude.json`.
+pub(crate) fn switched_off(home: &Path, cwd: &Path) -> HashSet<String> {
+    let mut names = disabled(cwd);
+    names.extend(disabled_in_user_config(home, cwd));
+    names
+}
+
 /// `disabledMcpServers` des Arbeitsordners in `~/.claude.json`: dorthin schreibt der Verwalter,
-/// wenn er ohne laufenden Agenten abschaltet, und Claude Code liest dieselbe Liste.
-pub(crate) fn disabled_in_user_config(home: &Path, cwd: &Path) -> HashSet<String> {
+/// wenn er ohne laufenden Agenten abschaltet, und vor dem Start von Claude und Autark „überall
+/// aus“. Claude Code liest dieselbe Liste.
+fn disabled_in_user_config(home: &Path, cwd: &Path) -> HashSet<String> {
     let Some(config) = read_json(&home.join(USER_CONFIG_FILE)) else {
         return HashSet::new();
     };

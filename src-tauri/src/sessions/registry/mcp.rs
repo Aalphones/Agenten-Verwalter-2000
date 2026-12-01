@@ -18,7 +18,9 @@ use crate::mcp::model::{
     McpServerStatus, SessionMcp,
 };
 use crate::settings;
+use crate::settings::model::OperatingMode;
 use crate::standalone::home_dir;
+use crate::standalone::mcp::config as standalone_config;
 use crate::worktrees::SessionRepository;
 
 pub(super) const MCP_CHANGED_EVENT: &str = "mcp://changed";
@@ -202,6 +204,9 @@ impl SessionRegistry {
     /// hinaus; sonst schreibt der Core `disabledMcpServers` des Workspace. `everywhere` beim Ausschalten
     /// nimmt den Namen in die Liste „überall aus“, Einschalten nimmt ihn heraus und wieder ein
     /// in allen Vorhaben des Verwalters. Immer `true`, sobald der Wechsel angewendet ist.
+    ///
+    /// Autark und Codex lesen zwei Aus-Listen, `disabledMcpServers` und die eigene des autarken
+    /// Agenten: Einschalten räumt deshalb beide, sonst bliebe der Server beim nächsten Start aus.
     pub fn toggle_mcp(
         &self,
         app: &AppHandle,
@@ -213,9 +218,12 @@ impl SessionRegistry {
         let session = self.get(session_id)?;
         // Für einen Server, den der laufende Agent noch nicht meldet (neu angelegt), lehnt
         // `start_mcp_action` die Steueranfrage ab: er geht wie ohne Agent in die Datei.
-        let is_reported = {
+        let (is_reported, is_standalone) = {
             let state = session.lock();
-            state.is_listening() && state.reports_mcp_server(server)
+            (
+                state.is_listening() && state.reports_mcp_server(server),
+                state.process_mode == OperatingMode::Standalone,
+            )
         };
         self.update_disabled_everywhere(&session, server, enabled, everywhere, is_reported)?;
         let action = if enabled {
@@ -231,13 +239,18 @@ impl SessionRegistry {
                     state.start_mcp_action(outbox, server, action, mcp_toggle(server, enabled))
                 },
             )?;
-        if !is_sent {
+        // Der autarke Agent schreibt auf die Steueranfrage nur seine eigene Liste; ein laufender
+        // Claude führt `disabledMcpServers` selbst.
+        if !is_sent || (enabled && is_standalone) {
             config_files::set_disabled_for_workspace(
                 &home_or_error()?,
                 &session.workspace,
                 &[server.to_owned()],
                 !enabled,
             )?;
+        }
+        if !is_sent && enabled {
+            enable_for_standalone(&session, server)?;
         }
         // Auch bei der Steueranfrage: andere Sessions sehen die geänderte Liste „überall aus“.
         self.emit_mcp_changed(app);
@@ -285,6 +298,15 @@ impl SessionRegistry {
 
 fn home_or_error() -> Result<PathBuf, CommandError> {
     home_dir().ok_or_else(|| CommandError::Io("Benutzerordner unbekannt".to_owned()))
+}
+
+/// Nimmt den Server aus der eigenen Aus-Liste des autarken Agenten; schreibt nur, wenn er
+/// darin steht.
+fn enable_for_standalone(session: &Session, server: &str) -> Result<(), CommandError> {
+    if !standalone_config::disabled(&session.workspace).contains(server) {
+        return Ok(());
+    }
+    standalone_config::set_disabled(&session.workspace, server, false).map_err(CommandError::Io)
 }
 
 /// Die Liste „überall aus“. Ein Lesefehler steht im Protokoll und hält den Start nicht auf.

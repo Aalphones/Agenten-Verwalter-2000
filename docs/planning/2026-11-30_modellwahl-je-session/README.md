@@ -130,5 +130,5 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 
 ## Follow-ups
 
-- Der autarke Agent übergeht `disabledMcpServers` aus `~/.claude.json` (`standalone/mcp/mod.rs`, `McpServers::start`): Server, die im Verwalter ohne laufenden Agenten oder „überall aus“ geschaltet sind, verbindet er trotzdem (Phase 4, nur am Code belegt).
+- „Überall wieder ein“ räumt in anderen Vorhaben nur `disabledMcpServers`, nicht die eigene Liste des autarken Agenten: ein dort bei laufendem Agenten abgeschalteter Server bleibt für Autark und Codex aus, bis er in diesem Vorhaben ohne laufenden Agenten eingeschaltet wird (`update_disabled_everywhere`, nur am Code belegt).
 - `/mcp` zeigt unter Codex bei verbundenen Servern „0 Werkzeuge“; `mcpServerStatus/list` könnte die Namen liefern (Phase 4).

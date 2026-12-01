@@ -62,8 +62,7 @@ impl McpStatus {
         // `.mcp.json` eines Repositories den Zugang — und liefe wie er ohne Rückfrage.
         let files: Vec<PathBuf> = access.iter().chain(&args.mcp_configs).cloned().collect();
         let settings_files = settings::files(home, cwd, &args.add_dirs);
-        let mut switched_off = config::disabled(cwd);
-        switched_off.extend(config::disabled_in_user_config(home, cwd));
+        let mut switched_off = config::switched_off(home, cwd);
         switched_off.extend(off_everywhere());
         let servers = config::load(home, cwd, &files, &settings_files)
             .into_iter()
