@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::settings;
 use super::tools::shell::{self, Waited};
+use super::tools::{BASH_TOOL, POWERSHELL_TOOL};
 use crate::processes::hide_console;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(60);
@@ -160,6 +161,34 @@ impl Hooks {
                 timeout,
             });
         }
+    }
+
+    /// Ein einzelner Befehl, der zu jedem Werkzeug passt.
+    pub fn single(command: String, timeout: Duration) -> Hooks {
+        Hooks {
+            entries: vec![HookEntry {
+                matcher: Matcher::All,
+                command,
+                timeout,
+            }],
+        }
+    }
+
+    /// Befehl und Zeitlimit jedes Hooks, dessen Matcher `Bash` oder `PowerShell` trifft. Ein Befehl,
+    /// der in mehreren Gruppen steht, zählt einmal.
+    pub fn shell_hooks(&self) -> Vec<(&str, Duration)> {
+        let mut commands: Vec<(&str, Duration)> = Vec::new();
+        for entry in &self.entries {
+            let is_shell_hook =
+                entry.matcher.matches(BASH_TOOL) || entry.matcher.matches(POWERSHELL_TOOL);
+            let is_known = commands
+                .iter()
+                .any(|(command, _): &(&str, Duration)| *command == entry.command);
+            if is_shell_hook && !is_known {
+                commands.push((&entry.command, entry.timeout));
+            }
+        }
+        commands
     }
 
     /// Alle passenden Hooks der Reihe nach; das erste Blockieren gewinnt sofort, sonst `Ask` vor

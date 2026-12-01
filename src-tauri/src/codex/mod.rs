@@ -3,6 +3,8 @@
 //! nach innen JSON-RPC mit `codex app-server`.
 pub mod approvals;
 pub mod helper;
+pub mod hook_adapter;
+pub mod hook_registration;
 pub mod input;
 pub mod instructions;
 pub mod items;

@@ -13,9 +13,10 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use super::approvals::{self, Answer, Approvals};
+use super::hook_registration::{self, HookRegistration};
 use super::mcp::{self, McpStatus};
 use super::models::{self, CodexModel};
 use super::rpc::{Incoming, RpcClient};
@@ -42,7 +43,8 @@ const NO_REVIEW_FOLDER: &str = "/codex-review braucht mindestens ein Repository 
 const NOT_IN_CODEX: &str = "In Codex nicht verfügbar.";
 /// Benachrichtigungen, die der Verwalter nicht braucht: Stück-für-Stück-Ausgaben (er zeigt fertige
 /// Blöcke) und Statusmeldungen.
-const SILENT_NOTIFICATIONS: [&str; 7] = [
+const SILENT_NOTIFICATIONS: [&str; 8] = [
+    "hook/started",
     "item/autoApprovalReview/started",
     "item/autoApprovalReview/completed",
     "guardianWarning",
@@ -124,6 +126,8 @@ struct Session {
     turn: Option<ActiveTurn>,
     approvals: Approvals,
     mcp: McpStatus,
+    /// Hinweis, dass Hooks nicht greifen; erscheint mit dem ersten Turn einmal im Chat.
+    hook_warning: Option<String>,
     /// Dateien eines `fileChange`-Elements nach Element-ID, bis sein Turn endet: die Freigabe-Anfrage
     /// nennt sie nicht selbst.
     changed_files: HashMap<String, Vec<String>>,
@@ -155,10 +159,12 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
     let home = home_dir().unwrap_or_default();
     // Was Codex beim Start der Server meldet, wartet im Kanal, bis die Hauptschleife läuft.
     let mcp = McpStatus::load(&home, &cwd, &args);
-    let started = rpc
-        .initialize()
-        .and_then(|()| open_thread(&rpc, &args, &cwd, &mcp));
-    let (session_id, thread_id, model) = match started {
+    let started = rpc.initialize().and_then(|()| {
+        let hooks = HookRegistration::prepare(&rpc, &home, &cwd, &args.add_dirs);
+        let opened = open_thread(&rpc, &args, &cwd, &mcp, &hooks)?;
+        Ok((opened, hooks))
+    });
+    let ((session_id, thread_id, model), hooks) = match started {
         Ok(opened) => opened,
         Err(error) => {
             eprintln!("{error}");
@@ -166,6 +172,10 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
             return EXIT_START_FAILED;
         }
     };
+    let hook_warning = hooks.warning(&rpc, &thread_id);
+    if let Some(warning) = &hook_warning {
+        eprintln!("{warning}");
+    }
     if let Err(error) = spawn_stdin_reader(sender) {
         eprintln!("Lese-Thread startet nicht: {error}");
         rpc.shutdown();
@@ -203,6 +213,7 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
         turn: None,
         approvals: Approvals::default(),
         mcp,
+        hook_warning,
         changed_files: HashMap::new(),
         plan_updates: 0,
         reported_methods: HashSet::new(),
@@ -218,6 +229,7 @@ fn open_thread(
     args: &AgentArgs,
     cwd: &Path,
     mcp: &McpStatus,
+    hooks: &HookRegistration,
 ) -> Result<(String, String, String), String> {
     let cwd_text = cwd.to_string_lossy();
     match &args.start {
@@ -239,7 +251,7 @@ fn open_thread(
                 params["model"] = json!(args.model);
             }
             add_instructions(&mut params, args, cwd);
-            add_mcp_servers(&mut params, mcp);
+            add_config(&mut params, mcp, hooks);
             let result = rpc.call("thread/start", params, CALL_TIMEOUT)?;
             let thread_id = result
                 .pointer("/thread/id")
@@ -254,7 +266,7 @@ fn open_thread(
             let thread_id = read_thread_file(&file)?;
             let mut params = json!({ "threadId": thread_id, "cwd": cwd_text });
             add_instructions(&mut params, args, cwd);
-            add_mcp_servers(&mut params, mcp);
+            add_config(&mut params, mcp, hooks);
             let result = rpc.call("thread/resume", params, CALL_TIMEOUT)?;
             Ok((session_id.clone(), thread_id, model_of(&result)))
         }
@@ -271,10 +283,17 @@ fn add_instructions(params: &mut Value, args: &AgentArgs, cwd: &Path) {
     }
 }
 
-/// Codex speichert die Server nicht mit dem Thread: auch beim Fortsetzen gehen sie mit.
-fn add_mcp_servers(params: &mut Value, mcp: &McpStatus) {
+/// Codex speichert `config` nicht mit dem Thread: Server und Hooks gehen auch beim Fortsetzen mit.
+fn add_config(params: &mut Value, mcp: &McpStatus, hooks: &HookRegistration) {
+    let mut config = Map::new();
     if let Some(servers) = mcp.servers_config() {
-        params["config"] = json!({ "mcp_servers": servers });
+        config.insert("mcp_servers".to_owned(), servers);
+    }
+    if let Some(hooks) = hooks.config() {
+        config.insert("hooks".to_owned(), hooks.clone());
+    }
+    if !config.is_empty() {
+        params["config"] = Value::Object(config);
     }
 }
 
@@ -577,6 +596,9 @@ impl Session {
                     model.clone_into(&mut self.model);
                 }
                 self.turn = Some(ActiveTurn::new(id, TurnKind::Message));
+                if let Some(warning) = self.hook_warning.take() {
+                    self.notice(&warning);
+                }
             }
             Err(error) => self.output.line(&self.result_error(&error)),
         }
@@ -665,6 +687,7 @@ impl Session {
                 }
             }
             "turn/completed" => self.turn_completed(params.get("turn").unwrap_or(&Value::Null)),
+            "hook/completed" => self.hook_completed(params),
             "error" => {
                 let will_retry = params
                     .get("willRetry")
@@ -685,6 +708,29 @@ impl Session {
                 }
             }
         }
+    }
+
+    /// Gesperrte Befehle meldet das Modell selbst; nur ein gescheiterter Hook braucht den Hinweis,
+    /// je Wortlaut einmal.
+    fn hook_completed(&mut self, params: &Value) {
+        let Some(failure) = hook_registration::failure(params) else {
+            return;
+        };
+        if self.reported_methods.insert(failure.clone()) {
+            eprintln!("{failure}");
+            self.notice(&failure);
+        }
+    }
+
+    /// Eine Zeile im Chat, die vom Verwalter stammt und nicht vom Modell.
+    fn notice(&self, text: &str) {
+        let text = format!("⚠️ Hinweis des Verwalters: {text}");
+        self.write_line(output::assistant(
+            &self.session_id,
+            vec![json!({ "type": "text", "text": text })],
+            0,
+            0,
+        ));
     }
 
     /// Meldet `name` einmal auf stderr, danach nicht mehr.

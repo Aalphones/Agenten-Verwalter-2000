@@ -11,6 +11,10 @@
 //   [--decline-commands]            (Freigaben für Befehle und Dateiänderungen ablehnen)
 //   [--keep]                        (Thread speichern statt ephemeral, für --resume)
 //   [--resume <Thread-ID>]          (thread/resume statt thread/start, `config` geht mit)
+//   [--sandbox read-only|workspace-write|danger-full-access]   (Standard read-only)
+//   [--codex-arg <Argument>]        (mehrfach; steht vor `app-server`, z. B. --dangerously-bypass-hook-trust)
+//   [--hooks-list]                  (nach thread/start `hooks/list` für den Thread drucken)
+//   [--no-turn]                     (nach thread/start und `hooks/list` enden, ohne Modell-Aufruf)
 //
 // Stand 30.11.2026, codex-cli 0.169.0-alpha.11.1: der Server "verwalter" (HTTP mit Authorization-Kopf)
 // kam über config.mcp_servers auf "ready", artifact_list lief nach angenommener Freigabe durch.
@@ -30,6 +34,9 @@ const acceptMcp = process.argv.includes('--accept-mcp');
 const declineCommands = process.argv.includes('--decline-commands');
 const keepThread = process.argv.includes('--keep');
 const resumeThread = option('--resume');
+const sandbox = option('--sandbox', 'read-only');
+const listHooks = process.argv.includes('--hooks-list');
+const codexArgs = process.argv.flatMap((value, index) => (process.argv[index - 1] === '--codex-arg' ? [value] : []));
 if (!exe) {
   console.log('--codex <codex.exe> fehlt');
   process.exit(1);
@@ -74,7 +81,7 @@ const allSettled = new Promise((resolve) => {
 });
 const SETTLE_LIMIT_MS = 60000;
 
-const child = spawn(exe, ['app-server'], { stdio: ['pipe', 'pipe', 'pipe'] });
+const child = spawn(exe, [...codexArgs, 'app-server'], { stdio: ['pipe', 'pipe', 'pipe'] });
 const pending = new Map();
 let nextId = 1;
 let buffer = '';
@@ -122,7 +129,7 @@ function onMessage(msg) {
   } else if (method === 'turn/completed') {
     log('TURN ' + JSON.stringify(msg.params.turn ? msg.params.turn.status : msg.params));
     finish();
-  } else log('NOTE ' + method + ' ' + JSON.stringify(msg.params || {}).slice(0, 400));
+  } else log('NOTE ' + method + ' ' + JSON.stringify(msg.params || {}).slice(0, method.startsWith('hook/') ? 1500 : 400));
 }
 
 child.stdout.on('data', (chunk) => {
@@ -156,7 +163,7 @@ child.stderr.on('data', (chunk) => {
   const method = resumeThread ? 'thread/resume' : 'thread/start';
   const params = resumeThread
     ? { threadId: resumeThread, cwd }
-    : { cwd, approvalPolicy: approval, sandbox: 'read-only', ephemeral: !keepThread };
+    : { cwd, approvalPolicy: approval, sandbox, ephemeral: !keepThread };
   if (Object.keys(config).length > 0) params.config = config;
   if (instructions !== null) {
     params.developerInstructions = instructions;
@@ -165,6 +172,20 @@ child.stderr.on('data', (chunk) => {
   log('[2/3] ' + method);
   const started = await request(method, params);
   log('thread ' + started.thread.id + ' · Modell ' + started.model);
+  if (listHooks) {
+    const listed = await request('hooks/list', { threadId: started.thread.id });
+    for (const entry of listed.data || []) {
+      for (const text of [...(entry.warnings || []), ...(entry.errors || []).map((error) => error.message)]) log('HOOK-MELDUNG ' + text);
+      for (const hook of entry.hooks || []) log('HOOK ' + JSON.stringify(hook));
+      if ((entry.hooks || []).length === 0) log('HOOK keine');
+    }
+  }
+  if (process.argv.includes('--no-turn')) {
+    clearTimeout(timer);
+    child.stdin.end();
+    setTimeout(() => process.exit(0), 1500);
+    return;
+  }
   log('[3/3] turn/start');
   await request('turn/start', { threadId: started.thread.id, effort: 'low', input: [{ type: 'text', text: prompt }] });
   await finished;

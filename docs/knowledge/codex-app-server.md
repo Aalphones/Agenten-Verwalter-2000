@@ -15,7 +15,9 @@ Stand: `codex-cli 0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-
 
 | Methode | Zweck | Wichtige Felder |
 |---|---|---|
-| `thread/start` | Thread anlegen | `cwd`, `model`, `approvalPolicy`, `approvalsReviewer`, `sandbox` (`read-only`/`workspace-write`), `developerInstructions`, `baseInstructions`, `ephemeral`, `config` (siehe [MCP-Server](#mcp-server)); Antwort `thread.id`, `model` |
+| `thread/start` | Thread anlegen | `cwd`, `model`, `approvalPolicy`, `approvalsReviewer`, `sandbox` (`read-only`/`workspace-write`), `developerInstructions`, `baseInstructions`, `ephemeral`, `config` (siehe [MCP-Server](#mcp-server) und [Hooks](#hooks)); Antwort `thread.id`, `model` |
+| `hooks/list` | Hooks eines Threads (siehe [Hooks](#hooks)) | `threadId` (oder `cwds`); Antwort `data[].hooks[]` mit `key`, `command`, `source`, `currentHash`, `trustStatus`, `enabled` |
+| `thread/unsubscribe` | Hilfs-Thread für die Hashes freigeben | `threadId` |
 | `thread/resume` | Thread fortsetzen | `threadId`, `cwd`, `developerInstructions`, `config` |
 | `turn/start` | Nachricht senden | `threadId`, `input` (Einträge `text`, `image`; den Eintrag `skill` benutzt der Übersetzer nicht), `model`, `effort`, `approvalPolicy`, `sandboxPolicy`, `outputSchema`; Antwort `turn.id` |
 | `turn/interrupt` | Turn abbrechen | `threadId`, `turnId`; der Turn endet danach mit `turn/completed` `interrupted` |
@@ -29,7 +31,7 @@ Stand: `codex-cli 0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-
 
 ## Benutzte Benachrichtigungen
 
-`item/started`, `item/completed` (Elemente `agentMessage`, `reasoning`, `commandExecution`, `fileChange`, `mcpToolCall`, `webSearch`, `contextCompaction` als Trennzeile `compact_boundary`, `enteredReviewMode` und `exitedReviewMode` still), `turn/started` (der Übersetzer übernimmt die Turn-ID für `turn/interrupt`), `turn/plan/updated`, `thread/tokenUsage/updated` (`last.inputTokens`, `last.outputTokens`, `modelContextWindow`), `turn/completed` (`status` `completed`/`failed`/`interrupted`, `error.message`), `error` (`willRetry`), `serverRequest/resolved`, `account/login/completed`, `mcpServer/startupStatus/updated` (siehe [MCP-Server](#mcp-server)). Alles andere — Stück-für-Stück-Ausgaben (`…/delta`), Statusmeldungen (`thread/status/changed`), `turn/diff/updated` — überliest der Übersetzer still. Eine unbekannte Benachrichtigung steht einmal auf stderr.
+`item/started`, `item/completed` (Elemente `agentMessage`, `reasoning`, `commandExecution`, `fileChange`, `mcpToolCall`, `webSearch`, `contextCompaction` als Trennzeile `compact_boundary`, `enteredReviewMode` und `exitedReviewMode` still), `turn/started` (der Übersetzer übernimmt die Turn-ID für `turn/interrupt`), `turn/plan/updated`, `thread/tokenUsage/updated` (`last.inputTokens`, `last.outputTokens`, `modelContextWindow`), `turn/completed` (`status` `completed`/`failed`/`interrupted`, `error.message`), `error` (`willRetry`), `serverRequest/resolved`, `account/login/completed`, `mcpServer/startupStatus/updated` (siehe [MCP-Server](#mcp-server)), `hook/completed` (siehe [Hooks](#hooks)). Alles andere — Stück-für-Stück-Ausgaben (`…/delta`), Statusmeldungen (`thread/status/changed`, `hook/started`), `turn/diff/updated` — überliest der Übersetzer still. Eine unbekannte Benachrichtigung steht einmal auf stderr.
 
 `thread/tokenUsage/updated` kommt **nach** der `agentMessage` des Turns, nicht davor.
 
@@ -52,6 +54,20 @@ Belegt mit `0.169.0-alpha.11.1` am 2026-11-30 (Skript `codex-probe.cjs` bei den 
 - **`mcpServer/startupStatus/updated`:** `name`, `status` (`starting`/`ready`/`failed`/`cancelled`), `error`, `failureReason`, `threadId` (laut Schema auch `null`). Gemeldet werden auch Server, die nicht aus `config` stammen (`codex_apps`). Die Meldung kann sich wiederholen, `ready` kann erst nach `turn/completed` kommen, und ein gescheiterter Start bricht weder Thread noch Turn ab. Werkzeugnamen trägt sie nicht.
 - **Freigabe eines Aufrufs:** `mcpServer/elicitation/request` mit `serverName`, `mode: "form"` und `_meta`: `codex_approval_kind: "mcp_tool_call"`, `tool_name`, `tool_params` (die Argumente), `persist` (`["session","always"]`, nutzt der Übersetzer nicht). Antwort `{action: "accept" | "decline" | "cancel", content}`.
 - **`approvalPolicy: "never"`** lehnt MCP-Aufrufe ab, ohne zu fragen.
+
+## Hooks
+
+Belegt mit `0.169.0-alpha.11.1` am 2026-12-01; die Regeln des Übersetzers stehen in [ADR 079](../decisions/079-betriebsart-je-session.md#hooks-unter-codex). Quellen: [Codex-Dokumentation „Hooks“](https://learn.chatgpt.com/docs/hooks.md) und der Quelltext `codex-rs/hooks/src/` zum Tag `rust-v0.169.0-alpha.11`.
+
+- **Format:** `hooks.json` oder `config.toml`, per App-Server `config: { "hooks": { "PreToolUse": [ { "matcher": "^Bash$", "hooks": [ { "type": "command", "command": "…", "timeout": 60 } ] } ] } }`. `matcher` ist ein regulärer Ausdruck (leer, `*` oder fehlend = alles), `timeout` in Sekunden (Vorgabe 600). Shell-Befehle heißen `Bash`, auch wenn PowerShell läuft; Dateiänderungen heißen `apply_patch`. In Methodennamen und `hooks/list` heißt das Ereignis `preToolUse`, in `config` `PreToolUse`. `config`-Hooks haben die Herkunft `sessionFlags` und ergänzen die aus anderen Ebenen.
+- **Vertrauen:** Ein Hook ohne bestätigten Hash ist `untrusted` und wird **ohne jede Meldung** übersprungen — kein `hook/started`. Bestätigt wird mit `config.hooks.state.<key>.trusted_hash = <currentHash>`; Codex liest `state` nur aus der Benutzer- und der Sitzungs-Ebene. `key` und `currentHash` nennt `hooks/list` (Schlüssel der Sitzungs-Ebene unter Windows `C:\<session-flags>\config.toml:pre_tool_use:<Gruppe>:<Nr>`), und zwar erst an einem geladenen Thread: `thread/start` mit `ephemeral: true` und den Hooks, `hooks/list {threadId}`, `thread/unsubscribe`, dann der echte `thread/start` bzw. `thread/resume` mit Hooks und `state`. Kosten 0,1 bis 1 s. Der Hash deckt Ereignis, `matcher`, Befehl und Zeitlimit.
+- **Ausführung unter Windows:** `powershell.exe -NoProfile -Command "<command>"`, Eingabe als JSON auf stdin: `session_id` (Thread-ID), `turn_id`, `transcript_path` (bei `ephemeral` `null`), `cwd`, `hook_event_name: "PreToolUse"`, `model`, `permission_mode`, `tool_name: "Bash"`, `tool_input: { command }` (der Befehl ohne die `powershell.exe`-Hülle), `tool_use_id`. Alle passenden Hooks laufen nebeneinander; einer, der sperrt, genügt.
+- **Sperren:** Exit 0 mit `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"…"}}` oder `{"decision":"block","reason":"…"}`, oder Exit 2 mit Text auf stderr. Der Befehl läuft nicht, es entsteht **kein** `commandExecution`-Element, das Modell bekommt `Command blocked by PreToolUse hook: <Grund>. Command: <Befehl>`.
+- **Alles andere lässt durch:** anderer Exit-Code, Exit 2 ohne stderr, Zeitlimit, unlesbare Ausgabe, `permissionDecision: "ask"`, `allow` ohne `updatedInput`, `decision: "approve"`, `continue: false`.
+- 🔴 **Falle Exit-Code:** `powershell -Command` macht aus Exit 2 eines Programms eine 1 — der Hook gilt als gescheitert und der Befehl läuft. Deshalb sperrt der Übersetzer nur über JSON (oder hängt man `; exit $LASTEXITCODE` an).
+- 🔴 **Falle Programm ohne Konsole:** Auf ein Programm im GUI-Subsystem (`verwalter.exe` im Release-Bau) wartet `& '<exe>'` nicht; PowerShell endet mit 0 ohne Ausgabe und der Befehl läuft. Mit `& '<exe>' … | Write-Output` wartet es. Ein Entwicklungs-Bau (Konsole) zeigt den Fehler nicht.
+- **Benachrichtigungen:** `hook/started` und `hook/completed` mit `threadId` und `run` (`status` `completed`/`failed`/`blocked`/`stopped`, `source`, `entries[{kind, text}]`; beim Sperren `kind: "feedback"`).
+- **Grenzen laut Dokumentation:** von Codex selbst ausgeführte Werkzeuge (Websuche) und `write_stdin` an einen laufenden Befehl lösen nichts aus, einzelne Sonderwerkzeuge auch nicht („a useful guardrail, not a complete enforcement boundary“). `[features] hooks = false` schaltet alle Hooks ab.
 
 ## Eigenheiten
 

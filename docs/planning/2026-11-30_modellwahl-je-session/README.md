@@ -10,7 +10,7 @@ Heute gilt die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) für
 | 2 | Hilfsaufrufe, Kontingent, Verfügbarkeit im Core ([phase-2-hilfsaufrufe-kontingent.md](phase-2-hilfsaufrufe-kontingent.md)) | standard | complete |
 | 3 | Anweisungspaket für Codex ([phase-3-codex-anweisungen.md](phase-3-codex-anweisungen.md)) | heikel | complete |
 | 4 | MCP-Server für Codex ([phase-4-codex-mcp.md](phase-4-codex-mcp.md)) | heikel | complete |
-| 5 | Hooks für Codex, Probe zuerst ([phase-5-codex-hooks.md](phase-5-codex-hooks.md)) | heikel | pending |
+| 5 | Hooks für Codex, Probe zuerst ([phase-5-codex-hooks.md](phase-5-codex-hooks.md)) | heikel | complete |
 | 6 | Stationen mit Betriebsart ([phase-6-stationen.md](phase-6-stationen.md)) | standard | pending |
 | 6b | Codex-Stationen nach dem Kontingent-Limit automatisch weiter ([phase-6b-codex-limit-weiter.md](phase-6b-codex-limit-weiter.md)) | standard | pending |
 | 7 | Oberfläche: Modellmenü, Eingabeleiste, Neues Vorhaben ([phase-7-oberflaeche-menue.md](phase-7-oberflaeche-menue.md)) | standard | pending |
@@ -118,7 +118,7 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 - Belegt am 30.11.2026 gegen `codex-cli 0.169.0-alpha.11.1`: `thread/start` nimmt `config.mcp_servers` an; der Zugang des Verwalters (HTTP mit `Authorization`-Kopf) kam auf „ready“, `artifact_list` lief durch. Die Freigabe kommt als `mcpServer/elicitation/request` mit `_meta.codex_approval_kind = "mcp_tool_call"`; Antwort `{ "action": "accept", "content": {} }`. Mit `approvalPolicy: "never"` lehnt Codex den Aufruf ab. `thread/resume` hat ebenfalls ein Feld `config`. Werkzeug: [artifacts/codex-probe.cjs](artifacts/codex-probe.cjs).
 - Belegt am 30.11.2026 (Phase 4): ein stdio-Server aus `~/.claude.json` kommt über `config.mcp_servers` auf „ready“ ([Report-Back](phase-4-codex-mcp.md#report-back)).
 - Belegt am 30.11.2026 (Phase 3): 61 648 Bytes `developerInstructions` stehen byte-genau und vollständig im gespeicherten Verlauf des Threads; Codex kürzt in dieser Größe nicht. Beleg ist der Verlauf, nicht die vorgesehene Frage an das Modell ([Report-Back](phase-3-codex-anweisungen.md#report-back)).
-- 🟡 **Hooks unter Codex.** Codex kennt eigene Hooks (`hooks/list`, Ereignisse `preToolUse` u. a., Quelle `sessionFlags`); Format und Eingabe sind ungeprüft. Phase 5 beginnt mit der Probe und hat eine feste Abbruchregel.
+- Belegt am 01.12.2026 (Phase 5): Ein über `thread/start.config` gesetzter `PreToolUse`-Hook feuert für Shell-Befehle, bekommt den Befehl und kann ihn sperren — erst nach bestätigtem Hash. Die Sperr-Probe lief mit dem Übersetzer selbst, nicht aus der App ([Report-Back](phase-5-codex-hooks.md#report-back)).
 
 ## Summary
 
@@ -132,3 +132,7 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 
 - „Überall wieder ein“ räumt in anderen Vorhaben nur `disabledMcpServers`, nicht die eigene Liste des autarken Agenten: ein dort bei laufendem Agenten abgeschalteter Server bleibt für Autark und Codex aus, bis er in diesem Vorhaben ohne laufenden Agenten eingeschaltet wird (`update_disabled_everywhere`, nur am Code belegt).
 - `/mcp` zeigt unter Codex bei verbundenen Servern „0 Werkzeuge“; `mcpServerStatus/list` könnte die Namen liefern (Phase 4).
+- Ein von einem Hook gesperrter Befehl erscheint unter Codex nicht als Zeile im Chat, nur das Modell nennt die Sperre; `hook/completed` mit `blocked` trägt den Grund (Phase 5).
+- Dateiänderungen über `apply_patch` und MCP-Aufrufe laufen unter Codex ohne Hook; `guard-skill-edit.sh` und `guard-project-skill.sh` wirken dort nicht (Phase 5, [ADR 079](../../decisions/079-betriebsart-je-session.md#hooks-unter-codex)).
+- Mit den fünf Benutzer-Hooks dauert jeder Shell-Befehl unter Codex rund 1,1 s länger (Phase 5).
+- Beim Fortsetzen eines Threads meldet der Übersetzer `thread/goal/cleared` auf stderr als noch nicht übersetzt (Nebenbefund Phase 5).
