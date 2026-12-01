@@ -9,7 +9,7 @@ Heute gilt die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) für
 | 1 | Betriebsart je Session im Core ([phase-1-core-betriebsart.md](phase-1-core-betriebsart.md)) | heikel | complete |
 | 2 | Hilfsaufrufe, Kontingent, Verfügbarkeit im Core ([phase-2-hilfsaufrufe-kontingent.md](phase-2-hilfsaufrufe-kontingent.md)) | standard | complete |
 | 3 | Anweisungspaket für Codex ([phase-3-codex-anweisungen.md](phase-3-codex-anweisungen.md)) | heikel | complete |
-| 4 | MCP-Server für Codex ([phase-4-codex-mcp.md](phase-4-codex-mcp.md)) | heikel | pending |
+| 4 | MCP-Server für Codex ([phase-4-codex-mcp.md](phase-4-codex-mcp.md)) | heikel | complete |
 | 5 | Hooks für Codex, Probe zuerst ([phase-5-codex-hooks.md](phase-5-codex-hooks.md)) | heikel | pending |
 | 6 | Stationen mit Betriebsart ([phase-6-stationen.md](phase-6-stationen.md)) | standard | pending |
 | 6b | Codex-Stationen nach dem Kontingent-Limit automatisch weiter ([phase-6b-codex-limit-weiter.md](phase-6b-codex-limit-weiter.md)) | standard | pending |
@@ -116,7 +116,7 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 ## Konfidenz
 
 - Belegt am 30.11.2026 gegen `codex-cli 0.169.0-alpha.11.1`: `thread/start` nimmt `config.mcp_servers` an; der Zugang des Verwalters (HTTP mit `Authorization`-Kopf) kam auf „ready“, `artifact_list` lief durch. Die Freigabe kommt als `mcpServer/elicitation/request` mit `_meta.codex_approval_kind = "mcp_tool_call"`; Antwort `{ "action": "accept", "content": {} }`. Mit `approvalPolicy: "never"` lehnt Codex den Aufruf ab. `thread/resume` hat ebenfalls ein Feld `config`. Werkzeug: [artifacts/codex-probe.cjs](artifacts/codex-probe.cjs).
-- 🟡 **Benutzer-Server über stdio unter Codex** sind ungeprüft (nur HTTP belegt). Check in Phase 4: `codex-probe.cjs --config` mit einem stdio-Server aus `~/.claude.json`, Ergebnis „ready“ im Ausdruck.
+- Belegt am 30.11.2026 (Phase 4): ein stdio-Server aus `~/.claude.json` kommt über `config.mcp_servers` auf „ready“ ([Report-Back](phase-4-codex-mcp.md#report-back)).
 - Belegt am 30.11.2026 (Phase 3): 61 648 Bytes `developerInstructions` stehen byte-genau und vollständig im gespeicherten Verlauf des Threads; Codex kürzt in dieser Größe nicht. Beleg ist der Verlauf, nicht die vorgesehene Frage an das Modell ([Report-Back](phase-3-codex-anweisungen.md#report-back)).
 - 🟡 **Hooks unter Codex.** Codex kennt eigene Hooks (`hooks/list`, Ereignisse `preToolUse` u. a., Quelle `sessionFlags`); Format und Eingabe sind ungeprüft. Phase 5 beginnt mit der Probe und hat eine feste Abbruchregel.
 
@@ -129,3 +129,6 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 ## Deviations from plan
 
 ## Follow-ups
+
+- Der autarke Agent übergeht `disabledMcpServers` aus `~/.claude.json` (`standalone/mcp/mod.rs`, `McpServers::start`): Server, die im Verwalter ohne laufenden Agenten oder „überall aus“ geschaltet sind, verbindet er trotzdem (Phase 4, nur am Code belegt).
+- `/mcp` zeigt unter Codex bei verbundenen Servern „0 Werkzeuge“; `mcpServerStatus/list` könnte die Namen liefern (Phase 4).

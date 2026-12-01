@@ -23,6 +23,7 @@ const DISABLED_FILE: &str = "mcp-disabled.json";
 const SERVERS_KEY: &str = "mcpServers";
 const PROJECTS_KEY: &str = "projects";
 const DISABLED_PROJECT_SERVERS_KEY: &str = "disabledMcpjsonServers";
+const DISABLED_SERVERS_KEY: &str = "disabledMcpServers";
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
 pub const SCOPE_LOCAL: &str = "local";
@@ -308,6 +309,22 @@ pub(crate) fn is_variable_reference(text: &str) -> bool {
     VARIABLE_PATTERN
         .find(text)
         .is_some_and(|found: regex::Match<'_>| found.start() == 0 && found.end() == text.len())
+}
+
+/// `disabledMcpServers` des Arbeitsordners in `~/.claude.json`: dorthin schreibt der Verwalter,
+/// wenn er ohne laufenden Agenten abschaltet, und Claude Code liest dieselbe Liste.
+pub(crate) fn disabled_in_user_config(home: &Path, cwd: &Path) -> HashSet<String> {
+    let Some(config) = read_json(&home.join(USER_CONFIG_FILE)) else {
+        return HashSet::new();
+    };
+    project_entries(&config, cwd)
+        .into_iter()
+        .filter_map(|entry: &Map<String, Value>| entry.get(DISABLED_SERVERS_KEY))
+        .filter_map(Value::as_array)
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Server, die der Benutzer in diesem Arbeitsordner ausgeschaltet hat. Der eigene Agent speichert

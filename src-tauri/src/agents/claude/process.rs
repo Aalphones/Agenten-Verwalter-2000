@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use serde_json::Value;
+
 use crate::agents::claude::local::{self, LocalBackend, LocalProgram};
 use crate::agents::event::{Effort, Mode, ModelId};
 use crate::processes::hide_console;
@@ -63,9 +65,11 @@ pub struct SpawnOptions {
     /// Nur Stationen in der Betriebsart Claude (ADR 061): selten genutzte Werkzeuge sperren, damit
     /// ihre Beschreibungen nicht in jeder Anfrage mitgehen.
     pub lean_tools: bool,
-    /// Nur Stationen in der Betriebsart Claude, nur bei eingeschaltetem Review-Bericht (ADR 073):
-    /// die Anweisung zu den `report_*`-Werkzeugen geht mit.
+    /// Nur Stationen in den Betriebsarten Claude und Codex, nur bei eingeschaltetem
+    /// Review-Bericht (ADR 073): die Anweisung zu den `report_*`-Werkzeugen geht mit.
     pub report: bool,
+    /// Nur Codex: die Liste „überall aus“ (`codex::MCP_OFF_VARIABLE`).
+    pub codex_mcp_off: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -211,6 +215,15 @@ pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission
     }
     if let Some(codex_exe) = &opts.codex_exe {
         command.env(codex::EXE_VARIABLE, codex_exe);
+        // Immer gesetzt oder entfernt: sonst gälte ein Wert aus der Umgebung des Verwalters.
+        match &opts.verwalter_mcp {
+            Some(file) => command.env(codex::MCP_ACCESS_VARIABLE, file),
+            None => command.env_remove(codex::MCP_ACCESS_VARIABLE),
+        };
+        command.env(
+            codex::MCP_OFF_VARIABLE,
+            Value::from(opts.codex_mcp_off.as_slice()).to_string(),
+        );
         if let Some(dir) = &opts.scratchpad {
             command.env(standalone::SCRATCHPAD_VARIABLE, dir);
         }
@@ -225,11 +238,11 @@ pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission
         prompts.push(artifacts_prompt(
             dir,
             opts.local.is_none() && opts.codex_exe.is_none() && !opts.lean_tools,
-            opts.verwalter_mcp.is_some() && opts.codex_exe.is_none(),
+            opts.verwalter_mcp.is_some(),
         ));
     }
-    // `lean_tools` heißt: Claude-Station. Ohne Zugang gäbe es die Werkzeuge nicht.
-    if opts.lean_tools && opts.report && opts.verwalter_mcp.is_some() {
+    // `report` gilt nur für Stationen. Ohne Zugang gäbe es die Werkzeuge nicht.
+    if opts.report && opts.verwalter_mcp.is_some() {
         prompts.push(report_prompt());
     }
     command
@@ -456,6 +469,7 @@ mod tests {
             station_style,
             lean_tools: false,
             report: false,
+            codex_mcp_off: Vec::new(),
         }
     }
 

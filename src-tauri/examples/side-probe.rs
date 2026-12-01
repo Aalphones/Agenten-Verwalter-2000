@@ -96,6 +96,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         station_style: false,
         lean_tools: false,
         report: false,
+        codex_mcp_off: Vec::new(),
     };
     let request = SideRequest {
         options,

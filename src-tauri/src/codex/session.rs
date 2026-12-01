@@ -16,6 +16,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::approvals::{self, Answer, Approvals};
+use super::mcp::{self, McpStatus};
 use super::models::{self, CodexModel};
 use super::rpc::{Incoming, RpcClient};
 use super::tokens::{self, TokenCount};
@@ -37,13 +38,14 @@ const AGENT_MESSAGE: &str = "agentMessage";
 const FILE_CHANGE: &str = "fileChange";
 const CONTEXT_COMPACTION: &str = "contextCompaction";
 const NO_REVIEW_FOLDER: &str = "/codex-review braucht mindestens ein Repository in der Session.";
+/// Antwort auf Steueranfragen des MCP-Dialogs, die Codex nicht anbietet.
+const NOT_IN_CODEX: &str = "In Codex nicht verfügbar.";
 /// Benachrichtigungen, die der Verwalter nicht braucht: Stück-für-Stück-Ausgaben (er zeigt fertige
 /// Blöcke) und Statusmeldungen.
-const SILENT_NOTIFICATIONS: [&str; 8] = [
+const SILENT_NOTIFICATIONS: [&str; 7] = [
     "item/autoApprovalReview/started",
     "item/autoApprovalReview/completed",
     "guardianWarning",
-    "mcpServer/startupStatus/updated",
     "thread/status/changed",
     "turn/diff/updated",
     "item/mcpToolCall/progress",
@@ -121,6 +123,7 @@ struct Session {
     queue: VecDeque<Value>,
     turn: Option<ActiveTurn>,
     approvals: Approvals,
+    mcp: McpStatus,
     /// Dateien eines `fileChange`-Elements nach Element-ID, bis sein Turn endet: die Freigabe-Anfrage
     /// nennt sie nicht selbst.
     changed_files: HashMap<String, Vec<String>>,
@@ -149,9 +152,12 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
             return EXIT_START_FAILED;
         }
     };
+    let home = home_dir().unwrap_or_default();
+    // Was Codex beim Start der Server meldet, wartet im Kanal, bis die Hauptschleife läuft.
+    let mcp = McpStatus::load(&home, &cwd, &args);
     let started = rpc
         .initialize()
-        .and_then(|()| open_thread(&rpc, &args, &cwd));
+        .and_then(|()| open_thread(&rpc, &args, &cwd, &mcp));
     let (session_id, thread_id, model) = match started {
         Ok(opened) => opened,
         Err(error) => {
@@ -190,12 +196,13 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
             .map(|folder: &PathBuf| skill_root(folder))
             .collect(),
         add_dirs: args.add_dirs,
-        home: home_dir().unwrap_or_default(),
+        home,
         scratchpad,
         allowed_rules: args.allowed_rules,
         queue: VecDeque::new(),
         turn: None,
         approvals: Approvals::default(),
+        mcp,
         changed_files: HashMap::new(),
         plan_updates: 0,
         reported_methods: HashSet::new(),
@@ -210,6 +217,7 @@ fn open_thread(
     rpc: &RpcClient,
     args: &AgentArgs,
     cwd: &Path,
+    mcp: &McpStatus,
 ) -> Result<(String, String, String), String> {
     let cwd_text = cwd.to_string_lossy();
     match &args.start {
@@ -231,6 +239,7 @@ fn open_thread(
                 params["model"] = json!(args.model);
             }
             add_instructions(&mut params, args, cwd);
+            add_mcp_servers(&mut params, mcp);
             let result = rpc.call("thread/start", params, CALL_TIMEOUT)?;
             let thread_id = result
                 .pointer("/thread/id")
@@ -245,6 +254,7 @@ fn open_thread(
             let thread_id = read_thread_file(&file)?;
             let mut params = json!({ "threadId": thread_id, "cwd": cwd_text });
             add_instructions(&mut params, args, cwd);
+            add_mcp_servers(&mut params, mcp);
             let result = rpc.call("thread/resume", params, CALL_TIMEOUT)?;
             Ok((session_id.clone(), thread_id, model_of(&result)))
         }
@@ -258,6 +268,13 @@ fn add_instructions(params: &mut Value, args: &AgentArgs, cwd: &Path) {
     let home = home_dir().unwrap_or_default();
     if let Some(text) = instructions::developer_instructions(args, cwd, &home) {
         params["developerInstructions"] = json!(text);
+    }
+}
+
+/// Codex speichert die Server nicht mit dem Thread: auch beim Fortsetzen gehen sie mit.
+fn add_mcp_servers(params: &mut Value, mcp: &McpStatus) {
+    if let Some(servers) = mcp.servers_config() {
+        params["config"] = json!({ "mcp_servers": servers });
     }
 }
 
@@ -419,6 +436,12 @@ impl Session {
                 )),
                 None => self.reply_error(request_id, "Codex hat noch keine Token gezählt"),
             },
+            "mcp_status" => self
+                .output
+                .line(&output::control_success(request_id, self.mcp.reply())),
+            "mcp_toggle" | "mcp_reconnect" | "mcp_authenticate" => {
+                self.reply_error(request_id, NOT_IN_CODEX);
+            }
             other => self.reply_error(request_id, &format!("nicht unterstützt: {other}")),
         }
     }
@@ -444,6 +467,15 @@ impl Session {
             });
             return;
         }
+        if method == approvals::ELICITATION_METHOD
+            && let Some(result) = self.elicitation_without_prompt(params)
+        {
+            self.send_answer(&Answer {
+                rpc_id: id.clone(),
+                result,
+            });
+            return;
+        }
         let item_id = params.get("itemId").and_then(Value::as_str);
         let changed_files: &[String] = item_id
             .and_then(|item_id: &str| self.changed_files.get(item_id))
@@ -460,6 +492,17 @@ impl Session {
         if let Err(error) = answered {
             eprintln!("Antwort an Codex gescheitert: {error}");
         }
+    }
+
+    /// Was ohne Rückfrage feststeht: Werkzeuge des Verwalters und im Modus Auto jedes
+    /// MCP-Werkzeug laufen, jede andere Elicitation wird abgelehnt. `None`: der Benutzer
+    /// entscheidet.
+    fn elicitation_without_prompt(&self, params: &Value) -> Option<Value> {
+        let Some(call) = approvals::mcp_tool_call(params) else {
+            return Some(approvals::elicitation_declined());
+        };
+        let is_allowed = self.mode == Mode::Auto || self.mcp.is_access_server(call.server);
+        is_allowed.then(approvals::elicitation_accepted)
     }
 
     /// Die Antwort des Verwalters auf eine Rückfrage geht an Codex weiter.
@@ -599,7 +642,15 @@ impl Session {
     }
 
     fn handle_notification(&mut self, method: &str, params: &Value) {
-        if params.get("threadId").and_then(Value::as_str) != Some(self.thread_id.as_str()) {
+        let thread_id = params.get("threadId").and_then(Value::as_str);
+        // Laut Schema darf `threadId` beim Startstand eines Servers fehlen.
+        if method == mcp::STATUS_NOTIFICATION
+            && thread_id.is_none_or(|id: &str| id == self.thread_id)
+        {
+            self.mcp.update(params);
+            return;
+        }
+        if thread_id != Some(self.thread_id.as_str()) {
             return;
         }
         match method {

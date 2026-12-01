@@ -1,16 +1,20 @@
-//! Rückfragen von Codex (Freigabe für Befehl oder Dateiänderung, Frage an den Benutzer) als
-//! Rückfragen des Verwalters: Codex' JSON-RPC-Anfrage wird zu einem `can_use_tool` mit
-//! Request-ID `codex-<n>`; die Antwort des Verwalters geht als Antwort auf die gemerkte Anfrage
-//! zurück.
+//! Rückfragen von Codex (Freigabe für Befehl, Dateiänderung oder MCP-Werkzeug, Frage an den
+//! Benutzer) als Rückfragen des Verwalters: Codex' JSON-RPC-Anfrage wird zu einem `can_use_tool`
+//! mit Request-ID `codex-<n>`; die Antwort des Verwalters geht als Antwort auf die gemerkte
+//! Anfrage zurück.
 use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
 
+use crate::standalone::mcp::TOOL_PREFIX;
 use crate::standalone::output;
 
 pub const COMMAND_METHOD: &str = "item/commandExecution/requestApproval";
 pub const FILE_CHANGE_METHOD: &str = "item/fileChange/requestApproval";
 pub const USER_INPUT_METHOD: &str = "item/tool/requestUserInput";
+/// Fragt für vieles; eine MCP-Werkzeug-Freigabe erkennt `mcp_tool_call`.
+pub const ELICITATION_METHOD: &str = "mcpServer/elicitation/request";
+const MCP_TOOL_CALL_KIND: &str = "mcp_tool_call";
 
 const REQUEST_ID_PREFIX: &str = "codex-";
 /// Die Werkzeugnamen, unter denen der Verwalter die Rückfrage kennt (wie bei Claude Code).
@@ -23,10 +27,23 @@ const DECISION_ACCEPT: &str = "accept";
 const DECISION_DECLINE: &str = "decline";
 const DECISION_CANCEL: &str = "cancel";
 
+/// Antworten auf `mcpServer/elicitation/request` (`action`).
+const ACTION_ACCEPT: &str = "accept";
+const ACTION_DECLINE: &str = "decline";
+const ACTION_CANCEL: &str = "cancel";
+
 enum Kind {
     Command,
     FileChange,
+    McpToolCall,
     UserInput(Vec<AskedQuestion>),
+}
+
+/// Der Aufruf, für den Codex eine MCP-Werkzeug-Freigabe will.
+pub struct McpToolCall<'a> {
+    pub server: &'a str,
+    tool: &'a str,
+    arguments: Option<&'a Value>,
 }
 
 /// Der Verwalter antwortet auf den Fragetext; Codex will die Frage-ID.
@@ -62,16 +79,22 @@ impl Approvals {
         params: &Value,
         changed_files: &[String],
     ) -> Option<Value> {
-        let (tool, input, kind) = match method {
-            COMMAND_METHOD => (BASH_TOOL, command_input(params), Kind::Command),
+        let (tool, input, kind): (String, Value, Kind) = match method {
+            COMMAND_METHOD => (BASH_TOOL.to_owned(), command_input(params), Kind::Command),
             FILE_CHANGE_METHOD => (
-                EDIT_TOOL,
+                EDIT_TOOL.to_owned(),
                 file_change_input(params, changed_files),
                 Kind::FileChange,
             ),
             USER_INPUT_METHOD => {
                 let (input, questions) = user_input(params);
-                (ASK_USER_TOOL, input, Kind::UserInput(questions))
+                (ASK_USER_TOOL.to_owned(), input, Kind::UserInput(questions))
+            }
+            ELICITATION_METHOD => {
+                let call = mcp_tool_call(params)?;
+                let tool = format!("{TOOL_PREFIX}{}__{}", call.server, call.tool);
+                let input = call.arguments.cloned().unwrap_or_else(|| json!({}));
+                (tool, input, Kind::McpToolCall)
             }
             _ => return None,
         };
@@ -84,7 +107,7 @@ impl Approvals {
                 kind,
             },
         );
-        Some(output::can_use_tool(&request_id, tool, &input))
+        Some(output::can_use_tool(&request_id, &tool, &input))
     }
 
     /// `response` ist die Antwort aus der `control_response`-Zeile (`behavior`, `updatedInput`).
@@ -94,6 +117,8 @@ impl Approvals {
         let is_allowed = response.get("behavior").and_then(Value::as_str) == Some("allow");
         let result = match open.kind {
             Kind::Command | Kind::FileChange => json!({ "decision": decision(is_allowed) }),
+            Kind::McpToolCall if is_allowed => elicitation_accepted(),
+            Kind::McpToolCall => elicitation_declined(),
             Kind::UserInput(questions) => user_input_result(&questions, response, is_allowed),
         };
         Some(Answer {
@@ -111,6 +136,7 @@ impl Approvals {
                 rpc_id: open.rpc_id,
                 result: match open.kind {
                     Kind::Command | Kind::FileChange => json!({ "decision": DECISION_CANCEL }),
+                    Kind::McpToolCall => json!({ "action": ACTION_CANCEL }),
                     Kind::UserInput(_) => json!({ "answers": {} }),
                 },
             })
@@ -132,6 +158,28 @@ pub fn is_change_request(method: &str) -> bool {
 /// Die Absage an Codex: der Turn läuft weiter, der Agent erfährt nur, dass es nicht ausgeführt wurde.
 pub fn declined() -> Value {
     json!({ "decision": DECISION_DECLINE })
+}
+
+/// Die Werkzeug-Freigabe aus `mcpServer/elicitation/request`; `None` bei jeder anderen
+/// Elicitation (Formulare und Anmeldungen eines Servers).
+pub fn mcp_tool_call(params: &Value) -> Option<McpToolCall<'_>> {
+    let meta = params.get("_meta")?;
+    if text_of(meta, "codex_approval_kind") != MCP_TOOL_CALL_KIND {
+        return None;
+    }
+    Some(McpToolCall {
+        server: params.get("serverName")?.as_str()?,
+        tool: text_of(meta, "tool_name"),
+        arguments: meta.get("tool_params"),
+    })
+}
+
+pub fn elicitation_accepted() -> Value {
+    json!({ "action": ACTION_ACCEPT, "content": {} })
+}
+
+pub fn elicitation_declined() -> Value {
+    json!({ "action": ACTION_DECLINE })
 }
 
 fn decision(is_allowed: bool) -> &'static str {

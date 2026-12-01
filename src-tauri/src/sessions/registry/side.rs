@@ -142,6 +142,7 @@ impl SessionRegistry {
                     lean_tools,
                     // Gleiche Anweisung wie die Station, sonst verfehlt die Frage deren Cache (ADR 044).
                     report,
+                    codex_mcp_off: Vec::new(),
                 },
                 prompt: prompt(question, quote.as_deref()),
                 timeout,

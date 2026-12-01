@@ -6,6 +6,7 @@ pub mod helper;
 pub mod input;
 pub mod instructions;
 pub mod items;
+pub mod mcp;
 pub mod models;
 pub mod policy;
 pub mod print;
@@ -24,6 +25,11 @@ use crate::standalone::{EXIT_START_FAILED, args, home_dir};
 pub const SUBCOMMAND: &str = "codex";
 /// Pfad zu `codex.exe`, gesetzt vom Verwalter (`agents::claude::process`).
 pub const EXE_VARIABLE: &str = "VERWALTER_CODEX_EXE";
+/// Konfigurationsdatei des MCP-Zugangs der Session, gesetzt wie `EXE_VARIABLE`; fehlt ohne Zugang.
+pub const MCP_ACCESS_VARIABLE: &str = "VERWALTER_CODEX_MCP_ACCESS";
+/// Die Liste „überall aus“ als JSON-Array. Unter Claude trägt der Verwalter sie vor dem Start in
+/// `~/.claude.json` ein; für Codex schreibt er dort nichts.
+pub const MCP_OFF_VARIABLE: &str = "VERWALTER_CODEX_MCP_OFF";
 
 const DATA_DIR: &str = ".verwalter";
 const THREAD_DIR: &str = "codex";

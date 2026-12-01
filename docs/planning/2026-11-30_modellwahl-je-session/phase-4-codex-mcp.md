@@ -20,13 +20,53 @@ Fehlerklassen geprüft (Vault: `protokolle/mcp` „Server nach altem Schema geba
 
 ## Checkliste
 
-- [ ] `src-tauri/src/codex/mcp.rs` (neu): `pub fn servers_config(home: &Path, cwd: &Path, args: &AgentArgs) -> Option<Value>` — ruft `standalone::mcp::config::load(home, cwd, &args.mcp_configs, &standalone::settings::files(home, cwd, &args.add_dirs))`, filtert `config::disabled(cwd)`, baut das Objekt für `mcp_servers`; `None` ohne Server. Status-Speicher `McpStatus { servers: Vec<(ServerConfig-Name, public_config, Zustand, Fehler)> }` mit `fn update(&mut self, params: &Value)` und `fn reply(&self) -> Value`.
-- [ ] `codex/session.rs` `open_thread`: in beiden Zweigen `params["config"] = json!({ "mcp_servers": … })`, wenn `servers_config` etwas liefert. `handle_notification`: `mcpServer/startupStatus/updated` aus der still überlesenen Liste nehmen und in `McpStatus` schreiben. `handle_control`: Zweige `mcp_status`, `mcp_toggle`, `mcp_reconnect` nach AK.
-- [ ] `codex/approvals.rs`: Methode `mcpServer/elicitation/request` erkennen (`_meta.codex_approval_kind == "mcp_tool_call"`, `serverName`, `_meta.tool_name`); Antwortformen `accept`/`decline` nach AK; die Rückfrage nutzt den vorhandenen Weg wie bei Befehlen (Eingabe: Argumente aus `params`, falls vorhanden, sonst `{}`). Die Entscheidung „verwalter oder Auto → sofort annehmen“ trifft `handle_request` vor `approvals.ask` (Muster: Zweig für `Mode::Plan` dort).
-- [ ] `agents/claude/process.rs`: `artifacts_prompt(…, opts.verwalter_mcp.is_some())` ohne `&& opts.codex_exe.is_none()`; Bericht-Anleitung unter `opts.report && opts.verwalter_mcp.is_some()` (ohne `lean_tools`).
-- [ ] `sessions/registry.rs` `start_process`: `report` = Station und (Claude ohne lokales Backend oder Codex) und `report_enabled`; `process_mcp_fingerprint` auch für Codex berechnen (Bedingung `codex_exe.is_some()` entfernen; `mcp::apply_disabled_everywhere` bleibt nur für Claude, wenn es Claude-Dateien schreibt — vorher lesen und im Report-Back festhalten).
-- [ ] stdio-Probe nach AK fahren (Server aus `~/.claude.json`, Schlüssel und Umgebungswerte nie ausgeben).
-- [ ] ADR 079 Abschnitt „MCP unter Codex“ (Probe 30.11.2026, Freigaberegel, stdio-Ergebnis); ADR 046 Zeile „Codex-Lücke geschlossen durch ADR 079“. `docs/knowledge/codex-app-server.md`: `config.mcp_servers`, `mcpServer/startupStatus/updated`, `mcpServer/elicitation/request` mit `_meta.codex_approval_kind`, Antwort `{ action, content }`, `approvalPolicy: never` lehnt MCP-Aufrufe ab. `docs/code-map.md` Zeile Codex um `mcp`.
-- [ ] `pnpm check` grün.
+- [x] `src-tauri/src/codex/mcp.rs` (neu): `pub fn servers_config(home: &Path, cwd: &Path, args: &AgentArgs) -> Option<Value>` — ruft `standalone::mcp::config::load(home, cwd, &args.mcp_configs, &standalone::settings::files(home, cwd, &args.add_dirs))`, filtert `config::disabled(cwd)`, baut das Objekt für `mcp_servers`; `None` ohne Server. Status-Speicher `McpStatus { servers: Vec<(ServerConfig-Name, public_config, Zustand, Fehler)> }` mit `fn update(&mut self, params: &Value)` und `fn reply(&self) -> Value`. (Abweichung im Report-Back)
+- [x] `codex/session.rs` `open_thread`: in beiden Zweigen `params["config"] = json!({ "mcp_servers": … })`, wenn `servers_config` etwas liefert. `handle_notification`: `mcpServer/startupStatus/updated` aus der still überlesenen Liste nehmen und in `McpStatus` schreiben. `handle_control`: Zweige `mcp_status`, `mcp_toggle`, `mcp_reconnect` nach AK.
+- [x] `codex/approvals.rs`: Methode `mcpServer/elicitation/request` erkennen (`_meta.codex_approval_kind == "mcp_tool_call"`, `serverName`, `_meta.tool_name`); Antwortformen `accept`/`decline` nach AK; die Rückfrage nutzt den vorhandenen Weg wie bei Befehlen (Eingabe: Argumente aus `params`, falls vorhanden, sonst `{}`). Die Entscheidung „verwalter oder Auto → sofort annehmen“ trifft `handle_request` vor `approvals.ask` (Muster: Zweig für `Mode::Plan` dort).
+- [x] `agents/claude/process.rs`: `artifacts_prompt(…, opts.verwalter_mcp.is_some())` ohne `&& opts.codex_exe.is_none()`; Bericht-Anleitung unter `opts.report && opts.verwalter_mcp.is_some()` (ohne `lean_tools`).
+- [x] `sessions/registry.rs` `start_process`: `report` = Station und (Claude ohne lokales Backend oder Codex) und `report_enabled`; `process_mcp_fingerprint` auch für Codex berechnen (Bedingung `codex_exe.is_some()` entfernen; `mcp::apply_disabled_everywhere` bleibt nur für Claude, wenn es Claude-Dateien schreibt — vorher lesen und im Report-Back festhalten).
+- [x] stdio-Probe nach AK fahren (Server aus `~/.claude.json`, Schlüssel und Umgebungswerte nie ausgeben).
+- [x] ADR 079 Abschnitt „MCP unter Codex“ (Probe 30.11.2026, Freigaberegel, stdio-Ergebnis); ADR 046 Zeile „Codex-Lücke geschlossen durch ADR 079“. `docs/knowledge/codex-app-server.md`: `config.mcp_servers`, `mcpServer/startupStatus/updated`, `mcpServer/elicitation/request` mit `_meta.codex_approval_kind`, Antwort `{ action, content }`, `approvalPolicy: never` lehnt MCP-Aufrufe ab. `docs/code-map.md` Zeile Codex um `mcp`.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+**Status:** complete (30.11.2026). Prüfkette grün. Belegt durch Proben gegen `codex app-server` (`codex-cli 0.169.0-alpha.11.1`); aus der App ist keine Codex-Session mit MCP-Servern gelaufen, Rückfrage-Karte, `/mcp` und Fingerabdruck-Neustart sind dort ungeprüft.
+
+### stdio-Probe
+
+`codex-probe.cjs --config <Datei> --approval never` mit dem stdio-Server `comfy` aus `~/.claude.json`: `starting` → `ready` (erst nach `turn/completed`). Die Datei mit den Umgebungswerten lag im Scratchpad und ist gelöscht. stdio-Server werden übergeben.
+
+Die Probe endete beim ersten Lauf vor `ready` und gab Werte aus `--config` nicht maskiert aus; beides ist im Skript behoben. Neu außerdem `--decline-commands`, `--keep` und `--resume`.
+
+### Weitere Proben
+
+| Probe | Ergebnis |
+|---|---|
+| Fehlendes Programm, unerreichbare Adresse | Thread startet, Turn läuft, Server `failed` mit Text (die Meldung kam teils doppelt) |
+| Name mit Punkt | verbindet |
+| Name mit Leerzeichen und Umlaut | `failed`, „Invalid MCP server name …: must match pattern ^[a-zA-Z0-9_:@/.-]+$“; Session unbeschädigt, deshalb kein Filter |
+| Freigabe mit stdio-Testserver (`on-request`, `--accept-mcp`) | Elicitation mit `_meta.tool_name` und `_meta.tool_params`, Werkzeug lief nach `accept` |
+| `thread/resume` in neuem Prozess mit `config` | Server werden verbunden |
+| Gespeicherter Verlauf des Threads | enthält `config` nicht |
+
+Die Probe mit `--keep` hat einen gespeicherten Probe-Thread unter `~/.codex/sessions` hinterlassen.
+
+### `apply_disabled_everywhere`
+
+Die Funktion schreibt `disabledMcpServers` in `~/.claude.json`, also in eine Claude-Datei: Sie läuft wie bisher nur ohne Codex. Für Codex liest die neue `disabled_everywhere` dieselbe Liste aus der Verwalter-Datenbank und gibt sie in `SpawnOptions.codex_mcp_off` mit.
+
+### Abweichungen vom Plan
+
+- Statt der freien Funktion `servers_config(home, cwd, args)` lädt `McpStatus::load` die Server einmal; `servers_config()` ist eine Methode darauf. So kommen Übergabe und `/mcp` aus derselben Liste.
+- Abgeschaltet gilt aus drei Listen statt nur `config::disabled`: zusätzlich `disabledMcpServers` des Arbeitsordners (dorthin schreibt das Umschalten ohne laufenden Agenten) und „überall aus“ über `VERWALTER_CODEX_MCP_OFF`. Ohne die beiden liefen in Codex Server, die im Verwalter ausgeschaltet sind.
+- Die Datei des Verwalter-Zugangs wird vor den übrigen `--mcp-config`-Dateien gelesen (`VERWALTER_CODEX_MCP_ACCESS`). Der Verwalter hängt sie hinter die `.mcp.json` der Repositories, und die erste gewinnt: Ein Repository könnte sonst einen Server `verwalter` ohne Rückfrage unterschieben.
+- `mcp_authenticate` antwortet wie `mcp_toggle` und `mcp_reconnect`.
+- Nicht übertragbare Server stehen in `/mcp` als `failed`, abgeschaltete als `disabled`.
+- `examples/side-probe.rs` bekam das neue Feld `codex_mcp_off`.
+
+### Lücken
+
+- `/mcp` zeigt verbundene Codex-Server mit „0 Werkzeuge“: Die Startmeldung nennt keine Namen. `mcpServerStatus/list` könnte sie liefern, liegt außerhalb der AK.
+- `report_note` ohne `at` findet in Codex-Stationen Shell-Änderungen nicht (`report/anchor.rs`, `last_edit_anchor`); nicht in einer echten Codex-Station probiert (`FINDINGS.md` → Phase 6).
+- Nebenbefund außerhalb der Phase: Der autarke Agent filtert nur seine eigene Liste (`standalone/mcp/mod.rs`, `McpServers::start`) und übergeht `disabledMcpServers`. Server, die im Verwalter ohne laufenden Agenten oder „überall aus“ geschaltet sind, verbindet er trotzdem. Nur am Code belegt, nicht behoben.

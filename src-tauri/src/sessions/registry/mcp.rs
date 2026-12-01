@@ -287,17 +287,21 @@ fn home_or_error() -> Result<PathBuf, CommandError> {
     home_dir().ok_or_else(|| CommandError::Io("Benutzerordner unbekannt".to_owned()))
 }
 
+/// Die Liste „überall aus“. Ein Lesefehler steht im Protokoll und hält den Start nicht auf.
+pub(super) fn disabled_everywhere(session: &Session) -> Vec<String> {
+    settings::mcp_disabled_everywhere(&session.database).unwrap_or_else(|error: CommandError| {
+        session.log_line(format!("Liste „überall aus“ nicht gelesen: {error}"));
+        Vec::new()
+    })
+}
+
 /// Trägt vor dem Start alle „überall aus“-Server in `disabledMcpServers` des Workspace ein,
 /// damit auch ein neues Vorhaben sie ausgeschaltet startet. Ein Fehler hält den Start nicht auf.
 pub(super) fn apply_disabled_everywhere(session: &Session) {
-    let names = match settings::mcp_disabled_everywhere(&session.database) {
-        Ok(names) if !names.is_empty() => names,
-        Ok(_) => return,
-        Err(error) => {
-            session.log_line(format!("Liste „überall aus“ nicht gelesen: {error}"));
-            return;
-        }
-    };
+    let names = disabled_everywhere(session);
+    if names.is_empty() {
+        return;
+    }
     let Some(home) = home_dir() else {
         return;
     };

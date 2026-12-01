@@ -1391,7 +1391,7 @@ impl SessionRegistry {
                 let has_new_backend =
                     state.process_backend != backend || state.process_mode != operating_mode;
                 let has_new_chrome = state.chrome != state.process_chrome;
-                // Ohne Fingerabdruck (Codex, kein Benutzerordner) gibt es nichts zu vergleichen.
+                // Ohne Fingerabdruck (kein Benutzerordner) gibt es nichts zu vergleichen.
                 let has_new_mcp_config = state
                     .process_mcp_fingerprint
                     .zip(current_mcp_fingerprint)
@@ -4557,18 +4557,23 @@ fn start_process(
         state.station_of.is_some() && backend.is_none() && locate::station_style_installed();
     // Nur Stationen sperren selten genutzte Werkzeuge (ADR 061).
     let lean_tools = state.station_of.is_some() && backend.is_none() && codex_exe.is_none();
-    let report = lean_tools
+    // Den Review-Bericht schreiben Stationen unter Claude und Codex.
+    let report = state.station_of.is_some()
+        && backend.is_none()
         && settings::load(&session.database).is_ok_and(|loaded: Settings| loaded.report_enabled);
     state.generation += 1;
     let generation = state.generation;
     let callback_app = app.clone();
     let callback_session = Arc::clone(session);
     // Vor dem Start gelesen: eine Änderung während des Starts zählt damit als Abweichung.
-    let process_mcp_fingerprint = if codex_exe.is_some() {
-        None
+    let process_mcp_fingerprint = mcp::mcp_fingerprint(session, &repositories);
+    // Für Codex schreibt der Verwalter nichts in `~/.claude.json`: die Liste geht dem
+    // Übersetzer direkt zu.
+    let codex_mcp_off = if codex_exe.is_some() {
+        mcp::disabled_everywhere(session)
     } else {
         mcp::apply_disabled_everywhere(session);
-        mcp::mcp_fingerprint(session, &repositories)
+        Vec::new()
     };
     let process = spawn(
         SpawnOptions {
@@ -4593,6 +4598,7 @@ fn start_process(
             station_style,
             lean_tools,
             report,
+            codex_mcp_off,
         },
         move |output: ProcessOutput| {
             handle_output(&callback_app, &callback_session, generation, output);

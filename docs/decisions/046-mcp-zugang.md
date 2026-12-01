@@ -21,7 +21,7 @@ Agenten sollen Werkzeuge des Verwalters aufrufen können: zuerst die Artefakte d
 - **Protokoll:** JSON-RPC 2.0 mit `initialize` (Version der Anfrage, sonst die des eigenen Clients), `ping`, `notifications/*` (202), `tools/list`, `tools/call`. Antworten nur `application/json`, kein Ereignis-Strom.
 - **Werkzeug-Sätze:** Trait `ToolSet` mit Präfix; die Liste steht einmal in `mcp_access::tool_sets()`. Ein Fehler eines Werkzeugs wird `isError: true` mit Text, die Verbindung bleibt.
 - **Nebenfragen** bekommen dieselbe Konfigurationsdatei: ihre Werkzeugliste muss der des Hauptprozesses gleichen, sonst verfehlen sie dessen Prompt-Cache ([ADR 044](044-nebenfragen.md)). Aufrufen können sie die Werkzeuge nicht, `--permission-mode dontAsk` lehnt sie ab.
-- **Codex:** Auf dem Entwicklungsrechner ist keine `codex.exe` installiert; ob `thread/start` von `codex app-server` Konfigurations-Überschreibungen für MCP-Server annimmt, ist ungeprüft. Codex bleibt vorerst **ohne Zugang** (bekannte Lücke). Der Übersetzer bekommt `--mcp-config` zwar mitgeliefert, reicht es aber nicht an Codex weiter.
+- **Codex:** Auf dem Entwicklungsrechner ist keine `codex.exe` installiert; ob `thread/start` von `codex app-server` Konfigurations-Überschreibungen für MCP-Server annimmt, ist ungeprüft. Codex bleibt vorerst **ohne Zugang** (bekannte Lücke). Der Übersetzer bekommt `--mcp-config` zwar mitgeliefert, reicht es aber nicht an Codex weiter. **Nachtrag 2026-11-30: Codex-Lücke geschlossen durch [ADR 079](079-betriebsart-je-session.md), Abschnitt „MCP unter Codex“.**
 
 ## Konsequenzen
 
@@ -30,4 +30,4 @@ Agenten sollen Werkzeuge des Verwalters aufrufen können: zuerst die Artefakte d
 - Eine Antwort kann ein Bild tragen (`ToolResult::Image`): `content` bekommt neben dem Text einen Eintrag `{type:"image", data, mimeType}`; alle übrigen Antworten bleiben unverändert (ADR 068, `vault_get`).
 - Die Konfigurationsdatei enthält den Schlüssel im Klartext im Benutzerordner. Er gilt nur, solange die App läuft, und nur für die eine Session.
 - Prüfen ohne Agent: `cargo run --example mcp-probe -- <konfigurationsdatei> [list | call <name> <json>] [--negative]`.
-- Für Codex braucht es eine eigene Prüfung gegen das Protokoll von `codex app-server`, sobald eine `codex.exe` verfügbar ist.
+- Die Prüfung für Codex gegen das Protokoll von `codex app-server` ist nachgeholt ([ADR 079](079-betriebsart-je-session.md)).

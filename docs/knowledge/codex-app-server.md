@@ -15,8 +15,8 @@ Stand: `codex-cli 0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-
 
 | Methode | Zweck | Wichtige Felder |
 |---|---|---|
-| `thread/start` | Thread anlegen | `cwd`, `model`, `approvalPolicy`, `approvalsReviewer`, `sandbox` (`read-only`/`workspace-write`), `developerInstructions`, `baseInstructions`, `ephemeral`; Antwort `thread.id`, `model` |
-| `thread/resume` | Thread fortsetzen | `threadId`, `cwd`, `developerInstructions` |
+| `thread/start` | Thread anlegen | `cwd`, `model`, `approvalPolicy`, `approvalsReviewer`, `sandbox` (`read-only`/`workspace-write`), `developerInstructions`, `baseInstructions`, `ephemeral`, `config` (siehe [MCP-Server](#mcp-server)); Antwort `thread.id`, `model` |
+| `thread/resume` | Thread fortsetzen | `threadId`, `cwd`, `developerInstructions`, `config` |
 | `turn/start` | Nachricht senden | `threadId`, `input` (Einträge `text`, `image`; den Eintrag `skill` benutzt der Übersetzer nicht), `model`, `effort`, `approvalPolicy`, `sandboxPolicy`, `outputSchema`; Antwort `turn.id` |
 | `turn/interrupt` | Turn abbrechen | `threadId`, `turnId`; der Turn endet danach mit `turn/completed` `interrupted` |
 | `thread/compact/start` | Thread zusammenfassen (`/compact`) | `threadId`; Antwort `{}`, die Turn-ID kommt mit `turn/started` |
@@ -29,7 +29,7 @@ Stand: `codex-cli 0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-
 
 ## Benutzte Benachrichtigungen
 
-`item/started`, `item/completed` (Elemente `agentMessage`, `reasoning`, `commandExecution`, `fileChange`, `mcpToolCall`, `webSearch`, `contextCompaction` als Trennzeile `compact_boundary`, `enteredReviewMode` und `exitedReviewMode` still), `turn/started` (der Übersetzer übernimmt die Turn-ID für `turn/interrupt`), `turn/plan/updated`, `thread/tokenUsage/updated` (`last.inputTokens`, `last.outputTokens`, `modelContextWindow`), `turn/completed` (`status` `completed`/`failed`/`interrupted`, `error.message`), `error` (`willRetry`), `serverRequest/resolved`, `account/login/completed`. Alles andere — Stück-für-Stück-Ausgaben (`…/delta`), Statusmeldungen (`thread/status/changed`, `mcpServer/startupStatus/updated`), `turn/diff/updated` — überliest der Übersetzer still. Eine unbekannte Benachrichtigung steht einmal auf stderr.
+`item/started`, `item/completed` (Elemente `agentMessage`, `reasoning`, `commandExecution`, `fileChange`, `mcpToolCall`, `webSearch`, `contextCompaction` als Trennzeile `compact_boundary`, `enteredReviewMode` und `exitedReviewMode` still), `turn/started` (der Übersetzer übernimmt die Turn-ID für `turn/interrupt`), `turn/plan/updated`, `thread/tokenUsage/updated` (`last.inputTokens`, `last.outputTokens`, `modelContextWindow`), `turn/completed` (`status` `completed`/`failed`/`interrupted`, `error.message`), `error` (`willRetry`), `serverRequest/resolved`, `account/login/completed`, `mcpServer/startupStatus/updated` (siehe [MCP-Server](#mcp-server)). Alles andere — Stück-für-Stück-Ausgaben (`…/delta`), Statusmeldungen (`thread/status/changed`), `turn/diff/updated` — überliest der Übersetzer still. Eine unbekannte Benachrichtigung steht einmal auf stderr.
 
 `thread/tokenUsage/updated` kommt **nach** der `agentMessage` des Turns, nicht davor.
 
@@ -40,7 +40,18 @@ Stand: `codex-cli 0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-
 | `item/commandExecution/requestApproval` | `accept` / `decline` aus der Rückfrage des Verwalters |
 | `item/fileChange/requestApproval` | `accept` / `decline`; die Anfrage trägt nur die Element-ID, die Dateien stehen im `fileChange`-Element |
 | `item/tool/requestUserInput` | Antworten je Frage-ID |
-| `item/permissions/requestApproval`, `mcpServer/elicitation/request`, `item/tool/call` | JSON-RPC-Fehler „nicht unterstützt“ |
+| `mcpServer/elicitation/request` | `{action: "accept", content: {}}` / `{action: "decline"}`, beim Abbrechen `{action: "cancel"}` (siehe [MCP-Server](#mcp-server)) |
+| `item/permissions/requestApproval`, `item/tool/call` | JSON-RPC-Fehler „nicht unterstützt“ |
+
+## MCP-Server
+
+Belegt mit `0.169.0-alpha.11.1` am 2026-11-30 (Skript `codex-probe.cjs` bei den Artefakten des Plans „Modellwahl je Session“); die Regeln des Übersetzers stehen in [ADR 079](../decisions/079-betriebsart-je-session.md).
+
+- **Übergabe:** `config.mcp_servers` in `thread/start` und `thread/resume`, je Name entweder `{command, args, env}` (stdio) oder `{url, http_headers}` (HTTP). Ein `thread/resume` in einem neuen Prozess braucht `config` erneut. Codex schreibt `config` nicht in den gespeicherten Verlauf.
+- **Namen** müssen `^[a-zA-Z0-9_:@/.-]+$` erfüllen. Sonst startet der Thread trotzdem, der Server steht auf `failed` („Invalid MCP server name …“).
+- **`mcpServer/startupStatus/updated`:** `name`, `status` (`starting`/`ready`/`failed`/`cancelled`), `error`, `failureReason`, `threadId` (laut Schema auch `null`). Gemeldet werden auch Server, die nicht aus `config` stammen (`codex_apps`). Die Meldung kann sich wiederholen, `ready` kann erst nach `turn/completed` kommen, und ein gescheiterter Start bricht weder Thread noch Turn ab. Werkzeugnamen trägt sie nicht.
+- **Freigabe eines Aufrufs:** `mcpServer/elicitation/request` mit `serverName`, `mode: "form"` und `_meta`: `codex_approval_kind: "mcp_tool_call"`, `tool_name`, `tool_params` (die Argumente), `persist` (`["session","always"]`, nutzt der Übersetzer nicht). Antwort `{action: "accept" | "decline" | "cancel", content}`.
+- **`approvalPolicy: "never"`** lehnt MCP-Aufrufe ab, ohne zu fragen.
 
 ## Eigenheiten
 
