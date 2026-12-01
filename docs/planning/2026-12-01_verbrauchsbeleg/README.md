@@ -144,7 +144,11 @@ Kennzahlen (`metric`): `usd` (Kosten je Session), `usd_per_call`, `start` (Start
 
 ## Folgepläne (nicht Teil dieses Plans)
 
-- **Grundlast senken:** in den 15 Stationen der Vormessung war die Grundlast mit 32–46 % je Station der größte Posten. Erst planen, wenn Beleg und Vergleich die Zahlen über mehrere Umsetzungen zeigen.
+- **Grundlast senken:** in den 15 Stationen der Vormessung war die Grundlast mit 32–46 % je Station der größte Posten. Erst planen, wenn Beleg und Vergleich die Zahlen über mehrere Umsetzungen zeigen; Start nach diesem Plan (Entscheidung 2026-12-01). Vorentschieden am 2026-12-01:
+  - **MCP-Server je Station:** Standard nur `manager` und `verwalter`; weitere Server nennt der Planer an der Station (neues Feld beim Anlegen der Umsetzung). Beleg per Probe: Start mit `--mcp-config <json> --strict-mcp-config` senkt die Werkzeugliste von 392 auf 33 Einträge.
+  - **Skill-Liste:** nicht über den Verwalter. Einzelne Skills lassen sich beim Start nicht ausblenden (`permissions.deny` mit `Skill(...)` lässt sie in der Liste, `--disable-slash-commands` entfernt das Skill-Werkzeug samt Plugin-Skills); stattdessen wurden die Beschreibungen der User-Skills gekürzt.
+  - **CLAUDE.md** lässt sich je Session nicht abschalten (`--setting-sources` ohne `user` lädt sie trotzdem; `--bare` nur mit API-Schlüssel, nicht mit dem Abo) — sie wurde selbst verkleinert.
+  - Messbasis 2026-12-01 (Stationsstil, facepass): Systemwerkzeuge 18,7k, Skill-Liste 9,9k, CLAUDE.md 7,9k, AGENTS.md 4k, Memory 3,1k, MCP-Anweisungen 3,4k, Systemprompt 3,7k; erster Aufruf echter Stationen im Median 66k, rund 15k davon nicht zugeordnet.
 
 ## Summary
 
