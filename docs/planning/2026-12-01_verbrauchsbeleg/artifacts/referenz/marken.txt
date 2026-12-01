@@ -1,0 +1,18 @@
+# Erwartete automatische Marken (Rechner des Benutzers, Stand 2026-12-01, 1 174 Sessions)
+# Datum | Marke | Tokens vorher -> nachher (Zeichen / 3,6)
+2026-11-04 | Skill project-implementing | 8371 -> 11060
+2026-11-04 | Skill mode-implementing | 3524 -> 3997
+2026-11-06 | CLAUDE.md (Stationen) | 5484 -> 4276
+2026-11-06 | CLAUDE.md (Sessions) | 5586 -> 4276
+2026-11-09 | Skill project-implementing | 11060 -> 8404
+2026-11-09 | Skill project-committing | 11872 -> 3733
+2026-11-09 | Skill project-planning | 13264 -> 8750
+2026-11-11 | Skill mode-planning | 3132 -> 6465
+2026-11-12 | Skill mode-design | 985 -> 1423
+2026-11-12 | Systemwerkzeuge (Stationen) | 24123 -> 9805
+2026-11-19 | Skill project-reviewing | 5694 -> 3168
+2026-11-24 | Skill project-implementing | 8404 -> 9605
+2026-11-24 | Skill mode-design | 1423 -> 1586
+2026-11-26 | Skill session-review | 2859 -> 3382
+2026-11-27 | Skill mode-committing | 1480 -> 1726
+2026-11-27 | Skill-Liste (Sessions) | 9243 -> 8221
