@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::consumption::model::ContextProbe;
 use crate::consumption::summary::{BaseParts, SkillLoads, SummaryRow, TranscriptMeta};
 use crate::error::CommandError;
 
@@ -72,19 +73,22 @@ pub fn summary_state(
 ) -> Result<Option<TranscriptMeta>, CommandError> {
     let found = connection
         .query_row(
-            "SELECT transcript_bytes, transcript_modified FROM consumption_summaries \
+            "SELECT transcript_bytes, transcript_modified, usd_buckets, rule_files FROM consumption_summaries \
              WHERE session_id = ?1",
             params![session_id],
             |row| {
                 let bytes: i64 = row.get(0)?;
-                Ok(TranscriptMeta {
+                let buckets: String = row.get(2)?;
+                let rules: String = row.get(3)?;
+                if buckets == "{}" && rules == "{}" { return Ok(None); }
+                Ok(Some(TranscriptMeta {
                     bytes: u64::try_from(bytes).unwrap_or(0),
                     modified: row.get(1)?,
-                })
+                }))
             },
         )
         .optional()?;
-    Ok(found)
+    Ok(found.flatten())
 }
 
 /// Alle Zeilen; die Menge ist klein (1 174 am 2026-12-01).
@@ -219,4 +223,23 @@ pub fn mode_and_number(
         )
         .optional()?;
     Ok(found)
+}
+
+pub fn insert_probe(connection: &Connection, probe: &ContextProbe) -> Result<(), CommandError> {
+    let parts = serde_json::json!({"categories": probe.categories, "files": probe.files, "skills": probe.skills});
+    connection.execute("INSERT INTO context_probes (at, workspace, label, total, parts) VALUES (?1, ?2, ?3, ?4, ?5)", params![probe.at, probe.workspace, probe.label, probe.total, parts.to_string()])?;
+    Ok(())
+}
+
+pub fn last_probe(
+    connection: &Connection,
+    workspace: &str,
+) -> Result<Option<ContextProbe>, CommandError> {
+    let result = connection.query_row("SELECT at, workspace, label, total, parts FROM context_probes WHERE workspace = ?1 ORDER BY at DESC, id DESC LIMIT 1", params![workspace], |row| {
+        let parts: String = row.get(4)?;
+        let parts: serde_json::Value = serde_json::from_str(&parts).unwrap_or_default();
+        let read = |key: &str| -> Vec<(String, u32)> { serde_json::from_value(parts.get(key).cloned().unwrap_or_default()).unwrap_or_default() };
+        Ok(ContextProbe { at: row.get(0)?, workspace: row.get(1)?, label: row.get(2)?, total: row.get(3)?, categories: read("categories"), files: read("files"), skills: read("skills") })
+    }).optional()?;
+    Ok(result)
 }

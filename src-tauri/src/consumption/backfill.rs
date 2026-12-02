@@ -1,10 +1,16 @@
 //! Nachrechnen: legt für alle Claude-Sessions mit Verlauf die Kennzahlen-Zeile an oder erneuert sie,
 //! wenn sich der Verlauf geändert hat ([ADR 080](../../../docs/decisions/080-verbrauchsbeleg.md)).
 //! Je Session eine eigene kurze Schreibtransaktion; der Verlauf wird außerhalb der Verbindung gelesen.
+use std::fs::File;
+use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
+use std::sync::LazyLock;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use chrono::{Local, LocalResult, NaiveTime, TimeZone};
+use regex::Regex;
 
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -15,6 +21,9 @@ use crate::db::consumption as rows;
 
 const BACKFILL_EVENT: &str = "consumption://backfill";
 const THREAD_NAME: &str = "consumption-backfill";
+static RESET_TIME: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)resets\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)").expect("valid regex")
+});
 
 static STATE: Mutex<BackfillState> = Mutex::new(BackfillState {
     running: false,
@@ -77,6 +86,12 @@ pub fn backfill_all(
         let Some(path) = transcript_of(&id) else {
             continue;
         };
+        if let Err(error) = backfill_transcript_hits(database, &path) {
+            eprintln!(
+                "Kontingentmeldungen aus {} nicht gelesen: {error}",
+                path.display()
+            );
+        }
         with_transcript += 1;
         let Ok(meta) = transcript_meta(&path) else {
             continue;
@@ -113,6 +128,76 @@ pub fn backfill_all(
         recomputed,
         skipped,
     })
+}
+
+fn backfill_transcript_hits(database: &Database, path: &std::path::Path) -> Result<(), String> {
+    let file = File::open(path).map_err(|error| error.to_string())?;
+    for line in BufReader::new(file).lines().map_while(Result::ok) {
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(&line) else {
+            continue;
+        };
+        let strings = strings_in(&value);
+        let text = strings.join(" ");
+        let lower = text.to_lowercase();
+        let error_row = value
+            .get("isApiErrorMessage")
+            .and_then(serde_json::Value::as_bool)
+            == Some(true)
+            || value.get("error").is_some();
+        if !error_row || !lower.contains("hit your") || !lower.contains("limit") {
+            continue;
+        }
+        let Some(captures) = RESET_TIME.captures(&text) else {
+            continue;
+        };
+        let hour: u32 = captures
+            .get(1)
+            .and_then(|v| v.as_str().parse().ok())
+            .unwrap_or(0);
+        let minute: u32 = captures
+            .get(2)
+            .and_then(|v| v.as_str().parse().ok())
+            .unwrap_or(0);
+        let pm = captures
+            .get(3)
+            .is_some_and(|v| v.as_str().eq_ignore_ascii_case("pm"));
+        if hour == 0 || hour > 12 || minute > 59 {
+            continue;
+        }
+        let hour24 = (hour % 12) + if pm { 12 } else { 0 };
+        let observed_at = value
+            .get("timestamp")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|stamp| chrono::DateTime::parse_from_rfc3339(stamp).ok())
+            .map_or_else(Local::now, |stamp| stamp.with_timezone(&Local));
+        let reset_time = NaiveTime::from_hms_opt(hour24, minute, 0).unwrap_or_default();
+        let mut date = observed_at.date_naive();
+        if reset_time <= observed_at.time() {
+            date = date.succ_opt().unwrap_or(date);
+        }
+        let local = match Local.from_local_datetime(&date.and_time(reset_time)) {
+            LocalResult::Single(value) => value,
+            LocalResult::Ambiguous(first, _) => first,
+            LocalResult::None => continue,
+        };
+        let resets_at = local.timestamp();
+        let at_ms = observed_at.timestamp_millis() as f64;
+        database
+            .with(|connection| {
+                crate::db::quota::insert_transcript_hit(connection, resets_at, at_ms)
+            })
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+fn strings_in(value: &serde_json::Value) -> Vec<String> {
+    match value {
+        serde_json::Value::String(text) => vec![text.clone()],
+        serde_json::Value::Array(items) => items.iter().flat_map(strings_in).collect(),
+        serde_json::Value::Object(items) => items.values().flat_map(strings_in).collect(),
+        _ => Vec::new(),
+    }
 }
 
 fn emit(app: &AppHandle, state: &BackfillState) {

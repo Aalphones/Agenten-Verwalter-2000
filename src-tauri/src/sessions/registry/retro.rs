@@ -107,9 +107,10 @@ impl SessionRegistry {
     ) -> Result<RetroExport, CommandError> {
         let members = self.project_members(project_id);
         // Erst nach dem Freigeben der Vorhaben-Sperre, eine Session nach der anderen.
+        let cache = Arc::clone(&app.state::<Arc<crate::consumption::cache::ConsumptionCache>>());
         let mut prepared: Vec<PreparedSession> = members
             .iter()
-            .filter_map(|member: &Arc<Session>| prepare_session(member))
+            .filter_map(|member: &Arc<Session>| prepare_session(member, &cache))
             .collect();
         let Some(workspace) = members
             .first()
@@ -231,7 +232,10 @@ impl SessionRegistry {
 
 /// `None`: Session ohne Verlauf (`New`) oder selbst eine Retro-Session. Unter der Session-Sperre
 /// werden nur Texte gebaut; das Modell läuft danach ohne jede Sperre.
-fn prepare_session(session: &Session) -> Option<PreparedSession> {
+fn prepare_session(
+    session: &Session,
+    cache: &crate::consumption::cache::ConsumptionCache,
+) -> Option<PreparedSession> {
     let (name, status, model) = {
         let state = session.lock();
         if state.status == SessionStatus::New {
@@ -299,6 +303,18 @@ fn prepare_session(session: &Session) -> Option<PreparedSession> {
         home.as_deref(),
     );
     let (transcript, truncated) = retro_transcript(&state.entries, &traces);
+    let consumption =
+        crate::consumption::receipt_for_session_cached(&session.database, &session.id, cache)
+            .map(|receipt| {
+                crate::consumption::render::render_markdown(
+                    &receipt,
+                    crate::consumption::render::Detail::Short,
+                )
+            })
+            .unwrap_or_else(|_| "kein Beleg".to_owned());
+    let transcript = format!(
+        "{transcript}\n\nVerbrauch dieser Session\n{consumption}\n\nNenne höchstens drei Hebel, die der Beleg zeigt, je mit Zahl aus dem Beleg; keine ohne Zahl."
+    );
     let file = session_file(
         session.number,
         &state.name,

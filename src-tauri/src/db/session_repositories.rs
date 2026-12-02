@@ -109,6 +109,18 @@ pub fn load(
         .collect()
 }
 
+pub fn paths_in_range(
+    connection: &Connection,
+    since_ms: f64,
+) -> Result<Vec<PathBuf>, CommandError> {
+    let mut statement = connection.prepare("SELECT DISTINCT sr.repository_path FROM session_repositories sr JOIN consumption_summaries cs ON cs.session_id = sr.session_id WHERE cs.first_call_at >= ?1")?;
+    let paths = statement
+        .query_map(params![since_ms], |row| row.get::<_, String>(0))?
+        .map(|path| path.map(PathBuf::from))
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(paths)
+}
+
 /// Eine Zeile, wie sie in der Tabelle steht; die Checkout-Art wird erst danach geprüft.
 struct StoredRepository {
     name: String,

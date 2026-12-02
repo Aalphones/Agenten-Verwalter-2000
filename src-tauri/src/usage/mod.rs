@@ -72,7 +72,26 @@ impl UsageService {
     /// Übernimmt den Stand aus dem `rate_limit_event` einer Claude-Antwort sofort, ohne
     /// Hilfsprozess: Prozentwerte eines vorhandenen Stands und die Warnung. Ohne Stand bleibt nur
     /// die Warnung.
-    pub fn apply_rate_limit(&self, app: &AppHandle, info: &RateLimitInfo) {
+    pub fn apply_rate_limit(&self, app: &AppHandle, session_id: &str, info: &RateLimitInfo) {
+        if info.rate_limit_type.as_deref() == Some(WINDOW_FIVE_HOUR)
+            && let Some(share) = info.five_hour
+        {
+            let sample = crate::consumption::model::QuotaSample {
+                at: now_ms(),
+                source: "event".to_owned(),
+                five_hour: Some(share),
+                seven_day: info.seven_day,
+                resets_at: info.resets_at,
+                limited: info.status != STATUS_ALLOWED,
+                session_id: Some(session_id.to_owned()),
+            };
+            if let Err(error) = app
+                .state::<std::sync::Arc<crate::db::Database>>()
+                .with(|connection| crate::db::quota::insert_sample(connection, &sample))
+            {
+                eprintln!("Kontingent-Probe nicht gespeichert: {error}");
+            }
+        }
         {
             let mut cache = self.lock(UsageProvider::Claude);
             if let Some(snapshot) = cache.snapshot.as_mut() {
@@ -122,6 +141,33 @@ impl UsageService {
         provider: UsageProvider,
         result: Result<UsageSnapshot, String>,
     ) {
+        let sample = if provider == UsageProvider::Claude {
+            result
+                .as_ref()
+                .ok()
+                .and_then(|snapshot| {
+                    snapshot
+                        .limits
+                        .iter()
+                        .find(|limit| limit.kind == KIND_SESSION)
+                })
+                .and_then(|limit| Some((limit.percent, limit.resets_at.as_deref()?)))
+                .and_then(|(percent, reset)| {
+                    chrono::DateTime::parse_from_rfc3339(reset)
+                        .ok()
+                        .map(|reset| crate::consumption::model::QuotaSample {
+                            at: now_ms(),
+                            source: "fetch".to_owned(),
+                            five_hour: Some(f64::from(percent) / 100.0),
+                            seven_day: None,
+                            resets_at: Some(reset.timestamp()),
+                            limited: false,
+                            session_id: None,
+                        })
+                })
+        } else {
+            None
+        };
         {
             let mut cache = self.lock(provider);
             match result {
@@ -132,6 +178,13 @@ impl UsageService {
                 Err(error) => cache.error = Some(error),
             }
             cache.is_loading = false;
+        }
+        if let Some(sample) = sample
+            && let Err(error) = app
+                .state::<std::sync::Arc<crate::db::Database>>()
+                .with(|connection| crate::db::quota::insert_sample(connection, &sample))
+        {
+            eprintln!("Kontingent-Probe nicht gespeichert: {error}");
         }
         emit_changed(app);
     }

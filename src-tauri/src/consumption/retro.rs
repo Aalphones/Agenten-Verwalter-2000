@@ -85,11 +85,13 @@ pub fn write_files(
         }
     }
 
-    let (summaries, marks, runs) = database.with(|connection| {
+    let since_14 = crate::commands::consumption::now_millis() - 14.0 * 86_400_000.0;
+    let (summaries, marks, runs, quota_samples) = database.with(|connection| {
         let summaries = rows::load_summaries(connection)?;
         let marks = rows::list_marks(connection)?;
         let runs = own_runs::sums_for_project(connection, project_id)?;
-        Ok((summaries, marks, runs))
+        let quota_samples = crate::db::quota::samples_since(connection, since_14)?;
+        Ok((summaries, marks, runs, quota_samples))
     })?;
     let now = crate::commands::consumption::now_millis();
     let filter = super::model::CompareFilter {
@@ -98,9 +100,15 @@ pub fn write_files(
         model_family: None,
     };
     let comparison = compare::compare(&summaries, &marks, &filter, now);
+    let quota = super::quota::render_quota(
+        &super::quota::quota_windows(&quota_samples, &summaries),
+        14,
+        4000,
+    );
+    let inventory = super::rules::rule_inventory(&summaries, &[], 30, now);
     fs::write(
         folder.join(OVERVIEW_FILE),
-        render_retro_overview(&entries, &comparison.marks, &runs),
+        render_retro_overview(&entries, &comparison.marks, &runs, &quota, &inventory),
     )
     .map_err(write_error)?;
     Ok(())
@@ -114,6 +122,8 @@ fn render_retro_overview(
     entries: &[RetroConsumptionEntry],
     marks: &[MarkEffect],
     runs: &[OwnRunSum],
+    quota: &str,
+    inventory: &super::model::RuleInventory,
 ) -> String {
     let mut out = String::new();
     out.push_str("# Verbrauch des Vorhabens\n\n");
@@ -266,6 +276,19 @@ fn render_retro_overview(
             ));
         }
         out.push('\n');
+    }
+    out.push('\n');
+    out.push_str(quota);
+    out.push_str("\n## Regeldateien\n\n| Datei | Ladungen | Tokens/Ladung | Kosten mit Mitschleppen | Anteil |\n|---|---:|---:|---:|---:|\n");
+    for item in inventory.costs.iter().take(10) {
+        out.push_str(&format!(
+            "| {} | {} | {} | {} | {} |\n",
+            table_cell(&item.key),
+            item.loads,
+            item.tokens_per_load,
+            render::format_usd(item.usd),
+            render::format_percent(item.share)
+        ));
     }
     let errors: Vec<&RetroConsumptionEntry> = entries
         .iter()

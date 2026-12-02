@@ -10,6 +10,7 @@ pub mod implementations;
 pub mod migrations;
 pub mod own_runs;
 pub mod projects;
+pub mod quota;
 pub mod report;
 pub mod repositories;
 pub mod runs;

@@ -4182,7 +4182,8 @@ impl Outbox {
             }
         }
         if let Some(info) = &self.rate_limit {
-            app.state::<UsageService>().apply_rate_limit(app, info);
+            app.state::<UsageService>()
+                .apply_rate_limit(app, &session.id, info);
         }
         for url in &self.open_urls {
             if let Err(error) = app.opener().open_url(url, None::<&str>) {

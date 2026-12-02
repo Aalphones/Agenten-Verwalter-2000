@@ -32,6 +32,14 @@ pub struct SessionFindings {
     pub effects: Vec<Effect>,
     pub facts: Vec<Fact>,
     pub open: Vec<String>,
+    #[serde(default)]
+    pub token_levers: Vec<TokenLever>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct TokenLever {
+    pub lever: String,
+    pub evidence: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]

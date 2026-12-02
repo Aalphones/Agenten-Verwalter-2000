@@ -98,6 +98,50 @@ pub fn build_with_parts(path: &Path) -> io::Result<(ConsumptionReceipt, SummaryP
     };
     let last_calls = last_calls_of_epochs(&parsed.calls);
     let carried_of = |block: &Block| to_u32(carried(block, &parsed.calls, &last_calls) as f64);
+    let mut parts = parts;
+    for call in &parsed.calls {
+        let factor = parsed
+            .factors
+            .get(&call.model)
+            .copied()
+            .filter(|v| *v != 0.0)
+            .unwrap_or_else(|| fallback_factor(&call.model));
+        let at = (call.at / 600_000.0).floor() * 600_000.0;
+        *parts.usd_buckets.entry(format!("{at:.0}")).or_default() +=
+            call.usage.weighted_units() * factor;
+    }
+    for block in &parsed.blocks {
+        let skill = block
+            .sub
+            .strip_prefix("Skill ")
+            .map(|name| format!("Skill:{name}"));
+        let raw_path = if block.detail.contains('/') || block.detail.contains('\\') {
+            &block.detail
+        } else {
+            &block.label
+        };
+        let text = raw_path.replace('\\', "/");
+        let lower = text.to_lowercase();
+        let searchable = format!("/{lower}");
+        let key = skill.or_else(|| {
+            if block.is_base && block.sub == "Anweisungen" {
+                return Some(format!("Grundlast:{}", block.label));
+            }
+            let is_rule = searchable.contains("/.claude/skills/")
+                || searchable.contains("/knowledge/topics/")
+                || searchable.contains("/docs/conventions/")
+                || ["agents.md", "claude.md", "state.md"]
+                    .iter()
+                    .any(|name| lower.ends_with(name));
+            is_rule.then(|| lower.trim().to_owned())
+        });
+        if let Some(key) = key {
+            let entry = parts.rule_files.entry(key).or_default();
+            entry.0 = entry.0.saturating_add(1);
+            entry.1 = entry.1.max(to_u32(block.chars as f64));
+            entry.2 += money.usd(block.units() + f64::from(carried_of(block)) * 1.25);
+        }
+    }
     let themes = build_themes(
         &parsed.blocks,
         &attribution,

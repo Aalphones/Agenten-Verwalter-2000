@@ -16,7 +16,7 @@ use verwalter_lib::consumption::backfill::backfill_all;
 use verwalter_lib::consumption::cache::ConsumptionCache;
 use verwalter_lib::consumption::compare::compare;
 use verwalter_lib::consumption::implementation::implementation_receipt;
-use verwalter_lib::consumption::model::CompareFilter;
+use verwalter_lib::consumption::model::{CompareFilter, WhatIfRequest};
 use verwalter_lib::consumption::receipt::receipt_from_transcript_with_own_runs;
 use verwalter_lib::consumption::receipt_from_transcript;
 use verwalter_lib::consumption::render::{
@@ -24,7 +24,7 @@ use verwalter_lib::consumption::render::{
 };
 use verwalter_lib::consumption::summarize;
 use verwalter_lib::db::Database;
-use verwalter_lib::db::consumption::{list_marks, load_summaries};
+use verwalter_lib::db::consumption::{list_marks, load_summaries, load_summaries_light};
 
 const THEME_SUBS_SHOWN: usize = 4;
 
@@ -37,6 +37,9 @@ fn main() -> ExitCode {
     let mut database_mode: Option<String> = None;
     let mut stage = "all".to_owned();
     let mut metric = "usd".to_owned();
+    let mut model: Option<String> = None;
+    let mut base_minus: Option<u32> = None;
+    let mut days: Option<u32> = None;
     let mut markdown: Option<Detail> = None;
     let mut json = false;
     let mut args = std::env::args().skip(1);
@@ -50,12 +53,16 @@ fn main() -> ExitCode {
                 own_run = true;
                 database_path = args.next().map(PathBuf::from);
             }
-            "backfill" | "compare" | "implementation" => {
+            "backfill" | "compare" | "implementation" | "quota" | "whatif" | "rules"
+            | "context" => {
                 database_mode = Some(arg.clone());
                 database_path = args.next().map(PathBuf::from);
             }
             "--stage" => stage = args.next().unwrap_or(stage),
             "--metric" => metric = args.next().unwrap_or(metric),
+            "--model" => model = args.next(),
+            "--base-minus" => base_minus = args.next().and_then(|v| v.parse().ok()),
+            "--days" => days = args.next().and_then(|v| v.parse().ok()),
             "--db" => database_path = args.next().map(PathBuf::from),
             "--session" => session_id = args.next(),
             "--md" => {
@@ -74,7 +81,18 @@ fn main() -> ExitCode {
             eprintln!("Aufruf: consumption-probe {mode} <Datenbank-Kopie>");
             return ExitCode::from(2);
         };
-        return database_probe(&mode, &database_path, &stage, &metric, path.as_deref());
+        return database_probe(
+            &mode,
+            &database_path,
+            DatabaseProbeOptions {
+                stage: &stage,
+                metric: &metric,
+                extra: path.as_deref(),
+                base_minus,
+                model,
+                days,
+            },
+        );
     }
     if own_run {
         let Some(database_path) = database_path else {
@@ -179,13 +197,24 @@ fn cache_probe(path: &Path) -> ExitCode {
 
 /// `backfill`, `compare` und `implementation` gegen eine Datenbank-Kopie. Die Umsetzungs-ID steht
 /// bei `implementation` als letztes Wort im Aufruf (`path`).
-fn database_probe(
-    mode: &str,
-    database_path: &Path,
-    stage: &str,
-    metric: &str,
-    extra: Option<&Path>,
-) -> ExitCode {
+struct DatabaseProbeOptions<'a> {
+    stage: &'a str,
+    metric: &'a str,
+    extra: Option<&'a Path>,
+    base_minus: Option<u32>,
+    model: Option<String>,
+    days: Option<u32>,
+}
+
+fn database_probe(mode: &str, database_path: &Path, options: DatabaseProbeOptions<'_>) -> ExitCode {
+    let DatabaseProbeOptions {
+        stage,
+        metric,
+        extra,
+        base_minus,
+        model,
+        days,
+    } = options;
     if is_app_database(database_path) {
         eprintln!(
             "Nur gegen eine Datenbank-Kopie: {}",
@@ -204,6 +233,13 @@ fn database_probe(
     let result = match mode {
         "backfill" => backfill_probe(&database, started),
         "compare" => compare_probe(&database, stage, metric),
+        "quota" => quota_probe(&database, days.unwrap_or(30)),
+        "whatif" => whatif_probe(&database, stage, base_minus, model, days.unwrap_or(14)),
+        "rules" => rules_probe(&database, days.unwrap_or(30)),
+        "context" => match extra.and_then(Path::to_str) {
+            Some(id) => context_probe(&database, id),
+            None => Err("Aufruf: consumption-probe context <Kopie> <Session-ID>".to_owned()),
+        },
         _ => match extra.and_then(Path::to_str) {
             Some(id) => implementation_probe(&database, id),
             None => {
@@ -219,6 +255,211 @@ fn database_probe(
             ExitCode::FAILURE
         }
     }
+}
+
+fn quota_probe(database: &Database, days: u32) -> Result<(), String> {
+    let since = now_ms() - f64::from(days) * 86_400_000.0;
+    let (samples, summaries) = database
+        .with(|connection| {
+            Ok((
+                verwalter_lib::db::quota::samples_since(connection, since)?,
+                load_summaries_light(connection)?,
+            ))
+        })
+        .map_err(|error| error.to_string())?;
+    print!(
+        "{}",
+        verwalter_lib::consumption::quota::render_quota(
+            &verwalter_lib::consumption::quota::quota_windows(&samples, &summaries),
+            days,
+            20_000
+        )
+    );
+    Ok(())
+}
+
+fn whatif_probe(
+    database: &Database,
+    stage: &str,
+    base_minus: Option<u32>,
+    model: Option<String>,
+    days: u32,
+) -> Result<(), String> {
+    let summaries = database
+        .with(|connection| load_summaries(connection))
+        .map_err(|error| error.to_string())?;
+    let request = WhatIfRequest {
+        base_minus_tokens: base_minus,
+        stage: (stage != "all").then(|| stage.to_owned()),
+        model,
+        range_days: days,
+    };
+    let result = verwalter_lib::consumption::whatif::whatif(&summaries, &request, now_ms());
+    println!(
+        "Sessions: {}\nIst-Betrag: {:.2} $\nErsparnis: {:.2} $ ({:.1} %)\nMethode: {}",
+        result.sessions,
+        result.usd,
+        result.saving_usd,
+        result.saving_share * 100.0,
+        result.method
+    );
+    Ok(())
+}
+
+fn rules_probe(database: &Database, days: u32) -> Result<(), String> {
+    let since = now_ms() - f64::from(days) * 86_400_000.0;
+    let (summaries, repositories) = database
+        .with(|connection| {
+            Ok((
+                load_summaries_light(connection)?,
+                verwalter_lib::db::session_repositories::paths_in_range(connection, since)?,
+            ))
+        })
+        .map_err(|error| error.to_string())?;
+    let roots = rule_roots(repositories);
+    let inventory =
+        verwalter_lib::consumption::rules::rule_inventory(&summaries, &roots, days, now_ms());
+    for item in inventory.costs {
+        println!(
+            "{} · {} Ladungen · {} Tokens/Ladung · {:.4} $ · {:.1} %",
+            item.key,
+            item.loads,
+            item.tokens_per_load,
+            item.usd,
+            item.share * 100.0
+        );
+    }
+    for (key, bytes) in inventory.unused {
+        println!("ohne Ladung · {key} · {bytes} Bytes");
+    }
+    Ok(())
+}
+
+fn rule_roots(repositories: Vec<PathBuf>) -> Vec<(String, u32)> {
+    let mut roots = Vec::new();
+    if let Some(home) = env::var_os("USERPROFILE").or_else(|| env::var_os("HOME")) {
+        let home = PathBuf::from(home);
+        collect_rules(&home.join(".claude/skills"), &mut roots, true);
+        collect_rules(&home.join(".claude/knowledge/topics"), &mut roots, false);
+    }
+    for repo in repositories {
+        collect_rules(&repo.join(".claude/skills"), &mut roots, true);
+        collect_rules(&repo.join("docs/conventions"), &mut roots, false);
+    }
+    roots.sort_by(|a, b| a.0.cmp(&b.0));
+    roots.dedup_by(|a, b| a.0 == b.0);
+    roots
+}
+
+fn collect_rules(path: &Path, out: &mut Vec<(String, u32)>, skills: bool) {
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let file_type = match entry.file_type() {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        let path = entry.path();
+        if file_type.is_dir() {
+            collect_rules(&path, out, skills);
+            continue;
+        }
+        if !file_type.is_file()
+            || !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+        {
+            continue;
+        }
+        let key = if skills
+            && path
+                .file_name()
+                .is_some_and(|name| name.eq_ignore_ascii_case("SKILL.md"))
+        {
+            path.parent()
+                .and_then(Path::file_name)
+                .map(|name| format!("Skill:{}", name.to_string_lossy()))
+        } else {
+            Some(path.to_string_lossy().replace('\\', "/").to_lowercase())
+        };
+        if let Some(key) = key {
+            out.push((
+                key,
+                u32::try_from(entry.metadata().map_or(0, |m| m.len())).unwrap_or(u32::MAX),
+            ));
+        }
+    }
+}
+
+fn context_probe(database: &Database, session_id: &str) -> Result<(), String> {
+    let (workspace, repositories, previous) = database
+        .with(|connection| {
+            let workspace: Option<String> = connection
+                .query_row(
+                    "SELECT workspace_dir FROM sessions WHERE id = ?1",
+                    [session_id],
+                    |row| row.get(0),
+                )
+                .map_err(verwalter_lib::error::CommandError::from)?;
+            let workspace = workspace.ok_or_else(|| {
+                verwalter_lib::error::CommandError::Internal(
+                    "Session hat keinen gespeicherten Arbeitsordner".to_owned(),
+                )
+            })?;
+            let repositories =
+                verwalter_lib::db::session_repositories::load(connection, session_id)?;
+            let previous = verwalter_lib::db::consumption::last_probe(connection, &workspace)?;
+            Ok((PathBuf::from(workspace), repositories, previous))
+        })
+        .map_err(|error| error.to_string())?;
+    let probe =
+        verwalter_lib::consumption::probe::run_context_probe(&workspace, &repositories, None)?;
+    println!("Startkontext: {} Tokens", probe.total);
+    if let Some(old) = &previous {
+        println!(
+            "Vorher: {} Tokens · Änderung {:+}",
+            old.total,
+            i64::from(probe.total) - i64::from(old.total)
+        );
+    }
+    for (name, value) in &probe.categories {
+        println!(
+            "Kategorie · {name} · {value}{}",
+            probe_delta(&previous.as_ref().map(|p| &p.categories), name, *value)
+        );
+    }
+    for (name, value) in &probe.files {
+        println!(
+            "Datei · {name} · {value}{}",
+            probe_delta(&previous.as_ref().map(|p| &p.files), name, *value)
+        );
+    }
+    for (name, value) in &probe.skills {
+        println!(
+            "Skill · {name} · {value}{}",
+            probe_delta(&previous.as_ref().map(|p| &p.skills), name, *value)
+        );
+    }
+    database
+        .with(|connection| verwalter_lib::db::consumption::insert_probe(connection, &probe))
+        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+fn probe_delta(previous: &Option<&Vec<(String, u32)>>, name: &str, value: u32) -> String {
+    previous
+        .as_ref()
+        .and_then(|rows| rows.iter().find(|(old, _)| old == name))
+        .map_or_else(String::new, |(_, old)| {
+            format!(" ({:+})", i64::from(value) - i64::from(*old))
+        })
+}
+
+fn now_ms() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
 }
 
 fn backfill_probe(database: &Database, started: Instant) -> Result<(), String> {

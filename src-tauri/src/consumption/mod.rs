@@ -15,13 +15,17 @@ pub mod classify;
 pub mod compare;
 pub mod implementation;
 pub mod model;
+pub mod probe;
+pub mod quota;
 pub mod receipt;
 pub mod render;
 pub mod retro;
+pub mod rules;
 pub mod summary;
 pub mod tools;
 pub mod transcript;
 pub mod weights;
+pub mod whatif;
 
 pub use model::ConsumptionReceipt;
 
@@ -73,7 +77,7 @@ pub fn summarize(path: &Path, stage: &str) -> Result<(ConsumptionReceipt, Summar
     let (mut receipt, parts) = receipt::build_with_parts(path)
         .map_err(|error: std::io::Error| format!("Verlauf nicht lesbar: {error}"))?;
     receipt.stage = stage.to_owned();
-    let row = summary_of(&receipt, stage, meta, parts.skills, parts.base_parts);
+    let row = summary_of(&receipt, stage, meta, parts);
     Ok((receipt, row))
 }
 

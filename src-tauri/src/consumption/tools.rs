@@ -1,4 +1,6 @@
 //! Verbrauchsbeleg, Vergleich und Marken als Werkzeuge des Verwalter-MCP-Satzes.
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use chrono::Local;
@@ -9,6 +11,7 @@ use tauri::Manager;
 use super::cache::ConsumptionCache;
 use super::implementation::implementation_receipt;
 use super::model::CompareFilter;
+use super::model::{RuleInventory, WhatIfRequest};
 use super::render;
 use crate::commands::consumption::{compare_for_app, validate_mark_date};
 use crate::db::{Database, consumption as rows, implementations, sessions};
@@ -18,6 +21,10 @@ use crate::sessions::registry::SessionRegistry;
 const RECEIPT: &str = "consumption_receipt";
 const COMPARE: &str = "consumption_compare";
 const MARK: &str = "consumption_mark";
+const QUOTA: &str = "quota_history";
+const PROBE: &str = "context_probe";
+const WHATIF: &str = "consumption_whatif";
+const RULES: &str = "consumption_rules";
 const NO_REGISTRY: &str = "Der Verwalter startet noch";
 const NO_DATABASE: &str = "Die Datenbank ist nicht verfügbar";
 const OUTSIDE_PROJECT: &str = "Diese Session gehört nicht zu deinem Vorhaben.";
@@ -73,6 +80,26 @@ impl ToolSet for ConsumptionTools {
                     "additionalProperties": false
                 }),
             },
+            ToolSpec {
+                name: QUOTA,
+                description: "Zeigt die Kosten je fünfstündigem Kontingentfenster und den Wochenverlauf.",
+                input_schema: json!({"type":"object","properties":{"days":{"type":"integer","minimum":1,"maximum":365}},"additionalProperties":false}),
+            },
+            ToolSpec {
+                name: PROBE,
+                description: "Misst den Startkontext dieser Session erneut und vergleicht ihn mit der letzten Probe.",
+                input_schema: json!({"type":"object","properties":{"label":{"type":"string","maxLength":200}},"additionalProperties":false}),
+            },
+            ToolSpec {
+                name: WHATIF,
+                description: "Schätzt Einsparungen durch weniger Grundlast und einen Modellwechsel anhand gespeicherter Sessions.",
+                input_schema: json!({"type":"object","properties":{"base_minus_tokens":{"type":"integer","minimum":0},"stage":{"type":"string"},"model":{"type":"string","enum":["opus","sonnet","haiku","fable"]},"range_days":{"type":"integer","minimum":1,"maximum":365}},"additionalProperties":false}),
+            },
+            ToolSpec {
+                name: RULES,
+                description: "Zeigt Kosten, Ladungen und ungenutzte Regeldateien im gewählten Zeitraum.",
+                input_schema: json!({"type":"object","properties":{"range_days":{"type":"integer","minimum":1,"maximum":365}},"additionalProperties":false}),
+            },
         ]
     }
 
@@ -87,6 +114,10 @@ impl ToolSet for ConsumptionTools {
             RECEIPT => receipt(call, &registry, &database),
             COMPARE => compare(call),
             MARK => mark(call, &database),
+            QUOTA => quota(call, &database),
+            PROBE => context_probe(call, &registry, &database),
+            WHATIF => whatif(call, &database),
+            RULES => rules(call, &database),
             other => Err(format!("Unbekanntes Werkzeug: {other}")),
         };
         outcome.unwrap_or_else(ToolResult::Err)
@@ -223,6 +254,271 @@ fn mark(call: &ToolCall, database: &Database) -> Result<ToolResult, String> {
         text: format!("Marke gesetzt: {date} · {label}"),
         structured: None,
     })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DaysArguments {
+    days: Option<u32>,
+}
+
+fn quota(call: &ToolCall, database: &Database) -> Result<ToolResult, String> {
+    let args: DaysArguments = parse(call.arguments)?;
+    let days = args.days.unwrap_or(30).clamp(1, 365);
+    let since = now_ms() - f64::from(days) * 86_400_000.0;
+    let (samples, summaries) = database
+        .with(|connection| {
+            Ok((
+                crate::db::quota::samples_since(connection, since)?,
+                rows::load_summaries_light(connection)?,
+            ))
+        })
+        .map_err(|error| error.to_string())?;
+    let windows = super::quota::quota_windows(&samples, &summaries);
+    Ok(ToolResult::Ok {
+        text: super::quota::render_quota(&windows, days, 4000),
+        structured: None,
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProbeArguments {
+    label: Option<String>,
+}
+
+fn context_probe(
+    call: &ToolCall,
+    registry: &SessionRegistry,
+    database: &Database,
+) -> Result<ToolResult, String> {
+    let args: ProbeArguments = parse(call.arguments)?;
+    let (workspace, repositories) = registry
+        .repositories_of(call.session_id)
+        .map_err(|error| error.to_string())?;
+    let probe = super::probe::run_context_probe(&workspace, &repositories, args.label)?;
+    let previous = database
+        .with(|connection| rows::last_probe(connection, &probe.workspace))
+        .map_err(|error| error.to_string())?;
+    let mut out = format!(
+        "Startkontext: {} Tokens",
+        render::format_tokens(probe.total)
+    );
+    if let Some(old) = &previous {
+        out.push_str(&format!(
+            " ({} davor; {:+} Tokens)",
+            render::format_tokens(old.total),
+            i64::from(probe.total) - i64::from(old.total)
+        ));
+    }
+    out.push_str("\n\nKategorien\n");
+    append_probe_lines(
+        &mut out,
+        &probe.categories,
+        previous.as_ref().map(|p| &p.categories),
+    );
+    out.push_str("\nAnweisungsdateien\n");
+    append_probe_lines(&mut out, &probe.files, previous.as_ref().map(|p| &p.files));
+    let mut top_skills = probe.skills.clone();
+    top_skills.sort_by_key(|skill| std::cmp::Reverse(skill.1));
+    top_skills.truncate(10);
+    out.push_str("\nGrößte Skills\n");
+    append_probe_lines(&mut out, &top_skills, previous.as_ref().map(|p| &p.skills));
+    database
+        .with(|connection| rows::insert_probe(connection, &probe))
+        .map_err(|error| error.to_string())?;
+    Ok(ToolResult::Ok {
+        text: cap_chars(out, 3000),
+        structured: None,
+    })
+}
+
+fn append_probe_lines(
+    out: &mut String,
+    current: &[(String, u32)],
+    previous: Option<&Vec<(String, u32)>>,
+) {
+    if current.is_empty() {
+        out.push_str("- keine Tabelle\n");
+        return;
+    }
+    for (name, value) in current {
+        let delta = previous
+            .and_then(|items| items.iter().find(|(old, _)| old == name))
+            .map(|(_, old)| format!(" ({:+})", i64::from(*value) - i64::from(*old)))
+            .unwrap_or_default();
+        out.push_str(&format!(
+            "- {name}: {} Tokens{delta}\n",
+            render::format_tokens(*value)
+        ));
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WhatIfArguments {
+    base_minus_tokens: Option<u32>,
+    stage: Option<String>,
+    model: Option<String>,
+    range_days: Option<u32>,
+}
+
+fn whatif(call: &ToolCall, database: &Database) -> Result<ToolResult, String> {
+    let args: WhatIfArguments = parse(call.arguments)?;
+    let days = args.range_days.unwrap_or(14).clamp(1, 365);
+    let summaries = database
+        .with(|connection| rows::load_summaries(connection))
+        .map_err(|error| error.to_string())?;
+    let result = super::whatif::whatif(
+        &summaries,
+        &WhatIfRequest {
+            base_minus_tokens: args.base_minus_tokens,
+            stage: args.stage,
+            model: args.model,
+            range_days: days,
+        },
+        now_ms(),
+    );
+    let text = format!(
+        "Sessions: {}\nIst-Betrag: {}\nErsparnis: {} ({})\nMethode: {}",
+        result.sessions,
+        render::format_usd(result.usd),
+        render::format_usd(result.saving_usd),
+        render::format_percent(result.saving_share),
+        result.method
+    );
+    Ok(ToolResult::Ok {
+        text: cap_chars(text, 2000),
+        structured: None,
+    })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RulesArguments {
+    range_days: Option<u32>,
+}
+
+fn rules(call: &ToolCall, database: &Database) -> Result<ToolResult, String> {
+    let args: RulesArguments = parse(call.arguments)?;
+    let days = args.range_days.unwrap_or(30).clamp(1, 365);
+    let since = now_ms() - f64::from(days) * 86_400_000.0;
+    let (summaries, repos) = database
+        .with(|connection| {
+            Ok((
+                rows::load_summaries_light(connection)?,
+                crate::db::session_repositories::paths_in_range(connection, since)?,
+            ))
+        })
+        .map_err(|error| error.to_string())?;
+    let roots = rule_roots(repos);
+    let inventory = super::rules::rule_inventory(&summaries, &roots, days, now_ms());
+    Ok(ToolResult::Ok {
+        text: render_rules(&inventory, days, 6000),
+        structured: None,
+    })
+}
+
+fn rule_roots(repositories: Vec<PathBuf>) -> Vec<(String, u32)> {
+    let mut roots = Vec::new();
+    if let Some(home) = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")) {
+        let home = PathBuf::from(home);
+        collect_markdown(&home.join(".claude/skills"), &mut roots, true);
+        collect_markdown(&home.join(".claude/knowledge/topics"), &mut roots, false);
+    }
+    for repo in repositories {
+        collect_markdown(&repo.join(".claude/skills"), &mut roots, true);
+        collect_markdown(&repo.join("docs/conventions"), &mut roots, false);
+    }
+    roots.sort_by(|a, b| a.0.cmp(&b.0));
+    roots.dedup_by(|a, b| a.0 == b.0);
+    roots
+}
+
+fn collect_markdown(path: &Path, out: &mut Vec<(String, u32)>, skills: bool) {
+    let Ok(entries) = fs::read_dir(path) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if file_type.is_dir() {
+            collect_markdown(&path, out, skills);
+            continue;
+        }
+        if !file_type.is_file() {
+            continue;
+        }
+        if !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+        {
+            continue;
+        }
+        let key = if skills
+            && path
+                .file_name()
+                .is_some_and(|name| name.eq_ignore_ascii_case("SKILL.md"))
+        {
+            path.parent()
+                .and_then(Path::file_name)
+                .map(|name| format!("Skill:{}", name.to_string_lossy()))
+        } else {
+            Some(normalized_path(&path))
+        };
+        if let Some(key) = key {
+            out.push((
+                key,
+                u32::try_from(fs::metadata(path).map_or(0, |m| m.len())).unwrap_or(u32::MAX),
+            ));
+        }
+    }
+}
+
+fn normalized_path(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/").to_lowercase()
+}
+
+fn render_rules(inventory: &RuleInventory, days: u32, limit: usize) -> String {
+    let mut out = format!(
+        "## Regeldateien der letzten {days} Tage\n\n| Datei | Ladungen | Tokens/Ladung | Kosten mit Mitschleppen | Anteil |\n|---|---:|---:|---:|---:|\n"
+    );
+    for item in &inventory.costs {
+        out.push_str(&format!(
+            "| {} | {} | {} | {} | {} |\n",
+            item.key,
+            item.loads,
+            item.tokens_per_load,
+            render::format_usd(item.usd),
+            render::format_percent(item.share)
+        ));
+        if out.chars().count() > limit {
+            break;
+        }
+    }
+    out.push_str("\n### Ohne Ladung\n");
+    for (key, bytes) in &inventory.unused {
+        out.push_str(&format!("- {key} ({bytes} Bytes)\n"));
+    }
+    cap_chars(out, limit)
+}
+
+fn cap_chars(text: impl AsRef<str>, limit: usize) -> String {
+    let text = text.as_ref();
+    if text.chars().count() <= limit {
+        return text.to_owned();
+    }
+    let mut out: String = text.chars().take(limit.saturating_sub(1)).collect();
+    out.push('…');
+    out
+}
+
+fn now_ms() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
 }
 
 fn parse<T: for<'de> Deserialize<'de>>(value: &Value) -> Result<T, String> {

@@ -30,6 +30,8 @@ pub type BaseParts = BTreeMap<String, u32>;
 pub struct SummaryParts {
     pub skills: SkillLoads,
     pub base_parts: BaseParts,
+    pub usd_buckets: BTreeMap<String, f64>,
+    pub rule_files: BTreeMap<String, (u32, u32, f64)>,
 }
 
 #[derive(Debug, Clone)]
@@ -120,8 +122,7 @@ pub fn summary_of(
     receipt: &ConsumptionReceipt,
     stage: &str,
     transcript: TranscriptMeta,
-    skills: SkillLoads,
-    base_parts: BaseParts,
+    parts: SummaryParts,
 ) -> SummaryRow {
     let mut themes: BTreeMap<String, f64> = BTreeMap::new();
     for theme in &receipt.themes {
@@ -154,9 +155,9 @@ pub fn summary_of(
         compactions: u32::try_from(receipt.compactions.len()).unwrap_or(u32::MAX),
         rewrites: u32::try_from(receipt.rewrites.len()).unwrap_or(u32::MAX),
         themes,
-        skills,
-        base_parts,
-        usd_buckets: empty_object(),
-        rule_files: empty_object(),
+        skills: parts.skills,
+        base_parts: parts.base_parts,
+        usd_buckets: serde_json::to_string(&parts.usd_buckets).unwrap_or_else(|_| empty_object()),
+        rule_files: serde_json::to_string(&parts.rule_files).unwrap_or_else(|_| empty_object()),
     }
 }

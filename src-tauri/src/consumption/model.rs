@@ -324,3 +324,68 @@ pub struct ImplementationConsumption {
     pub stages: Vec<StageSum>,
     pub own_runs: Vec<OwnRunSum>,
 }
+
+#[derive(Debug, Clone)]
+pub struct QuotaSample {
+    pub at: f64,
+    pub source: String,
+    pub five_hour: Option<f64>,
+    pub seven_day: Option<f64>,
+    pub resets_at: Option<i64>,
+    pub limited: bool,
+    pub session_id: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct QuotaWindow {
+    pub resets_at: i64,
+    pub peak_share: f64,
+    pub limited: bool,
+    pub usd: f64,
+    pub usd_per_percent: Option<f64>,
+    pub sessions: u32,
+    pub foreign_suspect: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct ContextProbe {
+    pub at: f64,
+    pub workspace: String,
+    pub label: Option<String>,
+    pub total: u32,
+    pub categories: Vec<(String, u32)>,
+    pub files: Vec<(String, u32)>,
+    pub skills: Vec<(String, u32)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct WhatIfRequest {
+    pub base_minus_tokens: Option<u32>,
+    pub stage: Option<String>,
+    pub model: Option<String>,
+    pub range_days: u32,
+}
+
+#[derive(Debug, Clone)]
+pub struct WhatIfResult {
+    pub sessions: u32,
+    pub usd: f64,
+    pub saving_usd: f64,
+    pub saving_share: f64,
+    pub method: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct RuleCost {
+    pub key: String,
+    pub loads: u32,
+    pub tokens_per_load: u32,
+    pub usd: f64,
+    pub share: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct RuleInventory {
+    pub costs: Vec<RuleCost>,
+    pub unused: Vec<(String, u32)>,
+}
