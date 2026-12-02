@@ -83,6 +83,7 @@ impl MemoryService {
         }
     }
 
+    #[cfg(windows)]
     fn update(&self, app: &AppHandle, snapshot: MemorySnapshot) {
         let level = match snapshot.level {
             MemoryLevel::Ok => 0,
