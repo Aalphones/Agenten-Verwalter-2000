@@ -1,0 +1,125 @@
+# Projekteigene Stations-Skripte
+
+Ein Repository legt unter `.verwalter/stationen.json` fest, was der Verwalter beim Start einer Station, vor ihrer Fertigmeldung (Gate) und nach ihrer Fertigmeldung ausführt: Programme aus dem Repo (Git-Lage, STATE-Auszug, Wissensbasis-Check) und Werkzeug-Aufrufe an MCP-Server (Ticket starten, Ticket und Kommentare lesen, Ticket abschließen). Der Verwalter bleibt projektunabhängig; das Projektwissen steht in der Manifest-Datei. Anlass: die Retro „MI Settings aufräumen“ zählte rund sechs gleiche Aufrufe je Station (Ticket, Kommentare, Wiki, Git-Stand, Abschluss, Kommentar). Erstnutzer ist facepass.
+
+## Overview
+
+| Phase | Thema | Rating | Status |
+|---|---|---|---|
+| 1 | Felder `vars` an Umsetzung und Phase, Feld `bericht` an der Fertigmeldung ([phase-1-vars-und-bericht.md](phase-1-vars-und-bericht.md)) | standard | pending |
+| 2 | Kern: Manifest lesen, Platzhalter, Programm- und MCP-Schritte ausführen, Probe ([phase-2-kern.md](phase-2-kern.md)) | heikel | pending |
+| 3 | Verdrahtung in Start, Gate und Abschluss der Station, Doku, ADR 082 ([phase-3-verdrahtung.md](phase-3-verdrahtung.md)) | standard | pending |
+| 4 | facepass: Manifest, Skills ohne doppelte Schritte; Plan-Abschluss mit Versions-Tag ([phase-4-facepass.md](phase-4-facepass.md)) | standard | pending |
+
+Reihenfolge 1 → 2 → 3 → 4, jede baut auf der vorigen auf. Phase 4 braucht das facepass-Repository im Vorhaben (Benutzer-Station davor).
+
+## Entscheidungen des Benutzers (2026-12-02)
+
+- MCP-Aufrufe macht der Verwalter selbst nach dem Manifest (Schrittart `mcp`), mit dem vorhandenen MCP-Client des autarken Agenten; Programme laufen als Schrittart `run`.
+- Keine Freigabe: was im Repo liegt, läuft — wie heute `.mcp.json` und Repo-Hooks.
+- Drei Hook-Punkte: `start`, `gate`, `abschluss`. Arbeitsbaum anlegen und Sichtabnahme bleiben Repo-Skripte, die der Agent selbst aufruft.
+- Scheitert ein Start-Schritt, startet die Station trotzdem; die erste Nachricht nennt den Fehler.
+- Ticketbezug über neue Felder `vars` an Umsetzung und Phase (`implementation_create`, `implementation_set_phases`).
+- Der Stations-Kommentar kommt über ein neues optionales Feld `bericht` an `implementation_complete_station`.
+- facepass wird im selben Plan umgestellt (letzte Phase).
+
+## Von mir gesetzt
+
+- Manifest-Ort `<Haupt-Checkout>/.verwalter/stationen.json`, JSON — keine neue Abhängigkeit, Editoren kennen das Format; Skripte behalten ihre echte Endung.
+- Jedes Repository des Vorhabens wird geprüft, in der Reihenfolge der Repository-Liste des Vorhabens; gelesen wird aus dem Haupt-Checkout, nicht aus Ticket-Arbeitsbäumen — so wirkt ein Manifest erst nach dem Merge.
+- Programme starten direkt (Programm + Argumente), nie über eine Shell — Platzhalter wie `{bericht}` können Backticks und Anführungszeichen tragen; über `bash -c` würden sie ausgeführt.
+- Gate: Exit ≠ 0 oder MCP-Fehler lehnt die Fertigmeldung ab, jedes Mal (anders als die einmalige Berichtslücke). Ein unlesbares Manifest blockiert nie, es wird als Hinweis gemeldet.
+- Abschluss läuft nach dem Speichern der Fertigmeldung; Fehler werden dem Agenten in der Antwort gemeldet, die Fertigmeldung bleibt gültig.
+- Nur Stationen mit `by: agent` lösen Hooks aus; eine Benutzer-Station (Merge) nicht.
+- Ein Schritt, dessen Platzhalter keinen Wert hat (fehlende `vars`, leerer `bericht`), wird übersprungen und als übersprungen gemeldet — so kann der Agent per leerem `bericht` die Abschluss-Schritte selbst übernehmen.
+- `bericht` wird nicht gespeichert; er wird nur an die Abschluss-Schritte gereicht.
+- Keine Anzeige der `vars` auf der Karte (Regel „Chat first“); sie erscheinen in `implementation_get` mit `details`.
+
+## Kontrakt
+
+### Manifest `.verwalter/stationen.json`
+
+```json
+{
+  "version": 1,
+  "start": [
+    { "name": "Ticket starten", "mcp": { "server": "manager", "tool": "start_work", "arguments": { "ref": "{vars.task}" } }, "stages": ["Umsetzung"] },
+    { "name": "Ticket", "mcp": { "server": "manager", "tool": "get_work_item", "arguments": { "ref": "{vars.task}" } }, "max_chars": 6000 },
+    { "name": "Repo-Lage", "run": ["uv", "run", "tools/lage.py", "--fetch"], "timeout_s": 90 }
+  ],
+  "gate": [
+    { "name": "Wissensbasis", "run": ["uv", "run", "--quiet", "tools/kb/__main__.py", "check"], "stages": ["Umsetzung"] }
+  ],
+  "abschluss": [
+    { "name": "Ticket abschließen", "mcp": { "server": "manager", "tool": "complete_work", "arguments": { "ref": "{vars.task}", "message": "{bericht}", "duration": "auto" } } }
+  ]
+}
+```
+
+(Beispiel; die echten facepass-Argumente legt Phase 4 nach dem Schema des Servers fest.)
+
+| Feld | Regel |
+|---|---|
+| `version` | Pflicht, genau `1` |
+| `start`, `gate`, `abschluss` | optional, Liste von Schritten, je höchstens 12 |
+| `name` | Pflicht, 1–60 Zeichen, eindeutig je Hook-Punkt |
+| `run` | Liste: Programm, dann Argumente (1–40 Einträge); genau eins von `run` und `mcp` |
+| `mcp` | `server` (Name wie in `~/.claude.json`/`.mcp.json`), `tool` (Name ohne Präfix), `arguments` (JSON-Objekt, Vorgabe `{}`) |
+| `stages` | optional, Liste von Stufennamen; Schritt läuft nur bei Stationen dieser Stufe (Vergleich ohne Groß-/Kleinschreibung) |
+| `timeout_s` | nur `run`, 1–600, Vorgabe 60 |
+| `max_chars` | 100–20000, Vorgabe 4000; längere Ausgabe wird gekürzt mit Zeile `… gekürzt (<n> Zeichen)` |
+
+Unbekannte Felder, unbekannte Platzhalter oder verletzte Regeln machen das ganze Manifest ungültig (Fehlersatz nennt Feld und Schritt).
+
+### Platzhalter
+
+In jedem String von `run` und von `mcp.arguments` (rekursiv, auch in verschachtelten Objekten und Listen): `{source}`, `{implementation}` (Name), `{phase.key}`, `{phase.title}`, `{stage}`, `{repo}` (absoluter Pfad des Haupt-Checkouts), `{workspace}` (Ordner des Vorhabens), `{vars.<schlüssel>}` (Phase vor Umsetzung), nur in `abschluss` zusätzlich `{result}` und `{bericht}`. `{{` und `}}` stehen für wörtliche Klammern. Fehlt ein Wert (Schlüssel nicht gesetzt, leerer `bericht`), wird der Schritt übersprungen.
+
+### Umgebung der `run`-Schritte
+
+Arbeitsordner = Haupt-Checkout; Umgebungsvariablen `VERWALTER_HOOK` (`start|gate|abschluss`), `VERWALTER_SOURCE`, `VERWALTER_STAGE`, `VERWALTER_PHASE_KEY`, `VERWALTER_PHASE_TITLE`, `VERWALTER_WORKSPACE`, je Var `VERWALTER_VAR_<SCHLÜSSEL in Großbuchstaben>`, dazu `PYTHONUTF8=1` und `PYTHONIOENCODING=utf-8`. stdin leer. Ausgabe = stdout, bei Exit ≠ 0 zusätzlich die letzten 20 Zeilen stderr. `\r\n` wird zu `\n`.
+
+### `vars` und `bericht`
+
+- `implementation_create`: optional `vars` (Objekt) auf oberster Ebene und je Phase; `implementation_set_phases`: optional `vars` je Phase. Schlüssel `^[a-z][a-z0-9_]{0,31}$`, Werte Strings bis 200 Zeichen, höchstens 20 Schlüssel.
+- `implementation_complete_station`: optional `bericht` (String, bis 20000 Zeichen).
+
+### Ausgabe-Block (Text, den Start, Gate und Abschluss erzeugen)
+
+```
+Stations-Skripte (start):
+## facepass · Ticket
+<Ausgabe>
+## facepass · Repo-Lage — gescheitert: Exit 1
+<stderr-Ende>
+## facepass · Ticket starten — übersprungen: {vars.task} fehlt
+```
+
+Gesamtlänge je Hook-Punkt höchstens 30000 Zeichen; Rest `… gekürzt (<n> Zeichen)`.
+
+## Finale AK
+
+- [ ] Eine Station eines Vorhabens mit Manifest bekommt in ihrer ersten Nachricht den Block „Stations-Skripte (start)“ mit den Ausgaben der Start-Schritte; ohne Manifest ist die erste Nachricht unverändert.
+- [ ] Ein Gate-Schritt mit Exit ≠ 0 lehnt `implementation_complete_station` mit dem Ausgabe-Block als Grund ab; nichts wird gespeichert.
+- [ ] Nach einer Fertigmeldung mit `bericht` laufen die Abschluss-Schritte; ihr Ergebnis steht in der Antwort an den Agenten.
+- [ ] Die erste Nachricht nennt die Abschluss-Schritte, die `{bericht}` verwenden, damit der Agent sie nicht selbst ausführt.
+- [ ] `station-hooks-probe` zeigt für ein Repo und einen Hook-Punkt die aufgelösten Schritte (`--dry`) bzw. führt sie aus.
+- [ ] facepass hat ein Manifest; die facepass-Skills verlangen die vom Manifest erledigten Aufrufe nicht mehr doppelt.
+
+## Konfidenz-Ausweis
+
+- 🟡 Gate und Abschluss laufen im MCP-Thread der Fertigmeldung; dauern sie lange, wartet der Agent. Check in Phase 3: Fertigmeldung mit einem Gate-Schritt `["powershell","-NoProfile","-Command","Start-Sleep 70"]` über `implementation-probe complete` messen — Agent-seitiges Zeitlimit der Claude-Kommandozeile für MCP-Aufrufe nicht überschreiten (Vorgabe in Phase 3 notieren).
+- 🟡 Manager: lange `complete_work`-Nachrichten brechen die Verbindung (Vault-Fehlerklasse). Der Abschluss meldet den Fehler an den Agenten, der dann kürzer selbst abschließt; Check in Phase 4: Länge typischer facepass-Stationskommentare gegen einen echten Abschluss im ersten Live-Lauf.
+- 🟡 Parameternamen der Manager-Werkzeuge (`ref`, `message`, …) sind im Beispiel geraten; falsche Namen führt der Manager klaglos falsch aus. Check in Phase 4: Schemas per `mcp-probe … list` bzw. ToolSearch lesen, bevor das Manifest geschrieben wird.
+
+Fehlerklassen geprüft (Vault): werkzeuge/manager.md, werkzeuge/bash-shell.md, sprachen/python.md, systeme/sqlite.md — einschlägige stehen als Prüfpunkte in den Phasen.
+
+## Summary
+
+## Files touched
+
+## Commits
+
+## Deviations from plan
+
+## Follow-ups
