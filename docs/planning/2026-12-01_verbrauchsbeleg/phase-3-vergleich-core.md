@@ -1,6 +1,6 @@
 # Phase 3 — Kennzahlen speichern, Nachrechnen, Vergleich und Marken im Core
 
-Rating: standard (Regeln stehen fest, Referenz in Python). Ergebnis: jede gerechnete Session hinterlässt eine Kennzahlen-Zeile; ein Hintergrund-Lauf rechnet alle vorhandenen Verläufe nach; der Core liefert den Vergleich (Wochenreihen, Median-Gruppen, automatische und gesetzte Marken mit Wirkung, Skill-Größen) und füllt `comparison` im Beleg sowie `vs_stage` in der Umsetzung.
+Rating: standard (Regeln stehen fest, Referenz in Python). Status: complete. Abweichungen: (1) Die Kennzahlen-Zeile rechnet aus dem Beleg ohne Läufe des Verwalters, damit sie nur vom Verlauf abhängt; die Läufe kommen erst danach in den angezeigten Beleg. (2) `implementation_receipt` zählt die Läufe der Umsetzung über die neue `own_runs::sums_for_implementation_without_session` plus die Läufe der Stationen aus deren Belegen; `sums_for_implementation` allein würde die Läufe der Station-Sessions doppelt zählen. (3) `Call` trägt neu `at` (Zeitpunkt des Aufrufs), damit Skill-Ladungen ein Datum haben. (4) `high` heißt Wert ≥ 75-%-Quantil. Ergebnis: jede gerechnete Session hinterlässt eine Kennzahlen-Zeile; ein Hintergrund-Lauf rechnet alle vorhandenen Verläufe nach; der Core liefert den Vergleich (Wochenreihen, Median-Gruppen, automatische und gesetzte Marken mit Wirkung, Skill-Größen) und füllt `comparison` im Beleg sowie `vs_stage` in der Umsetzung.
 
 ## Kontext (vorher lesen)
 
@@ -21,12 +21,12 @@ Rating: standard (Regeln stehen fest, Referenz in Python). Ergebnis: jede gerech
 
 ## Checkliste
 
-- [ ] `db/consumption.rs`: `upsert_summary(&SummaryRow)`, `summary_state(session_id) -> Option<(bytes, modified)>`, `load_summaries() -> Vec<SummaryRow>` (alle; die Menge ist klein — 1 174 Zeilen am 2026-12-01), `add_mark(date, label, created_by) -> i64`, `remove_mark(id)`, `list_marks()`.
-- [ ] `consumption/summary.rs`: `SummaryRow` und `fn summary_of(receipt, stage, transcript_meta, skills, base_parts) -> SummaryRow`; `skills` = je geladenem Skill (`ThemeSub` „Skill <name>“, Eintrag „SKILL.md“) die Zeitpunkte der Ladung (ms des Aufrufs) und die Zeichenzahl des Blocks; `base_parts` = Zeichen der Grundlast-Blöcke je Untergruppe, Anweisungen als `Anweisungen:<Dateiname>`. Dafür braucht `receipt.rs` die Blöcke — `receipt_with_parts` gibt Beleg und die Rohwerte zurück.
-- [ ] `SummaryRow` trägt schon die Felder `usd_buckets` und `rule_files` (leer, `{}`); gefüllt werden sie in Phase 9.
-- [ ] `consumption/mod.rs`: `receipt_for_session(database, session_id)` schreibt nach dem Rechnen `upsert_summary`; Stufe über `implementation_stations`.
-- [ ] `consumption/backfill.rs`: `start_backfill(app)` — höchstens ein Lauf gleichzeitig (`AtomicBool`), Thread `consumption-backfill`, Sessions mit `operating_mode = 'claude'` und Verlauf, deren Zeile fehlt oder deren `transcript_bytes`/`transcript_modified` abweicht; je Session eigene Transaktion; Ereignis `consumption://backfill` mit `BackfillState` nach jeder Session und am Ende; `last_at` merkt der Zustand im Speicher.
-- [ ] `consumption/compare.rs`:
+- [x] `db/consumption.rs`: `upsert_summary(&SummaryRow)`, `summary_state(session_id) -> Option<(bytes, modified)>`, `load_summaries() -> Vec<SummaryRow>` (alle; die Menge ist klein — 1 174 Zeilen am 2026-12-01), `add_mark(date, label, created_by) -> i64`, `remove_mark(id)`, `list_marks()`.
+- [x] `consumption/summary.rs`: `SummaryRow` und `fn summary_of(receipt, stage, transcript_meta, skills, base_parts) -> SummaryRow`; `skills` = je geladenem Skill (`ThemeSub` „Skill <name>“, Eintrag „SKILL.md“) die Zeitpunkte der Ladung (ms des Aufrufs) und die Zeichenzahl des Blocks; `base_parts` = Zeichen der Grundlast-Blöcke je Untergruppe, Anweisungen als `Anweisungen:<Dateiname>`. Dafür braucht `receipt.rs` die Blöcke — `receipt_with_parts` gibt Beleg und die Rohwerte zurück.
+- [x] `SummaryRow` trägt schon die Felder `usd_buckets` und `rule_files` (leer, `{}`); gefüllt werden sie in Phase 9.
+- [x] `consumption/mod.rs`: `receipt_for_session(database, session_id)` schreibt nach dem Rechnen `upsert_summary`; Stufe über `implementation_stations`.
+- [x] `consumption/backfill.rs`: `start_backfill(app)` — höchstens ein Lauf gleichzeitig (`AtomicBool`), Thread `consumption-backfill`, Sessions mit `operating_mode = 'claude'` und Verlauf, deren Zeile fehlt oder deren `transcript_bytes`/`transcript_modified` abweicht; je Session eigene Transaktion; Ereignis `consumption://backfill` mit `BackfillState` nach jeder Session und am Ende; `last_at` merkt der Zustand im Speicher.
+- [x] `consumption/compare.rs`:
   - `compare(rows, marks, filter, now) -> CompareView` (reine Funktion, ohne Datenbank — die Probe ruft sie direkt).
   - Filter: `range_days` (30, 90 oder alles), `stage` (`"all"`, `"stations"` = alles außer `"Session"`, `"Session"` oder eine Stufe), `model_family` (Präfix vor dem ersten `-` nach `claude-`).
   - Kennzahlen je Zeile: `usd`, `usd_per_call` = `usd / calls`, `start`, `peak`, `calls`, `base_share` = `themes["Grundlast"] / usd`.
@@ -35,7 +35,7 @@ Rating: standard (Regeln stehen fest, Referenz in Python). Ergebnis: jede gerech
   - Wirkung je Marke und Kennzahl: Portierung von `effect` (7 Tage, mindestens 3 je Seite).
   - Skill-Größen: je der 12 Skills Ladungen seit dem 1. des Vormonats, Tokens je Ladung jetzt (Median der letzten 7 Tage mit Daten), vor der letzten Marke (`from_tokens` dieser Marke), Datum der letzten Marke.
   - `comparison_for(rows, stage, family, first_call_at, values) -> Vec<ComparisonLine>` für den Beleg.
-- [ ] `consumption/implementation.rs`: `implementation_receipt(database, implementation_id) -> ImplementationConsumption` — Stationen samt Session über dieselben Ladefunktionen wie `implementation_get` (`src-tauri/src/commands/implementation.rs`), je Station `state` (`not_started` ohne Session, `not_claude` bei anderer Betriebsart, `no_transcript` ohne Verlauf, sonst `done`) und Kopfzahlen aus dem Beleg, Themen aufsummiert ohne Einträge, Stufen-Summen, `opus_share`, `own_runs` aus `own_runs::sums_for_implementation`, `vs_stage`.
-- [ ] `consumption-probe`: Modi `backfill <Kopie>`, `compare <Kopie> [--stage …] [--metric …]`, `implementation <Kopie> <Umsetzungs-ID>`.
-- [ ] `docs/code-map.md` Zeile „Verbrauch“ ergänzen; `docs/glossary.md`: Vergleichsgruppe, Marke (automatisch, von Hand), Wirkung, Nachrechnen.
-- [ ] `powershell -File scripts/check.ps1` grün.
+- [x] `consumption/implementation.rs`: `implementation_receipt(database, implementation_id) -> ImplementationConsumption` — Stationen samt Session über dieselben Ladefunktionen wie `implementation_get` (`src-tauri/src/commands/implementation.rs`), je Station `state` (`not_started` ohne Session, `not_claude` bei anderer Betriebsart, `no_transcript` ohne Verlauf, sonst `done`) und Kopfzahlen aus dem Beleg, Themen aufsummiert ohne Einträge, Stufen-Summen, `opus_share`, `own_runs` aus `own_runs::sums_for_implementation`, `vs_stage`.
+- [x] `consumption-probe`: Modi `backfill <Kopie>`, `compare <Kopie> [--stage …] [--metric …]`, `implementation <Kopie> <Umsetzungs-ID>`.
+- [x] `docs/code-map.md` Zeile „Verbrauch“ ergänzen; `docs/glossary.md`: Vergleichsgruppe, Marke (automatisch, von Hand), Wirkung, Nachrechnen.
+- [x] `powershell -File scripts/check.ps1` grün.

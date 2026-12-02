@@ -6,6 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::STAGE_SESSION;
 use super::attribute::{Attribution, RewriteRaw, attribute, carried, last_calls_of_epochs};
 use super::classify::{
     SUB_AGENT_OWN_CALLS, SUB_SEARCH, THEME_AGENTS, THEME_OWN_RUNS, THEME_READ, THEME_REWRITE,
@@ -15,14 +16,13 @@ use super::model::{
     Billing, CallPoint, ConsumptionReceipt, ModelShare, OwnRunSum, ReceiptBlock, ReceiptItem,
     RepeatedRead, Rewrite, SubagentReceipt, Theme, ThemeSub,
 };
+use super::summary::{SummaryParts, parts_of};
 use super::transcript::{Block, Call, Origin, Parsed, parse};
 use super::weights::{
     WEIGHT_INPUT, WEIGHT_OUTPUT, WEIGHT_READ, WEIGHT_WRITE_1H, WEIGHT_WRITE_5M, fallback_factor,
 };
-use crate::agents::claude::locate;
 use crate::db::{Database, own_runs};
 
-const STAGE_SESSION: &str = "Session";
 const MAX_ITEMS_PER_SUB: usize = 40;
 const TOP_BLOCKS: usize = 25;
 const MAX_REPEATED: usize = 15;
@@ -74,9 +74,15 @@ fn head_of(parsed: &Parsed) -> Head {
 }
 
 pub fn build(path: &Path) -> io::Result<ConsumptionReceipt> {
+    build_with_parts(path).map(|(receipt, _): (ConsumptionReceipt, SummaryParts)| receipt)
+}
+
+/// Der Beleg und die Rohwerte für die Kennzahlen-Zeile (Skill-Ladungen, Grundlast-Teile).
+pub fn build_with_parts(path: &Path) -> io::Result<(ConsumptionReceipt, SummaryParts)> {
     let mut parsed = parse(path)?;
     let head = head_of(&parsed);
     let attribution = attribute(&parsed.calls, &mut parsed.blocks);
+    let parts = parts_of(&parsed);
     let subagents = read_subagents(path);
     let subagent_usd: f64 = subagents
         .iter()
@@ -100,7 +106,7 @@ pub fn build(path: &Path) -> io::Result<ConsumptionReceipt> {
         &carried_of,
     );
     let calls = &parsed.calls;
-    Ok(ConsumptionReceipt {
+    let receipt = ConsumptionReceipt {
         session_id: path
             .file_stem()
             .map(|stem: &std::ffi::OsStr| stem.to_string_lossy().into_owned())
@@ -163,7 +169,8 @@ pub fn build(path: &Path) -> io::Result<ConsumptionReceipt> {
         first_call_at: parsed.first_at.unwrap_or(0.0),
         computed_at: now_millis(),
         transcript_bytes: fs::metadata(path)?.len(),
-    })
+    };
+    Ok((receipt, parts))
 }
 
 pub fn receipt_from_transcript_with_own_runs(
@@ -172,34 +179,38 @@ pub fn receipt_from_transcript_with_own_runs(
     session_id: &str,
 ) -> Result<ConsumptionReceipt, String> {
     let mut receipt = build(path).map_err(|error| error.to_string())?;
-    let runs = database
-        .with(|connection| own_runs::sums_for_session(connection, session_id))
-        .map_err(|error| error.to_string())?;
-    add_own_runs(&mut receipt, runs);
+    add_own_runs_of_session(database, &mut receipt, session_id)?;
     Ok(receipt)
 }
 
-pub fn receipt_for_session(
+/// Hängt die Läufe des Verwalters zu dieser Session an den Beleg.
+pub fn add_own_runs_of_session(
     database: &Database,
+    receipt: &mut ConsumptionReceipt,
     session_id: &str,
-) -> Result<ConsumptionReceipt, String> {
-    let transcript = locate::transcript_paths(session_id)
-        .into_iter()
-        .find(|path: &PathBuf| {
-            path.extension().and_then(|extension| extension.to_str()) == Some("jsonl")
-        })
-        .ok_or_else(|| format!("Kein Transkript für Session {session_id} gefunden"))?;
-    receipt_from_transcript_with_own_runs(database, &transcript, session_id)
+) -> Result<(), String> {
+    let runs = database
+        .with(|connection| own_runs::sums_for_session(connection, session_id))
+        .map_err(|error| error.to_string())?;
+    add_own_runs(receipt, runs);
+    Ok(())
 }
 
 fn add_own_runs(receipt: &mut ConsumptionReceipt, runs: Vec<OwnRunSum>) {
     if runs.is_empty() {
         return;
     }
+    let theme = own_runs_theme(&runs);
+    receipt.usd += theme.usd;
+    receipt.own_runs = runs;
+    receipt.themes.push(theme);
+}
+
+/// Das Thema „Läufe des Verwalters“ mit einer Untergruppe je Zweck.
+pub fn own_runs_theme(runs: &[OwnRunSum]) -> Theme {
     let mut subs: Vec<ThemeSub> = Vec::new();
-    let mut sums = Vec::with_capacity(runs.len());
     for run in runs {
-        sums.push(run.clone());
+        let run = run.clone();
         let name = own_run_purpose_name(&run.purpose).to_owned();
         let sub_index = match subs.iter().position(|sub: &ThemeSub| sub.name == name) {
             Some(index) => index,
@@ -234,14 +245,12 @@ fn add_own_runs(receipt: &mut ConsumptionReceipt, runs: Vec<OwnRunSum>) {
         .map(|sub: &ThemeSub| sub.tokens)
         .fold(0_u32, u32::saturating_add);
     let usd: f64 = subs.iter().map(|sub: &ThemeSub| sub.usd).sum();
-    receipt.usd += usd;
-    receipt.own_runs = sums;
-    receipt.themes.push(Theme {
+    Theme {
         name: THEME_OWN_RUNS.to_owned(),
         usd,
         tokens,
         subs,
-    });
+    }
 }
 
 fn own_run_purpose_name(purpose: &str) -> &str {

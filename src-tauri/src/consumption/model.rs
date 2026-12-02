@@ -204,6 +204,113 @@ pub struct StationConsumption {
     pub vs_stage_high: bool,
 }
 
+/// Filter der Vergleichsansicht. `stage`: `all`, `stations` (alles außer `Session`), `Session` oder
+/// eine Stufe.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareFilter {
+    pub range_days: Option<u32>,
+    pub stage: String,
+    pub model_family: Option<String>,
+}
+
+impl Default for CompareFilter {
+    fn default() -> CompareFilter {
+        CompareFilter {
+            range_days: None,
+            stage: "all".to_owned(),
+            model_family: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareKpis {
+    pub usd_sum: f64,
+    pub median_usd: f64,
+    pub median_usd_per_call: f64,
+    pub median_start: f64,
+    pub opus_share: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct WeekPoint {
+    /// Montag der Woche (UTC) als `YYYY-MM-DD`.
+    pub week_start: String,
+    pub n: u32,
+    pub median: f64,
+    pub p25: f64,
+    pub p75: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MetricSeries {
+    pub metric: String,
+    pub points: Vec<WeekPoint>,
+}
+
+/// Median einer Kennzahl in den 7 Tagen nach der Marke gegen die 7 Tage davor.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Effect {
+    pub metric: String,
+    pub before_n: u32,
+    pub before_median: f64,
+    pub after_n: u32,
+    pub after_median: f64,
+    /// Nachher gegen vorher als Anteil; `None` bei weniger als 3 Sessions je Seite.
+    pub delta: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkEffect {
+    pub id: Option<i64>,
+    pub date: String,
+    pub label: String,
+    /// `auto` oder `hand`.
+    pub kind: String,
+    pub from_tokens: Option<u32>,
+    pub to_tokens: Option<u32>,
+    pub effects: Vec<Effect>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillSize {
+    pub name: String,
+    pub loads_since: u32,
+    pub now_tokens: Option<u32>,
+    pub before_tokens: Option<u32>,
+    /// Datum der letzten Marke dieses Skills.
+    pub changed: Option<String>,
+}
+
+/// Stand des Nachrechnens aller Verläufe.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BackfillState {
+    pub running: bool,
+    pub done: u32,
+    pub total: u32,
+    pub last_at: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CompareView {
+    pub total_sessions: u32,
+    pub sessions: u32,
+    pub kpis: CompareKpis,
+    pub series: Vec<MetricSeries>,
+    pub marks: Vec<MarkEffect>,
+    pub skills: Vec<SkillSize>,
+    pub backfill: BackfillState,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ImplementationConsumption {

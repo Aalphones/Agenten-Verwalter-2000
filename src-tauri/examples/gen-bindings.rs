@@ -23,7 +23,10 @@ use verwalter_lib::{
     cli_update::model::{CliUpdateOutcome, CliVersionStatus},
     codex::models::{CodexModel, CodexModels},
     commands::app::AppInfo,
-    consumption::model::{ConsumptionReceipt, ImplementationConsumption, StationConsumption},
+    consumption::model::{
+        BackfillState, CompareFilter, CompareView, ConsumptionReceipt, ImplementationConsumption,
+        StationConsumption,
+    },
     context::model::{
         ContextBreakdown, ContextCategory, ContextChangedEvent, ContextFile, SessionContext,
     },
@@ -328,5 +331,8 @@ fn main() -> Result<(), ts_rs::ExportError> {
     ConsumptionReceipt::export_all(&cfg)?;
     StationConsumption::export_all(&cfg)?;
     ImplementationConsumption::export_all(&cfg)?;
+    CompareFilter::export_all(&cfg)?;
+    CompareView::export_all(&cfg)?;
+    BackfillState::export_all(&cfg)?;
     Ok(())
 }

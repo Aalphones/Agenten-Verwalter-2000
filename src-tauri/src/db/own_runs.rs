@@ -51,32 +51,48 @@ pub fn sums_for_session(
     connection: &Connection,
     session_id: &str,
 ) -> Result<Vec<OwnRunSum>, CommandError> {
-    sums_by(connection, "session_id", session_id)
+    sums_by(connection, "session_id", session_id, "")
 }
 
 pub fn sums_for_implementation(
     connection: &Connection,
     implementation_id: &str,
 ) -> Result<Vec<OwnRunSum>, CommandError> {
-    sums_by(connection, "implementation_id", implementation_id)
+    sums_by(connection, "implementation_id", implementation_id, "")
+}
+
+/// Läufe der Umsetzung, die keiner Session gehören (etwa das Ordnen des Berichts). Die Läufe der
+/// Station-Sessions stehen schon im Beleg der Station und zählen hier nicht noch einmal.
+pub fn sums_for_implementation_without_session(
+    connection: &Connection,
+    implementation_id: &str,
+) -> Result<Vec<OwnRunSum>, CommandError> {
+    sums_by(
+        connection,
+        "implementation_id",
+        implementation_id,
+        "AND session_id IS NULL",
+    )
 }
 
 pub fn sums_for_project(
     connection: &Connection,
     project_id: &str,
 ) -> Result<Vec<OwnRunSum>, CommandError> {
-    sums_by(connection, "project_id", project_id)
+    sums_by(connection, "project_id", project_id, "")
 }
 
 fn sums_by(
     connection: &Connection,
     column: &str,
     value: &str,
+    extra: &str,
 ) -> Result<Vec<OwnRunSum>, CommandError> {
     let sql = format!(
         "SELECT purpose, model, COUNT(*), \
              SUM(input_tokens + cache_write_tokens + cache_read_tokens + output_tokens), SUM(usd) \
-         FROM own_runs WHERE {column} = ?1 GROUP BY purpose, model ORDER BY purpose, model"
+         FROM own_runs WHERE {column} = ?1 {extra} GROUP BY purpose, model \
+         ORDER BY purpose, model"
     );
     let mut statement = connection.prepare(&sql)?;
     let sums = statement

@@ -122,6 +122,8 @@ pub struct Call {
     pub context: f64,
     pub epoch: usize,
     pub gap_minutes: Option<f64>,
+    /// Zeitpunkt des Aufrufs, Millisekunden seit 1970; 0 ohne Zeitstempel.
+    pub at: f64,
 }
 
 #[derive(Debug, Default)]
@@ -397,6 +399,7 @@ impl Parser {
             usage,
             epoch: self.epoch,
             gap_minutes,
+            at: timestamp.unwrap_or(0.0),
         });
     }
 
