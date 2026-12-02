@@ -23,12 +23,14 @@ Rating: standard · Modell: sonnet
 - [ ] `implementation-probe <Kopie> complete <ID> <Station-ID> "<Ergebnis>"` mit Gate-Schritt Exit 1 druckt die Ablehnung mit Ausgabe-Block; `show` danach zeigt die Station unverändert offen.
 - [ ] Mit Gate grün und Abschluss-Schritt läuft der Abschluss; die gedruckte Antwort endet mit dem Ausgabe-Block; ein scheiternder Abschluss-Schritt lässt die Station trotzdem fertig.
 - [ ] Gemessen und im Report-Back notiert: Dauer einer Fertigmeldung mit einem 70-s-Gate-Schritt aus einer echten Claude-Station in `pnpm tauri dev`; kommt die Antwort beim Agenten an (kein Zeitlimit-Fehler der Kommandozeile)? Nein → Vorgabe `timeout_s` für Gate auf höchstens den gemessenen sicheren Wert begrenzen und im Kontrakt der README nachziehen.
+- [ ] Laufprotokoll nach README → „Kontrakt“ → „Laufprotokoll“: Migration (nächste freie Nummer, nach der aus Phase 1), Modul `src-tauri/src/db/station_hook_runs.rs` (`insert_runs`, `stats(connection, since) -> Vec<StepStats>`); Start, Gate und Abschluss schreiben `HookReport.runs` mit `project_id` und `station_id`; ein Schreibfehler geht ins Session-Protokoll und hält nichts auf. Nach den Probeläufen in `pnpm tauri dev` druckt `station-hooks-probe stats <Kopie>` die Läufe des Probe-Vorhabens.
 - [ ] `scripts/check.ps1` grün.
 
 ## Checkliste
 
 - [ ] Test-Repo im Scratchpad: `git init`, `.verwalter/stationen.json` mit je einem `run`-Schritt pro Hook-Punkt (`powershell -NoProfile -Command "Write-Output start"`, Gate mit `exit 1` per Var steuerbar: `["powershell","-NoProfile","-Command","exit {vars.gate_exit}"]`), Abschluss-Schritt mit `{bericht}`. Dieses Repo einem Probe-Vorhaben in `pnpm tauri dev` hinzufügen — 🔴 `pnpm tauri dev` arbeitet auf dem echten Datenordner: nur ein eigenes Probe-Vorhaben anlegen, nichts anderes ändern, „Löschen nach Frist“ nicht einschalten.
 - [ ] Start-Hook in `start_claimed`, `first_message` erweitern, Gate und Abschluss in `complete_station`.
+- [ ] Laufprotokoll: Migration, `db/station_hook_runs.rs`, Schreiben an allen drei Stellen, Unterbefehl `stats` in `src-tauri/examples/station-hooks-probe.rs`; AGENTS.md-Zeile der Probe um `stats` ergänzen (nur gegen eine Datenbank-Kopie).
 - [ ] Probeläufe zu jeder AK; Ausgaben im Report-Back (je höchstens 10 Zeilen).
 - [ ] ADR `docs/decisions/082-stations-skripte.md` (10 Zeilen: Kontext Retro, Optionen Manifest mit MCP-Schritten / nur Skripte / Freigabe per Hash, Entscheidung samt „ohne Freigabe“ und „startet trotzdem“, Konsequenzen: Repo-Code läuft unbeaufsichtigt mit Benutzerrechten, Fertigmeldung kann warten).
 - [ ] `docs/stations-skripte.md` für Projekt-Autoren: Kontrakt aus der README (Manifest-Tabelle, Platzhalter samt `{skill:<name>}` für Skripte in Skill-Ordnern, Umgebung, Ausgabe, Gate-/Abschluss-Verhalten, `vars` und `bericht`), ein vollständiges Beispiel; in `AGENTS.md` Tabelle „Dokumentation“ verlinken.

@@ -9,7 +9,7 @@ Ein Repository legt unter `.verwalter/stationen.json` fest, was der Verwalter be
 | 1 | Felder `vars` an Umsetzung und Phase, Feld `bericht` an der Fertigmeldung ([phase-1-vars-und-bericht.md](phase-1-vars-und-bericht.md)) | standard | pending |
 | 2 | Kern: Manifest lesen, Platzhalter, Programm- und MCP-Schritte ausführen, Probe ([phase-2-kern.md](phase-2-kern.md)) | heikel | pending |
 | 3 | Verdrahtung in Start, Gate und Abschluss der Station, Doku, ADR 082 ([phase-3-verdrahtung.md](phase-3-verdrahtung.md)) | standard | pending |
-| 3a | Retro- und Prüf-Skills des Benutzers schlagen Stations-Skripte vor (außerhalb des Repos; Auftrag im Brief der Station) | standard | pending |
+| 3a | Retro- und Prüf-Skills des Benutzers schlagen Stations-Skripte vor und prüfen vorhandene auf Nutzen (außerhalb des Repos; Auftrag im Brief der Station) | standard | pending |
 | 4 | facepass: Manifest, Skills ohne doppelte Schritte; Plan-Abschluss mit Versions-Tag ([phase-4-facepass.md](phase-4-facepass.md)) | standard | pending |
 
 Reihenfolge 1 → 2 → 3 → 3a → 4, jede baut auf der vorigen auf (3a braucht das fertige Format aus Phase 3). Phase 4 braucht das facepass-Repository im Vorhaben (Benutzer-Station davor).
@@ -25,6 +25,8 @@ Reihenfolge 1 → 2 → 3 → 3a → 4, jede baut auf der vorigen auf (3a brauch
 - facepass wird im selben Plan umgestellt (letzte Phase).
 - Skripte dürfen auch in einem Skill-Ordner liegen: das Manifest bleibt im Repo, `run`-Schritte erreichen sie über den Platzhalter `{skill:<name>}`.
 - Die Retro- und Prüf-Skills sollen wiederkehrende Aufrufketten als Manifest-Schritte vorschlagen; eigene Phase 3a nach Phase 3.
+- Der Prüf-Skill prüft außerdem vorhandene Schritte, Skripte und Skills, ob sie noch gebraucht werden oder optimiert werden sollten. Dafür schreibt der Verwalter je Schritt-Lauf eine Zeile Laufprotokoll.
+- Der Prüf-Skill belegt den Nutzen mit den Verbrauchsauswertungen des Verwalters (`consumption_rules`, `consumption_whatif`, `consumption_compare` gegen Verbrauchsmarken). Phase 4 setzt dafür eine Marke, sobald facepass die Stations-Skripte nutzt.
 
 ## Von mir gesetzt
 
@@ -36,6 +38,7 @@ Reihenfolge 1 → 2 → 3 → 3a → 4, jede baut auf der vorigen auf (3a brauch
 - Nur Stationen mit `by: agent` lösen Hooks aus; eine Benutzer-Station (Merge) nicht.
 - Ein Schritt, dessen Platzhalter keinen Wert hat (fehlende `vars`, leerer `bericht`), wird übersprungen und als übersprungen gemeldet — so kann der Agent per leerem `bericht` die Abschluss-Schritte selbst übernehmen.
 - `bericht` wird nicht gespeichert; er wird nur an die Abschluss-Schritte gereicht.
+- Laufprotokoll ohne Aufräumung: eine Zeile ≈ 100 Byte, bei 10 Schritten × 50 Stationen je Woche rund 26 000 Zeilen im Jahr.
 - Keine Anzeige der `vars` auf der Karte (Regel „Chat first“); sie erscheinen in `implementation_get` mit `details`.
 
 ## Kontrakt
@@ -100,13 +103,18 @@ Stations-Skripte (start):
 
 Gesamtlänge je Hook-Punkt höchstens 30000 Zeichen; Rest `… gekürzt (<n> Zeichen)`.
 
+### Laufprotokoll
+
+Tabelle `station_hook_runs (id INTEGER PRIMARY KEY, project_id TEXT NOT NULL, station_id TEXT NOT NULL, repo TEXT NOT NULL, hook TEXT NOT NULL /*start|gate|abschluss*/, step TEXT NOT NULL, outcome TEXT NOT NULL /*ok|failed|skipped*/, reason TEXT /*Kurzgrund bei failed/skipped, höchstens 200 Zeichen*/, duration_ms INTEGER NOT NULL, output_chars INTEGER NOT NULL, at REAL NOT NULL)`, Index auf `(repo, hook, step, at)`. Je ausgeführtem oder übersprungenem Schritt eine Zeile; Schritte, die der Stufen-Filter ausschließt, schreiben keine. Auswertung: `station-hooks-probe stats <Datenbank-Kopie> [--tage <n>]` druckt je Repo · Hook · Schritt: Läufe, gescheitert, übersprungen, Median-Dauer, letzter Lauf.
+
 ## Finale AK
 
 - [ ] Eine Station eines Vorhabens mit Manifest bekommt in ihrer ersten Nachricht den Block „Stations-Skripte (start)“ mit den Ausgaben der Start-Schritte; ohne Manifest ist die erste Nachricht unverändert.
 - [ ] Ein Gate-Schritt mit Exit ≠ 0 lehnt `implementation_complete_station` mit dem Ausgabe-Block als Grund ab; nichts wird gespeichert.
 - [ ] Nach einer Fertigmeldung mit `bericht` laufen die Abschluss-Schritte; ihr Ergebnis steht in der Antwort an den Agenten.
 - [ ] Die erste Nachricht nennt die Abschluss-Schritte, die `{bericht}` verwenden, damit der Agent sie nicht selbst ausführt.
-- [ ] `station-hooks-probe` zeigt für ein Repo und einen Hook-Punkt die aufgelösten Schritte (`--dry`) bzw. führt sie aus.
+- [ ] `station-hooks-probe` zeigt für ein Repo und einen Hook-Punkt die aufgelösten Schritte (`--dry`) bzw. führt sie aus; `stats` druckt das Laufprotokoll je Schritt.
+- [ ] Der Prüf-Skill bewertet vorhandene Manifest-Schritte, Skill-Skripte und Skills nach Nutzung (Laufprotokoll, Retro-Daten, Verbrauchsauswertungen) und schlägt Löschen oder Optimieren mit geschätzter Einsparung vor.
 - [ ] facepass hat ein Manifest; die facepass-Skills verlangen die vom Manifest erledigten Aufrufe nicht mehr doppelt.
 
 ## Konfidenz-Ausweis

@@ -25,6 +25,7 @@ Vorbedingung: das facepass-Repository (`C:\Users\smick\develop\easyfitness\facep
 - [ ] facepass-Skills: Im Verwalter mit Start-Block „Stations-Skripte (start)“ entfallen die dort erledigten Aufrufe (Einstieg, Start, Repo-Stand, STATE lesen) und — wenn die erste Nachricht die Abschluss-Hinweiszeile trägt — `complete_work`/`add_comment`; stattdessen `bericht` an `implementation_complete_station`. Im Terminal bleibt der Ablauf unverändert. Die ToolSearch-Liste im Einstieg verliert die Werkzeuge, die die Station nicht mehr selbst ruft, nur für den Verwalter-Fall.
 - [ ] `project-planning/references/verwalter.md`: `implementation_create` bekommt `vars` = `{ "goal": "GYMID-NN", "wiki": "<slug>" }` auf oberster Ebene und je Phase `{ "task": "GYMID-MM" }`.
 - [ ] facepass-Prüfungen nach deren Regeln grün (mindestens `uv run tools/regelabgleich.py verweise .claude/skills`), Änderung nach facepass `project-committing` committet bzw. zum Merge vorgelegt.
+- [ ] Sobald das Manifest auf dem facepass-Default-Branch liegt: `consumption_mark` (Verwalter-Werkzeug) mit `label` „Stations-Skripte facepass aktiv“ — Bezugspunkt für den Vorher/Nachher-Vergleich je Station.
 - [ ] Verwalter-Plan abgeschlossen: README-Bottom-Sektionen gefüllt, Plan nach `docs/archive/2026-12/` verschoben, Version angehoben, `chore(release)`-Commit, Tag `vX.Y.Z` gesetzt und gepusht nach `docs/conventions/releases.md`.
 
 ## Checkliste
