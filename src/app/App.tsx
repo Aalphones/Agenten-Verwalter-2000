@@ -19,6 +19,7 @@ import { useProjectArtifacts } from '@/features/artifacts/useProjectArtifacts';
 import { ChatView } from '@/features/chat/ChatView';
 import { useGitStatus } from '@/features/git/useGitStatus';
 import { implementationArtifacts } from '@/features/implementation/implementationArtifacts';
+import { ConsumptionView } from '@/features/consumption/ConsumptionView';
 import { NoteView } from '@/features/notes/NoteView';
 import { freshPhaseIds } from '@/features/report/reportDigest';
 import { ReportView } from '@/features/report/ReportView';
@@ -398,6 +399,13 @@ export function App(): ReactElement {
     (isOverview
       ? !isImplementation && projectView === 'note'
       : !isMainReplaced && activeView === 'note');
+  // „Verbrauch“ steht nur im Menü, nicht in der Reiterleiste, und nur bei Claude-Sessions (nur sie haben einen Verlauf).
+  const isConsumptionView: boolean =
+    !isMainReplaced &&
+    !isOverview &&
+    activeView === 'consumption' &&
+    currentSession !== undefined &&
+    currentSession.operatingMode === 'claude';
   const changesReach: ChangesReach = isOverview ? 'project' : 'session';
   const {
     changes,
@@ -586,7 +594,12 @@ export function App(): ReactElement {
   // Strg+; öffnet die Nebenfrage der Session, deren Chat gerade vor der Eingabeleiste steht. Auf deutscher
   // Tastatur liegt das Semikolon auf Umschalt+Komma: `shiftKey` darf die Abfrage nicht ausschließen.
   const chatSessionId: string | null =
-    visibleSession !== null && !isFilesView && !isArtifactsView && !isNoteTab && !isReportView
+    visibleSession !== null &&
+    !isFilesView &&
+    !isArtifactsView &&
+    !isNoteTab &&
+    !isReportView &&
+    !isConsumptionView
       ? visibleSession.id
       : null;
   // Ohne sichtbare Session bleibt der Wert ungenutzt: dann gibt es auch kein `chatSessionId`.
@@ -799,6 +812,9 @@ export function App(): ReactElement {
     if (isNoteTab) {
       return 'note';
     }
+    if (isConsumptionView) {
+      return 'consumption';
+    }
     if (isReportView) {
       return 'review';
     }
@@ -824,6 +840,17 @@ export function App(): ReactElement {
     }
     if (isNoteTab) {
       return <NoteView projectId={session.projectId} />;
+    }
+    if (isConsumptionView) {
+      return (
+        <ConsumptionView
+          sessionId={session.id}
+          isRunning={session.status === 'running'}
+          onClose={(): void => {
+            showView('chat');
+          }}
+        />
+      );
     }
     if (isReportView && reportImplementation !== undefined) {
       return (

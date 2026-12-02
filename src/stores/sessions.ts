@@ -1,7 +1,14 @@
 import { create } from 'zustand';
 import type { ModelId } from '@/lib/bindings/ModelId';
 
-export const SESSION_VIEWS = ['chat', 'files', 'review', 'artifacts', 'note'] as const;
+export const SESSION_VIEWS = [
+  'chat',
+  'files',
+  'review',
+  'artifacts',
+  'note',
+  'consumption',
+] as const;
 export type SessionView = (typeof SESSION_VIEWS)[number];
 
 export const PROJECT_VIEWS = ['overview', 'files', 'artifacts', 'note'] as const;

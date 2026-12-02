@@ -25,9 +25,9 @@ Rating: standard. Ergebnis: Eintrag „Verbrauch“ im Menü „Weitere Aktionen
 
 ## Checkliste
 
-- [ ] `src/stores/sessions.ts`: `'consumption'` in `SESSION_VIEWS`; `SessionHeader.tsx`: Filter schließt `'consumption'` aus, Menüeintrag in `renderMoreMenu` (Icon als Inline-SVG wie im Entwurf, Text „Verbrauch“).
-- [ ] `src/app/App.tsx`: Weiche `activeView === 'consumption'` → `<ConsumptionView sessionId=… onClose=…>`.
-- [ ] `src/features/consumption/`: `ConsumptionView.tsx/.css` (Rahmen, Abschnittsliste mit Scroll-Beobachtung), `ConsumptionOverview.tsx` (Kopf, Kennzahlen, Abrechnung), `ConsumptionThemes.tsx` (Balken, Legende, Baum; Aufklapp-Zustand lokal), `ConsumptionCurve.tsx` (SVG, Größe über `ResizeObserver`), `ConsumptionTopBlocks.tsx`, `ConsumptionRepeated.tsx`, `ConsumptionSubagents.tsx`, `ConsumptionOwnRuns.tsx`, `useConsumption.ts` (Laden, Neu berechnen, Live-Abo; abgeleitete Werte beim Rendern statt `setState` im Effect), `consumptionTexts.ts` (alle Texte), `formatConsumption.ts` (Dollar, Cent; Tokens und Prozent aus `features/context/formatTokens.ts`). BEM-CSS je Komponente, nur semantische Tokens.
-- [ ] Jede Erklärung als dezentes „?“ mit Tooltip: „mitgeschleppt“, Abrechnungszeile, Vergleichszeile, API-Gegenwert.
-- [ ] `docs/code-map.md` Zeile „Verbrauch“: Oberfläche; `docs/glossary.md` ggf. ergänzen.
-- [ ] `powershell -File scripts/check.ps1` grün.
+- [x] `src/stores/sessions.ts`: `'consumption'` in `SESSION_VIEWS`; `SessionHeader.tsx`: Filter schließt `'consumption'` aus, Menüeintrag in `renderMoreMenu` (Icon als Inline-SVG wie im Entwurf, Text „Verbrauch“).
+- [x] `src/app/App.tsx`: Weiche `activeView === 'consumption'` → `<ConsumptionView sessionId=… onClose=…>`.
+- [x] `src/features/consumption/`: `ConsumptionView.tsx/.css` (Rahmen, Abschnittsliste mit Scroll-Beobachtung), `ConsumptionOverview.tsx` (Kopf, Kennzahlen, Abrechnung), `ConsumptionThemes.tsx` (Balken, Legende, Baum; Aufklapp-Zustand lokal), `ConsumptionCurve.tsx` (SVG, Größe über `ResizeObserver`), `ConsumptionTopBlocks.tsx`, `ConsumptionRepeated.tsx`, `ConsumptionSubagents.tsx`, `ConsumptionOwnRuns.tsx`, `useConsumption.ts` (Laden, Neu berechnen, Live-Abo; abgeleitete Werte beim Rendern statt `setState` im Effect), `consumptionTexts.ts` (alle Texte), `formatConsumption.ts` (Dollar, Cent; Tokens und Prozent aus `features/context/formatTokens.ts`). BEM-CSS je Komponente, nur semantische Tokens.
+- [x] Jede Erklärung als dezentes „?“ mit Tooltip: „mitgeschleppt“, Abrechnungszeile, Vergleichszeile, API-Gegenwert.
+- [x] `docs/code-map.md` Zeile „Verbrauch“: Oberfläche; `docs/glossary.md` ggf. ergänzen.
+- [x] `powershell -File scripts/check.ps1` grün.

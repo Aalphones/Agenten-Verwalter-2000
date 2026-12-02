@@ -18,7 +18,7 @@ Der Verwalter zeigt heute, was den Kontext belegt (Kontext-Fenster), aber nicht,
 | 2 | Migration, Kassenbuch der Verwalter-Läufe ([phase-2-kassenbuch.md](phase-2-kassenbuch.md)) | standard | complete |
 | 3 | Kennzahlen speichern, Nachrechnen, Vergleich und Marken im Core ([phase-3-vergleich-core.md](phase-3-vergleich-core.md)) | standard | complete |
 | 4 | Befehle, MCP-Werkzeuge, Retro-Dateien ([phase-4-befehle-mcp-retro.md](phase-4-befehle-mcp-retro.md)) | standard | complete |
-| 5 | Oberfläche: Verbrauch der Session ([phase-5-oberflaeche-session.md](phase-5-oberflaeche-session.md)) | standard | pending |
+| 5 | Oberfläche: Verbrauch der Session ([phase-5-oberflaeche-session.md](phase-5-oberflaeche-session.md)) | standard | complete |
 | 6 | Oberfläche: Verbrauch der Umsetzung ([phase-6-oberflaeche-umsetzung.md](phase-6-oberflaeche-umsetzung.md)) | standard | pending |
 | 7 | Oberfläche: Vergleich über alle Sessions ([phase-7-oberflaeche-vergleich.md](phase-7-oberflaeche-vergleich.md)) | standard | pending |
 | 8 | `session-review` leitet Maßnahmen ab und prüft ihre Wirkung ([phase-8-session-review.md](phase-8-session-review.md)) | standard | pending |

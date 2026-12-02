@@ -19,6 +19,8 @@ import { cancelSession, pauseSession, resumeSession } from '@/lib/sessions';
 import { useReviewStore } from '@/stores/review';
 import { useSessionErrorsStore } from '@/stores/sessionErrors';
 import { useSettingsStore } from '@/stores/settings';
+import { ReceiptIcon } from '@/features/consumption/ConsumptionIcons';
+import { MENU_LABEL, MENU_TITLE } from '@/features/consumption/consumptionTexts';
 import { SESSION_VIEWS, type SessionView } from '@/stores/sessions';
 import './SessionHeader.css';
 
@@ -31,12 +33,15 @@ const SIDE_TITLE = 'Nebenfragen dieser Session — Strg+; stellt eine neue';
 
 const MORE_MENU_WIDTH = 200;
 
+const CONSUMPTION_OPERATING_MODE = 'claude';
+
 const VIEW_LABEL: Record<SessionView, string> = {
   review: 'Review',
   chat: 'Chat',
   files: 'Dateien',
   artifacts: 'Artefakte',
   note: 'Notiz',
+  consumption: MENU_LABEL,
 };
 
 interface SessionHeaderProps {
@@ -127,7 +132,7 @@ export function SessionHeader({
     (state) => state.settings?.notePlacement ?? 'dock',
   );
   // „Dateien“ gibt es nur mit Repository oder Session-Datei, „Artefakte“ nur mit mindestens einem Artefakt,
-  // „Notiz“ nur mit der Einstellung „Als Reiter oben“.
+  // „Notiz“ nur mit der Einstellung „Als Reiter oben“; „Verbrauch“ liegt im Menü, nicht in der Leiste.
   const views: readonly SessionView[] = SESSION_VIEWS.filter(
     (view: SessionView) =>
       view === 'chat' ||
@@ -230,6 +235,21 @@ export function SessionHeader({
                 <span className="session-header__menu-count">{String(sideQuestionCount)}</span>
               )}
             </button>
+            {session.operatingMode === CONSUMPTION_OPERATING_MODE && (
+              <button
+                type="button"
+                className={`session-header__menu-item${activeView === 'consumption' ? ' session-header__menu-item--active' : ''}`}
+                aria-pressed={activeView === 'consumption'}
+                title={MENU_TITLE}
+                onClick={(): void => {
+                  setIsMoreOpen(false);
+                  onShowView('consumption');
+                }}
+              >
+                <ReceiptIcon size={12} />
+                {MENU_LABEL}
+              </button>
+            )}
             {isActive && (
               <button
                 type="button"
