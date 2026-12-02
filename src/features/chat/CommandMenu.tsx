@@ -5,6 +5,7 @@ import { Popover } from '@/components/Popover';
 import { rowKey, rowText } from '@/features/chat/commandMenuRows';
 import type { CommandRow, CommandSection } from '@/features/chat/commandMenuRows';
 import { problemShort } from '@/features/mcp/mcpTexts';
+import { EFFORT_LOCAL_NOTE, isLocalMode } from '@/lib/agentChoice';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import './CommandMenu.css';
@@ -58,6 +59,14 @@ export function CommandMenu({
 
   function renderRow(row: CommandRow): ReactElement {
     if (row.kind === 'effort') {
+      if (session !== null && isLocalMode(session.operatingMode)) {
+        return (
+          <div key="effort" className="command-menu__effort command-menu__effort--off">
+            <span className="command-menu__effort-title">Denkaufwand</span>
+            <span>{EFFORT_LOCAL_NOTE}</span>
+          </div>
+        );
+      }
       return (
         <div key="effort" className="command-menu__effort">
           {session !== null && <EffortDots value={session.effort} onChange={onEffortChange} />}

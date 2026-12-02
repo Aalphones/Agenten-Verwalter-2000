@@ -4,6 +4,8 @@ import './SelectButton.css';
 interface SelectButtonProps {
   /** Beschriftung der Zeile, für den Screenreader-Namen. */
   label: string;
+  /** Steht gedämpft vor dem Wert, durch „ · “ getrennt. */
+  lead?: string;
   value: string;
   isOpen: boolean;
   onToggle: () => void;
@@ -14,11 +16,13 @@ interface SelectButtonProps {
 /** Auswahlknopf, an dem ein Menü hängt. Die Hülle ist `position: relative`, damit das Menü am Knopf sitzt (Vertrag von `Popover`). */
 export function SelectButton({
   label,
+  lead,
   value,
   isOpen,
   onToggle,
   children,
 }: SelectButtonProps): ReactElement {
+  const shownText: string = lead === undefined ? value : `${lead} · ${value}`;
   return (
     <div className="select-button">
       <button
@@ -26,10 +30,14 @@ export function SelectButton({
         className="select-button__trigger"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-label={`${label}: ${value}`}
+        aria-label={`${label}: ${shownText}`}
+        title={shownText}
         onClick={onToggle}
       >
-        <span className="select-button__value">{value}</span>
+        <span className="select-button__value">
+          {lead !== undefined && <span className="select-button__lead">{lead} · </span>}
+          {value}
+        </span>
         <svg
           width="12"
           height="12"

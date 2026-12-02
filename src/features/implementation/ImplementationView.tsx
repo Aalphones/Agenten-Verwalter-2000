@@ -16,13 +16,14 @@ import {
 } from '@/features/implementation/implementationOrder';
 import { NoteView } from '@/features/notes/NoteView';
 import { ReportPanel } from '@/features/implementation/ReportPanel';
+import { sessionsOf } from '@/features/projects/projectStatus';
 import { freshPhaseIds, hasBegunPhase } from '@/features/report/reportDigest';
 import { useReportTidying } from '@/features/report/useReportTidying';
 import { ReportView } from '@/features/report/ReportView';
 import { Timeline } from '@/features/implementation/Timeline';
+import type { AgentChoice } from '@/lib/agentChoice';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { ImplementationView as Implementation } from '@/lib/bindings/ImplementationView';
-import type { ModelId } from '@/lib/bindings/ModelId';
 import type { NotePlacement } from '@/lib/bindings/NotePlacement';
 import type { PhaseView } from '@/lib/bindings/PhaseView';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
@@ -38,9 +39,10 @@ import {
   setImplementationStopAfterCurrent,
   setStationPlan,
   startStation,
+  type StationPlan,
 } from '@/lib/implementation';
 import { isTextTarget } from '@/lib/keyTargets';
-import { setSessionEffort, setSessionModel } from '@/lib/sessions';
+import { applyAgentChoice, setSessionEffort } from '@/lib/sessions';
 import { useActionError } from '@/lib/useActionError';
 import { useImplementationStore } from '@/stores/implementation';
 import { useReportStore } from '@/stores/report';
@@ -256,26 +258,14 @@ export function ImplementationView({
     );
   }
 
-  // Die Karte wählt bisher nur Claude-Modell und Aufwand; die übrigen Plan-Werte bleiben stehen.
-  function pickPlan(stationId: string, model: ModelId | null, effort: Effort | null): void {
-    const found: StationRef | undefined = stations.find(
-      (ref: StationRef) => ref.station.id === stationId,
+  function pickChoice(stationId: string, choice: AgentChoice): void {
+    const sessionId: string | null = sessionIdOf(stationId);
+    const target: SessionSummary | undefined = sessions.find(
+      (session: SessionSummary) => session.id === sessionId,
     );
-    if (found === undefined) {
-      return;
+    if (target !== undefined) {
+      run(() => applyAgentChoice(target, choice), 'Modell nicht gewechselt');
     }
-    const { operatingMode, codexModel, localModel } = found.station;
-    run(
-      () =>
-        setStationPlan(implementationId, stationId, {
-          operatingMode,
-          model,
-          codexModel,
-          localModel,
-          effort,
-        }),
-      'Plan nicht geändert',
-    );
   }
 
   function openChat(stationId: string): void {
@@ -310,6 +300,7 @@ export function ImplementationView({
     if (focusedId === null) {
       return null;
     }
+    const projectSessions: SessionSummary[] = sessionsOf(implementation.projectId, sessions);
     return (
       <CardStack
         implementation={implementation}
@@ -318,13 +309,12 @@ export function ImplementationView({
         now={now}
         changesCount={hasChanges ? stationChangesCount : null}
         session={focusedSession}
-        onPickPlan={pickPlan}
-        onPickModel={(stationId: string, model: ModelId): void => {
-          const sessionId: string | null = sessionIdOf(stationId);
-          if (sessionId !== null) {
-            run(() => setSessionModel(sessionId, model), 'Modell nicht gewechselt');
-          }
+        // Wie im Core: eine neue Session übernimmt den Stand der mit der höchsten Nummer.
+        inherited={projectSessions[projectSessions.length - 1] ?? null}
+        onPickPlan={(stationId: string, plan: StationPlan): void => {
+          run(() => setStationPlan(implementationId, stationId, plan), 'Plan nicht geändert');
         }}
+        onPickChoice={pickChoice}
         onPickEffort={(stationId: string, effort: Effort): void => {
           const sessionId: string | null = sessionIdOf(stationId);
           if (sessionId !== null) {

@@ -105,11 +105,6 @@ export function Sidebar({
   );
   const setExpanded = useSessionsStore((state) => state.setExpanded);
   const setShowAllSessions = useSessionsStore((state) => state.setShowAllSessions);
-  // Das Kontingent gehört zum Abo von Claude bzw. Codex; im lokalen Betrieb gibt es nichts anzuzeigen.
-  const hasUsage: boolean = useSettingsStore((state) => {
-    const operatingMode: string = state.settings?.operatingMode ?? 'claude';
-    return operatingMode === 'claude' || operatingMode === 'codex';
-  });
   // Der Vault-Einstieg erscheint nur mit gesetztem Ordner und eingeschaltetem Schalter.
   const hasVault: boolean = useSettingsStore(
     (state) => state.settings?.libraryDir != null && state.settings.vaultEnabled,
@@ -608,7 +603,7 @@ export function Sidebar({
             )}
           </button>
         </div>
-        {hasUsage && <UsageButton />}
+        <UsageButton />
       </div>
     </nav>
   );

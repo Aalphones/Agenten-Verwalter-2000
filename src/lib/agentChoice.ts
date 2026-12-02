@@ -1,4 +1,5 @@
 import { selectedCodexModel } from '@/features/codex/codexModels';
+import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
@@ -25,6 +26,10 @@ export const NOTE_BEFORE_START =
   'Gilt für den Start dieser Session. Danach ist die Betriebsart fest.';
 export const NOTE_AFTER_START =
   'Betriebsart seit dem Start fest. Das Modell gilt ab der nächsten Nachricht.';
+export const NOTE_STATION_AFTER_START =
+  'Wirkt auf die laufende Session. Betriebsart seit dem Start fest.';
+/** Steht dort, wo bei Claude und Codex die Punkte des Denkaufwands stehen. */
+export const EFFORT_LOCAL_NOTE = 'entfällt bei lokalen Modellen';
 
 const UNKNOWN_CODEX_DEFAULT = 'Standard';
 
@@ -48,6 +53,22 @@ export function tabOf(mode: OperatingMode): AgentTab {
     return 'lokal';
   }
   return mode === 'codex' ? 'codex' : 'claude';
+}
+
+/** Claude ist immer da; Codex und die lokalen Modelle nur, wenn der Core sie nutzbar meldet. */
+export function isTabAvailable(tab: AgentTab, availability: AgentAvailability): boolean {
+  if (tab === 'codex') {
+    return availability.codex;
+  }
+  if (tab === 'lokal') {
+    return availability.local;
+  }
+  return true;
+}
+
+/** Was fehlt, wenn die Betriebsart `mode` hier nicht nutzbar ist — ohne Satzzeichen. */
+export function missingModeLead(mode: OperatingMode): string {
+  return mode === 'codex' ? 'Codex fehlt hier' : 'LM Studio läuft nicht';
 }
 
 /** Betriebsart und Modell getrennt, weil die Knöpfe sie verschieden einfärben. Fehlt ein

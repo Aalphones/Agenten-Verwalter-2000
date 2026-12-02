@@ -1,85 +1,155 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { EffortDots } from '@/components/EffortDots';
-import { ModelMenu } from '@/components/ModelMenu';
+import { codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
 import {
+  CHIP_EFFORT_TITLE,
   CHIP_LIVE_TITLE,
-  CHIP_NOTE_LIVE,
   CHIP_NOTE_PLAN,
   CHIP_PLAN_SUFFIX,
   CHIP_PLAN_TITLE,
   chipResetLabel,
   chipText,
 } from '@/features/implementation/implementationTexts';
-import { deviatesFromPlan } from '@/features/implementation/stationState';
-import { CacheAwareModelMenu } from '@/features/promptcache/CacheAwareModelMenu';
+import {
+  deviatesFromPlan,
+  effectiveEffort,
+  hasPlan,
+  plannedAgent,
+  planOf,
+  planWithChoice,
+} from '@/features/implementation/stationState';
+import type { StationAgent } from '@/features/implementation/stationState';
+import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
+import { SessionModelPicker } from '@/features/sessions/SessionModelPicker';
+import { choiceOf, EFFORT_LOCAL_NOTE, isLocalMode, lockedModeOf } from '@/lib/agentChoice';
+import type { AgentChoice } from '@/lib/agentChoice';
+import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { Effort } from '@/lib/bindings/Effort';
-import type { ModelId } from '@/lib/bindings/ModelId';
+import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { StationView } from '@/lib/bindings/StationView';
-import { effortLabel, MODEL_OPTIONS, modelName } from '@/lib/labels';
+import type { StationPlan } from '@/lib/implementation';
 import './StationModelChip.css';
 
-const DEFAULT_EFFORT: Effort = 'medium';
+type ChipTone = 'plan' | 'ok' | 'warn' | 'neutral';
 
 interface StationModelChipProps {
   station: StationView;
   /** Session der Station; `null` vor dem Start. */
   session: SessionSummary | null;
-  onPickPlan: (model: ModelId | null, effort: Effort | null) => void;
-  onPickModel: (model: ModelId) => void;
+  /** Von dieser Session erbt eine ungestartete Station, was ihr Plan offen lässt. */
+  inherited: SessionSummary | null;
+  /** Die geplante Betriebsart ist hier nicht nutzbar. */
+  isMissing: boolean;
+  /** Nur geladen, wenn die Station mit Codex zu tun hat. */
+  codexModels: readonly CodexModel[];
+  onPickPlan: (plan: StationPlan) => void;
+  onPickChoice: (choice: AgentChoice) => void;
   onPickEffort: (effort: Effort) => void;
 }
 
-/** Modell und Denkaufwand der Station: vor dem Start der Plan, danach die Session. Fertige Stationen zeigen nur. */
+/** Betriebsart, Modell und Denkaufwand der Station: vor dem Start der Plan, danach die Session.
+ *  Fertige Stationen und deine eigenen zeigen nur. */
 export function StationModelChip({
   station,
   session,
+  inherited,
+  isMissing,
+  codexModels,
   onPickPlan,
-  onPickModel,
+  onPickChoice,
   onPickEffort,
 }: StationModelChipProps): ReactElement | null {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const isDone: boolean = station.state === 'done';
-  const isLive: boolean = session !== null && !isDone;
-  const isStatic: boolean = isDone || station.byUser;
-  const model: ModelId | null = session !== null && isLive ? session.model : station.model;
-  const effort: Effort | null = session !== null && isLive ? session.effort : station.effort;
-  const isDeviating: boolean = isLive && deviatesFromPlan(station, session);
+  const isUnstarted: boolean = station.sessionId === null && !isDone;
+  const base: SessionSummary | null = isUnstarted ? inherited : session;
 
-  if (station.byUser && station.model === null && station.effort === null) {
+  if (base === null || (station.byUser && !isDone && !hasPlan(station))) {
     return null;
   }
 
-  const text: string = chipText(model, effort);
-  const modifier: string = !isLive ? 'plan' : isDeviating ? 'warn' : 'ok';
-  const className: string = `station-chip station-chip--${modifier}`;
-  const title: string = isLive ? CHIP_LIVE_TITLE : CHIP_PLAN_TITLE;
-  const suffix: ReactElement | null = isLive ? null : (
+  const agent: StationAgent = isUnstarted
+    ? plannedAgent(station, base)
+    : { ...choiceOf(base), effort: base.effort };
+  const text: string = chipText(agent, codexModels);
+  const tone: ChipTone = chipTone();
+  const className: string =
+    tone === 'neutral' ? 'station-chip' : `station-chip station-chip--${tone}`;
+  const title: string = isUnstarted ? CHIP_PLAN_TITLE : CHIP_LIVE_TITLE;
+  const suffix: ReactElement | null = isUnstarted ? (
     <span className="station-chip__suffix">{CHIP_PLAN_SUFFIX}</span>
-  );
-  const ariaLabel: string = `Modell: ${model === null ? 'Standard' : modelName(model)}, Denkaufwand ${effort === null ? 'Standard' : effortLabel(effort)}`;
+  ) : null;
 
-  if (isStatic) {
+  if (isDone || station.byUser) {
     return (
-      <span className={className} title={title} aria-label={ariaLabel}>
+      <span className={className} title={title}>
         {text}
         {suffix}
       </span>
     );
   }
 
+  function chipTone(): ChipTone {
+    if (isDone) {
+      return 'neutral';
+    }
+    if (isUnstarted) {
+      return isMissing ? 'warn' : 'plan';
+    }
+    return deviatesFromPlan(station, session) ? 'warn' : 'ok';
+  }
+
   function close(): void {
     setIsOpen(false);
   }
 
-  function resetToPlan(): void {
-    if (station.model !== null) {
-      onPickModel(station.model);
+  function renderEffort(onPick: (effort: Effort) => void): ReactElement {
+    const mode: OperatingMode = agent.operatingMode;
+    if (isLocalMode(mode)) {
+      return (
+        <div className="station-chip__effort station-chip__effort--off">
+          <span className="station-chip__effort-title">{CHIP_EFFORT_TITLE}</span>
+          <span>{EFFORT_LOCAL_NOTE}</span>
+        </div>
+      );
     }
-    if (station.effort !== null) {
-      onPickEffort(station.effort);
+    const codexModel: CodexModel | null =
+      mode === 'codex' ? selectedCodexModel(codexModels, agent.codexModel) : null;
+    return (
+      <div className="station-chip__effort">
+        <EffortDots
+          value={effectiveEffort(agent, codexModels)}
+          onChange={onPick}
+          efforts={codexEfforts(codexModel)}
+        />
+      </div>
+    );
+  }
+
+  /** Fehlt, wenn die Session dem Plan folgt oder ihre feste Betriebsart eine andere ist. */
+  function renderReset(current: SessionSummary): ReactElement | null {
+    const planned: StationAgent = plannedAgent(station, current);
+    const lockedMode: OperatingMode | null = lockedModeOf(current);
+    const isReachable: boolean = lockedMode === null || lockedMode === planned.operatingMode;
+    if (!isReachable || !deviatesFromPlan(station, current)) {
+      return null;
     }
+    return (
+      <button
+        type="button"
+        className="station-chip__reset"
+        onClick={(): void => {
+          onPickChoice(planned);
+          if (!isLocalMode(planned.operatingMode) && planned.effort !== current.effort) {
+            onPickEffort(planned.effort);
+          }
+        }}
+      >
+        {chipResetLabel(planned, codexModels)}
+      </button>
+    );
   }
 
   function renderMenu(): ReactElement | null {
@@ -88,43 +158,35 @@ export function StationModelChip({
     }
     if (session === null) {
       return (
-        <ModelMenu<ModelId | ''>
-          options={MODEL_OPTIONS}
-          value={station.model ?? ''}
-          onChange={(picked: ModelId | ''): void => {
-            onPickPlan(picked === '' ? null : picked, station.effort);
+        <LiveModelPicker
+          place="station"
+          value={agent}
+          lockedMode={null}
+          onChange={(choice: AgentChoice): void => {
+            onPickPlan(planWithChoice(station, choice));
           }}
           onClose={close}
           placement="below"
           align="end"
           note={CHIP_NOTE_PLAN}
-          leading={
-            <EffortDots
-              value={station.effort ?? DEFAULT_EFFORT}
-              onChange={(picked: Effort): void => {
-                onPickPlan(station.model, picked);
-              }}
-            />
-          }
+          leading={renderEffort((effort: Effort): void => {
+            onPickPlan({ ...planOf(station), effort });
+          })}
         />
       );
     }
     return (
-      <CacheAwareModelMenu
+      <SessionModelPicker
         session={session}
-        onChange={onPickModel}
+        place="station"
+        onChange={onPickChoice}
         onClose={close}
         placement="below"
         align="end"
-        note={CHIP_NOTE_LIVE}
         leading={
           <>
-            <EffortDots value={session.effort} onChange={onPickEffort} />
-            {isDeviating && (
-              <button type="button" className="station-chip__reset" onClick={resetToPlan}>
-                {chipResetLabel(station)}
-              </button>
-            )}
+            {renderEffort(onPickEffort)}
+            {renderReset(session)}
           </>
         }
       />
@@ -139,7 +201,7 @@ export function StationModelChip({
         title={title}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-label={ariaLabel}
+        aria-label={`Modell: ${text}${isUnstarted ? ` ${CHIP_PLAN_SUFFIX}` : ''}`}
         onClick={(): void => {
           setIsOpen((wasOpen: boolean) => !wasOpen);
         }}

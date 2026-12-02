@@ -9,7 +9,7 @@ import type { ModelPickerTab } from '@/components/ModelPickerTabs';
 import { Popover } from '@/components/Popover';
 import { codexModelOptions, selectedCodexModel } from '@/features/codex/codexModels';
 import { useCodexModels } from '@/features/codex/useCodexModels';
-import { choiceLabel, tabOf } from '@/lib/agentChoice';
+import { choiceLabel, isTabAvailable, missingModeLead, tabOf } from '@/lib/agentChoice';
 import type { AgentChoice, AgentTab, LocalAgentMode } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
@@ -66,7 +66,7 @@ export function ModelPicker({
   warning,
 }: ModelPickerProps): ReactElement {
   const [pickedTab, setPickedTab] = useState<AgentTab | null>(null);
-  const tabs: AgentTab[] = ALL_TABS.filter((tab: AgentTab) => isOffered(tab, availability));
+  const tabs: AgentTab[] = ALL_TABS.filter((tab: AgentTab) => isTabAvailable(tab, availability));
   const currentTab: AgentTab = tabOf(value.operatingMode);
   const startTab: AgentTab = tabs.includes(currentTab) ? currentTab : 'claude';
   const shownTab: AgentTab = pickedTab !== null && tabs.includes(pickedTab) ? pickedTab : startTab;
@@ -188,16 +188,6 @@ export function ModelPicker({
   );
 }
 
-function isOffered(tab: AgentTab, availability: AgentAvailability): boolean {
-  if (tab === 'codex') {
-    return availability.codex;
-  }
-  if (tab === 'lokal') {
-    return availability.local;
-  }
-  return true;
-}
-
 function headText(place: ModelPickerPlace, lockedMode: OperatingMode | null): string {
   if (place === 'settings') {
     return 'Standardmodell für neue Vorhaben';
@@ -216,16 +206,17 @@ function missingNotice(
 ): MissingNotice {
   const chosen = `Gewählt war ${choiceLabel(value, codexList)}.`;
   const isLocked: boolean = lockedMode !== null;
+  const lead = `${missingModeLead(value.operatingMode)}.`;
   if (value.operatingMode === 'codex') {
     const advice: string = isLocked
       ? 'Die Betriebsart ist seit dem Start fest.'
       : 'Wähle eine andere Betriebsart.';
-    return { lead: 'Codex fehlt hier.', text: `${chosen} ${advice}` };
+    return { lead, text: `${chosen} ${advice}` };
   }
   const advice: string = isLocked
     ? 'Starte LM Studio.'
     : 'Starte LM Studio oder wähle eine andere Betriebsart.';
-  return { lead: 'LM Studio läuft nicht.', text: `${chosen} ${advice}` };
+  return { lead, text: `${chosen} ${advice}` };
 }
 
 function codexEmptyText(models: CodexModels | null): string {

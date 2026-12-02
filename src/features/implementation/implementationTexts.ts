@@ -1,14 +1,16 @@
 import { formatClock } from '@/features/context/formatTokens';
 import type { StationRef } from '@/features/implementation/implementationOrder';
-import { stateLabel } from '@/features/implementation/stationState';
-import type { Effort } from '@/lib/bindings/Effort';
+import { effectiveEffort, stateLabel } from '@/features/implementation/stationState';
+import type { StationAgent } from '@/features/implementation/stationState';
+import { choiceLabel, isLocalMode, missingModeLead } from '@/lib/agentChoice';
+import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
-import type { ModelId } from '@/lib/bindings/ModelId';
+import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { PhaseMark } from '@/lib/bindings/PhaseMark';
 import type { PhaseView } from '@/lib/bindings/PhaseView';
 import type { StationState } from '@/lib/bindings/StationState';
 import type { StationView } from '@/lib/bindings/StationView';
-import { effortLabel, modelName } from '@/lib/labels';
+import { effortLabel } from '@/lib/labels';
 import type { ImplementationViewKind } from '@/stores/sessions';
 
 export const VIEW_LABEL: Record<ImplementationViewKind, string> = {
@@ -292,23 +294,29 @@ export function implementationTitle(implementation: ImplementationView): string 
 export const CHIP_PLAN_TITLE = 'Modell und Denkaufwand dieser Station (Plan)';
 export const CHIP_LIVE_TITLE = 'Modell und Denkaufwand dieser Session';
 export const CHIP_NOTE_PLAN = 'Ändert den Plan dieser Station. Der Start nutzt diese Werte.';
-export const CHIP_NOTE_LIVE = 'Wirkt sofort auf die laufende Session.';
 export const CHIP_PLAN_SUFFIX = '(Plan)';
-export const CHIP_DEFAULT = 'Standard';
+export const CHIP_EFFORT_TITLE = 'Denkaufwand';
 
-/** „Sonnet 5.5 · hoch“; ein fehlender Wert steht als „Standard“. */
-export function chipText(model: ModelId | null, effort: Effort | null): string {
-  const modelText: string = model === null ? CHIP_DEFAULT : modelName(model);
-  const effortText: string = effort === null ? CHIP_DEFAULT : effortLabel(effort).toLowerCase();
-  return `${modelText} · ${effortText}`;
+/** „Claude · Sonnet 5.5 · hoch“; lokale Modelle kennen keinen Denkaufwand. */
+export function chipText(agent: StationAgent, codexModels: readonly CodexModel[]): string {
+  const choice: string = choiceLabel(agent, codexModels);
+  if (isLocalMode(agent.operatingMode)) {
+    return choice;
+  }
+  return `${choice} · ${effortLabel(effectiveEffort(agent, codexModels)).toLowerCase()}`;
 }
 
-/** „geplant: Sonnet 5.5 · hoch“ in der Statuszeile, wenn die Session vom Plan abweicht. */
-export function plannedHint(station: StationView): string {
-  return `geplant: ${chipText(station.model, station.effort)}`;
+/** „geplant: Claude · Sonnet 5.5 · hoch“ in der Statuszeile, wenn die Session vom Plan abweicht. */
+export function plannedHint(planned: StationAgent, codexModels: readonly CodexModel[]): string {
+  return `geplant: ${chipText(planned, codexModels)}`;
 }
 
-/** „Auf Plan zurücksetzen (Sonnet 5.5 · hoch)“ im Menü der laufenden Station. */
-export function chipResetLabel(station: StationView): string {
-  return `Auf Plan zurücksetzen (${chipText(station.model, station.effort)})`;
+/** „Auf Plan zurücksetzen (…)“ im Menü der laufenden Station. */
+export function chipResetLabel(planned: StationAgent, codexModels: readonly CodexModel[]): string {
+  return `Auf Plan zurücksetzen (${chipText(planned, codexModels)})`;
+}
+
+/** Zustandszeile der Karte, wenn die geplante Betriebsart hier fehlt. */
+export function missingModeText(mode: OperatingMode): string {
+  return `${missingModeLead(mode)} — Betriebsart am Chip ändern, dann starten.`;
 }

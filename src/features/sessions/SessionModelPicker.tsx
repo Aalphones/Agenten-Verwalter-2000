@@ -2,7 +2,13 @@ import type { ReactElement, ReactNode } from 'react';
 import type { ModelMenuWarning } from '@/components/ModelMenuCacheWarning';
 import { useModelCacheWarning } from '@/features/promptcache/useModelCacheWarning';
 import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
-import { choiceOf, lockedModeOf, NOTE_AFTER_START, NOTE_BEFORE_START } from '@/lib/agentChoice';
+import {
+  choiceOf,
+  lockedModeOf,
+  NOTE_AFTER_START,
+  NOTE_BEFORE_START,
+  NOTE_STATION_AFTER_START,
+} from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
@@ -31,6 +37,7 @@ export function SessionModelPicker({
 }: SessionModelPickerProps): ReactElement {
   const lockedMode: OperatingMode | null = lockedModeOf(session);
   const warning: ModelMenuWarning | undefined = useModelCacheWarning(session);
+  const lockedNote: string = place === 'station' ? NOTE_STATION_AFTER_START : NOTE_AFTER_START;
   return (
     <LiveModelPicker
       place={place}
@@ -40,7 +47,7 @@ export function SessionModelPicker({
       onClose={onClose}
       placement={placement}
       align={align}
-      note={lockedMode === null ? NOTE_BEFORE_START : NOTE_AFTER_START}
+      note={lockedMode === null ? NOTE_BEFORE_START : lockedNote}
       leading={leading}
       warning={warning}
     />

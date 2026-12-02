@@ -1,4 +1,6 @@
 .station-card {
+  /* Bezugsfläche für das Modellmenü, wenn es auf schmaler Fläche die Karte ausfüllt. */
+  position: relative;
   display: grid;
   gap: var(--space-lg);
   box-sizing: border-box;
@@ -31,12 +33,13 @@
 
   &__head {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-md);
     align-items: baseline;
   }
 
   &__title {
-    flex: 1;
+    flex: 1 1 180px;
     min-width: 0;
     font-size: 15px;
   }
@@ -55,6 +58,7 @@
 
   &__status {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-md);
     align-items: baseline;
     justify-content: space-between;
@@ -79,6 +83,10 @@
 
   &__state {
     color: var(--color-fg-secondary);
+  }
+
+  &__state--warn {
+    color: var(--color-status-waiting);
   }
 
   &__result {

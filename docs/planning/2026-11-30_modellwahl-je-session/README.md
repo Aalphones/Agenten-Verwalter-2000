@@ -14,7 +14,7 @@ Heute gilt die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) für
 | 6 | Stationen mit Betriebsart ([phase-6-stationen.md](phase-6-stationen.md)) | standard | complete |
 | 6b | Codex-Stationen nach dem Kontingent-Limit automatisch weiter ([phase-6b-codex-limit-weiter.md](phase-6b-codex-limit-weiter.md)) | standard | complete |
 | 7 | Oberfläche: Modellmenü, Eingabeleiste, Neues Vorhaben ([phase-7-oberflaeche-menue.md](phase-7-oberflaeche-menue.md)) | standard | complete |
-| 8 | Oberfläche: Station, Einstellungen, Kontingent ([phase-8-oberflaeche-station-einstellungen-kontingent.md](phase-8-oberflaeche-station-einstellungen-kontingent.md)) | standard | pending |
+| 8 | Oberfläche: Station, Einstellungen, Kontingent ([phase-8-oberflaeche-station-einstellungen-kontingent.md](phase-8-oberflaeche-station-einstellungen-kontingent.md)) | standard | complete |
 | 9 | Globale Betriebsart entfernen, Doku ([phase-9-alte-form-entfernen.md](phase-9-alte-form-entfernen.md)) | mechanisch | pending |
 | 10 | Master-Ordner: Codex-Kopien entfernen, Planungs-Skill ([phase-10-master-ordner.md](phase-10-master-ordner.md)) | mechanisch | pending |
 

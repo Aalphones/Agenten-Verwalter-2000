@@ -2,7 +2,6 @@ import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { ModeMenu } from '@/components/ModeMenu';
-import { ModelMenu } from '@/components/ModelMenu';
 import { Slider } from '@/components/Slider';
 import { Switch } from '@/components/Switch';
 import { AccountRow } from '@/features/account/AccountRow';
@@ -11,12 +10,7 @@ import { AppVersionRow } from '@/features/appupdate/AppVersionRow';
 import { CodexAccountRow } from '@/features/codexaccount/CodexAccountRow';
 import { CliVersionRow } from '@/features/cliupdate/CliVersionRow';
 import { RetentionPreviewLine } from '@/features/retention/RetentionPreviewLine';
-import {
-  codexEfforts,
-  codexModelLabel,
-  codexModelOptions,
-  selectedCodexModel,
-} from '@/features/codex/codexModels';
+import { codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
 import { useCodexModels } from '@/features/codex/useCodexModels';
 import { LibraryMirrorRow } from '@/features/environment/LibraryMirrorRow';
 import { useEnvironmentCheck } from '@/features/environment/useEnvironment';
@@ -28,10 +22,9 @@ import { ensureVera } from '@/features/skins/unlockVera';
 import { useKonami } from '@/features/skins/useKonami';
 import { useSkinPacks } from '@/features/skins/useSkinPacks';
 import { ColorSchemeSegment } from '@/features/settings/ColorSchemeSegment';
+import { DefaultModelRow } from '@/features/settings/DefaultModelRow';
 import { NotePlacementSegment } from '@/features/settings/NotePlacementSegment';
 import { TerminalPlacementSegment } from '@/features/settings/TerminalPlacementSegment';
-import { LocalModelMenu } from '@/features/settings/LocalModelMenu';
-import { OperatingModeSegment } from '@/features/settings/OperatingModeSegment';
 import { SelectButton } from '@/features/settings/SelectButton';
 import { SettingRow } from '@/features/settings/SettingRow';
 import { SettingsNav } from '@/features/settings/SettingsNav';
@@ -52,19 +45,15 @@ import type {
   SettingsCategoryId,
 } from '@/features/settings/settingsCatalog';
 import { useCategoryAttention } from '@/features/settings/useCategoryAttention';
-import { useLocalModels } from '@/features/settings/useLocalModels';
 import { useSettingsUpdate } from '@/features/settings/useSettingsUpdate';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
-import type { ModelId } from '@/lib/bindings/ModelId';
-import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { Settings } from '@/lib/bindings/Settings';
 import type { SettingsOverview } from '@/lib/bindings/SettingsOverview';
-import { isLocalMode } from '@/lib/agentChoice';
 import { commandErrorText } from '@/lib/errors';
-import { effortLabel, localModelLabel, MODEL_OPTIONS, modeOption, modelName } from '@/lib/labels';
+import { effortLabel, modeOption } from '@/lib/labels';
 import { useSettingsStore } from '@/stores/settings';
 import { useSettingsNavStore } from '@/stores/settingsNav';
 import { useSkinsStore } from '@/stores/skins';
@@ -72,7 +61,7 @@ import './SettingsView.css';
 
 const NO_CODEX_MODELS: readonly CodexModel[] = [];
 
-type OpenMenu = 'model' | 'mode' | 'localModel' | null;
+type OpenMenu = 'model' | 'mode' | null;
 
 interface SettingsViewProps {
   /** Alle Sessions; ein Update des Verwalters unterbricht die laufenden. */
@@ -119,8 +108,6 @@ export function SettingsView({
         });
     },
   );
-  const isLocalOperation: boolean = settings !== null && isLocalMode(settings.operatingMode);
-  const localModels = useLocalModels(isLocalOperation);
   const codexModels = useCodexModels(settings?.operatingMode === 'codex');
   const terms: string[] = useMemo(() => searchTerms(query), [query]);
   const isSearching: boolean = terms.length > 0;
@@ -234,24 +221,6 @@ export function SettingsView({
     });
   }
 
-  function saveOperatingMode(operatingMode: OperatingMode): void {
-    closeMenu();
-    save({ kind: 'operatingMode', value: operatingMode }).catch(() => undefined);
-  }
-
-  function saveLocalModel(id: string): void {
-    closeMenu();
-    save({ kind: 'localModel', value: id }).catch(() => undefined);
-  }
-
-  function saveDefaultModel(model: ModelId): void {
-    save({ kind: 'defaultModel', value: model }).catch(() => undefined);
-  }
-
-  function saveDefaultCodexModel(model: string): void {
-    save({ kind: 'defaultCodexModel', value: model }).catch(() => undefined);
-  }
-
   function saveDefaultMode(mode: Mode, effort: Effort): void {
     save({ kind: 'defaultMode', mode, effort }).catch(() => undefined);
   }
@@ -309,10 +278,6 @@ export function SettingsView({
       codexList,
       current.defaultCodexModel,
     );
-    const codexEmptyText: string =
-      codexModels.models === null
-        ? 'Modelle werden geladen …'
-        : (codexModels.models.error ?? 'Keine Modelle verfügbar.');
     switch (id) {
       case 'claudeAccount':
         return <AccountRow />;
@@ -351,73 +316,18 @@ export function SettingsView({
             />
           </SettingRow>
         );
-      case 'operatingMode':
-        return (
-          <SettingRow id={id}>
-            <OperatingModeSegment value={current.operatingMode} onChange={saveOperatingMode} />
-          </SettingRow>
-        );
-      case 'localModel':
-        return (
-          <SettingRow id={id}>
-            <SelectButton
-              label="Lokales Modell"
-              value={localModelLabel(current.localModel)}
-              isOpen={openMenu === 'localModel'}
-              onToggle={(): void => {
-                toggleMenu('localModel');
-              }}
-            >
-              <LocalModelMenu
-                value={current.localModel}
-                models={localModels.models}
-                isLoading={localModels.isLoading}
-                onChange={saveLocalModel}
-                onReload={localModels.reload}
-                onClose={closeMenu}
-              />
-            </SelectButton>
-          </SettingRow>
-        );
       case 'defaultModel':
         return (
-          <SettingRow id={id}>
-            <SelectButton
-              label="Standardmodell"
-              value={
-                isCodex
-                  ? codexModelLabel(codexList, current.defaultCodexModel)
-                  : modelName(current.defaultModel)
-              }
-              isOpen={openMenu === 'model'}
-              onToggle={(): void => {
-                toggleMenu('model');
-              }}
-            >
-              {isCodex ? (
-                <ModelMenu
-                  options={codexModelOptions(codexList)}
-                  value={defaultCodexModel?.id ?? ''}
-                  onChange={saveDefaultCodexModel}
-                  onClose={closeMenu}
-                  placement="below"
-                  title="Modell für neue Vorhaben"
-                  note="Gilt ab dem nächsten neuen Vorhaben."
-                  emptyText={codexEmptyText}
-                />
-              ) : (
-                <ModelMenu
-                  options={MODEL_OPTIONS}
-                  value={current.defaultModel}
-                  onChange={saveDefaultModel}
-                  onClose={closeMenu}
-                  placement="below"
-                  title="Modell für neue Vorhaben"
-                  note="Gilt ab dem nächsten neuen Vorhaben."
-                />
-              )}
-            </SelectButton>
-          </SettingRow>
+          <DefaultModelRow
+            settings={current}
+            codexModels={codexList}
+            isOpen={openMenu === 'model'}
+            onToggle={(): void => {
+              toggleMenu('model');
+            }}
+            onClose={closeMenu}
+            save={save}
+          />
         );
       case 'defaultMode':
         return (

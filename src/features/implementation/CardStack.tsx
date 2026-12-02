@@ -17,12 +17,13 @@ import {
 import { PlanChangeCard } from '@/features/implementation/PlanChangeCard';
 import { StationCard } from '@/features/implementation/StationCard';
 import { StationDot } from '@/features/implementation/StationDot';
+import type { AgentChoice } from '@/lib/agentChoice';
 import type { ChangeView } from '@/lib/bindings/ChangeView';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
-import type { ModelId } from '@/lib/bindings/ModelId';
 import type { PendingCancel } from '@/lib/bindings/PendingCancel';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
+import type { StationPlan } from '@/lib/implementation';
 import './CardStack.css';
 
 interface CardStackProps {
@@ -35,8 +36,10 @@ interface CardStackProps {
   changesCount: number | null;
   /** Session der Station im Fokus; `null` ohne Session. */
   session: SessionSummary | null;
-  onPickPlan: (stationId: string, model: ModelId | null, effort: Effort | null) => void;
-  onPickModel: (stationId: string, model: ModelId) => void;
+  /** Von dieser Session erbt eine ungestartete Station, was ihr Plan offen lässt. */
+  inherited: SessionSummary | null;
+  onPickPlan: (stationId: string, plan: StationPlan) => void;
+  onPickChoice: (stationId: string, choice: AgentChoice) => void;
   onPickEffort: (stationId: string, effort: Effort) => void;
   onFocus: (focusId: string) => void;
   onBackToCurrent: () => void;
@@ -58,8 +61,9 @@ export function CardStack({
   now,
   changesCount,
   session,
+  inherited,
   onPickPlan,
-  onPickModel,
+  onPickChoice,
   onPickEffort,
   onFocus,
   onBackToCurrent,
@@ -125,8 +129,9 @@ export function CardStack({
         now={now}
         changesCount={changesCount}
         session={session}
+        inherited={inherited}
         onPickPlan={onPickPlan}
-        onPickModel={onPickModel}
+        onPickChoice={onPickChoice}
         onPickEffort={onPickEffort}
         onOpenChat={onOpenChat}
         onShowChanges={onShowChanges}

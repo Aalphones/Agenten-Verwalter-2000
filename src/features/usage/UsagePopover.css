@@ -6,16 +6,34 @@
   font-size: var(--font-size-xs);
   color: var(--color-fg-secondary);
 
-  &__head {
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-md);
+    font-weight: 600;
+    color: var(--color-fg-primary);
+  }
+
+  &__provider {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+
+    & + & {
+      padding-top: var(--space-lg);
+      border-top: 1px solid var(--color-border-subtle);
+    }
+  }
+
+  &__provider-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-lg);
   }
 
-  &__title {
+  &__provider-name {
     margin: 0;
-    font-size: var(--font-size-md);
+    font-size: var(--font-size-sm);
     font-weight: 600;
     color: var(--color-fg-primary);
   }

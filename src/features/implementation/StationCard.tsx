@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { useCodexModels } from '@/features/codex/useCodexModels';
 import type { StationRef } from '@/features/implementation/implementationOrder';
 import {
   CANCEL_COUNTDOWN_LABEL,
@@ -6,6 +7,7 @@ import {
   DONE_BY_USER_LABEL,
   DONE_BY_USER_RESULT,
   DONE_BY_USER_TITLE,
+  missingModeText,
   OPEN_CHAT_LABEL,
   OPEN_CHAT_TITLE,
   START_NOW_LABEL,
@@ -15,10 +17,21 @@ import {
 } from '@/features/implementation/implementationTexts';
 import { StationModelChip } from '@/features/implementation/StationModelChip';
 import { StationQuestion } from '@/features/implementation/StationQuestion';
-import { deviatesFromPlan, stateTone } from '@/features/implementation/stationState';
+import {
+  blockingMode,
+  deviatesFromPlan,
+  plannedAgent,
+  stateTone,
+} from '@/features/implementation/stationState';
+import type { StationAgent, StationTone } from '@/features/implementation/stationState';
+import { useAgentAvailability } from '@/features/sessions/useAgentAvailability';
+import type { AgentChoice } from '@/lib/agentChoice';
+import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
+import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { Effort } from '@/lib/bindings/Effort';
-import type { ModelId } from '@/lib/bindings/ModelId';
+import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
+import type { StationPlan } from '@/lib/implementation';
 import './StationCard.css';
 
 interface StationCardProps {
@@ -28,8 +41,10 @@ interface StationCardProps {
   changesCount: number | null;
   /** Session der Station; `null` vor dem Start. */
   session: SessionSummary | null;
-  onPickPlan: (stationId: string, model: ModelId | null, effort: Effort | null) => void;
-  onPickModel: (stationId: string, model: ModelId) => void;
+  /** Von dieser Session erbt eine ungestartete Station, was ihr Plan offen lässt. */
+  inherited: SessionSummary | null;
+  onPickPlan: (stationId: string, plan: StationPlan) => void;
+  onPickChoice: (stationId: string, choice: AgentChoice) => void;
   onPickEffort: (stationId: string, effort: Effort) => void;
   onOpenChat: (stationId: string) => void;
   onShowChanges: (stationId: string) => void;
@@ -44,8 +59,9 @@ export function StationCard({
   now,
   changesCount,
   session,
+  inherited,
   onPickPlan,
-  onPickModel,
+  onPickChoice,
   onPickEffort,
   onOpenChat,
   onShowChanges,
@@ -55,6 +71,37 @@ export function StationCard({
 }: StationCardProps): ReactElement {
   const { station, phase } = stationRef;
   const number: string = station.sessionNumber === null ? '' : `#${String(station.sessionNumber)}`;
+  const base: SessionSummary | null = station.sessionId === null ? inherited : session;
+  const planned: StationAgent | null = base === null ? null : plannedAgent(station, base);
+  const availability: AgentAvailability = useAgentAvailability(planned?.operatingMode ?? 'claude');
+  const codex = useCodexModels(
+    planned?.operatingMode === 'codex' || session?.operatingMode === 'codex',
+  );
+  const codexList: CodexModel[] = codex.models?.models ?? [];
+  const missingMode: OperatingMode | null = blockingMode(station, planned, availability);
+  const tone: StationTone = missingMode === null ? stateTone(station.state) : 'wait';
+
+  function renderState(): ReactElement {
+    if (missingMode !== null) {
+      return (
+        <p className="station-card__state station-card__state--warn">
+          {missingModeText(missingMode)}
+        </p>
+      );
+    }
+    return <p className="station-card__state">{stateText(station, now)}</p>;
+  }
+
+  function renderPlannedHint(): ReactElement | null {
+    if (session === null || !deviatesFromPlan(station, session)) {
+      return null;
+    }
+    return (
+      <p className="station-card__planned">
+        {plannedHint(plannedAgent(station, session), codexList)}
+      </p>
+    );
+  }
 
   function renderQuestion(): ReactElement | null {
     if (station.state !== 'asking' || station.openQuestion === null || station.sessionId === null) {
@@ -123,6 +170,7 @@ export function StationCard({
           type="button"
           className="station-card__button station-card__button--primary"
           title={START_NOW_TITLE}
+          disabled={missingMode !== null}
           onClick={(): void => {
             onStart(station.id);
           }}
@@ -165,7 +213,7 @@ export function StationCard({
 
   return (
     <article
-      className={`station-card station-card--${stateTone(station.state)}`}
+      className={`station-card station-card--${tone}`}
       aria-label={`Phase ${phase.key} · ${station.stage}`}
     >
       <div className="station-card__head">
@@ -177,11 +225,14 @@ export function StationCard({
             key={station.id}
             station={station}
             session={session}
-            onPickPlan={(model: ModelId | null, effort: Effort | null): void => {
-              onPickPlan(station.id, model, effort);
+            inherited={inherited}
+            isMissing={missingMode !== null}
+            codexModels={codexList}
+            onPickPlan={(plan: StationPlan): void => {
+              onPickPlan(station.id, plan);
             }}
-            onPickModel={(model: ModelId): void => {
-              onPickModel(station.id, model);
+            onPickChoice={(choice: AgentChoice): void => {
+              onPickChoice(station.id, choice);
             }}
             onPickEffort={(effort: Effort): void => {
               onPickEffort(station.id, effort);
@@ -192,10 +243,8 @@ export function StationCard({
       </div>
       <p className="station-card__phase">{phase.title}</p>
       <div className="station-card__status">
-        <p className="station-card__state">{stateText(station, now)}</p>
-        {deviatesFromPlan(station, session) && (
-          <p className="station-card__planned">{plannedHint(station)}</p>
-        )}
+        {renderState()}
+        {renderPlannedHint()}
       </div>
       {renderQuestion()}
       {renderResult()}

@@ -13,9 +13,10 @@ import './UsageButton.css';
 
 const SESSION_LIMIT_KIND = 'session';
 const FULL_PERCENT = 100;
-const BUTTON_TITLE = 'Kontingent deines Abos (5-Stunden-Fenster) — Klick für Details';
+const BUTTON_TITLE = 'Claude-Kontingent (5-Stunden-Fenster) — Klick zeigt Claude und Codex';
 
-/** Kontingent des Abos als Zeile im Fuß der Seitenleiste; es gilt dem Konto, nicht einer Session. */
+/** Kontingent als Zeile im Fuß der Seitenleiste: die Zeile zeigt das von Claude, das Fenster
+ *  dahinter Claude und Codex. Es gilt dem Konto, nicht einer Session. */
 export function UsageButton(): ReactElement {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const overview: UsageOverview | null = useUsage(isOpen);
@@ -71,7 +72,7 @@ export function UsageButton(): ReactElement {
       </button>
       {isOpen && (
         <UsagePopover
-          status={status}
+          overview={overview}
           onClose={(): void => {
             setIsOpen(false);
           }}

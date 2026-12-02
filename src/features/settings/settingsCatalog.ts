@@ -1,4 +1,3 @@
-import { isLocalMode } from '@/lib/agentChoice';
 import type { Settings } from '@/lib/bindings/Settings';
 
 // Alle Zeilen der Einstellungsseite: Name, ⓘ-Text, Kategorie, Abschnitt (ADR 054).
@@ -18,7 +17,7 @@ export interface SettingsCategory {
 /** In der Reihenfolge der Leiste. */
 export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: 'general', label: 'Allgemein', summary: 'Konto · Darstellung' },
-  { id: 'agent', label: 'Agent', summary: 'Betriebsart · Modelle · Modus · Claude Code' },
+  { id: 'agent', label: 'Agent', summary: 'Modelle · Modus · Claude Code' },
   { id: 'skills', label: 'Bibliothek', summary: 'Ordner · Abgleich · Suche' },
   { id: 'skins', label: 'Skins', summary: 'Figuren · Stil · Pakete' },
   { id: 'app', label: 'App', summary: 'Version · Ordner · Rechte · Aufräumen' },
@@ -36,18 +35,6 @@ interface EntryData {
   isShown?: (settings: Settings) => boolean;
 }
 
-function isNotStandalone(settings: Settings): boolean {
-  return settings.operatingMode !== 'standalone';
-}
-
-function usesLocalModel(settings: Settings): boolean {
-  return isLocalMode(settings.operatingMode);
-}
-
-function isClaudeMode(settings: Settings): boolean {
-  return settings.operatingMode === 'claude';
-}
-
 function hasLibraryDir(settings: Settings): boolean {
   return settings.libraryDir !== null;
 }
@@ -59,13 +46,12 @@ const ENTRY_DATA = {
     section: 'Konto',
     label: 'Claude-Konto',
     info: 'Das Konto, mit dem die Claude-Kommandozeile angemeldet ist. „Konto wechseln“ startet deren Anmeldung (claude auth login) in einem eigenen Fenster und im Browser; Schließen des Fensters bricht ab. Gilt für jeden Agenten, der danach startet.',
-    isShown: isNotStandalone,
   },
   codexAccount: {
     category: 'general',
     section: 'Konto',
     label: 'Codex-Konto',
-    info: 'Meldet Codex mit deinem ChatGPT-Konto an; gilt für alle Codex-Sessions ab der nächsten Nachricht.',
+    info: 'Meldet Codex mit deinem ChatGPT-Konto an. Erst dann bietet der Verwalter Codex in der Modellwahl an.',
   },
   colorScheme: {
     category: 'general',
@@ -85,24 +71,12 @@ const ENTRY_DATA = {
     label: 'Notiz',
     info: 'Wo die Notiz des Vorhabens erscheint. Sie liegt außerhalb des Arbeitsordners, Agenten sehen sie nicht.',
   },
-  operatingMode: {
-    category: 'agent',
-    section: 'Agent',
-    label: 'Betriebsart',
-    info: 'Claude: Modellanfragen gehen an dein Claude-Abo. Claude Code + LM Studio: dieselbe Claude-Kommandozeile mit Werkzeugen, Skills und Anweisungen, aber das Modell läuft lokal in LM Studio — für die Zeit, in der das Kontingent aufgebraucht ist. Autark: ohne Claude-Kommandozeile und ohne Anthropic — ein eigener, kleinerer Agent des Verwalters mit dem lokalen Modell. Codex: Sessions arbeiten mit OpenAI Codex und deinem ChatGPT-Konto. Gilt ab der nächsten Nachricht jeder Session.',
-  },
-  localModel: {
-    category: 'agent',
-    section: 'Agent',
-    label: 'Lokales Modell',
-    info: 'Ein in LM Studio geladenes Modell. Die Kontextlänge, mit der es dort geladen ist, gilt als Kontextfenster der Sessions. Adresse des Servers: Umgebungsvariable VERWALTER_LMSTUDIO_URL, sonst http://localhost:1234.',
-    isShown: usesLocalModel,
-  },
   defaultModel: {
     category: 'agent',
     section: 'Agent',
     label: 'Standardmodell',
-    info: 'Mit diesem Modell startet die erste Session eines neuen Vorhabens; weitere Sessions im Vorhaben übernehmen den Stand der letzten. In der Session jederzeit über die Eingabeleiste änderbar.',
+    info: 'Mit dieser Betriebsart und diesem Modell startet die erste Session eines neuen Vorhabens; weitere Sessions übernehmen den Stand der letzten. In der Session vor dem Start über die Eingabeleiste änderbar.',
+    keywords: 'Betriebsart Claude Codex LM Studio Autark lokal',
   },
   defaultMode: {
     category: 'agent',
@@ -120,23 +94,20 @@ const ENTRY_DATA = {
     category: 'agent',
     section: 'Umsetzungen',
     label: 'Automatisch zusammenfassen',
-    info: 'Fasst den Verlauf einer Station automatisch zusammen, sobald ihr Kontext die Schwelle erreicht; danach arbeitet sie mit einer Kurzfassung weiter. Spart Kontingent, weil jeder weitere Schritt weniger Verlauf mitliest. Gilt nur für Stationen einer Umsetzung, nie für einzelne Sessions — dort fasst du mit /compact selbst zusammen. Wirkt ab dem nächsten Start einer Station.',
-    isShown: isClaudeMode,
+    info: 'Fasst den Verlauf einer Station automatisch zusammen, sobald ihr Kontext die Schwelle erreicht; danach arbeitet sie mit einer Kurzfassung weiter. Spart Kontingent, weil jeder weitere Schritt weniger Verlauf mitliest. Gilt nur für Stationen einer Umsetzung unter Claude, nie für einzelne Sessions und nie für Stationen unter Codex oder LM Studio — in einer Session fasst du mit /compact selbst zusammen. Wirkt ab dem nächsten Start einer Station.',
   },
   autoCompactThreshold: {
     category: 'agent',
     section: 'Umsetzungen',
     label: 'Zusammenfassen ab',
     info: 'Kontextgröße, ab der eine Station zusammenfasst. Niedriger spart mehr, fasst aber öfter zusammen, und jede Zusammenfassung verliert Einzelheiten. Bei 250k fasst eine Station meist höchstens zweimal zusammen.',
-    isShown: (settings: Settings): boolean =>
-      isClaudeMode(settings) && settings.autoCompactStations,
+    isShown: (settings: Settings): boolean => settings.autoCompactStations,
   },
   autoContinueAtLimit: {
     category: 'agent',
     section: 'Umsetzungen',
     label: 'Nach Kontingent-Limit automatisch weiter',
     info: 'Stoppt das Kontingent-Limit eine Station oder eine einzelne Session, wartet der Verwalter, bis es sich zurücksetzt, und schickt sie dann selbst weiter — so läuft eine Umsetzung über Nacht durch. Solange eine Station läuft oder eine Session aufs Kontingent wartet, geht der Rechner nicht in den Ruhezustand; der Bildschirm darf ausgehen. Zuklappen schickt ihn trotzdem schlafen, das regelt Windows unter „Beim Zuklappen“. Eine eigene Nachricht an die wartende Session ersetzt das automatische Weiter.',
-    isShown: isClaudeMode,
   },
   reportEnabled: {
     category: 'agent',
@@ -149,7 +120,6 @@ const ENTRY_DATA = {
     section: 'Claude Code',
     label: 'Claude-Version',
     info: 'Die Version der Claude-Kommandozeile, die der Verwalter für seine Agenten startet. „Aktualisieren“ führt claude update aus. Laufende Agenten behalten ihre alte Version bis zu ihrem nächsten Start; ist die Datei dabei gesperrt, schlägt die Aktualisierung fehl — dann die Sessions pausieren und es erneut versuchen.',
-    isShown: isNotStandalone,
   },
   libraryDir: {
     category: 'skills',

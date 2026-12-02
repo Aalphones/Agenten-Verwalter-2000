@@ -104,6 +104,17 @@ Die Probe vom 01.12.2026 (`codex-cli 0.169.0-alpha.11.1`) hat alle drei Bedingun
 - **Eine Reset-Zeit gibt es nur beim aufgebrauchten Kontingent** (`usageLimitExceeded`): die des vollsten Fensters aus `account/rateLimits/updated`, bei gleich vollen die spätere. `rateLimitExceeded` ist laut Codex-Quelltext (`rust-v0.169.0-alpha.11`) eine kurze Drosselung innerhalb des Antwortstroms (`rate_limit_exceeded`, `slow_down`); die Fenster sagen nichts darüber, wann sie endet, und ein Fenster läuft bis zu 30 Tage. Deshalb wartet die Session dort 15 Minuten (Entscheidung des Benutzers vom 01.12.2026; der Plan hatte auch hier das vollste Fenster vorgesehen). Ohne Reset-Zeit erkennt der Verwalter den Stopp nur am Wortlaut des Fehlersatzes.
 - **Grenzen:** `usageLimitExceeded` meldet Codex auch, wenn Warten nichts ändert (Kontingent eines API-Kontos aufgebraucht, Codex nicht im Tarif). Dort greift nur die Bremse nach 8 Versuchen. Nachgestellt ist der Weg mit `codex-limit-probe` und dem Zeilen-Übersetzer des Verwalters; an einem echten Codex-Limit ist er nicht gelaufen.
 
+## Oberfläche
+
+Verbindlicher Entwurf: [entwurf-modellwahl.html](../planning/2026-11-30_modellwahl-je-session/artifacts/entwurf-modellwahl.html). Ein Modellmenü (`ModelPicker`) dient Eingabeleiste, „Neues Vorhaben“, Station und Standardmodell.
+
+- **Der Chip der Station** zeigt Betriebsart, Modell und Aufwand; gestrichelt steht er für den Plan. Vor dem Start ändert das Menü den Plan der Station, danach nur das Modell der Session (mit „Auf Plan zurücksetzen“, solange die Betriebsart dafür erreichbar ist). Eine Station ohne Plan-Werte zeigt das Erbe, also die Werte der Session mit der höchsten Nummer; gibt es noch keine Session, hat sie keinen Chip. Eine fertige Station zeigt ihn neutral.
+- **Fehlt die geplante Betriebsart**, nennt die ungestartete Station das statt ihres Zustands in einem Warnsatz, die Karte und der Chip sind gelb und „Jetzt starten“ ist gesperrt. Das gilt nur für Stationen im Zustand wartet, bereit oder Countdown, die der Benutzer nicht selbst erledigt.
+- **Einstellungen:** Die Zeile „Standardmodell“ zeigt „Betriebsart · Modell“ und öffnet dasselbe Menü. Das Menü speichert zuerst das Modell, dann die Betriebsart. Zeilen, die vorher an der Betriebsart hingen (Claude-Konto, Claude-Version, „Automatisch zusammenfassen“), sind immer sichtbar. Die Auswahl hat in der schmalsten Fensterbreite wenig Platz: der Wert kann abgeschnitten sein, der Tooltip nennt ihn voll.
+- **Kontingent:** Der Knopf in der Seitenleiste steht immer und zeigt wie bisher das Claude-Fenster. Das geöffnete Fenster hat je einen Abschnitt für Claude und, wenn Codex nutzbar ist, für Codex, jeweils mit eigenem „Aktualisieren“. „Stand“ nennt den älteren der beiden Abrufe.
+- **Denkaufwand:** Lokale Modelle haben keinen; das Menü und das `/`-Menü zeigen dann die Zeile „entfällt bei lokalen Modellen“ statt der Punkte.
+- **Schmale Fläche:** Ist die Hauptfläche höchstens 520 px breit, füllt das Menü der Station die Karte, statt nach links aus dem Fenster zu ragen.
+
 ## Konsequenzen
 
 - **Es gibt keinen App-weiten Schalter „nichts geht an Anthropic“ mehr.** Wer das will, achtet darauf je Session.

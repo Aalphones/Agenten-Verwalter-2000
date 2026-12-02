@@ -1,7 +1,18 @@
+import { codexEffort, selectedCodexModel } from '@/features/codex/codexModels';
 import type { DisplayStatus } from '@/features/sessions/sessionStatus';
+import { isLocalMode, isTabAvailable, tabOf } from '@/lib/agentChoice';
+import type { AgentChoice } from '@/lib/agentChoice';
+import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
+import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { Effort } from '@/lib/bindings/Effort';
+import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { StationState } from '@/lib/bindings/StationState';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { StationView } from '@/lib/bindings/StationView';
+import type { StationPlan } from '@/lib/implementation';
+
+/** Womit eine Station läuft: Betriebsart, Modelle und Denkaufwand. */
+export type StationAgent = AgentChoice & { effort: Effort };
 
 const LABEL: Record<StationState, string> = {
   pending: 'wartet',
@@ -80,13 +91,87 @@ export function stateIcon(state: StationState): DisplayStatus {
   return ICON[state];
 }
 
-/** Die laufende Session weicht in Modell oder Aufwand vom Plan der Station ab; ein leerer Plan-Wert zählt nie als Abweichung. */
+/** Der Plan der Station; was er offen lässt, kommt aus `base`: vor dem Start die Session, von der
+ *  die Station erbt, danach ihre eigene. */
+export function plannedAgent(station: StationView, base: SessionSummary): StationAgent {
+  return {
+    operatingMode: station.operatingMode ?? base.operatingMode,
+    model: station.model ?? base.model,
+    codexModel: station.codexModel ?? base.codexModel,
+    localModel: station.localModel ?? base.localModel,
+    effort: station.effort ?? base.effort,
+  };
+}
+
+export function planOf(station: StationView): StationPlan {
+  const { operatingMode, model, codexModel, localModel, effort } = station;
+  return { operatingMode, model, codexModel, localModel, effort };
+}
+
+export function hasPlan(station: StationView): boolean {
+  return Object.values(planOf(station)).some((value: string | null) => value !== null);
+}
+
+/** Der Plan nach einer Wahl im Modellmenü: die Betriebsart und das Modell ihres Reiters; der Rest
+ *  bleibt, wie er geplant ist. */
+export function planWithChoice(station: StationView, choice: AgentChoice): StationPlan {
+  const plan: StationPlan = { ...planOf(station), operatingMode: choice.operatingMode };
+  switch (tabOf(choice.operatingMode)) {
+    case 'claude':
+      return { ...plan, model: choice.model };
+    case 'codex':
+      return { ...plan, codexModel: choice.codexModel };
+    case 'lokal':
+      return { ...plan, localModel: choice.localModel };
+  }
+}
+
+/** Der Denkaufwand, den der Agent nimmt: Codex weicht bei einer Stufe, die das Modell nicht kennt,
+ *  auf dessen Standard aus. */
+export function effectiveEffort(agent: StationAgent, codexModels: readonly CodexModel[]): Effort {
+  if (agent.operatingMode !== 'codex') {
+    return agent.effort;
+  }
+  return codexEffort(selectedCodexModel(codexModels, agent.codexModel), agent.effort);
+}
+
+/** In diesen Zuständen steht der Start noch aus. */
+const AWAITING_START: readonly StationState[] = ['pending', 'ready', 'countdown'];
+
+/** Die geplante Betriebsart, die den Start verhindert, weil sie hier nicht nutzbar ist; sonst
+ *  `null`. Der Core meldet das nicht selbst: ein gescheiterter Auto-Start lässt die Station
+ *  „bereit“. */
+export function blockingMode(
+  station: StationView,
+  planned: StationAgent | null,
+  availability: AgentAvailability,
+): OperatingMode | null {
+  if (planned === null || station.byUser || !AWAITING_START.includes(station.state)) {
+    return null;
+  }
+  return isTabAvailable(tabOf(planned.operatingMode), availability) ? null : planned.operatingMode;
+}
+
+/** Die laufende Session weicht vom Plan der Station ab. Ein leerer Plan-Wert zählt nie, ebenso
+ *  wenig das Modell einer Betriebsart, in der die Session nicht läuft; lokal gibt es keinen
+ *  Denkaufwand. */
 export function deviatesFromPlan(station: StationView, session: SessionSummary | null): boolean {
   if (session === null) {
     return false;
   }
-  return (
-    (station.model !== null && station.model !== session.model) ||
-    (station.effort !== null && station.effort !== session.effort)
-  );
+  const planned: StationAgent = plannedAgent(station, session);
+  if (planned.operatingMode !== session.operatingMode) {
+    return true;
+  }
+  if (!isLocalMode(session.operatingMode) && planned.effort !== session.effort) {
+    return true;
+  }
+  switch (tabOf(session.operatingMode)) {
+    case 'claude':
+      return planned.model !== session.model;
+    case 'codex':
+      return planned.codexModel !== session.codexModel;
+    case 'lokal':
+      return planned.localModel !== session.localModel;
+  }
 }

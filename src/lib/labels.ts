@@ -1,14 +1,8 @@
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { ModelId } from '@/lib/bindings/ModelId';
-import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 
 const NO_LOCAL_MODEL_LABEL = 'Kein Modell gewählt';
-
-export interface OperatingModeOption {
-  readonly id: OperatingMode;
-  readonly label: string;
-}
 
 export interface ModelOption<Id extends string = ModelId> {
   readonly id: Id;
@@ -27,13 +21,6 @@ export interface EffortOption {
   readonly id: Effort;
   readonly label: string;
 }
-
-export const OPERATING_MODE_OPTIONS: readonly OperatingModeOption[] = [
-  { id: 'claude', label: 'Claude' },
-  { id: 'claudeCodeLocal', label: 'Claude Code + LM Studio' },
-  { id: 'standalone', label: 'Autark' },
-  { id: 'codex', label: 'Codex' },
-] as const;
 
 /** Text zu `CommandError` `codexNotFound` — die Variante trägt keine eigene Meldung. */
 export const CODEX_NOT_FOUND_MESSAGE =

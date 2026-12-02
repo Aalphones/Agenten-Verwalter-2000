@@ -21,6 +21,23 @@
     color: var(--color-fg-muted);
   }
 
+  &__effort {
+    padding: var(--space-sm) var(--space-lg);
+  }
+
+  /* Lokal steht statt der Punkte ein Satz. */
+  &__effort--off {
+    display: flex;
+    gap: var(--space-xl);
+    align-items: center;
+    color: var(--color-fg-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  &__effort-title {
+    flex: 1;
+  }
+
   &--plan {
     border-style: dashed;
     border-color: var(--color-border);
@@ -70,5 +87,18 @@ button.station-chip {
   &:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+}
+
+/* Schmale Hauptfläche: das Menü füllt die Karte, statt links aus dem Fenster zu ragen. */
+@container main (max-width: 520px) {
+  .station-chip__anchor {
+    position: static;
+  }
+
+  .station-chip__anchor > .model-picker {
+    right: var(--space-md);
+    left: var(--space-md);
+    width: auto;
   }
 }

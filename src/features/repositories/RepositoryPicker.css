@@ -131,10 +131,13 @@
     color: var(--color-fg-muted);
   }
 
+  /* Passt der Hinweis nicht mehr neben den Knopf, rückt er darunter, statt über den Rand zu laufen. */
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 14px;
+    row-gap: var(--space-md);
   }
 
   &__add {

@@ -1,22 +1,19 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { Popover } from '@/components/Popover';
-import { SeverityIcon } from '@/components/SeverityIcon';
 import { formatClock, formatPercent } from '@/features/context/formatTokens';
-import { behaviorText, formatResetAt, limitLabel } from '@/features/usage/usageTexts';
+import { UsageProviderSection } from '@/features/usage/UsageProviderSection';
+import { behaviorText } from '@/features/usage/usageTexts';
 import type { UsageBreakdown } from '@/lib/bindings/UsageBreakdown';
-import type { UsageLimit } from '@/lib/bindings/UsageLimit';
+import type { UsageOverview } from '@/lib/bindings/UsageOverview';
+import type { UsageProvider } from '@/lib/bindings/UsageProvider';
 import type { UsageShare } from '@/lib/bindings/UsageShare';
 import type { UsageSnapshot } from '@/lib/bindings/UsageSnapshot';
 import type { UsageStatus } from '@/lib/bindings/UsageStatus';
-import { planLabel } from '@/lib/labels';
-import { severityOf } from '@/lib/severity';
-import type { Severity } from '@/lib/severity';
 import { refreshUsage } from '@/lib/usage';
 import './UsagePopover.css';
 
 const USAGE_POPOVER_WIDTH = 380;
-const FULL_PERCENT = 100;
 
 const NUMBER_FORMAT = new Intl.NumberFormat('de-DE');
 
@@ -26,73 +23,63 @@ const PERIOD_LABEL: Readonly<Record<Period, string>> = { day: 'Tag', week: 'Woch
 
 const SKILL_EXPLANATION =
   'Aufwendige Skills lassen sich eingrenzen oder per Frontmatter auf ein günstigeres Modell legen.';
-const NO_LIMITS_TEXT =
+const CLAUDE_NO_LIMITS_TEXT =
   'Für dieses Konto meldet Claude kein Kontingent (zum Beispiel bei Anmeldung per API-Schlüssel).';
+const CODEX_NO_LIMITS_TEXT = 'Für dieses Konto meldet Codex kein Kontingent.';
 
 interface UsagePopoverProps {
-  status: UsageStatus | null;
+  overview: UsageOverview | null;
   onClose: () => void;
 }
 
-export function UsagePopover({ status, onClose }: UsagePopoverProps): ReactElement {
+export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactElement {
   const [period, setPeriod] = useState<Period>('day');
   // Das Fenster wird bei jedem Öffnen neu eingehängt; so bleibt der Reset-Zeitpunkt beim Rendern stabil.
   const [now] = useState<number>(() => Date.now());
-  const snapshot: UsageSnapshot | null = status?.snapshot ?? null;
-  const hasBreakdown: boolean =
-    snapshot !== null && (snapshot.day !== null || snapshot.week !== null);
+  const claude: UsageStatus | null = overview?.claude ?? null;
+  const codex: UsageStatus | null = overview?.codex ?? null;
+  const isLoading: boolean = claude?.isLoading === true || codex?.isLoading === true;
+  const fetchedAt: number | null = oldestFetch([claude, codex]);
 
   function refresh(): void {
-    refreshUsage(true).catch((reason: unknown) => {
-      console.error('Kontingent nicht abrufbar', reason);
-    });
-  }
-
-  function renderLimits(loaded: UsageSnapshot): ReactElement {
-    if (loaded.limits.length === 0) {
-      return <p className="usage-popover__hint">{NO_LIMITS_TEXT}</p>;
+    const providers: UsageProvider[] = codex === null ? ['claude'] : ['claude', 'codex'];
+    for (const provider of providers) {
+      refreshUsage(true, provider).catch((reason: unknown) => {
+        console.error('Kontingent nicht abrufbar', reason);
+      });
     }
-    return (
-      <ul className="usage-popover__limits">
-        {loaded.limits.map((limit: UsageLimit) => renderLimit(limit, now))}
-      </ul>
-    );
   }
 
-  function renderBody(): ReactElement | null {
-    if (snapshot === null) {
+  function renderClaudeDrivers(): ReactElement | null {
+    const snapshot: UsageSnapshot | null = claude?.snapshot ?? null;
+    if (snapshot === null || (snapshot.day === null && snapshot.week === null)) {
       return null;
     }
     return (
-      <>
-        {renderLimits(snapshot)}
-        {hasBreakdown && (
-          <section className="usage-popover__drivers">
-            <div className="usage-popover__drivers-head">
-              <h3 className="usage-popover__subtitle">Was treibt den Verbrauch?</h3>
-              <div className="usage-popover__periods">
-                {PERIODS.map((candidate: Period) => (
-                  <button
-                    key={candidate}
-                    type="button"
-                    className="usage-popover__period"
-                    aria-pressed={candidate === period}
-                    onClick={(): void => {
-                      setPeriod(candidate);
-                    }}
-                  >
-                    {PERIOD_LABEL[candidate]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className="usage-popover__note">
-              Näherung aus den Sessions auf diesem Rechner — ohne andere Geräte und claude.ai
-            </p>
-            {renderDrivers(snapshot[period])}
-          </section>
-        )}
-      </>
+      <section className="usage-popover__drivers">
+        <div className="usage-popover__drivers-head">
+          <h4 className="usage-popover__subtitle">Was treibt den Verbrauch?</h4>
+          <div className="usage-popover__periods">
+            {PERIODS.map((candidate: Period) => (
+              <button
+                key={candidate}
+                type="button"
+                className="usage-popover__period"
+                aria-pressed={candidate === period}
+                onClick={(): void => {
+                  setPeriod(candidate);
+                }}
+              >
+                {PERIOD_LABEL[candidate]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="usage-popover__note">
+          Näherung aus den Sessions auf diesem Rechner — ohne andere Geräte und claude.ai
+        </p>
+        {renderDrivers(snapshot[period])}
+      </section>
     );
   }
 
@@ -105,25 +92,32 @@ export function UsagePopover({ status, onClose }: UsagePopoverProps): ReactEleme
       onClose={onClose}
     >
       <div className="usage-popover">
-        <div className="usage-popover__head">
-          <h2 className="usage-popover__title">Kontingent</h2>
-          {snapshot?.plan != null && (
-            <span className="usage-popover__plan">Abo: {planLabel(snapshot.plan)}</span>
-          )}
-        </div>
-        {renderBody()}
-        {status?.error != null && (
-          <p className="usage-popover__error">Kontingent nicht abrufbar: {status.error}</p>
+        <h2 className="usage-popover__title">Kontingent</h2>
+        <UsageProviderSection
+          name="Claude"
+          status={claude}
+          noLimitsText={CLAUDE_NO_LIMITS_TEXT}
+          now={now}
+        >
+          {renderClaudeDrivers()}
+        </UsageProviderSection>
+        {codex !== null && (
+          <UsageProviderSection
+            name="Codex"
+            status={codex}
+            noLimitsText={CODEX_NO_LIMITS_TEXT}
+            now={now}
+          />
         )}
         <div className="usage-popover__foot">
-          <span>{snapshot !== null && `Stand ${formatClock(snapshot.fetchedAt)}`}</span>
+          <span>{fetchedAt !== null && `Stand ${formatClock(fetchedAt)}`}</span>
           <button
             type="button"
             className="usage-popover__refresh"
-            disabled={status?.isLoading === true}
+            disabled={isLoading}
             onClick={refresh}
           >
-            {status?.isLoading === true ? 'Lädt …' : 'Aktualisieren'}
+            {isLoading ? 'Lädt …' : 'Aktualisieren'}
           </button>
         </div>
       </div>
@@ -131,28 +125,12 @@ export function UsagePopover({ status, onClose }: UsagePopoverProps): ReactEleme
   );
 }
 
-function renderLimit(limit: UsageLimit, now: number): ReactElement {
-  const resetAt: string | null =
-    limit.resetsAt === null ? null : formatResetAt(limit.resetsAt, now);
-  const severity: Severity = severityOf(limit.percent);
-  return (
-    <li key={limit.kind} className={`usage-popover__limit severity severity--${severity}`}>
-      <div className="usage-popover__limit-head">
-        <span className="usage-popover__limit-name">
-          <SeverityIcon severity={severity} />
-          {limitLabel(limit.kind, limit.windowMinutes)}
-        </span>
-        <span className="usage-popover__percent">{formatPercent(limit.percent, 0)}</span>
-      </div>
-      <div className="usage-popover__bar">
-        <span
-          className="usage-popover__fill"
-          style={{ width: `${String(Math.min(limit.percent, FULL_PERCENT))}%` }}
-        />
-      </div>
-      {resetAt !== null && <span className="usage-popover__reset">Zurückgesetzt {resetAt}</span>}
-    </li>
+/** Der ältere der gezeigten Stände: keine Zahl im Fenster ist älter. `null` ohne Stand. */
+function oldestFetch(statuses: readonly (UsageStatus | null)[]): number | null {
+  const times: number[] = statuses.flatMap((status: UsageStatus | null): number[] =>
+    status?.snapshot == null ? [] : [status.snapshot.fetchedAt],
   );
+  return times.length === 0 ? null : Math.min(...times);
 }
 
 function renderDrivers(breakdown: UsageBreakdown | null): ReactElement {

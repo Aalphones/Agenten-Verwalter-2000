@@ -1,22 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { UsageOverview } from '@/lib/bindings/UsageOverview';
+import type { UsageProvider } from '@/lib/bindings/UsageProvider';
 import { loadUsage, onUsageChanged, refreshUsage } from '@/lib/usage';
 
 const REFRESH_INTERVAL_MS = 300_000;
 
-function requestRefresh(force: boolean): void {
-  refreshUsage(force).catch((reason: unknown) => {
+function requestRefresh(provider: UsageProvider): void {
+  refreshUsage(false, provider).catch((reason: unknown) => {
     console.error('Kontingent nicht abrufbar', reason);
   });
 }
 
-/** Die Kontingente: beim Einhängen geladen, bei jedem `usage://changed` nachgeladen. Angefragt wird
- *  das von Claude: beim Einhängen, beim Öffnen des Fensters und alle 5 Minuten (nur bei sichtbarem
- *  Fenster). */
+/** Die Kontingente: beim Einhängen geladen, bei jedem `usage://changed` nachgeladen. Das von Claude
+ *  wird beim Einhängen, beim Öffnen des Fensters und alle 5 Minuten (nur bei sichtbarem Fenster)
+ *  angefragt, das von Codex nur bei offenem Fenster und nutzbarem Codex. */
 export function useUsage(isOpen: boolean): UsageOverview | null {
   const [overview, setOverview] = useState<UsageOverview | null>(null);
   const requestRef = useRef<number>(0);
+  const hasCodex: boolean = overview !== null && overview.codex !== null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -46,7 +48,7 @@ export function useUsage(isOpen: boolean): UsageOverview | null {
         }
         unlisten = stop;
         load();
-        requestRefresh(false);
+        requestRefresh('claude');
       })
       .catch((reason: unknown) => {
         console.error('Kontingent-Ereignisse nicht abonnierbar', reason);
@@ -63,7 +65,7 @@ export function useUsage(isOpen: boolean): UsageOverview | null {
   useEffect(() => {
     const timer: number = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        requestRefresh(false);
+        requestRefresh('claude');
       }
     }, REFRESH_INTERVAL_MS);
     return (): void => {
@@ -73,9 +75,16 @@ export function useUsage(isOpen: boolean): UsageOverview | null {
 
   useEffect(() => {
     if (isOpen) {
-      requestRefresh(false);
+      requestRefresh('claude');
     }
   }, [isOpen]);
+
+  // Eigener Effekt: wird Codex erst bei offenem Fenster nutzbar, wird nur Codex nachgefragt.
+  useEffect(() => {
+    if (isOpen && hasCodex) {
+      requestRefresh('codex');
+    }
+  }, [isOpen, hasCodex]);
 
   return overview;
 }
