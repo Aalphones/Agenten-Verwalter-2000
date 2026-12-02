@@ -8,13 +8,14 @@ import { TRAIL_BACK_TITLE, trailTargetTitle } from '@/features/implementation/im
 import { useOpenStation } from '@/features/implementation/useOpenStation';
 import { WAITING_JUMP_HINT } from '@/features/waiting/waitingTexts';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
+import { useSessionsStore, type ImplementationViewKind } from '@/stores/sessions';
 import './StationTrail.css';
 
 interface StationTrailProps {
   implementation: ImplementationView;
   /** Session, deren Chat gezeigt wird. */
   sessionId: string;
-  onOpenImplementation: (implementationId: string) => void;
+  onOpenImplementation: (implementationId: string, view?: ImplementationViewKind) => void;
 }
 
 /** Leiste über dem Chat einer Station: zurück zur Umsetzung, ‹ › zur vorigen und nächsten aktiven Station. */
@@ -24,6 +25,8 @@ export function StationTrail({
   onOpenImplementation,
 }: StationTrailProps): ReactElement | null {
   const openStation = useOpenStation();
+  const implementationView = useSessionsStore((state) => state.implementationView);
+  const activeView = useSessionsStore((state) => state.activeView);
 
   const own: StationRef | undefined = flatStations(implementation).find(
     (ref: StationRef) => ref.station.sessionId === sessionId,
@@ -51,7 +54,11 @@ export function StationTrail({
         disabled={target === undefined}
         onClick={(): void => {
           if (target !== undefined) {
-            openStation(implementation.id, target.station);
+            openStation(
+              implementation.id,
+              target.station,
+              activeView === 'consumption' ? 'consumption' : undefined,
+            );
           }
         }}
       >
@@ -67,7 +74,7 @@ export function StationTrail({
         className="station-trail__back"
         title={TRAIL_BACK_TITLE}
         onClick={(): void => {
-          onOpenImplementation(implementation.id);
+          onOpenImplementation(implementation.id, implementationView);
         }}
       >
         ← {implementation.name}

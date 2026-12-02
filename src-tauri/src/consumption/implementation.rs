@@ -139,6 +139,8 @@ fn station_line(
         top_theme: None,
         top_theme_share: 0.0,
         vs_stage: None,
+        vs_stage_median_usd: None,
+        vs_stage_n: None,
         vs_stage_high: false,
     };
     let Some(session_id) = station.session_id.as_deref() else {
@@ -194,6 +196,8 @@ fn station_line(
         && compared.median > 0.0
     {
         line.vs_stage = Some(receipt.usd / compared.median - 1.0);
+        line.vs_stage_median_usd = Some(compared.median);
+        line.vs_stage_n = Some(compared.n);
         line.vs_stage_high = compared.high;
     }
     (line, Some(receipt))

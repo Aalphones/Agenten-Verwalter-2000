@@ -14,7 +14,14 @@ export type SessionView = (typeof SESSION_VIEWS)[number];
 export const PROJECT_VIEWS = ['overview', 'files', 'artifacts', 'note'] as const;
 export type ProjectView = (typeof PROJECT_VIEWS)[number];
 
-export const IMPLEMENTATION_VIEWS = ['flow', 'files', 'review', 'artifacts', 'note'] as const;
+export const IMPLEMENTATION_VIEWS = [
+  'flow',
+  'files',
+  'review',
+  'artifacts',
+  'note',
+  'consumption',
+] as const;
 export type ImplementationViewKind = (typeof IMPLEMENTATION_VIEWS)[number];
 
 export type RenameKind = 'session' | 'project' | 'implementation';
@@ -62,7 +69,7 @@ interface SessionsState {
   selectProject: (projectId: string) => void;
   showView: (view: SessionView) => void;
   showProjectView: (view: ProjectView) => void;
-  selectImplementation: (implementationId: string) => void;
+  selectImplementation: (implementationId: string, view?: ImplementationViewKind) => void;
   showImplementationView: (view: ImplementationViewKind) => void;
   openNewSession: () => void;
   openNewSessionWith: (prefill: NewSessionPrefill) => void;
@@ -128,11 +135,11 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   showProjectView: (view: ProjectView): void => {
     set({ projectView: view });
   },
-  selectImplementation: (implementationId: string): void => {
+  selectImplementation: (implementationId: string, view: ImplementationViewKind = 'flow'): void => {
     set({
       activeImplementationId: implementationId,
       showImplementation: true,
-      implementationView: 'flow',
+      implementationView: view,
       showLibrary: false,
       showProjectOverview: false,
       showSettings: false,

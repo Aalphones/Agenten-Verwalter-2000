@@ -1,6 +1,9 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
+import { Popover } from '@/components/Popover';
 import { StatusIcon } from '@/components/StatusIcon';
 import { formatCount } from '@/features/changes/changesScope';
+import { ReceiptIcon } from '@/features/consumption/ConsumptionIcons';
+import { IMPLEMENTATION_MENU_TITLE, MENU_LABEL } from '@/features/consumption/consumptionTexts';
 import { activeLaneCount } from '@/features/implementation/implementationOrder';
 import {
   implementationTitle,
@@ -59,16 +62,18 @@ export function ImplementationHeader({
   isTerminalOpen,
   onToggleTerminal,
 }: ImplementationHeaderProps): ReactElement {
+  const [isMoreOpen, setIsMoreOpen] = useState<boolean>(false);
   const notePlacement: NotePlacement = useSettingsStore(
     (state) => state.settings?.notePlacement ?? 'dock',
   );
   const views: readonly ImplementationViewKind[] = IMPLEMENTATION_VIEWS.filter(
     (view: ImplementationViewKind) =>
-      view === 'flow' ||
-      (view === 'files' && hasChanges) ||
-      (view === 'review' && hasReport) ||
-      (view === 'artifacts' && artifactCount > 0) ||
-      (view === 'note' && notePlacement === 'tab'),
+      view !== 'consumption' &&
+      (view === 'flow' ||
+        (view === 'files' && hasChanges) ||
+        (view === 'review' && hasReport) ||
+        (view === 'artifacts' && artifactCount > 0) ||
+        (view === 'note' && notePlacement === 'tab')),
   );
   const activeLanes: number = activeLaneCount(implementation);
   return (
@@ -153,6 +158,49 @@ export function ImplementationHeader({
             <span className="session-header__background-count">{String(terminalCount)}</span>
           )}
         </button>
+        <div className="session-header__anchor">
+          <button
+            type="button"
+            className="session-header__button session-header__button--icon"
+            aria-expanded={isMoreOpen}
+            aria-label="Weitere Aktionen"
+            title="Weitere Aktionen"
+            onClick={(): void => {
+              setIsMoreOpen((current: boolean): boolean => !current);
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <circle cx="2.2" cy="6" r="1.1" fill="currentColor" />
+              <circle cx="6" cy="6" r="1.1" fill="currentColor" />
+              <circle cx="9.8" cy="6" r="1.1" fill="currentColor" />
+            </svg>
+          </button>
+          {isMoreOpen && (
+            <Popover
+              label="Weitere Aktionen"
+              placement="below"
+              align="end"
+              width={200}
+              onClose={(): void => {
+                setIsMoreOpen(false);
+              }}
+            >
+              <button
+                type="button"
+                className={`session-header__menu-item${activeView === 'consumption' ? ' session-header__menu-item--active' : ''}`}
+                aria-pressed={activeView === 'consumption'}
+                title={IMPLEMENTATION_MENU_TITLE}
+                onClick={(): void => {
+                  setIsMoreOpen(false);
+                  onShowView('consumption');
+                }}
+              >
+                <ReceiptIcon size={12} />
+                {MENU_LABEL}
+              </button>
+            </Popover>
+          )}
+        </div>
       </div>
     </header>
   );

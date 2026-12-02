@@ -1,5 +1,4 @@
 import type { ReactElement } from 'react';
-import type { ConsumptionReceipt } from '@/lib/bindings/ConsumptionReceipt';
 import type { OwnRunSum } from '@/lib/bindings/OwnRunSum';
 import { ConsumptionShare, shareOf } from './ConsumptionShare';
 import {
@@ -15,7 +14,8 @@ import {
 import { formatCount, formatModelName, formatUsd } from './formatConsumption';
 
 interface ConsumptionOwnRunsProps {
-  receipt: ConsumptionReceipt;
+  ownRuns: readonly OwnRunSum[];
+  totalUsd: number;
 }
 
 function amountText(run: OwnRunSum): string {
@@ -25,12 +25,12 @@ function amountText(run: OwnRunSum): string {
   return formatUsd(run.usd);
 }
 
-export function ConsumptionOwnRuns({ receipt }: ConsumptionOwnRunsProps): ReactElement {
-  const sumRuns: number = receipt.ownRuns.reduce(
+export function ConsumptionOwnRuns({ ownRuns, totalUsd }: ConsumptionOwnRunsProps): ReactElement {
+  const sumRuns: number = ownRuns.reduce(
     (sum: number, run: OwnRunSum): number => sum + run.runs,
     0,
   );
-  const sumUsd: number = receipt.ownRuns.reduce(
+  const sumUsd: number = ownRuns.reduce(
     (sum: number, run: OwnRunSum): number => sum + (run.usd ?? 0),
     0,
   );
@@ -48,7 +48,7 @@ export function ConsumptionOwnRuns({ receipt }: ConsumptionOwnRunsProps): ReactE
             </tr>
           </thead>
           <tbody>
-            {receipt.ownRuns.map((run: OwnRunSum): ReactElement => (
+            {ownRuns.map((run: OwnRunSum): ReactElement => (
               <tr key={`${run.purpose}-${run.model}`} className="consumption__row">
                 <td className="consumption__name">{run.purpose}</td>
                 <td className="consumption__hide-md consumption__muted">
@@ -61,7 +61,7 @@ export function ConsumptionOwnRuns({ receipt }: ConsumptionOwnRunsProps): ReactE
                   {amountText(run)}
                 </td>
                 <td className="consumption__num consumption__hide-sm" data-label={COLUMN_SHARE}>
-                  <ConsumptionShare share={shareOf(run.usd ?? 0, receipt.usd)} />
+                  <ConsumptionShare share={shareOf(run.usd ?? 0, totalUsd)} />
                 </td>
               </tr>
             ))}
@@ -75,7 +75,7 @@ export function ConsumptionOwnRuns({ receipt }: ConsumptionOwnRunsProps): ReactE
                 {formatUsd(sumUsd)}
               </td>
               <td className="consumption__num consumption__hide-sm" data-label={COLUMN_SHARE}>
-                <ConsumptionShare share={shareOf(sumUsd, receipt.usd)} emphasized />
+                <ConsumptionShare share={shareOf(sumUsd, totalUsd)} emphasized />
               </td>
             </tr>
           </tbody>

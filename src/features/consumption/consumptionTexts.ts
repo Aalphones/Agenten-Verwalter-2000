@@ -3,6 +3,7 @@
 export const CONSUMPTION_TITLE = 'Verbrauch';
 export const MENU_LABEL = 'Verbrauch';
 export const MENU_TITLE = 'Verbrauchsbeleg dieser Session: wohin die Kosten gingen';
+export const IMPLEMENTATION_MENU_TITLE = 'Verbrauchsbeleg dieser Umsetzung: Kosten der Stationen';
 export const CLOSE_LABEL = 'Schließen';
 export const CLOSE_TITLE = 'Zurück zum Chat';
 export const RECALCULATE_LABEL = 'Neu berechnen';

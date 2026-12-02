@@ -19,7 +19,7 @@ Der Verwalter zeigt heute, was den Kontext belegt (Kontext-Fenster), aber nicht,
 | 3 | Kennzahlen speichern, Nachrechnen, Vergleich und Marken im Core ([phase-3-vergleich-core.md](phase-3-vergleich-core.md)) | standard | complete |
 | 4 | Befehle, MCP-Werkzeuge, Retro-Dateien ([phase-4-befehle-mcp-retro.md](phase-4-befehle-mcp-retro.md)) | standard | complete |
 | 5 | Oberfläche: Verbrauch der Session ([phase-5-oberflaeche-session.md](phase-5-oberflaeche-session.md)) | standard | complete |
-| 6 | Oberfläche: Verbrauch der Umsetzung ([phase-6-oberflaeche-umsetzung.md](phase-6-oberflaeche-umsetzung.md)) | standard | pending |
+| 6 | Oberfläche: Verbrauch der Umsetzung ([phase-6-oberflaeche-umsetzung.md](phase-6-oberflaeche-umsetzung.md)) | standard | complete |
 | 7 | Oberfläche: Vergleich über alle Sessions ([phase-7-oberflaeche-vergleich.md](phase-7-oberflaeche-vergleich.md)) | standard | pending |
 | 8 | `session-review` leitet Maßnahmen ab und prüft ihre Wirkung ([phase-8-session-review.md](phase-8-session-review.md)) | standard | pending |
 | 9 | Werkzeuge für Retros: Kontingent-Verlauf, Startkontext-Probe, Was-wäre-wenn, Regel-Inventar ([phase-9-retro-werkzeuge.md](phase-9-retro-werkzeuge.md)) | standard | complete |
@@ -113,7 +113,7 @@ pub struct StationConsumption {
     pub model: Option<String>, pub calls: u32, pub usd: f64,
     pub start_context: u32, pub peak_context: u32, pub compactions: u32, pub rewrites: u32,
     pub top_theme: Option<String>, pub top_theme_share: f64,
-    pub vs_stage: Option<f64>, pub vs_stage_high: bool,   // ab Phase 3
+    pub vs_stage: Option<f64>, pub vs_stage_median_usd: Option<f64>, pub vs_stage_n: Option<u32>, pub vs_stage_high: bool, // ab Phase 3
 }
 
 pub struct CompareFilter { pub range_days: Option<u32>, pub stage: String /* "all" | "stations" | "Session" | Stufe */, pub model_family: Option<String> }

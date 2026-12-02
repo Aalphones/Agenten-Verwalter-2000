@@ -1,4 +1,5 @@
 import { formatClock } from '@/features/context/formatTokens';
+import { MENU_LABEL } from '@/features/consumption/consumptionTexts';
 import type { StationRef } from '@/features/implementation/implementationOrder';
 import { effectiveEffort, stateLabel } from '@/features/implementation/stationState';
 import type { StationAgent } from '@/features/implementation/stationState';
@@ -19,6 +20,7 @@ export const VIEW_LABEL: Record<ImplementationViewKind, string> = {
   files: 'Dateien',
   artifacts: 'Artefakte',
   note: 'Notiz',
+  consumption: MENU_LABEL,
 };
 
 export const REPORT_LABEL = 'Lagebericht';

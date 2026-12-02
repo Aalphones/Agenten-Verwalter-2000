@@ -6,6 +6,7 @@ import { useSessionChanges } from '@/features/changes/useSessionChanges';
 import { CardStack } from '@/features/implementation/CardStack';
 import { ImplementationBar } from '@/features/implementation/ImplementationBar';
 import { ImplementationHeader } from '@/features/implementation/ImplementationHeader';
+import { ImplementationConsumption } from '@/features/consumption/ImplementationConsumption';
 import {
   autoFocus,
   flatStations,
@@ -138,7 +139,9 @@ export function ImplementationView({
   );
   const hasReport: boolean = hasBegunPhase(implementation) && isReportEnabled;
   const isReviewShown: boolean = activeView === 'review' && hasReport;
-  const isFlow: boolean = !isFilesShown && !isArtifactsShown && !isNoteShown && !isReviewShown;
+  const isConsumptionShown: boolean = activeView === 'consumption';
+  const isFlow: boolean =
+    !isFilesShown && !isArtifactsShown && !isNoteShown && !isReviewShown && !isConsumptionShown;
   const visitedPhases: readonly string[] = useReportStore(
     (state) => state.visitedByImplementation[implementation.id] ?? NOTHING_VISITED,
   );
@@ -364,10 +367,27 @@ export function ImplementationView({
     if (isReviewShown) {
       return 'review';
     }
+    if (isConsumptionShown) {
+      return 'consumption';
+    }
     return isArtifactsShown ? 'artifacts' : 'flow';
   }
 
   function renderBody(): ReactNode {
+    if (isConsumptionShown) {
+      return (
+        <ImplementationConsumption
+          implementationId={implementation.id}
+          onClose={(): void => {
+            onShowView('flow');
+          }}
+          onOpenStation={(sessionId: string): void => {
+            selectSession(sessionId);
+            showSessionView('consumption');
+          }}
+        />
+      );
+    }
     if (isNoteShown) {
       return <NoteView projectId={implementation.projectId} />;
     }

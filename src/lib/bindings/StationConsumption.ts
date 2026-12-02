@@ -4,4 +4,4 @@ export type StationConsumption = { stationId: string, phaseKey: string, phaseTit
 /**
  * `done`, `not_started`, `no_transcript` oder `not_claude`.
  */
-state: string, model: string | null, calls: number, usd: number, startContext: number, peakContext: number, compactions: number, rewrites: number, topTheme: string | null, topThemeShare: number, vsStage: number | null, vsStageHigh: boolean, };
+state: string, model: string | null, calls: number, usd: number, startContext: number, peakContext: number, compactions: number, rewrites: number, topTheme: string | null, topThemeShare: number, vsStage: number | null, vsStageMedianUsd: number | null, vsStageN: number | null, vsStageHigh: boolean, };

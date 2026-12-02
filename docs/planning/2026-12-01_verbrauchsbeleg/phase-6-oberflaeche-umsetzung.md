@@ -1,6 +1,6 @@
 # Phase 6 — Oberfläche: Verbrauch der Umsetzung
 
-Rating: standard. Ergebnis: die Kopfzeile der Umsetzung bekommt ein Menü „Weitere Aktionen“ mit „Verbrauch“; die Ansicht zeigt Stationstabelle je Phase, Verteilung über alle Stationen, Kosten je Stufe und die Läufe des Verwalters; ein Klick auf eine Station öffnet ihren Beleg.
+Rating: standard. Status: complete. Ergebnis: die Kopfzeile der Umsetzung bekommt ein Menü „Weitere Aktionen“ mit „Verbrauch“; die Ansicht zeigt Stationstabelle je Phase, Verteilung über alle Stationen, Kosten je Stufe und die Läufe des Verwalters; ein Klick auf eine Station öffnet ihren Beleg.
 
 ## Kontext (vorher lesen)
 
@@ -21,9 +21,9 @@ Rating: standard. Ergebnis: die Kopfzeile der Umsetzung bekommt ein Menü „Wei
 
 ## Checkliste
 
-- [ ] `src/stores/sessions.ts`: `'consumption'` in `IMPLEMENTATION_VIEWS`; Navigation „Station mit Ansicht öffnen“ (`useOpenStation` um die Zielansicht erweitern oder `showView('consumption')` nach dem Öffnen).
-- [ ] `ImplementationHeader.tsx`: Menü-Knopf und Menü; Filter der Reiter schließt `'consumption'` aus.
-- [ ] `ImplementationView.tsx`: Weiche → `<ImplementationConsumption implementationId=…>`.
-- [ ] `src/features/consumption/ImplementationConsumption.tsx/.css`, `StationConsumptionTable.tsx`, `useImplementationConsumption.ts`; Wiederverwendung von `ConsumptionThemes` (Modus ohne Einträge) und `ConsumptionOwnRuns`.
-- [ ] `docs/code-map.md` Zeilen „Verbrauch“ und „Umsetzung“ (Menü in der Kopfzeile).
-- [ ] `powershell -File scripts/check.ps1` grün.
+- [x] `src/stores/sessions.ts`: `'consumption'` in `IMPLEMENTATION_VIEWS`; Navigation „Station mit Ansicht öffnen“ (`useOpenStation` um die Zielansicht erweitern oder `showView('consumption')` nach dem Öffnen).
+- [x] `ImplementationHeader.tsx`: Menü-Knopf und Menü; Filter der Reiter schließt `'consumption'` aus.
+- [x] `ImplementationView.tsx`: Weiche → `<ImplementationConsumption implementationId=…>`.
+- [x] `src/features/consumption/ImplementationConsumption.tsx/.css`, `StationConsumptionTable.tsx`, `useImplementationConsumption.ts`; Wiederverwendung von `ConsumptionThemes` (Modus ohne Einträge) und `ConsumptionOwnRuns`.
+- [x] `docs/code-map.md` Zeilen „Verbrauch“ und „Umsetzung“ (Menü in der Kopfzeile).
+- [x] `powershell -File scripts/check.ps1` grün.

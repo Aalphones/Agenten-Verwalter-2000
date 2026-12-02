@@ -78,7 +78,7 @@ function sectionBody(key: SectionKey, receipt: ConsumptionReceipt): ReactElement
     case 'overview':
       return <ConsumptionOverview receipt={receipt} />;
     case 'themes':
-      return <ConsumptionThemes receipt={receipt} />;
+      return <ConsumptionThemes themes={receipt.themes} total={receipt.usd} />;
     case 'curve':
       return <ConsumptionCurve receipt={receipt} />;
     case 'top':
@@ -88,7 +88,7 @@ function sectionBody(key: SectionKey, receipt: ConsumptionReceipt): ReactElement
     case 'subagents':
       return <ConsumptionSubagents receipt={receipt} />;
     case 'own':
-      return <ConsumptionOwnRuns receipt={receipt} />;
+      return <ConsumptionOwnRuns ownRuns={receipt.ownRuns} totalUsd={receipt.usd} />;
   }
 }
 

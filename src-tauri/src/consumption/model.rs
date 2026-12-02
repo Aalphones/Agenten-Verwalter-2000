@@ -201,6 +201,8 @@ pub struct StationConsumption {
     pub top_theme: Option<String>,
     pub top_theme_share: f64,
     pub vs_stage: Option<f64>,
+    pub vs_stage_median_usd: Option<f64>,
+    pub vs_stage_n: Option<u32>,
     pub vs_stage_high: bool,
 }
 

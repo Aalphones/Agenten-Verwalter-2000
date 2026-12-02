@@ -1,5 +1,4 @@
 import { Fragment, useState, type ReactElement } from 'react';
-import type { ConsumptionReceipt } from '@/lib/bindings/ConsumptionReceipt';
 import type { ReceiptItem } from '@/lib/bindings/ReceiptItem';
 import type { Theme } from '@/lib/bindings/Theme';
 import type { ThemeSub } from '@/lib/bindings/ThemeSub';
@@ -164,17 +163,14 @@ function SubRows({ theme, sub, total, open, onToggle }: SubRowsProps): ReactElem
 }
 
 interface ConsumptionThemesProps {
-  receipt: ConsumptionReceipt;
+  themes: readonly Theme[];
+  total: number;
 }
 
-export function ConsumptionThemes({ receipt }: ConsumptionThemesProps): ReactElement {
+export function ConsumptionThemes({ themes, total }: ConsumptionThemesProps): ReactElement {
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(new Set<string>());
-  const colors: Map<string, number> = colorIndexByTheme(receipt.themes);
-  const total: number = receipt.themes.reduce(
-    (sum: number, theme: Theme): number => sum + theme.usd,
-    0,
-  );
-  const sorted: Theme[] = [...receipt.themes].sort((a: Theme, b: Theme): number => b.usd - a.usd);
+  const colors: Map<string, number> = colorIndexByTheme([...themes]);
+  const sorted: Theme[] = [...themes].sort((a: Theme, b: Theme): number => b.usd - a.usd);
 
   const toggle = (key: string): void => {
     setOpenKeys((previous: ReadonlySet<string>): ReadonlySet<string> => {
