@@ -54,6 +54,10 @@ use verwalter_lib::{
         McpDraft, McpPair, McpPairDraft, McpProbeResult, McpServer, McpServerStatus, McpSource,
         McpSourceKind, McpToolInfo, McpTransport, SessionMcp,
     },
+    memory::model::{
+        MemoryDetails, MemoryLevel, MemoryOrphan, MemoryProcessTree, MemoryProgram,
+        MemorySessionUsage, MemorySnapshot,
+    },
     notes::model::{NoteSaved, NoteText},
     notices::model::{Denial, Notice},
     projects::model::{ProjectCreated, ProjectSummary},
@@ -328,6 +332,13 @@ fn main() -> Result<(), ts_rs::ExportError> {
     VaultHit::export_all(&cfg)?;
     VaultSearchResult::export_all(&cfg)?;
     RetentionPreview::export_all(&cfg)?;
+    MemoryLevel::export_all(&cfg)?;
+    MemorySnapshot::export_all(&cfg)?;
+    MemoryProcessTree::export_all(&cfg)?;
+    MemorySessionUsage::export_all(&cfg)?;
+    MemoryOrphan::export_all(&cfg)?;
+    MemoryProgram::export_all(&cfg)?;
+    MemoryDetails::export_all(&cfg)?;
     ConsumptionReceipt::export_all(&cfg)?;
     StationConsumption::export_all(&cfg)?;
     ImplementationConsumption::export_all(&cfg)?;

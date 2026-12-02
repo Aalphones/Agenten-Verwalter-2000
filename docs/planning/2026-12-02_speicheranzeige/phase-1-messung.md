@@ -27,12 +27,12 @@ Rating: heikel (Win32-Aufrufe mit `unsafe`, Zuordnung von Prozessbäumen). Ergeb
 
 ## Checkliste
 
-- [ ] `windows-sys` in `Cargo.toml` (AK 1).
-- [ ] `src-tauri/src/memory/mod.rs` (Dienst, Konstanten, Ereignis), `model.rs` (Typen laut Kontrakt), `system.rs` (Snapshot, PDH), `processes.rs` (Schnappschuss, Bäume, Waisen, Gruppen) — alle Win32-Teile in `#[cfg(windows)]`, jede `unsafe`-Stelle mit `// SAFETY:`-Kommentar.
-- [ ] `codex/rpc.rs`: `pid`-Feld und Getter.
-- [ ] `sessions/registry.rs`: `agent_roots()`.
-- [ ] `commands/memory.rs`, `commands/mod.rs`, `lib.rs` (`app.manage(MemoryService::start(app.handle().clone()))`, zwei Befehle).
-- [ ] `examples/gen-bindings.rs` um die neuen Typen, `pnpm bindings`; `src/lib/memory.ts` mit `loadMemory`, `loadMemoryDetails`, `onMemoryChanged` analog `src/lib/usage.ts`.
-- [ ] Wert „ausgelagert“ einmal gegen `Get-Counter '\Auslagerungsdatei(_Total)\Belegung (%)'` halten; Abstand Summe der Prozesse zu Zusage in `FINDINGS.md`.
-- [ ] `docs/code-map.md`: Zeile „Speicher“ (`src-tauri/src/memory/`).
-- [ ] `powershell -File scripts/check.ps1` ohne Fehler.
+- [x] `windows-sys` in `Cargo.toml` (AK 1).
+- [x] `src-tauri/src/memory/mod.rs` (Dienst, Konstanten, Ereignis), `model.rs` (Typen laut Kontrakt), `system.rs` (Snapshot, PDH), `processes.rs` (Schnappschuss, Bäume, Waisen, Gruppen) — alle Win32-Teile in `#[cfg(windows)]`, jede `unsafe`-Stelle mit `// SAFETY:`-Kommentar.
+- [x] Prozesswurzel über `ClaudeProcess::pid()` in `sessions/registry.rs`: Codex läuft als Kind darunter, siehe `FINDINGS.md`.
+- [x] `sessions/registry.rs`: `agent_roots()`.
+- [x] `commands/memory.rs`, `commands/mod.rs`, `lib.rs` (`app.manage(MemoryService::start(app.handle().clone()))`, zwei Befehle).
+- [x] `examples/gen-bindings.rs` um die neuen Typen, `pnpm bindings`; `src/lib/memory.ts` mit `loadMemory`, `loadMemoryDetails`, `onMemoryChanged` analog `src/lib/usage.ts`.
+- [ ] Wert „ausgelagert“ einmal gegen `Get-Counter '\Auslagerungsdatei(_Total)\Belegung (%)'` halten; Abstand Summe der Prozesse zu Zusage und Messdauer mit 300 Prozessen in `FINDINGS.md`.
+- [x] `docs/code-map.md`: Zeile „Speicher“ (`src-tauri/src/memory/`).
+- [x] `powershell -File scripts/check.ps1` ohne Fehler.

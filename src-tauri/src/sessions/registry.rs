@@ -62,6 +62,7 @@ use crate::implementation::Countdowns;
 use crate::limit_resume::{self, LimitResumes, LimitStop};
 use crate::mcp::model::{McpAction, McpActionError, McpAuthWait, McpChangedEvent, McpServer};
 use crate::mcp_access::McpAccess;
+use crate::memory::AgentRoot;
 use crate::notices::model::{Denial, Notice};
 use crate::projects::model::{ProjectCreated, ProjectSummary};
 use crate::prompt_cache::model::PromptCache;
@@ -496,6 +497,28 @@ impl SessionRegistry {
             limit_resumes: Mutex::new(LimitResumes::default()),
             archive_gate: Mutex::new(()),
         }
+    }
+
+    /// Laufende Prozesswurzeln für die Speicherzuordnung, ohne die Sessions-Map beim Lesen zu halten.
+    pub fn agent_roots(&self) -> Vec<AgentRoot> {
+        let sessions: Vec<Arc<Session>> = self.lock_sessions().values().cloned().collect();
+        sessions
+            .iter()
+            .filter_map(|session: &Arc<Session>| {
+                let state = session.lock();
+                let process = state.process.as_ref()?;
+                Some(AgentRoot {
+                    session_id: session.id.clone(),
+                    project_id: session.project_id.clone(),
+                    pid: process.pid(),
+                    busy: matches!(
+                        state.status,
+                        SessionStatus::Starting | SessionStatus::Running
+                    ),
+                    background: state.has_running_background(),
+                })
+            })
+            .collect()
     }
 
     /// Lädt alle nicht archivierten Vorhaben und Sessions aus der Datenbank, ohne Verlauf und ohne

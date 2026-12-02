@@ -1,0 +1,124 @@
+//! Speicherzusage und Prozessverbrauch der Agenten.
+pub mod model;
+
+#[cfg(windows)]
+mod processes;
+#[cfg(windows)]
+mod system;
+
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+#[cfg(windows)]
+use std::thread;
+#[cfg(windows)]
+use std::time::Duration;
+
+use tauri::AppHandle;
+#[cfg(windows)]
+use tauri::{Emitter, Manager};
+
+use model::{MemoryLevel, MemorySnapshot};
+
+pub const CAUTION_PERCENT: u8 = 85;
+pub const CRITICAL_PERCENT: u8 = 92;
+pub const MEMORY_CHANGED_EVENT: &str = "memory://changed";
+#[cfg(windows)]
+const SAMPLE_INTERVAL: Duration = Duration::from_secs(5);
+
+#[derive(Clone)]
+pub struct AgentRoot {
+    pub session_id: String,
+    pub project_id: String,
+    pub pid: u32,
+    pub busy: bool,
+    pub background: bool,
+}
+
+#[derive(Default)]
+pub struct MemoryService {
+    snapshot: Mutex<Option<MemorySnapshot>>,
+    level: AtomicU8,
+}
+
+impl MemoryService {
+    #[cfg(windows)]
+    pub fn start(app: AppHandle) -> MemoryService {
+        let service = MemoryService::default();
+        let sampler_app = app;
+        let worker = thread::Builder::new()
+            .name("memory-sampler".to_owned())
+            .spawn(move || {
+                let mut sampler = system::Sampler::new();
+                loop {
+                    thread::sleep(SAMPLE_INTERVAL);
+                    let Some(snapshot) = sampler.snapshot() else {
+                        continue;
+                    };
+                    if let Some(service) = sampler_app.try_state::<MemoryService>() {
+                        service.update(&sampler_app, snapshot);
+                    }
+                }
+            });
+        if let Err(error) = worker {
+            eprintln!("Speicher-Messdienst startet nicht: {error}");
+        }
+        service
+    }
+
+    #[cfg(not(windows))]
+    pub fn start(_app: AppHandle) -> MemoryService {
+        MemoryService::default()
+    }
+
+    pub fn load(&self) -> Option<MemorySnapshot> {
+        self.lock().clone()
+    }
+
+    pub fn level(&self) -> MemoryLevel {
+        match self.level.load(Ordering::Relaxed) {
+            1 => MemoryLevel::Caution,
+            2 => MemoryLevel::Critical,
+            _ => MemoryLevel::Ok,
+        }
+    }
+
+    fn update(&self, app: &AppHandle, snapshot: MemorySnapshot) {
+        let level = match snapshot.level {
+            MemoryLevel::Ok => 0,
+            MemoryLevel::Caution => 1,
+            MemoryLevel::Critical => 2,
+        };
+        let should_emit = {
+            let mut current = self.lock();
+            let changed = current.as_ref().is_none_or(|previous: &MemorySnapshot| {
+                previous.percent.abs_diff(snapshot.percent) >= 1 || previous.level != snapshot.level
+            });
+            *current = Some(snapshot.clone());
+            self.level.store(level, Ordering::Relaxed);
+            changed
+        };
+        if should_emit && let Err(error) = app.emit(MEMORY_CHANGED_EVENT, snapshot) {
+            eprintln!("Speicher-Ereignis nicht gesendet: {error}");
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Option<MemorySnapshot>> {
+        self.snapshot.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[cfg(windows)]
+pub fn details(
+    snapshot: MemorySnapshot,
+    roots: Vec<AgentRoot>,
+) -> Result<model::MemoryDetails, String> {
+    Ok(processes::details(snapshot, roots))
+}
+
+#[cfg(not(windows))]
+pub fn details(
+    _snapshot: MemorySnapshot,
+    _roots: Vec<AgentRoot>,
+) -> Result<model::MemoryDetails, String> {
+    Err("Speichermessung ist auf diesem System nicht verfügbar".to_owned())
+}

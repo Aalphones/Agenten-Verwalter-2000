@@ -25,6 +25,7 @@ pub mod limit_resume;
 pub mod lmstudio;
 pub mod mcp;
 pub mod mcp_access;
+pub mod memory;
 pub mod notes;
 pub mod notices;
 pub mod processes;
@@ -66,6 +67,7 @@ use db::Database;
 use environment::EnvironmentService;
 use filesystem::workspace::data_dir;
 use keep_awake::KeepAwake;
+use memory::MemoryService;
 use session_files::handles::ViewHandles;
 use sessions::registry::SessionRegistry;
 use terminal::TerminalService;
@@ -123,6 +125,7 @@ pub fn run() {
             start_runs_backfill(Arc::clone(&database));
             let registry = SessionRegistry::restore(app.handle(), Arc::clone(&database))?;
             app.manage(registry);
+            app.manage(MemoryService::start(app.handle().clone()));
             skins::icon::apply_with(app.handle(), &database);
             app.manage(database);
             app.manage(Arc::new(consumption::cache::ConsumptionCache::default()));
@@ -217,6 +220,8 @@ pub fn run() {
             commands::mcp::mcp_inspect,
             commands::usage::usage_load,
             commands::usage::usage_refresh,
+            commands::memory::memory_load,
+            commands::memory::memory_details,
             commands::availability::agents_availability,
             commands::account::account_load,
             commands::account::account_login,

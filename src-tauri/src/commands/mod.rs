@@ -19,6 +19,7 @@ pub mod files;
 pub mod git;
 pub mod implementation;
 pub mod mcp;
+pub mod memory;
 pub mod notes;
 pub mod projects;
 pub mod report;
