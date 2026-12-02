@@ -494,6 +494,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
             onClose={closeCommandMenu}
             session={session}
             onEffortChange={changeEffort}
+            efforts={isCodex ? codexEfforts(sessionCodexModel) : undefined}
             isSkillsOnly={false}
           />
         )}

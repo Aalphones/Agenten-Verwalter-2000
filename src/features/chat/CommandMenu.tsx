@@ -26,6 +26,8 @@ interface CommandMenuProps {
   onClose: () => void;
   session: SessionSummary | null;
   onEffortChange: (effort: Effort) => void;
+  /** Die Stufen, die das Modell der Session anbietet; ohne Angabe alle. */
+  efforts?: readonly Effort[] | undefined;
   /** Nur Skills im Menü: dann erklärt der leere Zustand, wo Skills liegen. */
   isSkillsOnly: boolean;
   /** Wohin das Menü aufklappt; oben im Fenster (Neue Session) nach unten, damit nichts abgeschnitten wird. */
@@ -45,6 +47,7 @@ export function CommandMenu({
   onClose,
   session,
   onEffortChange,
+  efforts,
   isSkillsOnly,
   placement = 'above',
 }: CommandMenuProps): ReactElement {
@@ -69,7 +72,9 @@ export function CommandMenu({
       }
       return (
         <div key="effort" className="command-menu__effort">
-          {session !== null && <EffortDots value={session.effort} onChange={onEffortChange} />}
+          {session !== null && (
+            <EffortDots value={session.effort} onChange={onEffortChange} efforts={efforts} />
+          )}
         </div>
       );
     }
