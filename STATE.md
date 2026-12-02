@@ -1,7 +1,9 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-01_verbrauchsbeleg/` — Phasen 1 bis 7 und 9 complete; nächste Phase 8. Geparkt außerdem: `docs/planning/2026-11-29_mermaid-ein-kern/` (reserviert ADR 077).
-**Nächster Schritt:** Phase 8 „`session-review` leitet Maßnahmen ab und prüft ihre Wirkung“ umsetzen.
+**Aktiver Plan:** keiner. Geparkt: `docs/planning/2026-11-29_mermaid-ein-kern/` (reserviert ADR 077).
+**Nächster Schritt:** Plan wählen (Benutzer); „Verbrauchsbeleg und Vergleich“ ist abgeschlossen, archiviert und als `v0.81.0` getaggt.
+
+**Zuletzt archiviert (Verbrauchsbeleg und Vergleich):** `docs/archive/2026-12/2026-12-01_verbrauchsbeleg/` (ADR 080, Migration 026), Release `v0.81.0` — alle 9 Phasen complete; Prüfkette grün, keine Tests, nichts davon in der laufenden App gelaufen. Phase 8 änderte nur den User-Skill `session-review` (Schritt „Verbrauch“, Hebel-Katalog) im Master-Ordner, nicht das Repository; andere Rechner brauchen `setup.cmd`. Follow-ups in der README.
 
 **Zuletzt archiviert (Modellwahl je Session):** `docs/archive/2026-12/2026-11-30_modellwahl-je-session/` (ADR 079, Migration 025), Release `v0.80.0` — alle 11 Phasen complete; belegt nur per Prüfkette, Proben gegen `codex app-server` und Prüfseiten, nichts davon in der laufenden App: Station mit Betriebsart starten, Codex-Sessions mit Anweisungspaket, MCP und Hooks, Modellmenü an vier Orten, Speichern des Standardmodells, Limit-Stopp an einem echten Codex-Limit, Rückfrage-Karte für MCP und `/mcp`; Kontingent-Fenster bei 390 px und Auswahlknopf bei 860 px bleiben knapp. 🟡 Die installierte App v0.79.0 enthält die Phasen 3 und 4 nicht: Codex läuft dort ohne Anweisungen und Skills (Kopien unter `~/.codex` auf diesem Rechner gelöscht, Entscheidung des Benutzers) bis zum Release; andere Rechner behalten ihre alten Codex-Kopien, bis dort dieselben Löschschritte laufen. Follow-ups in der README, offene `→ Vault`-Einträge in `FINDINGS.md` (`session-review` überführt sie).
 
