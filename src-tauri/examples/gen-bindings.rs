@@ -23,6 +23,7 @@ use verwalter_lib::{
     cli_update::model::{CliUpdateOutcome, CliVersionStatus},
     codex::models::{CodexModel, CodexModels},
     commands::app::AppInfo,
+    consumption::model::{ConsumptionReceipt, ImplementationConsumption, StationConsumption},
     context::model::{
         ContextBreakdown, ContextCategory, ContextChangedEvent, ContextFile, SessionContext,
     },
@@ -324,5 +325,8 @@ fn main() -> Result<(), ts_rs::ExportError> {
     VaultHit::export_all(&cfg)?;
     VaultSearchResult::export_all(&cfg)?;
     RetentionPreview::export_all(&cfg)?;
+    ConsumptionReceipt::export_all(&cfg)?;
+    StationConsumption::export_all(&cfg)?;
+    ImplementationConsumption::export_all(&cfg)?;
     Ok(())
 }

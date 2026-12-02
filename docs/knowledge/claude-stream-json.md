@@ -128,6 +128,16 @@ Belegt am 2026-09-29 mit Claude Code 2.1.284 (Modell Haiku 4.5), per Probe-Skrip
 - `{"subtype":"stop_task","task_id":"<id>"}` beendet einen Hintergrundprozess **und** einen laufenden Subagenten (geprüft für beide, auch für einen wartenden Subagenten). Bestätigung `control_response` mit `subtype: "success"`, danach `task_updated` (`killed`) und `task_notification` (`stopped`). Ein wartender `Agent`-Aufruf endet mit dem `tool_result` `[Request interrupted by user for tool use]` (`is_error`).
 - Ein unbekannter Subtyp wird mit `{"subtype":"error","error":"Unsupported control request subtype: …"}` beantwortet; der Prozess läuft weiter.
 
+## Transkript-Datei
+
+Belegt am 2026-12-01 mit Claude Code 2.1.330/2.1.332; Verbrauch rechnet daraus ([ADR 080](../decisions/080-verbrauchsbeleg.md)).
+
+- Datei `~/.claude/projects/<Ordner>/<Session-ID>.jsonl`; die Session-ID des Verwalters ist die der Kommandozeile. Unteragenten: `<Ordner>/<Session-ID>/subagents/agent-<id>.jsonl` mit `agent-<id>.meta.json` (`agentType`, `description`, `toolUseId`).
+- Zeilenarten: `assistant` (eine Zeile je Inhaltsblock; mehrere Zeilen derselben `message.id` sind **ein** Aufruf, `usage` steht auf jeder Zeile, die Ausgabe-Tokens wachsen — den größten `output_tokens`-Wert nehmen), `user` (Text als String oder Blöcke `text`, `tool_result`, `image`), `attachment` (`attachment.type`, z. B. `instructions` mit `files[{path,content}]`, `skill_listing`, `mcp_instructions_delta` mit `addedNames`/`addedBlocks`), `api-request-shape` (`shape.system[]` und `shape.tools[]`: Systemprompt und Werkzeugdefinitionen), `cost-state` (`modelUsage.<modell>` mit `costUSD` und Token-Summen, über den Prozess aufsummiert; der letzte gilt, nie addieren), `system` mit `subtype: "compact_boundary"`.
+- `message.model == "<synthetic>"` ist eine Fehler- oder Abbruchmeldung der Kommandozeile, **kein** Aufruf; ohne diese Regel entsteht ein Sprung von 0 auf den vollen Kontext.
+- Der Kontext fällt nie ohne `compact_boundary` (kein Kürzen alter Werkzeug-Ergebnisse); nach einer Zusammenfassung gilt nur noch die Grundlast als mitgeschleppt.
+- Ein geladener Skill steht als `user`-Textblock, der mit `Base directory for this skill: <Pfad>` beginnt; eine Zusammenfassung als Text, der mit `This session is being continued` beginnt.
+
 ## Scratchpad
 
 - `system/init` meldete `scratchpad_path`, einen eigenen Ordner der Kommandozeile je Session: `%TEMP%\claude\<cwd-slug>\<session-id>\scratchpad`. Nach `--resume` derselben Session ist der Pfad unverändert (geprüft). Die Kommandozeile legte den Ordner selbst an: nach jedem Probe-Lauf existierte er, auch wenn der Agent dort nichts abgelegt hatte. Daneben liegen `tasks\` (Ausgabedateien) und bei Bild-Anhängen `images\`.

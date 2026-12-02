@@ -10,6 +10,7 @@ pub mod cli_update;
 pub mod codex;
 pub mod codex_account;
 pub mod commands;
+pub mod consumption;
 pub mod context;
 pub mod db;
 pub mod environment;
