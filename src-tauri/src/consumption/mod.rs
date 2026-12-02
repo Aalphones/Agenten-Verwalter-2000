@@ -10,13 +10,16 @@ use crate::db::consumption as rows;
 
 pub mod attribute;
 pub mod backfill;
+pub mod cache;
 pub mod classify;
 pub mod compare;
 pub mod implementation;
 pub mod model;
 pub mod receipt;
 pub mod render;
+pub mod retro;
 pub mod summary;
+pub mod tools;
 pub mod transcript;
 pub mod weights;
 
@@ -86,7 +89,33 @@ pub fn receipt_for_session(
         .with(|connection| rows::stage_of_session(connection, session_id))
         .map_err(|error| error.to_string())?
         .unwrap_or_else(|| STAGE_SESSION.to_owned());
-    let (mut receipt, row) = summarize(&path, &stage)?;
+    let (receipt, row) = summarize(&path, &stage)?;
+    finish_session_receipt(database, session_id, receipt, row)
+}
+
+/// Beleg einer Session aus dem Zwischenspeicher; Kennzahlen und Kassenbuch werden bei jedem Abruf
+/// frisch angefügt, der Verlauf selbst nur bei geänderter Größe oder Änderungszeit neu gerechnet.
+pub fn receipt_for_session_cached(
+    database: &Database,
+    session_id: &str,
+    cache: &cache::ConsumptionCache,
+) -> Result<ConsumptionReceipt, String> {
+    let path = transcript_of(session_id)
+        .ok_or_else(|| format!("Kein Transkript für Session {session_id} gefunden"))?;
+    let stage = database
+        .with(|connection| rows::stage_of_session(connection, session_id))
+        .map_err(|error| error.to_string())?
+        .unwrap_or_else(|| STAGE_SESSION.to_owned());
+    let (receipt, row) = cache.get_or_compute(session_id, &path, || summarize(&path, &stage))?;
+    finish_session_receipt(database, session_id, receipt, row)
+}
+
+fn finish_session_receipt(
+    database: &Database,
+    session_id: &str,
+    mut receipt: ConsumptionReceipt,
+    row: SummaryRow,
+) -> Result<ConsumptionReceipt, String> {
     if row.calls > 0 {
         let others = database
             .with(|connection| {
@@ -100,8 +129,13 @@ pub fn receipt_for_session(
                 compare::metric_value(&row, metric).map(|value: f64| (*metric, value))
             })
             .collect();
-        receipt.comparison =
-            compare::comparison_for(&others, &stage, row.family(), row.first_call_at, &values);
+        receipt.comparison = compare::comparison_for(
+            &others,
+            &row.stage,
+            row.family(),
+            row.first_call_at,
+            &values,
+        );
     }
     receipt::add_own_runs_of_session(database, &mut receipt, session_id)?;
     Ok(receipt)

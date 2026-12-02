@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread;
 
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use super::{Session, SessionRegistry, now_ms, project_not_found};
 use crate::agents::claude::print::{
@@ -148,6 +148,27 @@ impl SessionRegistry {
                 tools::write_trace_files(&folder, trace).map_err(write_error)?;
             }
         }
+
+        let database = Arc::clone(&app.state::<Arc<crate::db::Database>>());
+        let cache = Arc::clone(&app.state::<Arc<crate::consumption::cache::ConsumptionCache>>());
+        let consumption_targets = prepared
+            .iter()
+            .map(
+                |session: &PreparedSession| crate::consumption::retro::RetroConsumptionTarget {
+                    label: session.label.clone(),
+                    session_id: session.id.clone(),
+                    name: session.name.clone(),
+                    model: session.model.cli_id().to_owned(),
+                },
+            )
+            .collect();
+        crate::consumption::retro::write_files(
+            &database,
+            project_id,
+            consumption_targets,
+            &folder,
+            &cache,
+        )?;
 
         let answers = ask_all(app, project_id, &prepared);
         let mut traces: Vec<SessionTrace> = Vec::new();

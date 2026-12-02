@@ -1,6 +1,6 @@
 //! Zeigt, was die Vorhaben-Retro (ADR 028, 050, 062) schreiben würde, aus einer **Kopie** der
 //! Datenbank. Aufruf:
-//! `cargo run --manifest-path src-tauri/Cargo.toml --example retro-probe -- <Datenbank-Kopie> [<Session-ID> [--werkzeuge <Ordner> [--haiku] [--sessions <Nr>,<Nr>,…]]]`.
+//! `cargo run --manifest-path src-tauri/Cargo.toml --example retro-probe -- <Datenbank-Kopie> <Session-ID> --verbrauch ORDNER` schreibt die Verbrauchsdateien; `--werkzeuge`, `--haiku` und `--sessions` bleiben verfügbar.
 //! Ohne Session-ID: alle aktiven Sessions. Mit: der Inhalt von `session-<N>.md`, danach die
 //! Hook-Sperren mit Grund. Mit `--werkzeuge`: stattdessen `spur-<N>.md`, `skripte\` und
 //! `werkzeuge.md` (Teil A) für alle aktiven Sessions des Vorhabens der Session in den Ordner,
@@ -17,6 +17,8 @@ use std::process::ExitCode;
 use verwalter_lib::agents::claude::locate::find_claude;
 use verwalter_lib::agents::claude::print::{PrintRequest, run_print};
 use verwalter_lib::agents::event::ModelId;
+use verwalter_lib::consumption::cache::ConsumptionCache;
+use verwalter_lib::consumption::retro::{self, RetroConsumptionTarget};
 use verwalter_lib::db::sessions::SessionRow;
 use verwalter_lib::db::{Database, chat_entries, projects, sessions, tool_details};
 use verwalter_lib::retro::model::ToolFindings;
@@ -27,8 +29,9 @@ use verwalter_lib::retro::traces;
 use verwalter_lib::retro::transcript::{is_retro_session, session_file};
 use verwalter_lib::sessions::model::SessionStatus;
 
-const USAGE: &str = "Aufruf: retro-probe <Datenbank-Kopie> [<Session-ID> [--werkzeuge <Ordner> [--haiku] [--sessions <Nr>,<Nr>,…]]]";
+const USAGE: &str = "Aufruf: retro-probe <Datenbank-Kopie> <Session-ID> [--werkzeuge ORDNER] [--verbrauch ORDNER] [--haiku] [--sessions N,N,...]";
 const TOOLS_OPTION: &str = "--werkzeuge";
+const CONSUMPTION_OPTION: &str = "--verbrauch";
 const HAIKU_OPTION: &str = "--haiku";
 const SESSIONS_OPTION: &str = "--sessions";
 /// Wie `standalone::home_dir`: Ordner der Arbeitsordner älterer Sessions ohne `workspace_dir`.
@@ -37,6 +40,7 @@ const LEGACY_WORKSPACES: &str = ".verwalter/workspaces";
 fn main() -> Result<ExitCode, Box<dyn Error>> {
     let mut positional: Vec<String> = Vec::new();
     let mut tools_folder: Option<PathBuf> = None;
+    let mut consumption_folder: Option<PathBuf> = None;
     let mut with_haiku = false;
     let mut only_sessions: Option<Vec<u32>> = None;
     let mut arguments = env::args().skip(1);
@@ -48,6 +52,13 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
                     return Ok(ExitCode::from(2));
                 };
                 tools_folder = Some(PathBuf::from(folder));
+            }
+            CONSUMPTION_OPTION => {
+                let Some(folder) = arguments.next() else {
+                    eprintln!("{USAGE}");
+                    return Ok(ExitCode::from(2));
+                };
+                consumption_folder = Some(PathBuf::from(folder));
             }
             HAIKU_OPTION => with_haiku = true,
             SESSIONS_OPTION => {
@@ -103,12 +114,21 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
         eprintln!("Session nicht aktiv oder unbekannt");
         return Ok(ExitCode::from(1));
     };
+    let wrote_consumption = if let Some(folder) = consumption_folder {
+        write_consumption_files(&database, &rows, row, &folder)?;
+        true
+    } else {
+        false
+    };
     if let Some(folder) = tools_folder {
         let options = ToolOptions {
             with_haiku,
             only_sessions: only_sessions.as_deref(),
         };
         return write_tool_files(&database, &rows, row, &folder, &options);
+    }
+    if wrote_consumption {
+        return Ok(ExitCode::SUCCESS);
     }
     let (entries, rule_traces) = database.with(|connection| {
         let entries = chat_entries::load_all(connection, &row.id)?;
@@ -131,6 +151,44 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
         println!("{} {} — {}", block.tool, block.target, block.reason);
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn write_consumption_files(
+    database: &Database,
+    rows: &[SessionRow],
+    selected: &SessionRow,
+    folder: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let members: Vec<&SessionRow> = rows
+        .iter()
+        .filter(|row: &&SessionRow| {
+            row.project_id == selected.project_id && row.status != SessionStatus::New
+        })
+        .collect();
+    let identities: Vec<(u32, &str)> = members
+        .iter()
+        .map(|row: &&SessionRow| (row.number, row.id.as_str()))
+        .collect();
+    let labels = tools::unique_labels(&identities);
+    let mut targets: Vec<RetroConsumptionTarget> = Vec::new();
+    for (member, label) in members.into_iter().zip(labels) {
+        let entries = database.with(|connection| chat_entries::load_all(connection, &member.id))?;
+        if is_retro_session(&entries) {
+            continue;
+        }
+        targets.push(RetroConsumptionTarget {
+            label,
+            session_id: member.id.clone(),
+            name: member.name.clone(),
+            model: member.model.cli_id().to_owned(),
+        });
+    }
+    fs::create_dir_all(folder)?;
+    let cache = ConsumptionCache::default();
+    retro::write_files(database, &selected.project_id, targets, folder, &cache)
+        .map_err(std::io::Error::other)?;
+    println!("Verbrauch der Sessions -> {}", folder.display());
+    Ok(())
 }
 
 struct ToolOptions<'a> {

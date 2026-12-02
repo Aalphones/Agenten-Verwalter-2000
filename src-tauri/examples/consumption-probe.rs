@@ -13,6 +13,7 @@ use verwalter_lib::agents::claude::print::{
 };
 use verwalter_lib::agents::event::ModelId;
 use verwalter_lib::consumption::backfill::backfill_all;
+use verwalter_lib::consumption::cache::ConsumptionCache;
 use verwalter_lib::consumption::compare::compare;
 use verwalter_lib::consumption::implementation::implementation_receipt;
 use verwalter_lib::consumption::model::CompareFilter;
@@ -21,6 +22,7 @@ use verwalter_lib::consumption::receipt_from_transcript;
 use verwalter_lib::consumption::render::{
     Detail, format_percent, head_line, render_markdown, share_of, theme_line,
 };
+use verwalter_lib::consumption::summarize;
 use verwalter_lib::db::Database;
 use verwalter_lib::db::consumption::{list_marks, load_summaries};
 
@@ -31,6 +33,7 @@ fn main() -> ExitCode {
     let mut database_path: Option<PathBuf> = None;
     let mut session_id: Option<String> = None;
     let mut own_run = false;
+    let mut cache_mode = false;
     let mut database_mode: Option<String> = None;
     let mut stage = "all".to_owned();
     let mut metric = "usd".to_owned();
@@ -39,6 +42,10 @@ fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            "cache" => {
+                cache_mode = true;
+                path = args.next().map(PathBuf::from);
+            }
             "own-run" => {
                 own_run = true;
                 database_path = args.next().map(PathBuf::from);
@@ -75,6 +82,13 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         };
         return own_run_probe(&database_path);
+    }
+    if cache_mode {
+        let Some(path) = path else {
+            eprintln!("Aufruf: consumption-probe cache <Transkript.jsonl>");
+            return ExitCode::from(2);
+        };
+        return cache_probe(&path);
     }
     let Some(path) = path else {
         eprintln!(
@@ -137,6 +151,29 @@ fn main() -> ExitCode {
         .map(|theme| share_of(theme.usd, receipt.usd))
         .sum();
     println!("Summe Themen: {}", format_percent(share));
+    ExitCode::SUCCESS
+}
+
+fn cache_probe(path: &Path) -> ExitCode {
+    let cache = ConsumptionCache::default();
+    let key = path.to_string_lossy();
+    for pass in 1..=2 {
+        let started = Instant::now();
+        let result = cache.get_or_compute(&key, path, || summarize(path, "Session"));
+        let elapsed = started.elapsed();
+        match result {
+            Ok((receipt, _)) => {
+                if pass == 1 {
+                    println!("{}", head_line(&receipt));
+                }
+                eprintln!("{pass}: {:.2} ms", elapsed.as_secs_f64() * 1000.0);
+            }
+            Err(error) => {
+                eprintln!("{error}");
+                return ExitCode::from(1);
+            }
+        }
+    }
     ExitCode::SUCCESS
 }
 

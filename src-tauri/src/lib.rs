@@ -125,6 +125,7 @@ pub fn run() {
             app.manage(registry);
             skins::icon::apply_with(app.handle(), &database);
             app.manage(database);
+            app.manage(Arc::new(consumption::cache::ConsumptionCache::default()));
             app.manage(UsageService::new());
             app.manage(CodexService::new());
             app.manage(AccountService::new());
@@ -297,6 +298,12 @@ pub fn run() {
             commands::tldr::tldr_project_create,
             commands::tldr::tldr_set_carry,
             commands::retro::retro_run,
+            commands::consumption::consumption_session,
+            commands::consumption::consumption_implementation,
+            commands::consumption::consumption_compare,
+            commands::consumption::consumption_backfill,
+            commands::consumption::consumption_mark_add,
+            commands::consumption::consumption_mark_remove,
             commands::report::report_load,
             commands::report::report_of_session,
             commands::report::report_retidy,

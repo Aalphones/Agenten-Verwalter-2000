@@ -11,6 +11,7 @@ pub mod chat;
 pub mod cli_update;
 pub mod codex;
 pub mod codex_account;
+pub mod consumption;
 pub mod context;
 pub mod environment;
 pub mod file_links;

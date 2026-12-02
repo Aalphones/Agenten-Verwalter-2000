@@ -26,3 +26,8 @@ Eine Retrospektive je Session ist zu teuer und verstreut ihre Ergebnisse über v
 - Der Ordner `.retro` wächst mit jedem Lauf; der Verwalter räumt ihn nicht auf.
 - Retro-Sessions werden daran erkannt, dass ihre erste Nachricht den Skill `session-review` aufruft, und gehen in keine spätere Retro ein. Wird der Skill umbenannt, zählen sie wieder mit.
 - Ein Lauf kostet je Session einen Sonnet-Aufruf; das Zeitlimit je Aufruf (`RETRO_TIMEOUT`) ist noch nicht gemessen.
+
+## Nachtrag: Verbrauch
+
+Der Retro-Lauf schreibt je berechneter Session erbrauch-<N>.md und eine Querschnittsdatei erbrauch.md mit Vergleich, Marken und der Berechnungsmethode.
+Fehler bei einer einzelnen Verbrauchsrechnung stehen in erbrauch.md und verhindern die übrigen Retro-Dateien nicht.

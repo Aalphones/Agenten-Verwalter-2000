@@ -1,11 +1,14 @@
 //! Gibt einen Beleg als Markdown aus: kurz für den Chat, voll für den Bericht. Deutsche Zahlenformate.
-use super::model::{ConsumptionReceipt, ReceiptBlock, Theme, ThemeSub};
+use super::model::{
+    CompareView, ConsumptionReceipt, ImplementationConsumption, ReceiptBlock, Theme, ThemeSub,
+};
 
 const SHORT_LIMIT_CHARS: usize = 4000;
 const SHORT_SUBS_PER_THEME: usize = 2;
 const SHORT_BLOCKS: usize = 10;
 const FULL_ITEMS_PER_SUB: usize = 10;
 const FULL_BLOCKS: usize = 25;
+const COMPARE_METRICS: [&str; 2] = ["usd", "start"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Detail {
@@ -90,6 +93,187 @@ pub fn render_markdown(receipt: &ConsumptionReceipt, detail: Detail) -> String {
         }
     }
     full
+}
+
+pub fn render_implementation(view: &ImplementationConsumption) -> String {
+    let mut out = String::new();
+    out.push_str(&format!(
+        "## Verbrauch der Umsetzung {}\n\n",
+        view.implementation_id
+    ));
+    out.push_str(&format!(
+        "- Kosten: {} · Aufrufe: {} · Opus-Anteil: {}\n\n",
+        format_usd(view.usd),
+        view.calls,
+        format_percent(view.opus_share)
+    ));
+    out.push_str("### Stationen\n\n");
+    for station in &view.stations {
+        let number = station
+            .session_number
+            .map_or_else(|| "ohne Session".to_owned(), |value| format!("#{value}"));
+        let model = station.model.as_deref().unwrap_or("—");
+        let theme = station.top_theme.as_deref().unwrap_or("—");
+        let relative = station.vs_stage.map_or_else(
+            || "kein Vergleich".to_owned(),
+            |value| {
+                format!(
+                    "{} der Stufe{}",
+                    format_percent(value),
+                    if station.vs_stage_high {
+                        " · hoch"
+                    } else {
+                        ""
+                    }
+                )
+            },
+        );
+        out.push_str(&format!(
+            "- {number} · {} / {} · {} · {} · {} Aufrufe · Start {} · Spitze {} · Thema {} · ggü. Stufe {relative}\n",
+            station.phase_key,
+            station.phase_title,
+            station.stage,
+            station.state,
+            station.calls,
+            format_tokens(station.start_context),
+            format_tokens(station.peak_context),
+            theme,
+        ));
+        out.push_str(&format!(
+            "  Kosten {} · Zusammenfassungen {} · Neu-Schreiben {} · Modell {model}\n",
+            format_usd(station.usd),
+            station.compactions,
+            station.rewrites
+        ));
+    }
+    out.push_str("\n### Themen\n\n");
+    for theme in &view.themes {
+        out.push_str(&format!("- {}\n", theme_line(theme, view.usd, 3)));
+    }
+    if !view.stages.is_empty() {
+        out.push_str("\n### Stufen\n\n");
+        for stage in &view.stages {
+            out.push_str(&format!(
+                "- {}: {} Stationen · {} Aufrufe · {}\n",
+                stage.stage,
+                stage.stations,
+                stage.calls,
+                format_usd(stage.usd),
+            ));
+        }
+    }
+    if !view.own_runs.is_empty() {
+        out.push_str("\n### Läufe des Verwalters\n\n");
+        for run in &view.own_runs {
+            out.push_str(&format!(
+                "- {} ({}): {} Läufe · {} Tokens · {}\n",
+                run.purpose,
+                run.model,
+                run.runs,
+                format_tokens(run.tokens),
+                run.usd.map_or_else(|| "ohne Betrag".to_owned(), format_usd),
+            ));
+        }
+    }
+    out
+}
+
+pub fn render_compare(view: &CompareView, max_chars: usize) -> String {
+    let mut out = String::new();
+    out.push_str("## Verbrauchsvergleich\n\n");
+    out.push_str(&format!(
+        "- Sessions: {} im Filter · {} insgesamt\n- Kosten gesamt: {} · Median je Session: {} · Median je Aufruf: {}\n- Median Startkontext: {} · Opus-Anteil: {}\n\n",
+        view.sessions,
+        view.total_sessions,
+        format_usd(view.kpis.usd_sum),
+        format_usd(view.kpis.median_usd),
+        format_usd(view.kpis.median_usd_per_call),
+        format_tokens(view.kpis.median_start.round().max(0.0) as u32),
+        format_percent(view.kpis.opus_share),
+    ));
+    out.push_str("### Wochenverlauf (letzte vier Wochenpunkte je Kennzahl)\n\n");
+    for series in &view.series {
+        let points = series.points.iter().rev().take(4).collect::<Vec<_>>();
+        if points.is_empty() {
+            continue;
+        }
+        let values = points
+            .iter()
+            .rev()
+            .map(|point| {
+                format!(
+                    "{}: Median {} ({} Werte)",
+                    point.week_start,
+                    format_metric(&series.metric, point.median),
+                    point.n,
+                )
+            })
+            .collect::<Vec<_>>();
+        out.push_str(&format!("- {}: {}\n", series.metric, values.join(" · ")));
+    }
+    out.push_str("\n### Marken der Auswahl\n\n");
+    for mark in view.marks.iter().rev().take(10).rev() {
+        out.push_str(&format!("- {} · {} ({})", mark.date, mark.label, mark.kind));
+        for effect in mark
+            .effects
+            .iter()
+            .filter(|effect| COMPARE_METRICS.contains(&effect.metric.as_str()))
+        {
+            let change = effect.delta.map_or_else(
+                || "zu wenig Werte".to_owned(),
+                |delta| format!("{} Veränderung", format_percent(delta)),
+            );
+            out.push_str(&format!(
+                " · {}: {} davor, {} danach, {change}",
+                effect.metric, effect.before_n, effect.after_n,
+            ));
+        }
+        out.push('\n');
+    }
+    out.push_str("\n### Skill-Größen\n\n");
+    for skill in view.skills.iter().take(12) {
+        out.push_str(&format!(
+            "- {}: {} Ladungen · jetzt {} Tokens · vorher {}{}\n",
+            skill.name,
+            skill.loads_since,
+            skill
+                .now_tokens
+                .map_or_else(|| "—".to_owned(), format_tokens),
+            skill
+                .before_tokens
+                .map_or_else(|| "—".to_owned(), format_tokens),
+            skill
+                .changed
+                .as_deref()
+                .map_or_else(String::new, |date| format!(" · Marke {date}")),
+        ));
+    }
+    if view.backfill.running {
+        out.push_str(&format!(
+            "\nNachrechnen: {} von {} Sessions.\n",
+            view.backfill.done, view.backfill.total
+        ));
+    }
+    truncate_chars(out, max_chars)
+}
+
+fn format_metric(metric: &str, value: f64) -> String {
+    match metric {
+        "usd" | "usd_per_call" => format_usd(value),
+        "start" | "peak" => format_tokens(value.round().max(0.0) as u32),
+        "calls" => format!("{}", value.round() as u32),
+        _ => format_percent(value),
+    }
+}
+
+fn truncate_chars(mut text: String, max_chars: usize) -> String {
+    if text.chars().count() <= max_chars {
+        return text;
+    }
+    let keep = max_chars.saturating_sub(1);
+    text = text.chars().take(keep).collect();
+    text.push('…');
+    text
 }
 
 fn render_with(receipt: &ConsumptionReceipt, detail: Detail, short_blocks: usize) -> String {

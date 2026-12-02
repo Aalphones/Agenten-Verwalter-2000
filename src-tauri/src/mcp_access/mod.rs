@@ -21,6 +21,7 @@ use serde_json::json;
 use tauri::AppHandle;
 
 use crate::artifacts::tools::ArtifactTools;
+use crate::consumption::tools::ConsumptionTools;
 use crate::filesystem::workspace::data_dir;
 use crate::implementation::tools::ImplementationTools;
 use crate::report::tools::ReportTools;
@@ -50,6 +51,7 @@ fn config_file_in(config_dir: &Path, session_id: &str) -> PathBuf {
 pub fn tool_sets() -> Vec<Box<dyn ToolSet>> {
     vec![
         Box::new(ArtifactTools),
+        Box::new(ConsumptionTools),
         Box::new(ImplementationTools),
         Box::new(ReportTools),
         Box::new(SkinTools),
