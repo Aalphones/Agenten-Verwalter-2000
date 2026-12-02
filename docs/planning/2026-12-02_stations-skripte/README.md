@@ -134,3 +134,5 @@ Fehlerklassen geprüft (Vault): werkzeuge/manager.md, werkzeuge/bash-shell.md, s
 ## Deviations from plan
 
 ## Follow-ups
+
+- Mitgelieferte Standard-Skills (vom Benutzer am 2026-12-02 als eigener Plan nach diesem bestellt): der Verwalter liefert einen allgemeinen Kern der Ablauf-Skills mit (Umsetzen, Planen, Committen, Retro, Prüfen), damit Stationen auch ohne eigene Skills des Benutzers funktionieren; Benutzer- und Projekt-Skills gleichen Namens haben Vorrang. Planen, sobald die Stations-Skripte in Betrieb sind.
