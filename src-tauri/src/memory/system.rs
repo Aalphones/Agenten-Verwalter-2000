@@ -5,8 +5,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use windows_sys::Win32::System::Performance::{
     PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA, PDH_FMT_COUNTERVALUE, PDH_FMT_DOUBLE,
-    PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterValue,
-    PdhOpenQueryW,
+    PdhAddCounterW, PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData,
+    PdhGetFormattedCounterValue, PdhLookupPerfNameByIndexW, PdhOpenQueryW,
 };
 use windows_sys::Win32::System::ProcessStatus::{GetPerformanceInfo, PERFORMANCE_INFORMATION};
 
@@ -17,6 +17,9 @@ const PAGEFILE_COUNTER: &[u16] = &[
     92, 80, 97, 105, 103, 105, 110, 103, 32, 70, 105, 108, 101, 40, 95, 84, 111, 116, 97, 108, 41,
     92, 37, 32, 85, 115, 97, 103, 101, 0,
 ];
+/// Index-Nummern von „Paging File“ und „% Usage“ in der Leistungszähler-Registry (sprachunabhängig).
+const PAGING_FILE_INDEX: u32 = 700;
+const PAGING_USAGE_INDEX: u32 = 702;
 const SECONDS_PER_MINUTE: u64 = 60;
 const DEFAULT_IDLE_SECONDS: u64 = 1800;
 
@@ -40,6 +43,18 @@ impl Sampler {
             // SAFETY: The counter path is NUL-terminated UTF-16 and the output is valid.
             let status = unsafe {
                 PdhAddEnglishCounterW(sampler.query, PAGEFILE_COUNTER.as_ptr(), 0, &mut counter)
+            };
+            let status = if status == 0 {
+                status
+            } else {
+                // Englische Namen fehlen auf manchen Systemen: lokalisierten Pfad über die Index-Nummern bilden.
+                match localized_pagefile_path() {
+                    // SAFETY: path is NUL-terminated UTF-16 and the output is valid.
+                    Some(path) => unsafe {
+                        PdhAddCounterW(sampler.query, path.as_ptr(), 0, &mut counter)
+                    },
+                    None => status,
+                }
             };
             if status == 0 {
                 sampler.counter = Some(counter);
@@ -140,6 +155,32 @@ impl Sampler {
             true,
         )
     }
+}
+
+fn perf_name(index: u32) -> Option<String> {
+    let mut buffer = [0u16; 256];
+    let mut size = 256u32;
+    // SAFETY: buffer is writable for size UTF-16 units; size is updated by PDH.
+    let status =
+        unsafe { PdhLookupPerfNameByIndexW(null(), index, buffer.as_mut_ptr(), &mut size) };
+    if status != 0 {
+        return None;
+    }
+    let length = buffer
+        .iter()
+        .position(|unit: &u16| *unit == 0)
+        .unwrap_or(buffer.len());
+    Some(String::from_utf16_lossy(&buffer[..length]))
+}
+
+fn localized_pagefile_path() -> Option<Vec<u16>> {
+    let object = perf_name(PAGING_FILE_INDEX)?;
+    let counter = perf_name(PAGING_USAGE_INDEX)?;
+    let mut path: Vec<u16> = format!("\\{object}(_Total)\\{counter}")
+        .encode_utf16()
+        .collect();
+    path.push(0);
+    Some(path)
 }
 
 impl Drop for Sampler {

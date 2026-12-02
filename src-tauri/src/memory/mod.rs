@@ -107,6 +107,18 @@ impl MemoryService {
     }
 }
 
+/// Einmalige Messung ohne App, für `examples/memory-probe.rs`: zwei Proben im Messtakt, dann Details.
+#[cfg(windows)]
+pub fn probe_once() -> Option<(MemorySnapshot, std::time::Duration, model::MemoryDetails)> {
+    let mut sampler = system::Sampler::new();
+    sampler.snapshot();
+    thread::sleep(SAMPLE_INTERVAL);
+    let snapshot = sampler.snapshot()?;
+    let started = std::time::Instant::now();
+    let details = processes::details(snapshot.clone(), Vec::new());
+    Some((snapshot, started.elapsed(), details))
+}
+
 #[cfg(windows)]
 pub fn details(
     snapshot: MemorySnapshot,

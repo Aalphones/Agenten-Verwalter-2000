@@ -33,6 +33,6 @@ Rating: heikel (Win32-Aufrufe mit `unsafe`, Zuordnung von Prozessbäumen). Ergeb
 - [x] `sessions/registry.rs`: `agent_roots()`.
 - [x] `commands/memory.rs`, `commands/mod.rs`, `lib.rs` (`app.manage(MemoryService::start(app.handle().clone()))`, zwei Befehle).
 - [x] `examples/gen-bindings.rs` um die neuen Typen, `pnpm bindings`; `src/lib/memory.ts` mit `loadMemory`, `loadMemoryDetails`, `onMemoryChanged` analog `src/lib/usage.ts`.
-- [ ] Wert „ausgelagert“ einmal gegen `Get-Counter '\Auslagerungsdatei(_Total)\Belegung (%)'` halten; Abstand Summe der Prozesse zu Zusage und Messdauer mit 300 Prozessen in `FINDINGS.md`.
+- [x] Wert „ausgelagert“ einmal gegen `Get-Counter '\Auslagerungsdatei(_Total)\Belegung (%)'` halten; Abstand Summe der Prozesse zu Zusage und Messdauer mit 300 Prozessen in `FINDINGS.md`.
 - [x] `docs/code-map.md`: Zeile „Speicher“ (`src-tauri/src/memory/`).
 - [x] `powershell -File scripts/check.ps1` ohne Fehler.
