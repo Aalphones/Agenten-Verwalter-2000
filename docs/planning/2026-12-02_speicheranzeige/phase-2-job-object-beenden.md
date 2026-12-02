@@ -24,11 +24,11 @@ Rating: heikel (Prozess-Lebenszyklus, Wettlauf zwischen Start und Job-Zuordnung,
 
 ## Checkliste
 
-- [ ] `src-tauri/src/memory/job.rs` mit `adopt` (Windows), leere Fassung für andere Systeme.
-- [ ] `agents/claude/process.rs`, `codex/rpc.rs`: `adopt` nach `spawn`.
-- [ ] `processes/mod.rs`: `kill_process_tree` (verschoben), `standalone/tasks.rs` und `standalone/tools/shell.rs` auf den neuen Ort.
-- [ ] `sessions/registry.rs`: `retire_process` mit Baum-Abschuss, `retire_agent`, effektive Ruhefrist in `reap_idle`.
-- [ ] `commands/sessions.rs` `session_retire_agent`, `commands/memory.rs` `memory_kill_orphan`, beide in `lib.rs`; Bindings und `src/lib/memory.ts`/`src/lib/sessions.ts` ergänzen.
-- [ ] Nach dem Start einer Session im Process Explorer prüfen, dass die Kinder im Job liegen; Befund in `FINDINGS.md`.
-- [ ] ADR 081, `docs/decisions/README.md` bzw. Index ergänzen, falls vorhanden; `docs/glossary.md`: „Waise“.
-- [ ] `powershell -File scripts/check.ps1` ohne Fehler.
+- [x] `src-tauri/src/memory/job.rs` mit `adopt` (Windows), leere Fassung für andere Systeme.
+- [x] `agents/claude/process.rs`, `codex/rpc.rs`: `adopt` nach `spawn`.
+- [x] `processes/mod.rs`: `kill_process_tree` (verschoben), `standalone/tasks.rs` und `standalone/tools/shell.rs` auf den neuen Ort.
+- [x] `sessions/registry.rs`: `retire_process` mit Baum-Abschuss, `retire_agent`, effektive Ruhefrist in `reap_idle`.
+- [x] `commands/sessions.rs` `session_retire_agent`, `commands/memory.rs` `memory_kill_orphan`, beide in `lib.rs`; Bindings und `src/lib/memory.ts`/`src/lib/sessions.ts` ergänzen.
+- [ ] Nach dem Start einer Session im Process Explorer prüfen, dass die Kinder im Job liegen; Befund in `FINDINGS.md` (offen: nicht in der laufenden App geprüft).
+- [x] ADR 081, `docs/decisions/README.md` bzw. Index ergänzen, falls vorhanden; `docs/glossary.md`: „Waise“.
+- [x] `powershell -File scripts/check.ps1` ohne Fehler.
