@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
+import { MemoryPopover } from '@/features/memory/MemoryPopover';
 import { RamStick } from '@/features/memory/RamStick';
 import { useMemory } from '@/features/memory/useMemory';
 import { GaugeIcon } from '@/features/usage/GaugeIcon';
@@ -7,12 +8,15 @@ import { UsagePopover } from '@/features/usage/UsagePopover';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatResetAt } from '@/features/usage/usageTexts';
 import type { MemorySnapshot } from '@/lib/bindings/MemorySnapshot';
+import type { ProjectSummary } from '@/lib/bindings/ProjectSummary';
+import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { UsageLimit } from '@/lib/bindings/UsageLimit';
 import type { UsageOverview } from '@/lib/bindings/UsageOverview';
 import type { UsageStatus } from '@/lib/bindings/UsageStatus';
 import { formatGigabytes, memorySeverityOf } from '@/lib/memory';
 import { severityOf } from '@/lib/severity';
 import type { Severity } from '@/lib/severity';
+import { useMemoryStore } from '@/stores/memory';
 import { useSettingsStore } from '@/stores/settings';
 import './SidebarTiles.css';
 
@@ -20,15 +24,29 @@ const SESSION_LIMIT_KIND = 'session';
 const FULL_PERCENT = 100;
 const QUOTA_TITLE = 'Claude-Kontingent (5-Stunden-Fenster) — Klick zeigt Claude und Codex';
 
+interface SidebarTilesProps {
+  projects: readonly ProjectSummary[];
+  sessions: readonly SessionSummary[];
+}
+
 /** Kachel-Leiste im Fuß der Seitenleiste: Kontingent als Tacho, daneben bei eingeschalteter
  *  Speicheranzeige und vorhandener Messung der Speicher als RAM-Riegel. Das Kontingent gilt dem
  *  Konto, nicht einer Session. */
-export function SidebarTiles(): ReactElement {
+export function SidebarTiles({ projects, sessions }: SidebarTilesProps): ReactElement {
   const isMemoryDisplayOn: boolean = useSettingsStore(
     (state) => state.settings?.memoryDisplay ?? false,
   );
+  const isMemoryPopoverOpen: boolean = useMemoryStore((state) => state.isPopoverOpen);
+  const closeMemoryPopover = useMemoryStore((state) => state.closePopover);
   const memory: MemorySnapshot | null = useMemory(isMemoryDisplayOn);
   const tileCount: number = memory === null ? 1 : 2;
+
+  useEffect(() => {
+    // Ohne Kachel (Anzeige aus, keine Messung) darf kein offenes Fenster zurückbleiben.
+    if (memory === null && isMemoryPopoverOpen) {
+      closeMemoryPopover();
+    }
+  }, [memory, isMemoryPopoverOpen, closeMemoryPopover]);
 
   return (
     <div
@@ -37,6 +55,9 @@ export function SidebarTiles(): ReactElement {
     >
       <QuotaTile isAlone={memory === null} />
       {memory !== null && <MemoryTile memory={memory} />}
+      {memory !== null && isMemoryPopoverOpen && (
+        <MemoryPopover projects={projects} sessions={sessions} />
+      )}
     </div>
   );
 }
@@ -105,6 +126,8 @@ interface MemoryTileProps {
 }
 
 function MemoryTile({ memory }: MemoryTileProps): ReactElement {
+  const isOpen: boolean = useMemoryStore((state) => state.isPopoverOpen);
+  const togglePopover = useMemoryStore((state) => state.togglePopover);
   const severity: Severity = memorySeverityOf(memory.percent);
   const title = `Speicher: ${formatGigabytes(memory.commitBytes)} von ${formatGigabytes(memory.limitBytes)} zugesagt (RAM + Auslagerung) — Klick für Details`;
 
@@ -113,7 +136,9 @@ function MemoryTile({ memory }: MemoryTileProps): ReactElement {
       type="button"
       className={`sidebar-tile severity severity--${severity}`}
       aria-label={`Speicher ${String(memory.percent)} %`}
+      aria-expanded={isOpen}
       title={title}
+      onClick={togglePopover}
     >
       <RamStick
         commitBytes={memory.commitBytes}

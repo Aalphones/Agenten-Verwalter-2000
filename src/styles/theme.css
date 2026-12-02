@@ -166,6 +166,17 @@
   --color-group-rules: #3d6fa8;
   --color-group-skills: #7c3aed;
   --color-group-knowledge: #16803c;
+  --color-group-1: #2563eb;
+  --color-group-2: #7c3aed;
+  --color-group-3: #098658;
+  --color-group-4: #c4572f;
+  --color-group-5: #a21caf;
+  --color-group-6: #0e7490;
+  --color-group-7: #be185d;
+  --color-group-8: #4d7c0f;
+  --color-group-other: #8f8f8f;
+  --color-memory-app: #5f6368;
+  --color-memory-rest: #c9ccd1;
   --shadow-popover: var(--shadow-popover-light);
   color-scheme: light;
 }
@@ -228,6 +239,17 @@
     --color-group-rules: #8ab8ea;
     --color-group-skills: #a78bfa;
     --color-group-knowledge: #4cc38a;
+    --color-group-1: #5b9dff;
+    --color-group-2: #a78bfa;
+    --color-group-3: #4ec9b0;
+    --color-group-4: #e0825c;
+    --color-group-5: #e879f9;
+    --color-group-6: #67d4ea;
+    --color-group-7: #f472b6;
+    --color-group-8: #a3d977;
+    --color-group-other: #6e6e6e;
+    --color-memory-app: #9aa0a6;
+    --color-memory-rest: #5c6066;
     --shadow-popover: var(--shadow-popover-dark);
     color-scheme: dark;
   }
@@ -288,6 +310,17 @@
   --color-group-rules: #8ab8ea;
   --color-group-skills: #a78bfa;
   --color-group-knowledge: #4cc38a;
+  --color-group-1: #5b9dff;
+  --color-group-2: #a78bfa;
+  --color-group-3: #4ec9b0;
+  --color-group-4: #e0825c;
+  --color-group-5: #e879f9;
+  --color-group-6: #67d4ea;
+  --color-group-7: #f472b6;
+  --color-group-8: #a3d977;
+  --color-group-other: #6e6e6e;
+  --color-memory-app: #9aa0a6;
+  --color-memory-rest: #5c6066;
   --shadow-popover: var(--shadow-popover-dark);
   color-scheme: dark;
 }

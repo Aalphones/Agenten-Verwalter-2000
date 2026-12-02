@@ -10,7 +10,7 @@ Am 2026-12-02 um 11:11 ist der Verwalter abgestürzt, weil die Speicherzusage vo
 | 2 | Job Object, Agent beenden, Waise beenden, Ruhefrist ab Gelb ([phase-2-job-object-beenden.md](phase-2-job-object-beenden.md)) | heikel | complete |
 | 3 | Session-Übersicht im Core: Kosten, Tempo, Anteil, beendete Sessions, Prognose ([phase-3-uebersicht-core.md](phase-3-uebersicht-core.md)) | standard | pending |
 | 4 | Beide Schalter (Core und Einstellungen), Kachel-Leiste mit Tacho und RAM-Riegel, Warnleiste ([phase-4-kacheln.md](phase-4-kacheln.md)) | standard | complete |
-| 5 | Oberfläche: Speicher-Fenster ([phase-5-speicher-fenster.md](phase-5-speicher-fenster.md)) | standard | pending |
+| 5 | Oberfläche: Speicher-Fenster ([phase-5-speicher-fenster.md](phase-5-speicher-fenster.md)) | standard | complete |
 | 6 | Oberfläche: Sessions-Fenster ([phase-6-sessions-fenster.md](phase-6-sessions-fenster.md)) | standard | pending |
 
 **Reihenfolge:** 1 → 2 → 4 → 5 → 3 → 6. Der Plan „Verbrauchsbeleg“ ist umgesetzt und archiviert (`docs/archive/2026-12/2026-12-01_verbrauchsbeleg/`); Phase 3 und 6 lesen `consumption_summaries` (Kosten je Session) und `quota_samples` (Kontingent-Verlauf) aus dessen Migration 026 und `QuotaWindow.usd_per_percent` aus dessen Phase 9. Der Speicher ist das akute Problem, deshalb kommen die Speicher-Phasen zuerst. Phase 4 baut die Kachel-Leiste so, dass die Session-Kachel in Phase 6 nur noch eingehängt wird.
@@ -128,5 +128,7 @@ Fehlerklassen geprüft: der Vault hat keine Einträge für Rust, Tauri und Windo
 ## Commits
 
 ## Deviations from plan
+
+- Phase 5: Bei nicht gemessener Auslagerung zeigen „Ausgelagert“ und „Zugesagt, noch nicht belegt“ beide „nicht messbar“ (der Rest wäre sonst falsch beschriftet); der Balken zeigt dann nur den RAM. Tooltips der Balkenabschnitte per `title` statt eigenem Tooltip.
 
 ## Follow-ups

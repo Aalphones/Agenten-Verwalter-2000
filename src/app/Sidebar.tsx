@@ -603,7 +603,7 @@ export function Sidebar({
             )}
           </button>
         </div>
-        <SidebarTiles />
+        <SidebarTiles projects={projects} sessions={sessions} />
       </div>
     </nav>
   );

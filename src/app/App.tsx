@@ -62,6 +62,7 @@ import { SkinBackdrop } from '@/features/skins/SkinBackdrop';
 import { useActiveSkins } from '@/features/skins/useActiveSkins';
 import { MemoryAlertBar } from '@/features/memory/MemoryAlertBar';
 import { UsageAlertBar } from '@/features/usage/UsageAlertBar';
+import { useMemoryStore } from '@/stores/memory';
 import { useVoiceModel } from '@/features/voice/useVoiceModel';
 import { useWaitingJump } from '@/features/waiting/useWaitingJump';
 import { WaitingJumpNotice } from '@/features/waiting/WaitingJumpNotice';
@@ -116,6 +117,7 @@ export function App(): ReactElement {
     (state) => state.implementationView,
   );
   const selectImplementation = useSessionsStore((state) => state.selectImplementation);
+  const openMemoryPopover = useMemoryStore((state) => state.openPopover);
   const showImplementationView = useSessionsStore((state) => state.showImplementationView);
   const activeProjectId: string | null = useSessionsStore((state) => state.activeProjectId);
   const showProjectOverview: boolean = useSessionsStore((state) => state.showProjectOverview);
@@ -966,7 +968,7 @@ export function App(): ReactElement {
           <SessionActionError sessionId={currentSession.id} />
           {/* Kontingent-Warnungen kommen nur von der Claude-Kommandozeile mit dem Claude-Abo. */}
           {currentSession.operatingMode === 'claude' && <UsageAlertBar />}
-          <MemoryAlertBar />
+          <MemoryAlertBar onOpenDetails={openMemoryPopover} />
           <OverlapBar sessionId={currentSession.id} projectId={currentSession.projectId} />
           {renderSessionBody(currentSession)}
         </Fragment>

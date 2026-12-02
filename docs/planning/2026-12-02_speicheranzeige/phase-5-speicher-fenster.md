@@ -1,6 +1,6 @@
 # Phase 5 — Speicher-Fenster
 
-Rating: standard. Ergebnis: Klick auf den RAM-Riegel öffnet das Speicher-Fenster mit Summe, Balken „Wer belegt“ und „Wo es liegt“, Sessions-Liste mit Beenden, Waisen, fremden Programmen und Fuß.
+Status: complete. Rating: standard. Ergebnis: Klick auf den RAM-Riegel öffnet das Speicher-Fenster mit Summe, Balken „Wer belegt“ und „Wo es liegt“, Sessions-Liste mit Beenden, Waisen, fremden Programmen und Fuß.
 
 ## Kontext (vorher lesen)
 
@@ -26,8 +26,8 @@ Rating: standard. Ergebnis: Klick auf den RAM-Riegel öffnet das Speicher-Fenste
 
 ## Checkliste
 
-- [ ] `src/styles/theme.css`: Gruppen- und Speicher-Tokens (AK 4); `src/lib/groupColor.ts`.
-- [ ] `src/features/memory/MemoryPopover.tsx/.css` (Rahmen, Kopf, Fuß), `MemoryOwnersBar.tsx` (Wer belegt, Hervorheben), `MemoryPlacementBar.tsx` (Wo es liegt), `MemoryProcessRow.tsx` (Zeile, Rückfrage, Ergebniszeile), `memoryTexts.ts` (alle Texte), `formatBytes.ts` (MB unter 1 000, sonst GB mit einer Nachkommastelle, deutsches Komma).
-- [ ] `SidebarTiles.tsx`: Speicher-Kachel öffnet das Fenster (`aria-expanded`); `MemoryAlertBar` „Details“ öffnet es über `src/stores/memory.ts`.
-- [ ] `docs/glossary.md`: „Speicherzusage“.
-- [ ] `powershell -File scripts/check.ps1` ohne Fehler.
+- [x] `src/styles/theme.css`: Gruppen- und Speicher-Tokens (AK 4); `src/lib/groupColor.ts`.
+- [x] `src/features/memory/MemoryPopover.tsx/.css` (Rahmen, Kopf, Fuß), `MemoryOwnersBar.tsx` (Wer belegt, Hervorheben), `MemoryPlacementBar.tsx` (Wo es liegt), `MemoryProcessRow.tsx` (Zeile, Rückfrage, Ergebniszeile), `memoryTexts.ts` (alle Texte), `formatBytes.ts` (MB unter 1 000, sonst GB mit einer Nachkommastelle, deutsches Komma).
+- [x] `SidebarTiles.tsx`: Speicher-Kachel öffnet das Fenster (`aria-expanded`); `MemoryAlertBar` „Details“ öffnet es über `src/stores/memory.ts`.
+- [x] `docs/glossary.md`: „Speicherzusage“.
+- [x] `powershell -File scripts/check.ps1` ohne Fehler.
