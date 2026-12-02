@@ -21,8 +21,38 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $Source)) {
     throw "Datenbank nicht gefunden: $Source"
 }
-if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
-    throw 'python fehlt im PATH; die Kopie braucht das sqlite3-Modul von Python.'
+# Der Store-Alias in WindowsApps besteht Get-Command, scheitert aber beim Start (Exit 49).
+# Darum wird jeder Kandidat wirklich gestartet; zuerst PATH, dann die uv-verwalteten Pythons.
+function Find-Python {
+    $candidates = @()
+    $onPath = Get-Command python -ErrorAction SilentlyContinue
+    if ($onPath) { $candidates += $onPath.Source }
+    $uvRoot = Join-Path $env:APPDATA 'uv\python'
+    if (Test-Path -LiteralPath $uvRoot) {
+        $candidates += Get-ChildItem -LiteralPath $uvRoot -Directory |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'python.exe' }
+    }
+    foreach ($candidate in $candidates) {
+        if (-not (Test-Path -LiteralPath $candidate)) { continue }
+        # Windows PowerShell 5.1 wirft unter 'Stop' schon bei Stderr-Ausgabe des Alias; die Probe läuft darum mit 'Continue'.
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & $candidate -I -c 'import sqlite3' *> $null
+            $works = ($LASTEXITCODE -eq 0)
+        }
+        finally {
+            $ErrorActionPreference = $previous
+        }
+        if ($works) { return $candidate }
+    }
+    return $null
+}
+
+$python = Find-Python
+if (-not $python) {
+    throw 'Kein lauffaehiges python gefunden (PATH und %APPDATA%\uv\python geprueft); die Kopie braucht das sqlite3-Modul von Python.'
 }
 
 $sourcePath = (Resolve-Path -LiteralPath $Source).Path
@@ -48,5 +78,5 @@ target.close()
 print(target_path + ' - user_version ' + str(version))
 '@
 
-$backupScript | python -I - $sourcePath $targetPath
+$backupScript | & $python -I - $sourcePath $targetPath
 exit $LASTEXITCODE
