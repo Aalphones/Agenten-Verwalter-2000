@@ -106,7 +106,7 @@ Die Probe vom 01.12.2026 (`codex-cli 0.169.0-alpha.11.1`) hat alle drei Bedingun
 
 ## Oberfläche
 
-Verbindlicher Entwurf: [entwurf-modellwahl.html](../planning/2026-11-30_modellwahl-je-session/artifacts/entwurf-modellwahl.html). Ein Modellmenü (`ModelPicker`) dient Eingabeleiste, „Neues Vorhaben“, Station und Standardmodell.
+Verbindlicher Entwurf: [entwurf-modellwahl.html](../archive/2026-12/2026-11-30_modellwahl-je-session/artifacts/entwurf-modellwahl.html). Ein Modellmenü (`ModelPicker`) dient Eingabeleiste, „Neues Vorhaben“, Station und Standardmodell.
 
 - **Der Chip der Station** zeigt Betriebsart, Modell und Aufwand; gestrichelt steht er für den Plan. Vor dem Start ändert das Menü den Plan der Station, danach nur das Modell der Session (mit „Auf Plan zurücksetzen“, solange die Betriebsart dafür erreichbar ist). Eine Station ohne Plan-Werte zeigt das Erbe, also die Werte der Session mit der höchsten Nummer; gibt es noch keine Session, hat sie keinen Chip. Eine fertige Station zeigt ihn neutral.
 - **Fehlt die geplante Betriebsart**, nennt die ungestartete Station das statt ihres Zustands in einem Warnsatz, die Karte und der Chip sind gelb und „Jetzt starten“ ist gesperrt. Das gilt nur für Stationen im Zustand wartet, bereit oder Countdown, die der Benutzer nicht selbst erledigt.

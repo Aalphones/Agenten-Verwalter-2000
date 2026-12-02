@@ -41,7 +41,7 @@ Die Probe (Schritte 1–3) entscheidet. **Weiter mit dem Adapter** nur, wenn all
 {"hooks":{"PreToolUse":[{"matcher":"^Bash$","hooks":[{"type":"command","command":"…","timeout":75}]}]}}
 ```
 
-Quellen: [Codex-Dokumentation „Hooks“](https://learn.chatgpt.com/docs/hooks.md) (Weiterleitung von `developers.openai.com/codex/hooks`) und der Quelltext `codex-rs/hooks/src/`, Tag `rust-v0.169.0-alpha.11`. Codex führt nur bestätigte Hooks aus (`hooks.state.<key>.trusted_hash = <currentHash>`). Einzelheiten: [Schnittstelle](../../knowledge/codex-app-server.md#hooks).
+Quellen: [Codex-Dokumentation „Hooks“](https://learn.chatgpt.com/docs/hooks.md) (Weiterleitung von `developers.openai.com/codex/hooks`) und der Quelltext `codex-rs/hooks/src/`, Tag `rust-v0.169.0-alpha.11`. Codex führt nur bestätigte Hooks aus (`hooks.state.<key>.trusted_hash = <currentHash>`). Einzelheiten: [Schnittstelle](../../../knowledge/codex-app-server.md#hooks).
 
 ### Probe
 
@@ -78,7 +78,7 @@ Entwicklungs-Bau, im PE-Kopf wie der Release-Bau auf „GUI“ gestellt, Pfade m
 - Zweite Datei `codex/hook_registration.rs` (Anmelden, Vertrauen, Hinweis) neben `hook_adapter.rs`.
 - Vertrauen über einen Hilfs-Thread; ohne diesen Schritt wirkt kein Hook.
 - `codex-hook` bekommt den Claude-Befehl als Base64 und dazu sein Zeitlimit, weil PowerShell 5.1 Anführungszeichen in Argumenten verfälscht.
-- Von mir gesetzt: `ask` sperrt; greifen die Hooks nicht, läuft die Session mit Hinweis im Chat ([ADR 079](../../decisions/079-betriebsart-je-session.md#hooks-unter-codex)).
+- Von mir gesetzt: `ask` sperrt; greifen die Hooks nicht, läuft die Session mit Hinweis im Chat ([ADR 079](../../../decisions/079-betriebsart-je-session.md#hooks-unter-codex)).
 - `codex-probe.cjs` kennt zusätzlich `--sandbox`, `--codex-arg`, `--hooks-list`, `--no-turn`.
 - Die Probe-Threads stehen weiter im Verlauf von Codex; die zwei Thread-Dateien des Übersetzer-Laufs unter `~/.verwalter/codex/` sind gelöscht.
 

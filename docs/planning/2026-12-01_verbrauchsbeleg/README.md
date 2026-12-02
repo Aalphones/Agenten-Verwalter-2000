@@ -16,7 +16,7 @@ Der Verwalter zeigt heute, was den Kontext belegt (Kontext-Fenster), aber nicht,
 | 8 | `session-review` leitet Maßnahmen ab und prüft ihre Wirkung ([phase-8-session-review.md](phase-8-session-review.md)) | standard | pending |
 | 9 | Werkzeuge für Retros: Kontingent-Verlauf, Startkontext-Probe, Was-wäre-wenn, Regel-Inventar ([phase-9-retro-werkzeuge.md](phase-9-retro-werkzeuge.md)) | standard | pending |
 
-**Reihenfolge:** 1 → 2 → 3 → 4 → 9, danach 5, 6, 7 und 8 in beliebiger Reihenfolge (8 nutzt die Werkzeuge aus 9). **Start erst, wenn der Plan „Modellwahl je Session“ (`docs/planning/2026-11-30_modellwahl-je-session/`, Phasen 8–10 offen) archiviert ist** — er ändert dieselben Stellen (`print.rs`, Menü der Session-Kopfzeile, Betriebsart an der Session, Kontingent-Fenster).
+**Reihenfolge:** 1 → 2 → 3 → 4 → 9, danach 5, 6, 7 und 8 in beliebiger Reihenfolge (8 nutzt die Werkzeuge aus 9). **Der Plan „Modellwahl je Session“ ist archiviert (`docs/archive/2026-12/2026-11-30_modellwahl-je-session/`), der Start ist frei** — er änderte dieselben Stellen (`print.rs`, Menü der Session-Kopfzeile, Betriebsart an der Session, Kontingent-Fenster).
 
 ## Entwurf und Referenz
 

@@ -16,7 +16,7 @@ Heute gilt die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) für
 | 7 | Oberfläche: Modellmenü, Eingabeleiste, Neues Vorhaben ([phase-7-oberflaeche-menue.md](phase-7-oberflaeche-menue.md)) | standard | complete |
 | 8 | Oberfläche: Station, Einstellungen, Kontingent ([phase-8-oberflaeche-station-einstellungen-kontingent.md](phase-8-oberflaeche-station-einstellungen-kontingent.md)) | standard | complete |
 | 9 | Globale Betriebsart entfernen, Doku ([phase-9-alte-form-entfernen.md](phase-9-alte-form-entfernen.md)) | mechanisch | complete |
-| 10 | Master-Ordner: Codex-Kopien entfernen, Planungs-Skill ([phase-10-master-ordner.md](phase-10-master-ordner.md)) | mechanisch | pending |
+| 10 | Master-Ordner: Codex-Kopien entfernen, Planungs-Skill ([phase-10-master-ordner.md](phase-10-master-ordner.md)) | mechanisch | complete |
 
 Schnitt nach „neue Form neben der alten, Nutzer umziehen, alte Form entfernen“: Phase 1 führt die Betriebsart der Session neben der Einstellung ein, Phasen 2 bis 8 ziehen alle Nutzer um, Phase 9 entfernt die globale Einstellung. Nach jeder Phase läuft die App.
 
@@ -123,19 +123,35 @@ Werte wie `enum_to_text` sie schreibt (`claude`, `claudeCodeLocal`, `standalone`
 
 ## Summary
 
+Alle elf Phasen sind umgesetzt (Abschluss am 02.12.2026). Jede Session und jede Station wählt ihre Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) und ihr Modell selbst; die globale Betriebsart ist bis auf den Standard für neue Vorhaben entfernt. Codex bekommt dasselbe Anweisungspaket, dieselben Skills und MCP-Server und, für Shell-Befehle, dieselben `PreToolUse`-Hooks (per Übersetzer); Codex-Stationen laufen nach dem Kontingent-Limit von selbst weiter. Das Modellmenü (Reiter Claude, Codex, Lokal) steht an vier Orten, das Kontingent zeigt Claude und Codex getrennt. Der Master-Ordner liefert nichts mehr für Codex; die Kopien dort und unter `%USERPROFILE%\.codex` sind auf diesem Rechner gelöscht, der Planungs-Skill kennt `operating_mode` je Station. Belegt nur per Prüfkette, Proben gegen `codex app-server` und Prüfseiten; nichts davon ist in der laufenden App gelaufen.
+
 ## Files touched
+
+- Core (`src-tauri/src/`): `sessions/` (Betriebsart und lokales Modell je Session), `db/` (Migration 025), `agents/` (`availability.rs`, Hilfsaufrufe je Session), `codex/` (Übersetzer: Anweisungen, MCP, Hooks, Limit-Stopp), `standalone/` (Anweisungspaket als gemeinsame Quelle, abgeschaltete MCP-Server), `implementation/` (Stationen mit Betriebsart), `skills/`, `usage/`, `settings/`, `commands/`.
+- Oberfläche (`src/`): `components/ModelPicker*.tsx` und `ModelMenu*.tsx`, `lib/agentChoice.ts`, `lib/availability.ts`, `features/sessions/`, `features/settings/`, `features/implementation/`, `features/usage/`, `features/chat/`, `features/promptcache/`; Bindings in `src/lib/bindings/`.
+- Doku: ADR 079, Code-Map, Glossar, `docs/knowledge/codex-app-server.md`.
+- Außerhalb des Repositorys (Phase 10): `setup.cmd`, `SETUP.md`, `memory/reference_claude_config_sync.md`, `skills/mode-planning/` und `skill-evolution-log.md` im Master-Ordner; Master-Ordner `codex\` und Kopien unter `%USERPROFILE%\.codex` gelöscht ([Report-Back](phase-10-master-ordner.md#report-back)).
 
 ## Commits
 
+`aaf5c39` (Plan), `78c7bcf` (1), `599d856` (2), `141c4e3` (3), `af1f6cb`, `2df6354` (4), `8ceead1` (5), `ae6d44e` (6), `fbc06a9` (6b), `fcdf5a3` (7), `7ba4fd8` (8), `c5f1a2f`, `fa19ffe` (9). Phase 10 hat keinen Code-Commit; ihre Änderungen im Master-Ordner stehen dort als `config: …`-Commits, im Repository nur diese Dokumente.
+
 ## Deviations from plan
 
+- Phase 10 lief, bevor die Phasen 3 und 4 im Release waren (installiert ist v0.79.0). Bis zum nächsten Release hat Codex in der installierten App deshalb keine Anweisungen und Skills; der Benutzer hat das ausdrücklich so entschieden.
+- `~/.codex/knowledge` war ein Ordner mit zwölf Junctions, nicht selbst eine Junction; `~/.codex/sync` zeigte auf einen nicht vorhandenen Ordner (Details im Report-Back der Phase 10).
+- Weitere Abweichungen je Phase stehen in deren Report-Back.
+
 ## Follow-ups
+
+- Andere Rechner (z. B. Arbeitslaptop) behalten ihre alten Codex-Kopien unter `~/.codex` (`AGENTS.md`, Skill-Ordner, `knowledge`, `sync`), bis dort jemand dieselben Löschschritte ausführt; Junctions nur mit `cmd /c rmdir`. [ADR 079](../../../decisions/079-betriebsart-je-session.md) nennt dazu den Satz „solange die Kopien aus `setup.cmd` dort liegen“, der für diese Rechner weiter gilt.
+- Der Planungs-Skill setzt `operating_mode` je Station erst, wenn das Schema von `implementation_create` das Feld kennt; in der installierten App v0.79.0 kennt es das nicht (erst mit dem Release dieses Plans).
 
 - „Überall wieder ein“ räumt in anderen Vorhaben nur `disabledMcpServers`, nicht die eigene Liste des autarken Agenten: ein dort bei laufendem Agenten abgeschalteter Server bleibt für Autark und Codex aus, bis er in diesem Vorhaben ohne laufenden Agenten eingeschaltet wird (`update_disabled_everywhere`, nur am Code belegt).
 - `/mcp` zeigt unter Codex bei verbundenen Servern „0 Werkzeuge“; `mcpServerStatus/list` könnte die Namen liefern (Phase 4).
 - Ein von einem Hook gesperrter Befehl erscheint unter Codex nicht als Zeile im Chat, nur das Modell nennt die Sperre; `hook/completed` mit `blocked` trägt den Grund (Phase 5).
-- Dateiänderungen über `apply_patch` und MCP-Aufrufe laufen unter Codex ohne Hook; `guard-skill-edit.sh` und `guard-project-skill.sh` wirken dort nicht (Phase 5, [ADR 079](../../decisions/079-betriebsart-je-session.md#hooks-unter-codex)).
+- Dateiänderungen über `apply_patch` und MCP-Aufrufe laufen unter Codex ohne Hook; `guard-skill-edit.sh` und `guard-project-skill.sh` wirken dort nicht (Phase 5, [ADR 079](../../../decisions/079-betriebsart-je-session.md#hooks-unter-codex)).
 - Mit den fünf Benutzer-Hooks dauert jeder Shell-Befehl unter Codex rund 1,1 s länger (Phase 5).
 - Beim Fortsetzen eines Threads meldet der Übersetzer `thread/goal/cleared` auf stderr als noch nicht übersetzt (Nebenbefund Phase 5).
-- Der Limit-Stopp unter Codex ist an keinem echten Limit gelaufen; bei einer Drosselung sprechen Verlauf, Hinweis-Leiste und Weiter-Nachricht trotzdem vom „Kontingent“ (Phase 6b, [ADR 079](../../decisions/079-betriebsart-je-session.md#weiter-nach-dem-kontingent-limit-unter-codex)).
-- `report_note` ohne `at` sucht den letzten Edit nur in Write-/Edit-Zeilen (`report/anchor.rs`, `last_edit_anchor`); Codex ändert Dateien meist über Shell-Befehle. Ob die Berichts-Anleitung für Codex-Stationen `at` verlangen muss, ist an keiner echten Codex-Station geprüft ([ADR 079](../../decisions/079-betriebsart-je-session.md#mcp-unter-codex); offen aus Phase 4, in Phase 6 nicht prüfbar).
+- Der Limit-Stopp unter Codex ist an keinem echten Limit gelaufen; bei einer Drosselung sprechen Verlauf, Hinweis-Leiste und Weiter-Nachricht trotzdem vom „Kontingent“ (Phase 6b, [ADR 079](../../../decisions/079-betriebsart-je-session.md#weiter-nach-dem-kontingent-limit-unter-codex)).
+- `report_note` ohne `at` sucht den letzten Edit nur in Write-/Edit-Zeilen (`report/anchor.rs`, `last_edit_anchor`); Codex ändert Dateien meist über Shell-Befehle. Ob die Berichts-Anleitung für Codex-Stationen `at` verlangen muss, ist an keiner echten Codex-Station geprüft ([ADR 079](../../../decisions/079-betriebsart-je-session.md#mcp-unter-codex); offen aus Phase 4, in Phase 6 nicht prüfbar).
