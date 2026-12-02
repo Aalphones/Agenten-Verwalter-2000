@@ -12,7 +12,7 @@ Rating: standard (Regeln stehen fest; Referenz-Rechnungen in Python). Ergebnis: 
 - Referenz-Rechnungen aus der Messung vom 2026-12-01: `artifacts/referenz/fenster_treffer.py` (Limit-Meldungen aus allen Transkripten, schreibt `hits.json` neben sich) und `artifacts/referenz/fenster.py` (Verbrauch je 5-Stunden-Fenster aus `hits.json`; Gewichte dort sind Preisverhältnisse, nicht Dollar); Ergebnis nicht im Repository (das Repository ist öffentlich), auf dem Rechner des Benutzers mit `python -I` neu erzeugen; `artifacts/referenz/regeln.py` (Kosten je geladener Regeldatei samt Mitschleppen).
 - Vault-Fehlerklassen: `~/.claude/knowledge/systeme/sqlite.md` → `## Fehlerklassen` (Schreibzugriffe kurz halten — `apply_rate_limit` läuft bei jeder Antwort jeder Session).
 
-## AK dieser Phase
+## Soll dieser Phase (Beschreibung des Ergebnisses, kein Nachweis, keine Abnahme)
 
 1. **Kontingent mitschreiben:** Jedes `rate_limit_event` mit `five_hour` schreibt eine Zeile in `quota_samples` (`source` = `event`), jeder erfolgreiche Abruf des Hilfsprozesses mit Fenster `session` ebenso (`source` = `fetch`, Anteil = `percent / 100`). Gleicher `resets_at` und gleicher Anteil (auf 0,01 gerundet) wie die letzte Zeile → keine neue Zeile. `limited` = 1, wenn `status` nicht `allowed` ist.
 2. **Limit-Meldungen nachtragen:** Das Nachrechnen (Phase 3) liest aus jedem Transkript die Fehlermeldungen der Form „You've hit your … limit · resets <Uhrzeit> (<Zeitzone>)“ und schreibt je Reset-Zeitpunkt höchstens eine Zeile (`source` = `transcript`, Anteil 1,0, `limited` = 1). `consumption-probe -- quota <Kopie>` druckt danach dieselben Fenster wie `fenster.py` auf demselben Rechner (Reset-Datum und -Uhrzeit gleich; 16 Fenster am 2026-12-01).
@@ -41,5 +41,3 @@ Rating: standard (Regeln stehen fest; Referenz-Rechnungen in Python). Ergebnis: 
 - [ ] `consumption-probe`: Modi `quota <Kopie>`, `whatif <Kopie> [--base-minus <n>] [--stage <s> --model <m>] [--days <d>]`, `rules <Kopie> [--days <d>]`, `context <Kopie> <Session-ID>`.
 - [ ] `docs/code-map.md` Zeile „Verbrauch“; `docs/glossary.md`: Kontingent-Probe, Startkontext-Probe, Regel-Inventar, Was-wäre-wenn; `AGENTS.md`: Probe-Modi.
 - [ ] `powershell -File scripts/check.ps1` grün.
-
-## Report-Back

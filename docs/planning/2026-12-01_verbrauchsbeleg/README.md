@@ -2,6 +2,14 @@
 
 Der Verwalter zeigt heute, was den Kontext belegt (Kontext-Fenster), aber nicht, was Kontingent kostet. Der Verbrauchsbeleg rechnet aus dem Verlauf der Claude-Kommandozeile jede Session auf: welcher Aufruf, welches Werkzeug-Ergebnis, welcher Skill, welche Anweisungsdatei, welches MCP-Werkzeug, welcher Screenshot wie viel gekostet hat — einschließlich der Kosten fürs Mitschleppen in jedem späteren Aufruf. Der Verwalter zählt seine eigenen Läufe (Review ordnen, TL;DR, Retro, Nebenfragen) in einem Kassenbuch mit, speichert die Kennzahlen jeder Session dauerhaft und vergleicht: jede Session mit dem Üblichen ihrer Stufe, jede Änderung an Skills und Anweisungen (automatisch erkannt oder von Hand markiert) mit ihrer Wirkung. Sichtbar wird das im Menü „Weitere Aktionen“ der Session und der Umsetzung, in einer Vergleichsansicht hinter dem Kontingent-Fenster, als MCP-Werkzeuge für die Agenten und als Dateien im Retro-Ordner; `session-review` leitet daraus Maßnahmen an den Skills ab, markiert sie beim Umsetzen und prüft beim nächsten Mal ihre Wirkung.
 
+## Vorgaben des Benutzers (2026-12-02), gelten vor allem anderen im Plan
+
+- **Direkt auf den Hauptzweig** (`main`) committen, kein Feature-Branch, kein Merge-Schritt.
+- **Keine automatisierten Tests, keine Reviews, keine Abnahme-Artefakte** (keine Abnahmelisten, keine Berichte, keine Report-Back-Einträge). Die Abschnitte „Soll dieser Phase“ und „Soll-Zustand“ beschreiben das Ergebnis; sie werden nicht als Prüfliste abgearbeitet.
+- **Zahlen-Abgleich mit `beleg.py` und `marken.txt`** (Referenzwerte der Phase 1 und 3) ist keine Abnahme. Wer sich beim Portieren der Rechnung unsicher ist, darf einmal von Hand vergleichen, hält aber nichts schriftlich fest.
+- **`consumption-probe` ist ein Rechen- und Anschauungswerkzeug**, kein Prüfprogramm: bauen, soweit es hilft, das Ergebnis der Rechnung vor der Oberfläche zu sehen. Keine Dauer- oder Grenzwert-Prüfungen daran.
+- `scripts/check.ps1` (Übersetzen und Formatprüfung) bleibt Pflicht vor jedem Commit.
+
 ## Overview
 
 | Phase | Thema | Rating | Status |
@@ -134,7 +142,7 @@ Kennzahlen (`metric`): `usd` (Kosten je Session), `usd_per_call`, `start` (Start
 - Retro-Ordner `<Workspace>\.retro\lauf-<ms>\`: `verbrauch-<N>.md` je Session, `verbrauch.md` als Querschnitt mit Vergleich und Marken.
 - Migration 026 (`026_consumption.sql`): `own_runs`, `consumption_summaries`, `consumption_marks`, `quota_samples`, `context_probes` (Spalten in Phase 2). `own_runs.purpose` ∈ `report_tidy`, `tldr_session`, `tldr_project`, `title`, `commit_message`, `mini_retro`, `tool_retro`, `side_question`.
 
-## Finale AK
+## Soll-Zustand (Beschreibung des Ergebnisses, kein Abnahme-Nachweis)
 
 1. `consumption-probe` liefert für die drei Referenz-Transkripte dieselben Kopfzahlen wie `beleg.py` (Aufrufe, Start- und Spitzenkontext, Zusammenfassungen und Neu-Schreiben gleich, Betrag ± 1 %); die Summe aller Themen ist 100 % ± 0,5.
 2. Jeder Werkzeug-Aufruf steht genau einmal in einem Thema, mit Kosten aus Argumenten und Ergebnis; Manager-Aufrufe getrennt nach lesen, pflegen, Anleitungen; `report_*` unter „Review-Bericht“; jedes Bild einzeln unter „Screenshots & Bilder“.
@@ -161,13 +169,3 @@ Kennzahlen (`metric`): `usd` (Kosten je Session), `usd_per_call`, `start` (Start
   - **Skill-Liste:** nicht über den Verwalter. Einzelne Skills lassen sich beim Start nicht ausblenden (`permissions.deny` mit `Skill(...)` lässt sie in der Liste, `--disable-slash-commands` entfernt das Skill-Werkzeug samt Plugin-Skills); stattdessen wurden die Beschreibungen der User-Skills gekürzt.
   - **CLAUDE.md** lässt sich je Session nicht abschalten (`--setting-sources` ohne `user` lädt sie trotzdem; `--bare` nur mit API-Schlüssel, nicht mit dem Abo) — sie wurde selbst verkleinert.
   - Messbasis 2026-12-01 (Stationsstil, facepass): Systemwerkzeuge 18,7k, Skill-Liste 9,9k, CLAUDE.md 7,9k, AGENTS.md 4k, Memory 3,1k, MCP-Anweisungen 3,4k, Systemprompt 3,7k; erster Aufruf echter Stationen im Median 66k, rund 15k davon nicht zugeordnet.
-
-## Summary
-
-## Files touched
-
-## Commits
-
-## Deviations from plan
-
-## Follow-ups

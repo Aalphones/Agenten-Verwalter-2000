@@ -10,7 +10,7 @@ Rating: standard. Ergebnis: die Oberfläche kann Beleg, Umsetzung und Vergleich 
 - Retro-Lauf: `run_retro` in `src-tauri/src/sessions/registry/retro.rs`, Werkzeug-Spur `src-tauri/src/retro/tools.rs` und `tools_report.rs` (`spur-<N>.md`, `werkzeuge.md`), `is_retro_session` in `src-tauri/src/retro/transcript.rs`; Probe `src-tauri/examples/retro-probe.rs`; ADR 028 und 062.
 - Ergebnis von Phase 1–3.
 
-## AK dieser Phase
+## Soll dieser Phase (Beschreibung des Ergebnisses, kein Nachweis, keine Abnahme)
 
 1. Befehle `consumption_session`, `consumption_implementation`, `consumption_compare`, `consumption_backfill`, `consumption_mark_add`, `consumption_mark_remove` laufen über `tauri::async_runtime::spawn_blocking`; Bindings und Wrapper `src/lib/consumption.ts` (inkl. `onConsumptionBackfill`) existieren.
 2. Zwischenspeicher: ein zweiter `consumption_session` derselben Session ohne Änderung am Verlauf antwortet in unter 50 ms (Dauer im Log der Probe `consumption-probe -- cache <Transkript>`, die zweimal rechnet und beide Zeiten druckt).
@@ -29,5 +29,3 @@ Rating: standard. Ergebnis: die Oberfläche kann Beleg, Umsetzung und Vergleich 
 - [ ] `retro-probe`: Schalter `--verbrauch <Ordner>`.
 - [ ] `docs/code-map.md`: Befehle, Wrapper, MCP-Satz, Retro-Dateien in der Zeile „Verbrauch“ und in „Vorhaben-Retro“; `docs/glossary.md`: Retro um `verbrauch-<N>.md`/`verbrauch.md`; ADR 028 bekommt einen Nachtrag „Verbrauch“ (zwei Sätze); `AGENTS.md`: Probe-Modi.
 - [ ] `powershell -File scripts/check.ps1` grün.
-
-## Report-Back

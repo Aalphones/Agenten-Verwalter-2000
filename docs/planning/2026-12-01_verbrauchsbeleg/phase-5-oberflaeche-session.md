@@ -11,7 +11,7 @@ Rating: standard. Ergebnis: Eintrag „Verbrauch“ im Menü „Weitere Aktionen
 - `docs/conventions/react.md`, `typescript.md`, `tailwind.md`.
 - Vault-Fehlerklassen: `~/.claude/knowledge/frameworks/react.md` → `## Fehlerklassen`, Bullet „`setState` direkt im Effect-Körper bricht die Lint-Prüfung“; `~/.claude/knowledge/sprachen/typescript.md` → `## Fehlerklassen` (nichts Einschlägiges).
 
-## AK dieser Phase (Struktur nach Entwurf)
+## Soll dieser Phase (Beschreibung des Ergebnisses, kein Nachweis, keine Abnahme) (Struktur nach Entwurf)
 
 1. Menü „Weitere Aktionen“: Eintrag „Verbrauch“ mit Beleg-Symbol (12 px) nach „Nebenfragen“, nur bei `session.operatingMode === 'claude'`; aktiv hinterlegt (`--active`), solange die Ansicht offen ist; ein Klick öffnet die Ansicht und schließt das Menü. Kein Reiter, kein Symbol in der Kopfzeile.
 2. `SESSION_VIEWS` enthält `'consumption'`, der Reiter-Filter in `SessionHeader` blendet ihn aus; bei offener Ansicht ist kein Reiter aktiv; ein Klick auf einen Reiter oder „Schließen“ führt zurück.
@@ -31,5 +31,3 @@ Rating: standard. Ergebnis: Eintrag „Verbrauch“ im Menü „Weitere Aktionen
 - [ ] Jede Erklärung als dezentes „?“ mit Tooltip: „mitgeschleppt“, Abrechnungszeile, Vergleichszeile, API-Gegenwert.
 - [ ] `docs/code-map.md` Zeile „Verbrauch“: Oberfläche; `docs/glossary.md` ggf. ergänzen.
 - [ ] `powershell -File scripts/check.ps1` grün.
-
-## Report-Back

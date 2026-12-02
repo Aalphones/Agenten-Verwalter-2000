@@ -10,7 +10,7 @@ Rating: standard. Ergebnis: die Kopfzeile der Umsetzung bekommt ein Menü „Wei
 - Bausteine aus Phase 5 (`src/features/consumption/`).
 - `docs/conventions/react.md`; Vault-Fehlerklassen wie Phase 5.
 
-## AK dieser Phase (Struktur nach Entwurf)
+## Soll dieser Phase (Beschreibung des Ergebnisses, kein Nachweis, keine Abnahme) (Struktur nach Entwurf)
 
 1. `ImplementationHeader`: rechts neben dem Terminal-Knopf ein Knopf „Weitere Aktionen“ (28 × 28, drei Punkte) mit Menü und einem Eintrag „Verbrauch“ (aktiv hinterlegt bei offener Ansicht). `IMPLEMENTATION_VIEWS` enthält `'consumption'`, ohne Reiter.
 2. Überblick: Überschrift „Verbrauch der Umsetzung“, Stand, „Neu berechnen“, „Schließen“ (zurück zu „Ablauf“); Kennzahlen-Leiste: API-Gegenwert („n Stationen“), Aufrufe, Opus-Anteil („Sonnet …“), teuerste Station („Stufe · Anteil“), höchste Spitze, Grundlast-Anteil.
@@ -27,5 +27,3 @@ Rating: standard. Ergebnis: die Kopfzeile der Umsetzung bekommt ein Menü „Wei
 - [ ] `src/features/consumption/ImplementationConsumption.tsx/.css`, `StationConsumptionTable.tsx`, `useImplementationConsumption.ts`; Wiederverwendung von `ConsumptionThemes` (Modus ohne Einträge) und `ConsumptionOwnRuns`.
 - [ ] `docs/code-map.md` Zeilen „Verbrauch“ und „Umsetzung“ (Menü in der Kopfzeile).
 - [ ] `powershell -File scripts/check.ps1` grün.
-
-## Report-Back

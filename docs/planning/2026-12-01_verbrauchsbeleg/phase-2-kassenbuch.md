@@ -11,7 +11,7 @@ Rating: standard. Ergebnis: Migration 026 mit drei Tabellen; jeder Einmal-Aufruf
 - `docs/knowledge/claude-stream-json.md` Abschnitt „Einmal-Aufruf im Druckmodus“: die JSON-Antwort trägt `usage`, `total_cost_usd`, `duration_ms`; Druckmodus läuft mit `--no-session-persistence`, also ohne Transkript.
 - Vault-Fehlerklassen: `~/.claude/knowledge/systeme/sqlite.md` → `## Fehlerklassen` (Bullet „Eine lange Leseverbindung lässt das WAL unbegrenzt wachsen“: Schreibzugriffe kurz halten).
 
-## AK dieser Phase
+## Soll dieser Phase (Beschreibung des Ergebnisses, kein Nachweis, keine Abnahme)
 
 1. Nach dem Start steht `PRAGMA user_version` auf 26; die fünf Tabellen existieren mit den Spalten unten.
 2. Jeder erfolgreiche und jeder gescheiterte Einmal-Aufruf über `ask_model`/`ask_haiku` schreibt genau eine Zeile in `own_runs` (Zweck, Modell, Tokens, Betrag aus `total_cost_usd` in der Betriebsart Claude, sonst leer, `ok` 0/1).
@@ -39,5 +39,3 @@ Rating: standard. Ergebnis: Migration 026 mit drei Tabellen; jeder Einmal-Aufruf
 - [ ] `consumption-probe`: Modi `own-run <Datenbank-Kopie>` und `--db <Kopie> --session <ID>`.
 - [ ] `docs/code-map.md` Zeile „Persistenz“: Migration 26; Zeile „Verbrauch“: `db/own_runs.rs`, `db/consumption.rs`; `docs/glossary.md`: Läufe des Verwalters (Kassenbuch).
 - [ ] `powershell -File scripts/check.ps1` grün.
-
-## Report-Back

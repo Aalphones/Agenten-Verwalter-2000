@@ -11,7 +11,7 @@ Rating: standard (Regeln stehen fest, Referenz in Python). Ergebnis: jede gerech
 - Muster für einen Hintergrund-Thread mit Fortschrittsereignis: `src-tauri/src/sessions/registry/retro.rs` (`retro://progress`).
 - Vault-Fehlerklassen: `~/.claude/knowledge/systeme/sqlite.md` → `## Fehlerklassen` (lange Leseverbindung, WAL): je Session in eigener kurzer Transaktion schreiben.
 
-## AK dieser Phase
+## Soll dieser Phase (Beschreibung des Ergebnisses, kein Nachweis, keine Abnahme)
 
 1. `consumption-probe -- backfill <Datenbank-Kopie>` rechnet alle Sessions der Betriebsart Claude mit Verlauf nach, druckt je Session `[n/gesamt] <id8>` und am Ende `fertig: <n> Sessions in <s> s`; auf dem Rechner des Benutzers unter 60 s; ein zweiter Lauf rechnet nur geänderte oder neue Verläufe (`neu 0`).
 2. `consumption-probe -- compare <Datenbank-Kopie> [--stage <Stufe>|stations|all] [--metric usd|usd_per_call|start|peak|calls|base_share]` druckt die Kennzahlen, die Wochenreihe und die Marken mit Wirkung; die automatischen Marken stimmen mit `artifacts/referenz/marken.txt` überein (Datum, Bezeichnung, Tokens vorher/nachher ± 1 %), solange die Basis dieselbe ist.
@@ -39,5 +39,3 @@ Rating: standard (Regeln stehen fest, Referenz in Python). Ergebnis: jede gerech
 - [ ] `consumption-probe`: Modi `backfill <Kopie>`, `compare <Kopie> [--stage …] [--metric …]`, `implementation <Kopie> <Umsetzungs-ID>`.
 - [ ] `docs/code-map.md` Zeile „Verbrauch“ ergänzen; `docs/glossary.md`: Vergleichsgruppe, Marke (automatisch, von Hand), Wirkung, Nachrechnen.
 - [ ] `powershell -File scripts/check.ps1` grün.
-
-## Report-Back

@@ -20,7 +20,7 @@ Rating: heikel (neuer Algorithmus, Kontrakt wird hier gebaut). Ergebnis: ein Rus
 - Der Kontext fällt nie ohne `compact_boundary` (kein Kürzen alter Werkzeug-Ergebnisse); nach einer Zusammenfassung gilt nur noch die Grundlast als mitgeschleppt.
 - Ein geladener Skill steht als `user`-Textblock, der mit `Base directory for this skill: <Pfad>` beginnt; eine Zusammenfassung als Text, der mit `This session is being continued` beginnt.
 
-## AK dieser Phase
+## Soll dieser Phase (Beschreibung des Ergebnisses, kein Nachweis, keine Abnahme)
 
 1. `cargo run --release --manifest-path src-tauri/Cargo.toml --example consumption-probe -- <Transkript.jsonl>` druckt eine Kopfzeile wie `beleg.py` (`<id8> Aufrufe <n> · <usd> $ · Start <k> · Spitze <k> · Grundlast <k> · Zusf. <n> · Neu-Schreiben <n> · Unteragenten <n>`), danach je Thema eine Zeile mit Anteil und den vier größten Untergruppen, dann `Summe Themen: <x> %`; Dauer in ms auf stderr.
 2. Referenzwerte (Rechner des Benutzers; liegt ein Transkript nicht mehr vor, `beleg.py` gegen zwei aktuelle Transkripte fahren und vergleichen):
@@ -50,5 +50,3 @@ Rating: heikel (neuer Algorithmus, Kontrakt wird hier gebaut). Ergebnis: ein Rus
 - [ ] `AGENTS.md` Befehlstabelle: Zeile für `consumption-probe`.
 - [ ] `docs/code-map.md`: Zeile „Verbrauch (Beleg je Session, Vergleich)“ mit `src-tauri/src/consumption/`; `docs/glossary.md`: Verbrauchsbeleg, API-Gegenwert, Grundlast, Mitschleppen, Neu-Schreiben, Thema (Verbrauch).
 - [ ] `powershell -File scripts/check.ps1` grün.
-
-## Report-Back

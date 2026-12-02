@@ -10,7 +10,7 @@ Rating: standard. Ergebnis: „Verbrauch vergleichen“ im Kontingent-Fenster ö
 - `src/lib/consumption.ts` (`loadConsumptionCompare`, `startConsumptionBackfill`, `addConsumptionMark`, `removeConsumptionMark`, `onConsumptionBackfill`).
 - Bausteine aus Phase 5; `docs/conventions/react.md`; Vault-Fehlerklassen wie Phase 5.
 
-## AK dieser Phase (Struktur nach Entwurf)
+## Soll dieser Phase (Beschreibung des Ergebnisses, kein Nachweis, keine Abnahme) (Struktur nach Entwurf)
 
 1. Kontingent-Fenster: im Fuß links ein Link-Knopf „Verbrauch vergleichen →“ (Akzent-Textfarbe), rechts unverändert „Aktualisieren“; ein Klick schließt das Fenster und öffnet die Vergleichsansicht.
 2. Kopf der Ansicht (48 px): Titel „Verbrauch über alle Sessions“, rechts „Schließen“ (zurück zur vorigen Ansicht). Abschnittsliste: Überblick, Verlauf, Marken, Skills (Verhalten wie Phase 5).
@@ -30,5 +30,3 @@ Rating: standard. Ergebnis: „Verbrauch vergleichen“ im Kontingent-Fenster ö
 - [ ] Texte in `consumptionTexts.ts`; „?“-Erklärungen an Wirkung und Änderung.
 - [ ] `docs/code-map.md` Zeilen „Verbrauch“ und „Kontingent“; `docs/glossary.md` ggf. ergänzen.
 - [ ] `powershell -File scripts/check.ps1` grün.
-
-## Report-Back

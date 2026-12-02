@@ -10,7 +10,7 @@ Rating: standard. Ergebnis: der Skill `session-review` des Benutzers wertet Bele
 - Ausgabe von Phase 4: `verbrauch.md` (Querschnitt mit Marken und Wirkung), `verbrauch-<N>.md`, Werkzeuge `consumption_receipt`, `consumption_compare`, `consumption_mark`.
 - Ausgabe von Phase 9: Werkzeuge `quota_history`, `context_probe`, `consumption_whatif`, `consumption_rules`; Abschnitte „Kontingent“ und „Regeldateien“ in `verbrauch.md`; `token_levers` der Mini-Retro in `befunde.md`.
 
-## AK dieser Phase
+## Soll dieser Phase (Beschreibung des Ergebnisses, kein Nachweis, keine Abnahme)
 
 1. `SKILL.md`, Abschnitt „Vorhaben-Retro“, hat einen Schritt „Verbrauch“: `<Ordner>/verbrauch.md` per Read lesen (direkter Pfad); je Hebel aus dem Katalog unten, der in den Zahlen auftaucht, ein Vorschlag mit Beleg (Zahl und Session aus `verbrauch.md`), betroffenen Skills/Anweisungen (Datei), Maßnahme und geschätzter Ersparnis = Kosten des Postens × erwarteter Anteil, in Dollar und Prozent des Vorhabens.
 2. Derselbe Schritt prüft die Marken der letzten 30 Tage aus `verbrauch.md`: Wirkung unter −5 % → gewirkt; zwischen −5 % und +5 % → keine Wirkung, Maßnahme überdenken; über +5 % → verschlechtert, zurücknehmen erwägen; „zu wenig“ → offen lassen. Ergebnis als eigene Liste im Bericht.
@@ -38,6 +38,3 @@ Rating: standard. Ergebnis: der Skill `session-review` des Benutzers wertet Bele
 - [ ] `SKILL.md`: Schritt „Verbrauch“ in „Vorhaben-Retro“ (AK 1–3, 6) samt Hebel-Katalog; Micro-Retro um AK 4 ergänzen; die `token_levers` aus `befunde.md` als Eingang des Schritts „Verbrauch“.
 - [ ] `WORK.md`: Abschnitt Token-Effizienz um Beleg, Vergleich und Wirkungsprüfung (AK 4).
 - [ ] Decision-Log-Eintrag; nach Edit per Werkzeug ist der Skill sofort gespiegelt (`regeldateien.md`).
-- [ ] Plan-README: Report-Back mit den geänderten Abschnitten.
-
-## Report-Back
