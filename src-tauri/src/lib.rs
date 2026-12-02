@@ -45,6 +45,7 @@ pub mod skills;
 pub mod skins;
 pub mod sourcing;
 pub mod standalone;
+pub mod station_hooks;
 pub mod terminal;
 pub mod tldr;
 pub mod usage;
