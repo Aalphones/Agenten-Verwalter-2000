@@ -1,0 +1,40 @@
+/* `--stick-track` und `--severity-color` kommen vom umgebenden Element (Kachel, Zeile). */
+.ram-stick {
+  flex-shrink: 0;
+}
+
+.ram-stick__board {
+  fill: none;
+  stroke: var(--color-fg-muted);
+}
+
+/* Ab Gelb nimmt auch die Platine die Ampelfarbe an. */
+.severity--caution .ram-stick__board,
+.severity--critical .ram-stick__board {
+  stroke: var(--severity-color);
+}
+
+.ram-stick__empty {
+  fill: var(--stick-track, var(--color-bg-hover));
+}
+
+.ram-stick__ram {
+  fill: var(--severity-color, var(--color-fg-secondary));
+}
+
+.ram-stick__swap {
+  fill: color-mix(in srgb, var(--severity-color, var(--color-fg-secondary)) 60%, transparent);
+}
+
+/* Nur zugesagt: Ampelfarbe zart mit Streifen. Zählt zur Füllung, bei 100 % ist der Riegel voll. */
+.ram-stick__reserved-bg {
+  fill: color-mix(in srgb, var(--severity-color, var(--color-fg-secondary)) 22%, transparent);
+}
+
+.ram-stick__reserved-line {
+  fill: color-mix(in srgb, var(--severity-color, var(--color-fg-secondary)) 70%, transparent);
+}
+
+.ram-stick__contact {
+  stroke: var(--color-fg-muted);
+}

@@ -2,8 +2,33 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { MemoryDetails } from '@/lib/bindings/MemoryDetails';
 import type { MemorySnapshot } from '@/lib/bindings/MemorySnapshot';
+import type { Severity } from '@/lib/severity';
 
 const MEMORY_CHANGED_EVENT = 'memory://changed';
+
+/** Ab diesem Prozentwert der Speicherzusage färbt die Oberfläche den Speicher gelb. */
+export const MEMORY_CAUTION_PERCENT = 85;
+/** Ab diesem Prozentwert färbt sie ihn rot und zeigt die Warnleiste. */
+export const MEMORY_CRITICAL_PERCENT = 92;
+
+/** Schweregrad der Speicherzusage in Prozent: unter 85 unkritisch, ab 85 gelb, ab 92 rot. */
+export function memorySeverityOf(percent: number): Severity {
+  if (percent >= MEMORY_CRITICAL_PERCENT) {
+    return 'critical';
+  }
+  if (percent >= MEMORY_CAUTION_PERCENT) {
+    return 'caution';
+  }
+  return 'ok';
+}
+
+const BYTES_PER_GIGABYTE = 1024 ** 3;
+const GIGABYTE_FORMAT = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
+
+/** Speichergröße in GB mit einer Nachkommastelle, z. B. `11,4 GB`. */
+export function formatGigabytes(bytes: number): string {
+  return `${GIGABYTE_FORMAT.format(bytes / BYTES_PER_GIGABYTE)} GB`;
+}
 
 /** Letzten Speicher-Messwert laden; ohne Windows-Messung gibt es keine Kachel. */
 export function loadMemory(): Promise<MemorySnapshot | null> {

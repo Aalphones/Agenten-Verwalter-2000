@@ -58,6 +58,15 @@ autoContinueAtLimit: boolean,
  */
 reportEnabled: boolean, 
 /**
+ * Ob die Seitenleiste die Speicher-Kachel zeigt und die Warnleiste erscheint; Standard aus.
+ * Die kürzere Ruhefrist ab Gelb wirkt unabhängig davon.
+ */
+memoryDisplay: boolean, 
+/**
+ * Ob die Seitenleiste die Session-Kachel zeigt; Standard aus.
+ */
+sessionOverview: boolean, 
+/**
  * Ob beim Archivieren Bau-Ordner und schwere Binärdateien im Scratchpad gelöscht werden
  * (ADR 078); Standard aus.
  */

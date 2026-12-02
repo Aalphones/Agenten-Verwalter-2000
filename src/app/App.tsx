@@ -60,6 +60,7 @@ import { SettingsView } from '@/features/settings/SettingsView';
 import { useSettings } from '@/features/settings/useSettings';
 import { SkinBackdrop } from '@/features/skins/SkinBackdrop';
 import { useActiveSkins } from '@/features/skins/useActiveSkins';
+import { MemoryAlertBar } from '@/features/memory/MemoryAlertBar';
 import { UsageAlertBar } from '@/features/usage/UsageAlertBar';
 import { useVoiceModel } from '@/features/voice/useVoiceModel';
 import { useWaitingJump } from '@/features/waiting/useWaitingJump';
@@ -965,6 +966,7 @@ export function App(): ReactElement {
           <SessionActionError sessionId={currentSession.id} />
           {/* Kontingent-Warnungen kommen nur von der Claude-Kommandozeile mit dem Claude-Abo. */}
           {currentSession.operatingMode === 'claude' && <UsageAlertBar />}
+          <MemoryAlertBar />
           <OverlapBar sessionId={currentSession.id} projectId={currentSession.projectId} />
           {renderSessionBody(currentSession)}
         </Fragment>

@@ -22,9 +22,9 @@ Rating: standard. Ergebnis: Einstellungen → App → Abschnitt „Speicher“ m
 
 ## Checkliste
 
-- [ ] Core-Einstellungen (AK 1), `pnpm bindings`.
-- [ ] `SettingsView.tsx`, `settingsCatalog.ts` (AK 2).
-- [ ] `src/features/usage/SidebarTiles.tsx/.css`, `GaugeIcon.tsx` (Tacho), `src/features/memory/RamStick.tsx` (Riegel, auch als Mini-Fassung 22 × 14 mit Prop `mini` für Phase 6), `useMemory.ts` (Snapshot laden, `memory://changed` abonnieren); `Sidebar.tsx` auf `SidebarTiles`; `UsageButton.tsx` wird zur reinen Kontingent-Kachel oder entfällt — die Popover-Logik bleibt in `UsagePopover`.
-- [ ] `MemoryAlertBar.tsx/.css`, `src/stores/memory.ts`, Einbindung in `App.tsx`.
-- [ ] `docs/code-map.md` Zeile „Speicher“ um `src/features/memory/`.
-- [ ] `powershell -File scripts/check.ps1` ohne Fehler.
+- [x] Core-Einstellungen (AK 1), `pnpm bindings`.
+- [x] `SettingsView.tsx`, `settingsCatalog.ts` (AK 2).
+- [x] `src/features/usage/SidebarTiles.tsx/.css`, `GaugeIcon.tsx` (Tacho), `src/features/memory/RamStick.tsx` (Riegel, auch als Mini-Fassung 22 × 14 mit Prop `mini` für Phase 6), `useMemory.ts` (Snapshot laden, `memory://changed` abonnieren); `Sidebar.tsx` auf `SidebarTiles`; `UsageButton.tsx` wird zur reinen Kontingent-Kachel oder entfällt — die Popover-Logik bleibt in `UsagePopover`.
+- [x] `MemoryAlertBar.tsx/.css`, `src/stores/memory.ts`, Einbindung in `App.tsx`.
+- [x] `docs/code-map.md` Zeile „Speicher“ um `src/features/memory/`.
+- [x] `powershell -File scripts/check.ps1` ohne Fehler.

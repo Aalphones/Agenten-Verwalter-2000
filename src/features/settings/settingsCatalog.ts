@@ -20,7 +20,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: 'agent', label: 'Agent', summary: 'Modelle · Modus · Claude Code' },
   { id: 'skills', label: 'Bibliothek', summary: 'Ordner · Abgleich · Suche' },
   { id: 'skins', label: 'Skins', summary: 'Figuren · Stil · Pakete' },
-  { id: 'app', label: 'App', summary: 'Version · Ordner · Rechte · Aufräumen' },
+  { id: 'app', label: 'App', summary: 'Version · Ordner · Rechte · Aufräumen · Speicher' },
 ];
 
 interface EntryData {
@@ -227,6 +227,20 @@ const ENTRY_DATA = {
     info: 'Wie lange ein Vorhaben nach dem Archivieren erhalten bleibt, 7 bis 365 Tage. Die Zeile darunter zeigt, wie viele Vorhaben der nächste Lauf mit dieser Frist löscht.',
     keywords: 'Aufräumen',
     isShown: (settings: Settings): boolean => settings.archivePurge,
+  },
+  memoryDisplay: {
+    category: 'app',
+    section: 'Speicher',
+    label: 'Speicheranzeige',
+    info: 'Zeigt in der Seitenleiste, wie viel Speicher (RAM + Auslagerung) belegt ist, und listet per Klick die Sessions mit ihrem Verbrauch. Ab 92 % warnt eine Leiste.',
+    keywords: 'Speicher RAM Arbeitsspeicher Auslagerung Kachel',
+  },
+  idleRetire: {
+    category: 'app',
+    section: 'Speicher',
+    label: 'Ruhende Agenten beenden',
+    info: 'Ein Agent, der so lange nichts tut, wird beendet; die Session bleibt und läuft bei der nächsten Nachricht wieder an. Sessions mit Hintergrund-Aufgabe bleiben verschont.',
+    keywords: 'Speicher RAM Ruhe Leerlauf beenden',
   },
 } satisfies Record<string, EntryData>;
 

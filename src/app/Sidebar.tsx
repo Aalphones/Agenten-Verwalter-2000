@@ -15,7 +15,7 @@ import {
 } from '@/features/projects/projectStatus';
 import { displayStatus } from '@/features/sessions/sessionStatus';
 import { SkinBackdrop } from '@/features/skins/SkinBackdrop';
-import { UsageButton } from '@/features/usage/UsageButton';
+import { SidebarTiles } from '@/features/usage/SidebarTiles';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
 import type { ProjectSummary } from '@/lib/bindings/ProjectSummary';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
@@ -603,7 +603,7 @@ export function Sidebar({
             )}
           </button>
         </div>
-        <UsageButton />
+        <SidebarTiles />
       </div>
     </nav>
   );

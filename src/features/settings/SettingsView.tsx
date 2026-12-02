@@ -14,6 +14,7 @@ import { codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
 import { useCodexModels } from '@/features/codex/useCodexModels';
 import { LibraryMirrorRow } from '@/features/environment/LibraryMirrorRow';
 import { useEnvironmentCheck } from '@/features/environment/useEnvironment';
+import { IdleRetireRow } from '@/features/memory/IdleRetireRow';
 import { LibraryDirRow } from '@/features/vault/LibraryDirRow';
 import { LibrarySearchRow } from '@/features/vault/LibrarySearchRow';
 import { SkinPackEditor } from '@/features/skins/SkinPackEditor';
@@ -525,6 +526,24 @@ export function SettingsView({
             </div>
           </SettingRow>
         );
+      case 'memoryDisplay':
+        return (
+          <SettingRow id={id}>
+            <Switch
+              checked={current.memoryDisplay}
+              label={
+                current.memoryDisplay
+                  ? 'An: Speicher-Kachel neben dem Kontingent'
+                  : 'Aus: keine Anzeige in der Seitenleiste'
+              }
+              onChange={(checked: boolean): void => {
+                save({ kind: 'memoryDisplay', value: checked }).catch(() => undefined);
+              }}
+            />
+          </SettingRow>
+        );
+      case 'idleRetire':
+        return <IdleRetireRow id={id} />;
       default:
         return assertNever(id);
     }

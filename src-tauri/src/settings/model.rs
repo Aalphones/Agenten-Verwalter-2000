@@ -101,6 +101,11 @@ pub struct Settings {
     /// Ob der Review-Bericht geführt wird: `report_*`-Werkzeuge, Anweisung an die Stationen,
     /// Ordnung am Phasenende und Reiter „Review“ (ADR 073); Standard an.
     pub report_enabled: bool,
+    /// Ob die Seitenleiste die Speicher-Kachel zeigt und die Warnleiste erscheint; Standard aus.
+    /// Die kürzere Ruhefrist ab Gelb wirkt unabhängig davon.
+    pub memory_display: bool,
+    /// Ob die Seitenleiste die Session-Kachel zeigt; Standard aus.
+    pub session_overview: bool,
     /// Ob beim Archivieren Bau-Ordner und schwere Binärdateien im Scratchpad gelöscht werden
     /// (ADR 078); Standard aus.
     pub archive_trim: bool,
@@ -195,6 +200,12 @@ pub enum SettingsChange {
         value: bool,
     },
     ReportEnabled {
+        value: bool,
+    },
+    MemoryDisplay {
+        value: bool,
+    },
+    SessionOverview {
         value: bool,
     },
     ArchiveTrim {

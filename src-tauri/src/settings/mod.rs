@@ -40,6 +40,8 @@ const KEY_AUTO_COMPACT_STATIONS: &str = "auto_compact_stations";
 const KEY_AUTO_COMPACT_THRESHOLD: &str = "auto_compact_threshold";
 const KEY_AUTO_CONTINUE_AT_LIMIT: &str = "auto_continue_at_limit";
 const KEY_REPORT_ENABLED: &str = "report_enabled";
+const KEY_MEMORY_DISPLAY: &str = "memory_display";
+const KEY_SESSION_OVERVIEW: &str = "session_overview";
 const KEY_ARCHIVE_TRIM: &str = "archive_trim";
 const KEY_ARCHIVE_PURGE: &str = "archive_purge";
 const KEY_ARCHIVE_PURGE_DAYS: &str = "archive_purge_days";
@@ -130,6 +132,8 @@ const DEFAULT_SETTINGS: Settings = Settings {
     auto_compact_threshold: 250_000,
     auto_continue_at_limit: false,
     report_enabled: true,
+    memory_display: false,
+    session_overview: false,
     archive_trim: false,
     archive_purge: false,
     archive_purge_days: 30,
@@ -201,6 +205,14 @@ pub fn load(database: &Database) -> Result<Settings, CommandError> {
             .get(KEY_REPORT_ENABLED)
             .and_then(|text: &String| text.parse::<bool>().ok())
             .unwrap_or(DEFAULT_SETTINGS.report_enabled),
+        memory_display: stored
+            .get(KEY_MEMORY_DISPLAY)
+            .and_then(|text: &String| text.parse::<bool>().ok())
+            .unwrap_or(DEFAULT_SETTINGS.memory_display),
+        session_overview: stored
+            .get(KEY_SESSION_OVERVIEW)
+            .and_then(|text: &String| text.parse::<bool>().ok())
+            .unwrap_or(DEFAULT_SETTINGS.session_overview),
         archive_trim: stored
             .get(KEY_ARCHIVE_TRIM)
             .and_then(|text: &String| text.parse::<bool>().ok())
@@ -401,6 +413,12 @@ pub fn update(database: &Database, change: SettingsChange) -> Result<Settings, C
             }
             SettingsChange::ReportEnabled { value } => {
                 setting_rows::write(&transaction, KEY_REPORT_ENABLED, &value.to_string())?;
+            }
+            SettingsChange::MemoryDisplay { value } => {
+                setting_rows::write(&transaction, KEY_MEMORY_DISPLAY, &value.to_string())?;
+            }
+            SettingsChange::SessionOverview { value } => {
+                setting_rows::write(&transaction, KEY_SESSION_OVERVIEW, &value.to_string())?;
             }
             SettingsChange::ArchiveTrim { value } => {
                 setting_rows::write(&transaction, KEY_ARCHIVE_TRIM, &value.to_string())?;
