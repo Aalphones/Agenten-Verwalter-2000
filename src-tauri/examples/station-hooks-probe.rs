@@ -12,7 +12,11 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use verwalter_lib::db::{Database, station_hook_runs};
+use verwalter_lib::implementation::now_ms;
 use verwalter_lib::station_hooks::{self, HookContext, HookPoint, RunOptions};
+
+const MS_PER_DAY: f64 = 86_400_000.0;
 
 struct Arguments {
     folder: PathBuf,
@@ -26,7 +30,11 @@ struct Arguments {
 }
 
 fn main() -> ExitCode {
-    let arguments = match parse(std::env::args().skip(1).collect()) {
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    if raw.first().map(String::as_str) == Some("stats") {
+        return print_stats(&raw[1..]);
+    }
+    let arguments = match parse(raw) {
         Ok(arguments) => arguments,
         Err(message) => {
             eprintln!("{message}");
@@ -75,6 +83,64 @@ fn main() -> ExitCode {
             run.reason
                 .as_ref()
                 .map_or_else(String::new, |reason: &String| format!(", {reason}"))
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+/// `stats <Datenbank-Kopie> [--tage <n>]`: das Laufprotokoll je Repo · Hook · Schritt. Öffnet die
+/// Datei wie die App (inklusive Migrationen) — nur an einer Kopie benutzen.
+fn print_stats(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        eprintln!("Aufruf: station-hooks-probe stats <Datenbank-Kopie> [--tage <n>]");
+        return ExitCode::FAILURE;
+    };
+    let mut days: f64 = 0.0;
+    if args.get(1).map(String::as_str) == Some("--tage") {
+        match args
+            .get(2)
+            .and_then(|text: &String| text.parse::<f64>().ok())
+        {
+            Some(value) => days = value,
+            None => {
+                eprintln!("--tage braucht eine Zahl");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let since_ms = if days > 0.0 {
+        now_ms() - days * MS_PER_DAY
+    } else {
+        0.0
+    };
+    let database = match Database::open(&PathBuf::from(path)) {
+        Ok(database) => database,
+        Err(error) => {
+            eprintln!("{path}: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let stats = match database.with(|connection| station_hook_runs::stats(connection, since_ms)) {
+        Ok(stats) => stats,
+        Err(error) => {
+            eprintln!("{error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if stats.is_empty() {
+        println!("(keine Läufe)");
+    }
+    for entry in stats {
+        println!(
+            "{} · {} · {}: {} Läufe, {} gescheitert, {} übersprungen, Median {} ms, letzter Lauf {:.0}",
+            entry.repo,
+            entry.hook,
+            entry.step,
+            entry.runs,
+            entry.failed,
+            entry.skipped,
+            entry.median_ms,
+            entry.last_at
         );
     }
     ExitCode::SUCCESS

@@ -5,6 +5,7 @@ use std::thread;
 
 use tauri::{AppHandle, Manager};
 
+use super::hooks::{self, HookTexts};
 use super::model::{ImplementationView, PhaseView, StationState, StationView};
 use super::{START_DELAY, StationRef, announce, find_station, now_ms, schedule};
 use crate::agents::availability::AvailabilityService;
@@ -17,6 +18,7 @@ use crate::lmstudio;
 use crate::sessions::model::SessionSummary;
 use crate::sessions::registry::SessionRegistry;
 use crate::settings::model::OperatingMode;
+use crate::station_hooks::HookPoint;
 use crate::vault;
 
 const HELD_BY_CANCEL: &str =
@@ -44,6 +46,8 @@ pub fn first_message(
     station: &StationView,
     git_lines: &[String],
     vault_lines: &[String],
+    hook_text: &str,
+    bericht_steps: &[String],
 ) -> String {
     let mut lines: Vec<String> = Vec::new();
     if let Some(skill) = &station.skill {
@@ -98,7 +102,16 @@ pub fn first_message(
         lines.extend(git_lines.iter().cloned());
     }
     lines.extend(vault_lines.iter().cloned());
+    if !hook_text.is_empty() {
+        lines.push(hook_text.to_owned());
+    }
     lines.push(String::new());
+    if !bericht_steps.is_empty() {
+        lines.push(format!(
+            "Die Abschluss-Skripte dieses Projekts führen nach deiner Fertigmeldung aus: {}.              Gib dafür `bericht` mit deinem vollen Stationskommentar mit und führe diese Schritte              nicht selbst aus.",
+            bericht_steps.join(", ")
+        ));
+    }
     lines.push(FIRST_MESSAGE_FOOTER.to_owned());
     lines.join("\n")
 }
@@ -316,7 +329,27 @@ fn start_claimed(
             Vec::new()
         }
     };
-    let message: String = first_message(&view, phase, station, &git, &vault_lines);
+    let (hook_text, bericht_steps): (String, Vec<String>) = match hooks::run_for_station(
+        registry,
+        HookPoint::Start,
+        &view,
+        phase,
+        station,
+        &created.id,
+        HookTexts::default(),
+    ) {
+        Some(report) => (report.text, report.bericht_steps),
+        None => (String::new(), Vec::new()),
+    };
+    let message: String = first_message(
+        &view,
+        phase,
+        station,
+        &git,
+        &vault_lines,
+        &hook_text,
+        &bericht_steps,
+    );
     if let Err(error) = registry.send(app, &created.id, &message, &[], &[]) {
         registry.log_session_line(
             &created.id,

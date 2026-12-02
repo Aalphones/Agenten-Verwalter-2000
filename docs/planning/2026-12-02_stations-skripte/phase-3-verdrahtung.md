@@ -1,6 +1,6 @@
 # Phase 3 — Verdrahtung: Start, Gate, Abschluss; Doku und ADR
 
-Rating: standard · Modell: sonnet
+Rating: standard · Modell: sonnet · Status: complete
 
 ## Kontext
 
@@ -38,3 +38,7 @@ Rating: standard · Modell: sonnet
 - [ ] Commit.
 
 ## Report-Back
+
+Umgesetzt: `implementation/hooks.rs` (Kontext aus Vorhaben, Laufprotokoll), Start-Hook vor `first_message` (Hinweiszeile zu `{bericht}`-Schritten), Gate vor und Abschluss nach `store_station_completion` in `complete_station`, Migration 028, `db/station_hook_runs.rs`, `stats` in der Probe, ADR 082, `docs/stations-skripte.md`, Glossar, Code-Map. Prüfkette grün. `stats` an einer Kopie mit drei Beispielzeilen belegt (Median, gescheitert, übersprungen).
+
+Nicht gelaufen (Profil private: keine Live-Läufe; die Probe `implementation-probe` hat keinen `AppHandle`): erste Nachricht ohne/mit Manifest, scheiternder Start-Schritt, Gate-Ablehnung, Abschluss-Ausgabe in der Antwort, 70-s-Messung der Fertigmeldung (`timeout_s` für Gate daher nicht begrenzt), MCP-Pfad gegen echten Server. Unsicherste Stelle: `implementation/mod.rs` `complete_station` — Gate/Abschluss im MCP-Thread, Wartezeit gegen das Zeitlimit der Kommandozeile ungemessen.

@@ -21,6 +21,7 @@ use crate::db::implementations::{
     self as implementation_rows, BegunPhaseChange, ChangeRow, PhaseRow, StationRow,
     StoredImplementation,
 };
+use crate::db::station_hook_runs;
 use crate::error::CommandError;
 use crate::file_links;
 use crate::implementation::changes as implementation_changes;
@@ -210,6 +211,12 @@ impl SessionRegistry {
         if let Ok(session) = self.get(session_id) {
             session.log_line(line);
         }
+    }
+
+    /// Schreibt die Läufe der Stations-Skripte ins Laufprotokoll.
+    pub fn store_hook_runs(&self, rows: &[station_hook_runs::RunRow]) -> Result<(), CommandError> {
+        self.database
+            .with(|connection| station_hook_runs::insert_runs(connection, rows))
     }
 
     /// Meldet die Station fertig und hängt `followups` dahinter an (eine Datenbank-Transaktion).

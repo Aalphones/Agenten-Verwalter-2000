@@ -1,5 +1,6 @@
 //! Umsetzung eines Plans: Phasen, Stationen, Werkzeuge für den Agenten (ADR 048).
 pub mod changes;
+pub mod hooks;
 pub mod model;
 pub mod report;
 pub mod schedule;
@@ -22,6 +23,8 @@ use crate::error::CommandError;
 use crate::sessions::model::SessionStatus;
 use crate::sessions::registry::SessionRegistry;
 use crate::settings::model::OperatingMode;
+use crate::station_hooks::{HookPoint, HookReport};
+use hooks::HookTexts;
 use model::{
     ChangeSummary, ChangeView, ImplementationChangedEvent, ImplementationRemovedEvent,
     ImplementationView, OpenQuestion, PendingCancel, PhaseInput, PhaseView, StationInput,
@@ -182,7 +185,7 @@ pub fn complete_station(
     station_id: &str,
     result: &str,
     fix_needed: bool,
-    _bericht: Option<&str>,
+    bericht: Option<&str>,
 ) -> Result<CompleteOutcome, CommandError> {
     let registry = app.state::<SessionRegistry>();
     let view = registry.implementation_view(implementation_id)?;
@@ -192,11 +195,65 @@ pub fn complete_station(
     if let Some(hint) = crate::report::completion_gap(app, &view, station_id) {
         return Err(CommandError::Implementation(hint.to_owned()));
     }
+    // Jedes Gate lehnt ab, solange es scheitert (anders als die einmalige Berichtslücke).
+    let gate = run_station_hook(
+        &registry,
+        &view,
+        station_id,
+        HookPoint::Gate,
+        HookTexts::default(),
+    );
+    if let Some(gate) = gate
+        && gate.failed
+    {
+        return Err(CommandError::Implementation(gate.text));
+    }
     registry.store_station_completion(station_id, result.trim(), &followups)?;
+    let closing_texts = HookTexts {
+        result: Some(result.trim()),
+        bericht: bericht.filter(|text: &&str| !text.trim().is_empty()),
+    };
+    let closing = run_station_hook(
+        &registry,
+        &view,
+        station_id,
+        HookPoint::Abschluss,
+        closing_texts,
+    );
     crate::report::on_station_completed(app, implementation_id, station_id);
     let mut outcome = after_completion(app, &registry, implementation_id)?;
-    outcome.hint = hint;
+    outcome.hint = join_hints(hint, closing.map(|report: HookReport| report.text));
     Ok(outcome)
+}
+
+/// Stations-Skripte nur für Stationen des Agenten mit Session; die des Benutzers (Merge) lösen
+/// keine aus.
+fn run_station_hook(
+    registry: &SessionRegistry,
+    view: &ImplementationView,
+    station_id: &str,
+    point: HookPoint,
+    texts: HookTexts<'_>,
+) -> Option<HookReport> {
+    let (phase, station) = find_station(view, station_id)?;
+    if station.by_user {
+        return None;
+    }
+    let session_id = station.session_id.as_deref()?;
+    hooks::run_for_station(registry, point, view, phase, station, session_id, texts)
+}
+
+/// Hinweis des Plans und Ausgabe-Block der Abschluss-Schritte, durch eine Leerzeile getrennt.
+fn join_hints(hint: Option<String>, closing: Option<String>) -> Option<String> {
+    let parts: Vec<String> = [hint, closing]
+        .into_iter()
+        .flatten()
+        .filter(|text: &String| !text.is_empty())
+        .collect();
+    if parts.is_empty() {
+        return None;
+    }
+    Some(parts.join("\n\n"))
 }
 
 /// Prüft die Fertigmeldung und liefert die Stationen, die dahinter einzuhängen sind (Fix-Runde und

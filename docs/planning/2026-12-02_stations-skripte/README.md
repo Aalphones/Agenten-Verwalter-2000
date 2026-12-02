@@ -8,7 +8,7 @@ Ein Repository legt unter `.verwalter/stationen.json` fest, was der Verwalter be
 |---|---|---|---|
 | 1 | Felder `vars` an Umsetzung und Phase, Feld `bericht` an der Fertigmeldung ([phase-1-vars-und-bericht.md](phase-1-vars-und-bericht.md)) | standard | complete |
 | 2 | Kern: Manifest lesen, Platzhalter, Programm- und MCP-Schritte ausführen, Probe ([phase-2-kern.md](phase-2-kern.md)) | heikel | complete |
-| 3 | Verdrahtung in Start, Gate und Abschluss der Station, Doku, ADR 082 ([phase-3-verdrahtung.md](phase-3-verdrahtung.md)) | standard | pending |
+| 3 | Verdrahtung in Start, Gate und Abschluss der Station, Doku, ADR 082 ([phase-3-verdrahtung.md](phase-3-verdrahtung.md)) | standard | complete |
 | 3a | Retro- und Prüf-Skills des Benutzers schlagen Stations-Skripte vor und prüfen vorhandene auf Nutzen (außerhalb des Repos; Auftrag im Brief der Station) | standard | pending |
 | 4 | facepass: Manifest, Skills ohne doppelte Schritte; Plan-Abschluss mit Versions-Tag ([phase-4-facepass.md](phase-4-facepass.md)) | standard | pending |
 
