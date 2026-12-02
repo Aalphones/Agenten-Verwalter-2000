@@ -5,7 +5,7 @@ use crate::error::CommandError;
 
 /// Eine neue Migration hängt als neue Datei hinten an und verlängert diese Liste;
 /// eine bestehende wird nie geändert, weil sie auf fremden Rechnern schon gelaufen ist.
-const MIGRATIONS: [&str; 26] = [
+const MIGRATIONS: [&str; 27] = [
     include_str!("migrations/001_sessions_and_chat.sql"),
     include_str!("migrations/002_repositories_and_worktrees.sql"),
     include_str!("migrations/003_background.sql"),
@@ -32,6 +32,7 @@ const MIGRATIONS: [&str; 26] = [
     include_str!("migrations/024_retention.sql"),
     include_str!("migrations/025_session_operating_mode.sql"),
     include_str!("migrations/026_consumption.sql"),
+    include_str!("migrations/027_implementation_vars.sql"),
 ];
 
 pub fn run(connection: &mut Connection) -> Result<(), CommandError> {

@@ -44,6 +44,7 @@ fn phase_with(mut stations: Vec<StationView>, reporting: usize) -> PhaseView {
         description: String::new(),
         wave: None,
         mark: None,
+        vars: Default::default(),
         stations,
     }
 }
@@ -58,6 +59,7 @@ fn view_of(phase: PhaseView) -> ImplementationView {
         finished_at: None,
         auto_start: true,
         stop_after_current: false,
+        vars: Default::default(),
         phases: vec![phase],
         changes: Vec::new(),
         cancelled_at: None,

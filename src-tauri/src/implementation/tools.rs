@@ -6,8 +6,9 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use super::model::{
     ImplementationChangedEvent, ImplementationView, MAX_CANCEL_REASON_CHARS, MAX_DESCRIPTION_CHARS,
-    MAX_MODEL_CHARS, MAX_NAME_CHARS, MAX_SOURCE_CHARS, MAX_TITLE_CHARS, PhaseInput,
-    StationCheckContext, StationInput, check_length, validate,
+    MAX_MODEL_CHARS, MAX_NAME_CHARS, MAX_SOURCE_CHARS, MAX_TITLE_CHARS, MAX_VAR_VALUE_CHARS,
+    MAX_VARS, PhaseInput, StationCheckContext, StationInput, check_length, check_vars, validate,
+    vars_of,
 };
 use super::{IMPLEMENTATION_CHANGED_EVENT, changes};
 use crate::agents::availability::AvailabilityService;
@@ -24,6 +25,8 @@ const CANCEL: &str = "implementation_cancel";
 const NO_REGISTRY: &str = "Der Verwalter startet noch";
 const NOT_A_STATION: &str = "Diese Session ist keine Station.";
 const MAX_RESULT_CHARS: usize = 200;
+/// Länge des Berichts, den die Abschluss-Schritte des Projekts weiterreichen (Phase 3).
+const MAX_BERICHT_CHARS: usize = 20000;
 
 pub struct ImplementationTools;
 
@@ -49,6 +52,7 @@ impl ToolSet for ImplementationTools {
                             "maxLength": MAX_SOURCE_CHARS,
                             "description": "Woher der Plan stammt, z. B. Pfad des Plan-Ordners",
                         },
+                        "vars": vars_schema(),
                         "phases": phases_schema(1),
                     },
                     "required": ["name", "phases"],
@@ -134,6 +138,11 @@ impl ToolSet for ImplementationTools {
                     "properties": {
                         "result": { "type": "string", "minLength": 1, "maxLength": MAX_RESULT_CHARS },
                         "fix_needed": { "type": "boolean" },
+                        "bericht": {
+                            "type": "string",
+                            "maxLength": MAX_BERICHT_CHARS,
+                            "description": "Bericht der Station für die Abschluss-Schritte des Projekts (z. B. als Kommentar am Ticket); wird nicht gespeichert. Leer lassen, wenn du den Abschluss selbst übernimmst.",
+                        },
                     },
                     "required": ["result"],
                     "additionalProperties": false,
@@ -159,6 +168,16 @@ impl ToolSet for ImplementationTools {
     }
 }
 
+fn vars_schema() -> Value {
+    json!({
+        "type": "object",
+        "maxProperties": MAX_VARS,
+        "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+        "additionalProperties": { "type": "string", "maxLength": MAX_VAR_VALUE_CHARS },
+        "description": "Werte für die Stations-Skripte des Projekts, z. B. {\"task\": \"GYMID-15\"}",
+    })
+}
+
 /// `min_stations` 0 nur für Vorschläge: dort streicht eine leere Liste die offenen Stationen einer
 /// begonnenen Phase (ADR 059).
 fn phases_schema(min_stations: u32) -> Value {
@@ -172,6 +191,7 @@ fn phases_schema(min_stations: u32) -> Value {
                 "title": { "type": "string", "minLength": 1, "maxLength": 80 },
                 "description": { "type": "string", "maxLength": 500 },
                 "wave": { "type": "integer", "minimum": 1, "description": "Aufeinanderfolgende Phasen derselben Welle laufen parallel" },
+                "vars": vars_schema(),
                 "stations": {
                     "type": "array",
                     "minItems": min_stations,
@@ -205,6 +225,8 @@ struct CreateArguments {
     source: Option<String>,
     #[serde(default)]
     phases: Vec<PhaseInput>,
+    #[serde(default)]
+    vars: Option<serde_json::Map<String, Value>>,
 }
 
 #[derive(Deserialize)]
@@ -277,13 +299,22 @@ fn create(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolResult, Str
     check_length("name", arguments.name.trim(), 1, MAX_NAME_CHARS)?;
     let source = arguments.source.unwrap_or_default();
     check_length("source", source.trim(), 0, MAX_SOURCE_CHARS)?;
+    if let Some(vars) = &arguments.vars {
+        check_vars("vars", vars)?;
+    }
     validate(
         &arguments.phases,
         &[],
         &context_in_app(call.app, &arguments.phases),
     )?;
     let view = registry
-        .create_implementation(call.session_id, &arguments.name, &source, &arguments.phases)
+        .create_implementation(
+            call.session_id,
+            &arguments.name,
+            &source,
+            &arguments.phases,
+            vars_of(arguments.vars.as_ref()),
+        )
         .map_err(|error| error.to_string())?;
     announce(call, &view);
     // Die erste Station steht bereit (▶): wann die Umsetzung beginnt, entscheidet der Benutzer. Die
@@ -336,12 +367,17 @@ struct CompleteArguments {
     result: String,
     #[serde(default)]
     fix_needed: bool,
+    #[serde(default)]
+    bericht: Option<String>,
 }
 
 /// Die Station wird über die aufrufende Session gefunden, nie über eine Angabe des Agenten.
 fn complete_station(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolResult, String> {
     let arguments: CompleteArguments = parse(call.arguments)?;
     check_length("result", arguments.result.trim(), 1, MAX_RESULT_CHARS)?;
+    if let Some(bericht) = &arguments.bericht {
+        check_length("bericht", bericht, 0, MAX_BERICHT_CHARS)?;
+    }
     let Some((implementation_id, station_id)) = registry
         .station_of_session(call.session_id)
         .map_err(|error| error.to_string())?
@@ -354,6 +390,7 @@ fn complete_station(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolR
         &station_id,
         &arguments.result,
         arguments.fix_needed,
+        arguments.bericht.as_deref(),
     )
     .map_err(|error| error.to_string())?;
     Ok(ToolResult::Ok {

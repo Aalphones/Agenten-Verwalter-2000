@@ -33,7 +33,8 @@ use verwalter_lib::implementation::model::{
     ImplementationView, PhaseView, StationState, StationView,
 };
 use verwalter_lib::implementation::model::{
-    MAX_NAME_CHARS, MAX_SOURCE_CHARS, PhaseInput, StationCheckContext, check_length, validate,
+    MAX_NAME_CHARS, MAX_SOURCE_CHARS, PhaseInput, StationCheckContext, check_length, check_vars,
+    validate, vars_of,
 };
 use verwalter_lib::implementation::report::Extras;
 use verwalter_lib::implementation::{
@@ -50,6 +51,8 @@ struct CreateInput {
     source: Option<String>,
     #[serde(default)]
     phases: Vec<PhaseInput>,
+    #[serde(default)]
+    vars: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -128,6 +131,9 @@ fn create(database_path: &Path, session_id: &str, json_file: &Path) -> Result<St
     check_length("name", input.name.trim(), 1, MAX_NAME_CHARS)?;
     let source = input.source.unwrap_or_default();
     check_length("source", source.trim(), 0, MAX_SOURCE_CHARS)?;
+    if let Some(vars) = &input.vars {
+        check_vars("vars", vars)?;
+    }
     validate(&input.phases, &[], &check_context(&input.phases))?;
     let database = Database::open(database_path).map_err(|error| error.to_string())?;
     let id = database
@@ -153,6 +159,7 @@ fn create(database_path: &Path, session_id: &str, json_file: &Path) -> Result<St
                 &input.name,
                 &source,
                 &input.phases,
+                vars_of(input.vars.as_ref()),
                 now_ms(),
             );
             implementations::insert(connection, &implementation, &phases, &stations)?;
@@ -162,8 +169,9 @@ fn create(database_path: &Path, session_id: &str, json_file: &Path) -> Result<St
     let view = view_of(&database, &id)?;
     let text = report::text(&view, now_ms(), false);
     Ok(format!(
-        "Umsetzung {id} angelegt.\n\nPlan je Station:\n{}\n\n{text}",
-        station_plans(&view)
+        "Umsetzung {id} angelegt.\n\nPlan je Station:\n{}\n\nVars:\n{}\n\n{text}",
+        station_plans(&view),
+        vars_text(&view)
     ))
 }
 
@@ -402,7 +410,29 @@ fn inquiry_report(database_path: &Path, implementation_id: &str) -> Result<Strin
 
 fn report_of(database: &Database, implementation_id: &str) -> Result<String, String> {
     let view = view_of(database, implementation_id)?;
-    Ok(report::text(&view, now_ms(), false))
+    Ok(format!(
+        "{}\n\nVars:\n{}",
+        report::text(&view, now_ms(), false),
+        vars_text(&view)
+    ))
+}
+
+/// Die Werte für die Stations-Skripte: je Zeile Umsetzung oder Phase, Schlüssel, Wert.
+fn vars_text(view: &ImplementationView) -> String {
+    let mut lines: Vec<String> = view
+        .vars
+        .iter()
+        .map(|(key, value): (&String, &String)| format!("  Umsetzung · {key} = {value}"))
+        .collect();
+    for phase in &view.phases {
+        lines.extend(phase.vars.iter().map(|(key, value): (&String, &String)| {
+            format!("  Phase {} · {key} = {value}", phase.key)
+        }));
+    }
+    if lines.is_empty() {
+        return "  (leer)".to_owned();
+    }
+    lines.join("\n")
 }
 
 fn is_app_database(path: &Path) -> bool {

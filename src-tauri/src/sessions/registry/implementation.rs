@@ -3,7 +3,7 @@
 //!
 //! Sperren: erst die Datenbank lesen, dann jede Station-Session einzeln und kurz sperren — nie zwei
 //! Session-Sperren zugleich, nie `Database::with` unter einer Session-Sperre.
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::io::ErrorKind;
 use std::sync::{Arc, MutexGuard, PoisonError};
@@ -120,10 +120,18 @@ impl SessionRegistry {
         name: &str,
         source: &str,
         phases: &[PhaseInput],
+        vars: BTreeMap<String, String>,
     ) -> Result<ImplementationView, CommandError> {
         let project_id = self.get(session_id)?.project_id.clone();
-        let (row, phase_rows, station_rows) =
-            new_rows(&project_id, session_id, name, source, phases, now_ms());
+        let (row, phase_rows, station_rows) = new_rows(
+            &project_id,
+            session_id,
+            name,
+            source,
+            phases,
+            vars,
+            now_ms(),
+        );
         self.database.with(|connection| {
             if let Some((_, running)) =
                 implementation_rows::unfinished_of_project(connection, &project_id)?

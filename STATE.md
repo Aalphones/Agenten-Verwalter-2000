@@ -1,6 +1,8 @@
 # STATE
 
-**Aktiver Plan:** keiner — der nächste kommt aus `docs/planning/`.
+**Aktiver Plan:** `docs/planning/2026-12-02_stations-skripte/`
+**Phase:** 2/5 — Kern: Manifest lesen, Platzhalter, Programm- und MCP-Schritte (pending); Phase 1 complete (Migration 027, `vars`, `bericht`)
+**Nächster Schritt:** `phase-2-kern.md` umsetzen (Rating heikel)
 
 **Zuletzt archiviert (Speicheranzeige und Session-Übersicht):** `docs/archive/2026-12/2026-12-02_speicheranzeige/` (ADR 081) — alle 6 Phasen complete; Prüfkette grün, nichts davon in der laufenden App gelaufen: Sessions-Fenster gegen den Entwurf, Laufzeit von `session_overview` unter 200 ms, Process-Explorer-Check, dass Kinder im Job liegen, echter Lauf von „Agent beenden“/„Waise beenden“. Follow-ups in der README.
 

@@ -1,6 +1,8 @@
 //! Tabellen `implementations`, `implementation_phases`, `implementation_stations` und
 //! `implementation_changes` (ADR 048). Der Zustand einer Station steht hier nicht: er folgt aus
 //! ihrer Session.
+use std::collections::BTreeMap;
+
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::agents::event::{Effort, ModelId};
@@ -27,6 +29,8 @@ pub struct ImplementationRow {
     pub cancelled_at: Option<f64>,
     /// `PendingCancel` als JSON.
     pub pending_cancel: Option<String>,
+    /// Werte für die Stations-Skripte des Projekts.
+    pub vars: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone)]
@@ -39,6 +43,17 @@ pub struct PhaseRow {
     pub description: String,
     pub wave: Option<u32>,
     pub mark: Option<PhaseMark>,
+    pub vars: BTreeMap<String, String>,
+}
+
+/// Die Spalte `vars` als JSON-Text; die Karte ist schon geprüft, ein Fehler ist also unmöglich.
+fn vars_to_text(vars: &BTreeMap<String, String>) -> String {
+    serde_json::to_string(vars).unwrap_or_else(|_| "{}".to_owned())
+}
+
+/// Leer oder ungültig liest als leere Karte.
+fn vars_from_text(text: &str) -> BTreeMap<String, String> {
+    serde_json::from_str(text).unwrap_or_default()
 }
 
 #[derive(Debug, Clone)]
@@ -85,8 +100,9 @@ pub struct StoredImplementation {
 
 const IMPLEMENTATION_COLUMNS: &str = "id, project_id, name, source, created_by_session_id, \
      created_at, finished_at, auto_start, stop_after_current, pending_change, cancelled_at, \
-     pending_cancel";
-const PHASE_COLUMNS: &str = "id, implementation_id, position, key, title, description, wave, mark";
+     pending_cancel, vars";
+const PHASE_COLUMNS: &str =
+    "id, implementation_id, position, key, title, description, wave, mark, vars";
 const STATION_COLUMNS: &str = "s.id, s.phase_id, s.position, s.stage, s.model, s.by_user, \
      s.skill, s.brief, s.session_id, s.started_at, s.completed_at, s.result, s.effort, \
      s.operating_mode, s.codex_model, s.local_model";
@@ -102,7 +118,7 @@ pub fn insert(
     transaction.execute(
         &format!(
             "INSERT INTO implementations ({IMPLEMENTATION_COLUMNS}) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"
         ),
         params![
             row.id,
@@ -117,6 +133,7 @@ pub fn insert(
             row.pending_change,
             row.cancelled_at,
             row.pending_cancel,
+            vars_to_text(&row.vars),
         ],
     )?;
     insert_phases(&transaction, phases, stations)?;
@@ -133,7 +150,7 @@ fn insert_phases(
         connection.execute(
             &format!(
                 "INSERT INTO implementation_phases ({PHASE_COLUMNS}) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
             ),
             params![
                 phase.id,
@@ -144,6 +161,7 @@ fn insert_phases(
                 phase.description,
                 phase.wave,
                 phase.mark.as_ref().map(enum_to_text).transpose()?,
+                vars_to_text(&phase.vars),
             ],
         )?;
     }
@@ -307,6 +325,7 @@ fn read_implementation(row: &Row<'_>) -> rusqlite::Result<ImplementationRow> {
         pending_change: row.get(9)?,
         cancelled_at: row.get(10)?,
         pending_cancel: row.get(11)?,
+        vars: vars_from_text(&row.get::<_, String>(12)?),
     })
 }
 
@@ -328,6 +347,7 @@ impl StoredPhase {
                 description: row.get(5)?,
                 wave: row.get(6)?,
                 mark: None,
+                vars: vars_from_text(&row.get::<_, String>(8)?),
             },
             mark: row.get(7)?,
         })

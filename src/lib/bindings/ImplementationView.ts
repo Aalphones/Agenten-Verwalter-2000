@@ -4,7 +4,11 @@ import type { PendingCancel } from "./PendingCancel";
 import type { PhaseView } from "./PhaseView";
 import type { StationState } from "./StationState";
 
-export type ImplementationView = { id: string, projectId: string, name: string, source: string, createdAt: number, finishedAt: number | null, autoStart: boolean, stopAfterCurrent: boolean, phases: Array<PhaseView>, changes: Array<ChangeView>, 
+export type ImplementationView = { id: string, projectId: string, name: string, source: string, createdAt: number, finishedAt: number | null, autoStart: boolean, stopAfterCurrent: boolean, 
+/**
+ * Werte für die Stations-Skripte des Projekts, z. B. `task`.
+ */
+vars: { [key in string]: string }, phases: Array<PhaseView>, changes: Array<ChangeView>, 
 /**
  * Abgebrochen (ADR 060); dann ist auch `finished_at` gesetzt.
  */

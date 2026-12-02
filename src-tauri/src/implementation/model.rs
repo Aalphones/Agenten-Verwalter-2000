@@ -1,4 +1,6 @@
 //! Typen einer Umsetzung über die Tauri-Grenze und die Eingaben der Werkzeuge (ADR 048).
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -15,6 +17,9 @@ pub const MAX_DESCRIPTION_CHARS: usize = 500;
 pub const MAX_STAGE_CHARS: usize = 40;
 pub const MAX_SKILL_CHARS: usize = 40;
 pub const MAX_BRIEF_CHARS: usize = 1000;
+pub const MAX_VARS: usize = 20;
+pub const MAX_VAR_KEY_CHARS: usize = 32;
+pub const MAX_VAR_VALUE_CHARS: usize = 200;
 pub const MAX_CANCEL_REASON_CHARS: usize = 300;
 /// Für die Kennungen von Codex und LM Studio; die Claude-Namen sind eine feste Liste.
 pub const MAX_MODEL_CHARS: usize = 200;
@@ -153,6 +158,8 @@ pub struct PhaseView {
     pub description: String,
     pub wave: Option<u32>,
     pub mark: Option<PhaseMark>,
+    /// Werte für die Stations-Skripte; gelten vor denen der Umsetzung.
+    pub vars: BTreeMap<String, String>,
     pub stations: Vec<StationView>,
 }
 
@@ -211,6 +218,8 @@ pub struct ImplementationView {
     pub finished_at: Option<f64>,
     pub auto_start: bool,
     pub stop_after_current: bool,
+    /// Werte für die Stations-Skripte des Projekts, z. B. `task`.
+    pub vars: BTreeMap<String, String>,
     pub phases: Vec<PhaseView>,
     pub changes: Vec<ChangeView>,
     /// Abgebrochen (ADR 060); dann ist auch `finished_at` gesetzt.
@@ -261,6 +270,11 @@ pub struct PhaseInput {
     pub wave: Option<u32>,
     #[serde(default)]
     pub stations: Vec<StationInput>,
+    /// Werte für die Stations-Skripte des Projekts; als Text gelesen, damit `check_vars` einen
+    /// Wert, der kein String ist, beim Namen nennt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "{ [key: string]: string }")]
+    pub vars: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -420,6 +434,9 @@ pub fn validate(
         if phase.wave == Some(0) {
             return Err(format!("{field}.wave: mindestens 1"));
         }
+        if let Some(vars) = &phase.vars {
+            check_vars(&format!("{field}.vars"), vars)?;
+        }
         if phase.stations.is_empty() && !begun_keys.contains(&key) {
             return Err(format!("{field}.stations: mindestens eine Station"));
         }
@@ -522,6 +539,59 @@ fn check_model(
         }
     }
     Ok(())
+}
+
+/// Prüft die Werte für die Stations-Skripte: höchstens `MAX_VARS` Schlüssel der Form
+/// `^[a-z][a-z0-9_]{0,31}$`, Werte als Text bis `MAX_VAR_VALUE_CHARS`. Der Satz nennt Feld,
+/// Schlüssel und Regel.
+pub fn check_vars(
+    field: &str,
+    vars: &serde_json::Map<String, serde_json::Value>,
+) -> Result<(), String> {
+    if vars.len() > MAX_VARS {
+        return Err(format!(
+            "{field}: höchstens {MAX_VARS} Schlüssel, nicht {}",
+            vars.len()
+        ));
+    }
+    for (key, value) in vars {
+        let mut chars = key.chars();
+        let valid_key: bool = chars
+            .next()
+            .is_some_and(|first: char| first.is_ascii_lowercase())
+            && key.chars().count() <= MAX_VAR_KEY_CHARS
+            && chars.all(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+        if !valid_key {
+            return Err(format!(
+                "{field}.{key}: Schlüssel nur a–z, 0–9 und _, mit Buchstaben am Anfang, höchstens \
+                 {MAX_VAR_KEY_CHARS} Zeichen"
+            ));
+        }
+        let Some(text) = value.as_str() else {
+            return Err(format!("{field}.{key}: der Wert muss ein Text sein"));
+        };
+        let length: usize = text.chars().count();
+        if length > MAX_VAR_VALUE_CHARS {
+            return Err(format!(
+                "{field}.{key}: Wert höchstens {MAX_VAR_VALUE_CHARS} Zeichen, nicht {length}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Die geprüften Werte als Karte; nur nach `check_vars` aufrufen. `None` ist die leere Karte.
+pub fn vars_of(
+    vars: Option<&serde_json::Map<String, serde_json::Value>>,
+) -> BTreeMap<String, String> {
+    vars.into_iter()
+        .flatten()
+        .filter_map(|(key, value): (&String, &serde_json::Value)| {
+            value
+                .as_str()
+                .map(|text: &str| (key.clone(), text.to_owned()))
+        })
+        .collect()
 }
 
 pub fn check_length(field: &str, text: &str, min: usize, max: usize) -> Result<(), String> {

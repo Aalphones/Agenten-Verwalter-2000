@@ -6,7 +6,7 @@ Ein Repository legt unter `.verwalter/stationen.json` fest, was der Verwalter be
 
 | Phase | Thema | Rating | Status |
 |---|---|---|---|
-| 1 | Felder `vars` an Umsetzung und Phase, Feld `bericht` an der Fertigmeldung ([phase-1-vars-und-bericht.md](phase-1-vars-und-bericht.md)) | standard | pending |
+| 1 | Felder `vars` an Umsetzung und Phase, Feld `bericht` an der Fertigmeldung ([phase-1-vars-und-bericht.md](phase-1-vars-und-bericht.md)) | standard | complete |
 | 2 | Kern: Manifest lesen, Platzhalter, Programm- und MCP-Schritte ausführen, Probe ([phase-2-kern.md](phase-2-kern.md)) | heikel | pending |
 | 3 | Verdrahtung in Start, Gate und Abschluss der Station, Doku, ADR 082 ([phase-3-verdrahtung.md](phase-3-verdrahtung.md)) | standard | pending |
 | 3a | Retro- und Prüf-Skills des Benutzers schlagen Stations-Skripte vor und prüfen vorhandene auf Nutzen (außerhalb des Repos; Auftrag im Brief der Station) | standard | pending |

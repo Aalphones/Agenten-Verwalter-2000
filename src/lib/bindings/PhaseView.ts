@@ -2,4 +2,8 @@
 import type { PhaseMark } from "./PhaseMark";
 import type { StationView } from "./StationView";
 
-export type PhaseView = { id: string, key: string, title: string, description: string, wave: number | null, mark: PhaseMark | null, stations: Array<StationView>, };
+export type PhaseView = { id: string, key: string, title: string, description: string, wave: number | null, mark: PhaseMark | null, 
+/**
+ * Werte für die Stations-Skripte; gelten vor denen der Umsetzung.
+ */
+vars: { [key in string]: string }, stations: Array<StationView>, };

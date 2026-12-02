@@ -9,7 +9,7 @@ pub mod tools;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, Manager};
@@ -25,7 +25,7 @@ use crate::settings::model::OperatingMode;
 use model::{
     ChangeSummary, ChangeView, ImplementationChangedEvent, ImplementationRemovedEvent,
     ImplementationView, OpenQuestion, PendingCancel, PhaseInput, PhaseView, StationInput,
-    StationPlan, StationState, StationView,
+    StationPlan, StationState, StationView, vars_of,
 };
 
 pub const IMPLEMENTATION_CHANGED_EVENT: &str = "implementation://changed";
@@ -182,6 +182,7 @@ pub fn complete_station(
     station_id: &str,
     result: &str,
     fix_needed: bool,
+    _bericht: Option<&str>,
 ) -> Result<CompleteOutcome, CommandError> {
     let registry = app.state::<SessionRegistry>();
     let view = registry.implementation_view(implementation_id)?;
@@ -368,6 +369,7 @@ pub fn build_view(
             description: phase.description.clone(),
             wave: phase.wave,
             mark: phase.mark,
+            vars: phase.vars.clone(),
             stations: stored
                 .stations
                 .iter()
@@ -428,6 +430,7 @@ pub fn build_view(
         finished_at: row.finished_at,
         auto_start: row.auto_start,
         stop_after_current: row.stop_after_current,
+        vars: row.vars.clone(),
         stations_total: count(all_stations.len()),
         stations_done,
         current_phase: count(current_phase + 1),
@@ -586,6 +589,7 @@ pub fn new_rows(
     name: &str,
     source: &str,
     inputs: &[PhaseInput],
+    vars: BTreeMap<String, String>,
     now_ms: f64,
 ) -> (ImplementationRow, Vec<PhaseRow>, Vec<StationRow>) {
     let id = uuid::Uuid::new_v4().to_string();
@@ -602,6 +606,7 @@ pub fn new_rows(
         stop_after_current: false,
         cancelled_at: None,
         pending_cancel: None,
+        vars,
     };
     let (phases, stations) = phase_rows(&id, inputs, 0);
     (row, phases, stations)
@@ -632,6 +637,7 @@ pub fn phase_rows(
                 .to_owned(),
             wave: input.wave,
             mark: None,
+            vars: vars_of(input.vars.as_ref()),
         });
     }
     (phases, stations)

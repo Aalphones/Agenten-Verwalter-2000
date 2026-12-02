@@ -5,4 +5,9 @@ import type { StationInput } from "./StationInput";
  * Eine Phase, wie der Agent sie übergibt. Fehlende Texte werden leer gelesen, damit `validate`
  * das Feld beim Namen nennt statt eines allgemeinen Fehlers beim Lesen.
  */
-export type PhaseInput = { key: string, title: string, description?: string, wave?: number, stations: Array<StationInput>, };
+export type PhaseInput = { key: string, title: string, description?: string, wave?: number, stations: Array<StationInput>, 
+/**
+ * Werte für die Stations-Skripte des Projekts; als Text gelesen, damit `check_vars` einen
+ * Wert, der kein String ist, beim Namen nennt.
+ */
+vars?: { [key: string]: string }, };
