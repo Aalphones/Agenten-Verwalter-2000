@@ -1,7 +1,7 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-12-01_verbrauchsbeleg/` — Phase 4/9 complete (Befehle, MCP-Werkzeuge, Retro-Dateien); nächste Phase 9. Geparkt außerdem: `docs/planning/2026-11-29_mermaid-ein-kern/` (reserviert ADR 077).
-**Nächster Schritt:** Phase 9 „Werkzeuge für Retros“ des Plans Verbrauchsbeleg umsetzen (`phase-9-retro-werkzeuge.md`); Phase 4 ist umgesetzt und die Prüfkette steht noch aus.
+**Nächster Schritt:** Phase 9 „Werkzeuge für Retros“ des Plans Verbrauchsbeleg umsetzen (`phase-9-retro-werkzeuge.md`); Phase 4 ist auf `main` committed (`d82d78f`).
 
 **Zuletzt archiviert (Modellwahl je Session):** `docs/archive/2026-12/2026-11-30_modellwahl-je-session/` (ADR 079, Migration 025), Release `v0.80.0` — alle 11 Phasen complete; belegt nur per Prüfkette, Proben gegen `codex app-server` und Prüfseiten, nichts davon in der laufenden App: Station mit Betriebsart starten, Codex-Sessions mit Anweisungspaket, MCP und Hooks, Modellmenü an vier Orten, Speichern des Standardmodells, Limit-Stopp an einem echten Codex-Limit, Rückfrage-Karte für MCP und `/mcp`; Kontingent-Fenster bei 390 px und Auswahlknopf bei 860 px bleiben knapp. 🟡 Die installierte App v0.79.0 enthält die Phasen 3 und 4 nicht: Codex läuft dort ohne Anweisungen und Skills (Kopien unter `~/.codex` auf diesem Rechner gelöscht, Entscheidung des Benutzers) bis zum Release; andere Rechner behalten ihre alten Codex-Kopien, bis dort dieselben Löschschritte laufen. Follow-ups in der README, offene `→ Vault`-Einträge in `FINDINGS.md` (`session-review` überführt sie).
 
