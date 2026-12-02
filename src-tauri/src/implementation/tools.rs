@@ -179,7 +179,7 @@ fn phases_schema(min_stations: u32) -> Value {
                         "type": "object",
                         "properties": {
                             "stage": { "type": "string", "minLength": 1, "maxLength": 40, "description": "z. B. Test, Umsetzung, Review" },
-                            "operating_mode": { "type": "string", "enum": ["claude", "codex", "claudeCodeLocal", "standalone"], "description": "Betriebsart der Station; ohne Angabe erbt sie die der letzten Session. model gilt für diese Betriebsart." },
+                            "operating_mode": { "type": "string", "enum": ["claude", "codex", "claudeCodeLocal", "standalone"], "description": "Betriebsart der Station; ohne Angabe gilt claude, wenn model gesetzt ist, sonst erbt sie die der letzten Session. model gilt für diese Betriebsart." },
                             "model": { "type": "string", "minLength": 1, "maxLength": MAX_MODEL_CHARS, "description": "claude oder ohne operating_mode: fable, opusplan, opus, sonnet, haiku; codex: Kennung aus der Modellliste von Codex; claudeCodeLocal und standalone: Kennung des Modells in LM Studio" },
                             "effort": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "description": "Denkaufwand der Session (Claude und Codex); ohne Angabe gilt der Standard" },
                             "by": { "type": "string", "enum": ["agent", "you"], "description": "\"you\": der Benutzer erledigt die Station selbst" },

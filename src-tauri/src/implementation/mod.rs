@@ -21,6 +21,7 @@ use crate::db::implementations::{
 use crate::error::CommandError;
 use crate::sessions::model::SessionStatus;
 use crate::sessions::registry::SessionRegistry;
+use crate::settings::model::OperatingMode;
 use model::{
     ChangeSummary, ChangeView, ImplementationChangedEvent, ImplementationRemovedEvent,
     ImplementationView, OpenQuestion, PendingCancel, PhaseInput, PhaseView, StationInput,
@@ -461,7 +462,11 @@ fn station_view(station: &StationRow, live: &HashMap<String, SessionLive>) -> St
         id: station.id.clone(),
         position: station.position,
         stage: station.stage.clone(),
-        operating_mode: station.operating_mode,
+        // Ein geplantes Claude-Modell legt Claude fest: sonst erbte die Station die Betriebsart der
+        // Vorgängerin, und ein dort auf Codex umgestellter Lauf schleppte alle Folgestationen mit.
+        operating_mode: station
+            .operating_mode
+            .or(station.model.map(|_| OperatingMode::Claude)),
         model: station.model,
         codex_model: station.codex_model.clone(),
         local_model: station.local_model.clone(),
