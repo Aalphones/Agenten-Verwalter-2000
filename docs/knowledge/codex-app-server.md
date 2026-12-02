@@ -1,6 +1,6 @@
 # Codex App-Server — Schnittstelle für den Übersetzer
 
-Stand: `codex-cli 0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-26.1007.21434`), belegt am 2026-10-19/20. OpenAI sagt keine Stabilität zu; bei einer neuen Version das Schema neu erzeugen und gegen diese Datei halten.
+Stand: `codex-cli 0.169.0-alpha.11.1`. Die Grundlagen (Rahmen, Methoden, Benachrichtigungen) sind mit `0.162.0-alpha.2` (aus der VS-Code-Erweiterung `openai.chatgpt-26.1007.21434`) am 2026-10-19/20 belegt und mit `0.169.0-alpha.11.1` gegen das Schema geprüft. Neu seit damals und mit der neuen Version belegt: `config` in `thread/start` und `thread/resume` für MCP-Server und Hooks, `hooks/list`, `thread/unsubscribe`, `mcpServer/elicitation/request`, `mcpServer/startupStatus/updated`, `hook/completed`, `account/rateLimits/updated` und der Fehlercode `codexErrorInfo` am Turn; jeder Abschnitt nennt die Version und den Tag seiner Probe. OpenAI sagt keine Stabilität zu; bei einer neuen Version das Schema neu erzeugen und gegen diese Datei halten.
 
 **Schema:** `codex.exe app-server generate-json-schema --out <Ordner>` schreibt alle Anfrage-, Antwort- und Benachrichtigungstypen.
 

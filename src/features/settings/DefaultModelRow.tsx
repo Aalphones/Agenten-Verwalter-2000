@@ -31,10 +31,10 @@ export function DefaultModelRow({
   save,
 }: DefaultModelRowProps): ReactElement {
   const choice: AgentChoice = {
-    operatingMode: settings.operatingMode,
+    operatingMode: settings.defaultOperatingMode,
     model: settings.defaultModel,
     codexModel: settings.defaultCodexModel,
-    localModel: settings.localModel,
+    localModel: settings.defaultLocalModel,
   };
   const { engine, model } = choiceParts(choice, codexModels);
 
@@ -45,7 +45,7 @@ export function DefaultModelRow({
     if (modelChange !== null && !(await save(modelChange))) {
       return;
     }
-    await save({ kind: 'operatingMode', value: next.operatingMode });
+    await save({ kind: 'defaultOperatingMode', value: next.operatingMode });
   }
 
   return (
@@ -84,6 +84,6 @@ function defaultModelChange(choice: AgentChoice): SettingsChange | null {
       if (choice.localModel === null) {
         return null;
       }
-      return { kind: 'localModel', value: choice.localModel };
+      return { kind: 'defaultLocalModel', value: choice.localModel };
   }
 }

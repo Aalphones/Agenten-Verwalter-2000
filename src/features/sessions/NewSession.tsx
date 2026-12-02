@@ -410,10 +410,10 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
 /** Die Wahl, mit der das Formular beginnt; eine Einstiegszeile bringt ihr Claude-Modell mit. */
 function startChoice(settings: Settings | null, prefill: NewSessionPrefill | null): AgentChoice {
   return {
-    operatingMode: settings?.operatingMode ?? 'claude',
+    operatingMode: settings?.defaultOperatingMode ?? 'claude',
     model: prefill?.model ?? settings?.defaultModel ?? 'sonnet',
     codexModel: settings?.defaultCodexModel ?? null,
-    localModel: settings?.localModel ?? null,
+    localModel: settings?.defaultLocalModel ?? null,
   };
 }
 

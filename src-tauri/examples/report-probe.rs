@@ -201,7 +201,7 @@ fn tidy_of(
         ));
     }
     println!("{input}");
-    // Nur die Claude-Kommandozeile; die übrigen Betriebsarten brauchen die Einstellungen der App.
+    // Nur die Claude-Kommandozeile; die übrigen Betriebsarten brauchen die Session der App.
     let exe = find_claude().ok_or_else(|| "Claude-Kommandozeile nicht gefunden".to_owned())?;
     let cwd = database_path
         .parent()

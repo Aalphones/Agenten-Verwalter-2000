@@ -2,6 +2,8 @@
 
 **Status:** angenommen · **Datum:** 2026-10-20
 
+**Nachtrag 2026-12-02: Der Geltungsbereich (Betriebsart global in den Einstellungen) ist ersetzt durch [ADR 079](079-betriebsart-je-session.md): Codex ist eine Betriebsart je Session; die Einstellungen tragen nur noch den Standard für neue Vorhaben.**
+
 ## Kontext
 
 Der Benutzer hat neben dem Claude-Abo ein ChatGPT-Abo mit OpenAI Codex. Er will Sessions auch mit Codex führen — bedient wie heute: Chat, Werkzeug-Aktivität, Rückfragen, Changes, Kontext und Kontingent in der Kopfzeile, Anmeldung in den Einstellungen, Modellwechsel in der Eingabeleiste — und mit seinen Anweisungen und Skills. Codex bringt eine eigene Kommandozeile mit, die als `codex app-server` dieselbe JSON-RPC-Schnittstelle über stdio anbietet, über die die VS-Code-Erweiterung von Codex arbeitet.

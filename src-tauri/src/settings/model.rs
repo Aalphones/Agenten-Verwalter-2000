@@ -68,8 +68,8 @@ pub enum OperatingMode {
     Codex,
 }
 
-/// Werte, die für die ganze App gelten. Modell, Modus und Denkaufwand gelten für die erste Session
-/// eines neuen Vorhabens.
+/// Werte, die für die ganze App gelten. Betriebsart, Modelle, Modus und Denkaufwand gelten für die
+/// erste Session eines neuen Vorhabens; danach wählt jede Session selbst (ADR 079).
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -77,9 +77,11 @@ pub struct Settings {
     pub default_model: ModelId,
     pub default_effort: Effort,
     pub default_mode: Mode,
-    pub operating_mode: OperatingMode,
-    /// Kennung des Modells in LM Studio, z. B. `google/gemma-4-12b-qat`; `None`, solange keins gewählt ist.
-    pub local_model: Option<String>,
+    /// Betriebsart für neue Vorhaben.
+    pub default_operating_mode: OperatingMode,
+    /// Kennung des Modells in LM Studio für neue Vorhaben, z. B. `google/gemma-4-12b-qat`; `None`,
+    /// solange keins gewählt ist.
+    pub default_local_model: Option<String>,
     /// Modell für neue Vorhaben in der Betriebsart Codex; `None` = Standardmodell von Codex.
     pub default_codex_model: Option<String>,
     /// Ordner der Bibliothek: Anweisungen, Skills, Befehle, Ausgabestile und Wissen (ADR 069);
@@ -163,10 +165,10 @@ pub enum SettingsChange {
         mode: Mode,
         effort: Effort,
     },
-    OperatingMode {
+    DefaultOperatingMode {
         value: OperatingMode,
     },
-    LocalModel {
+    DefaultLocalModel {
         value: String,
     },
     /// `None` setzt zurück auf das Standardmodell von Codex.

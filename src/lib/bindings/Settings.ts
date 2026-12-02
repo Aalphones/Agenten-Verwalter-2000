@@ -9,14 +9,19 @@ import type { PanelWidths } from "./PanelWidths";
 import type { TerminalPlacement } from "./TerminalPlacement";
 
 /**
- * Werte, die für die ganze App gelten. Modell, Modus und Denkaufwand gelten für die erste Session
- * eines neuen Vorhabens.
+ * Werte, die für die ganze App gelten. Betriebsart, Modelle, Modus und Denkaufwand gelten für die
+ * erste Session eines neuen Vorhabens; danach wählt jede Session selbst (ADR 079).
  */
-export type Settings = { colorScheme: ColorScheme, defaultModel: ModelId, defaultEffort: Effort, defaultMode: Mode, operatingMode: OperatingMode, 
+export type Settings = { colorScheme: ColorScheme, defaultModel: ModelId, defaultEffort: Effort, defaultMode: Mode, 
 /**
- * Kennung des Modells in LM Studio, z. B. `google/gemma-4-12b-qat`; `None`, solange keins gewählt ist.
+ * Betriebsart für neue Vorhaben.
  */
-localModel: string | null, 
+defaultOperatingMode: OperatingMode, 
+/**
+ * Kennung des Modells in LM Studio für neue Vorhaben, z. B. `google/gemma-4-12b-qat`; `None`,
+ * solange keins gewählt ist.
+ */
+defaultLocalModel: string | null, 
 /**
  * Modell für neue Vorhaben in der Betriebsart Codex; `None` = Standardmodell von Codex.
  */

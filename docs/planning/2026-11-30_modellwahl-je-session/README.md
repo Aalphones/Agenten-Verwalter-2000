@@ -15,7 +15,7 @@ Heute gilt die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) für
 | 6b | Codex-Stationen nach dem Kontingent-Limit automatisch weiter ([phase-6b-codex-limit-weiter.md](phase-6b-codex-limit-weiter.md)) | standard | complete |
 | 7 | Oberfläche: Modellmenü, Eingabeleiste, Neues Vorhaben ([phase-7-oberflaeche-menue.md](phase-7-oberflaeche-menue.md)) | standard | complete |
 | 8 | Oberfläche: Station, Einstellungen, Kontingent ([phase-8-oberflaeche-station-einstellungen-kontingent.md](phase-8-oberflaeche-station-einstellungen-kontingent.md)) | standard | complete |
-| 9 | Globale Betriebsart entfernen, Doku ([phase-9-alte-form-entfernen.md](phase-9-alte-form-entfernen.md)) | mechanisch | pending |
+| 9 | Globale Betriebsart entfernen, Doku ([phase-9-alte-form-entfernen.md](phase-9-alte-form-entfernen.md)) | mechanisch | complete |
 | 10 | Master-Ordner: Codex-Kopien entfernen, Planungs-Skill ([phase-10-master-ordner.md](phase-10-master-ordner.md)) | mechanisch | pending |
 
 Schnitt nach „neue Form neben der alten, Nutzer umziehen, alte Form entfernen“: Phase 1 führt die Betriebsart der Session neben der Einstellung ein, Phasen 2 bis 8 ziehen alle Nutzer um, Phase 9 entfernt die globale Einstellung. Nach jeder Phase läuft die App.

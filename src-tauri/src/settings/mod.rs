@@ -25,8 +25,10 @@ const KEY_COLOR_SCHEME: &str = "color_scheme";
 const KEY_DEFAULT_MODEL: &str = "default_model";
 const KEY_DEFAULT_EFFORT: &str = "default_effort";
 const KEY_DEFAULT_MODE: &str = "default_mode";
-const KEY_OPERATING_MODE: &str = "operating_mode";
-const KEY_LOCAL_MODEL: &str = "local_model";
+// Die Schlüssel der Standardwerte für neue Vorhaben heißen weiter `operating_mode` und
+// `local_model`, damit keine Migration der Tabelle nötig ist (ADR 079).
+const KEY_DEFAULT_OPERATING_MODE: &str = "operating_mode";
+const KEY_DEFAULT_LOCAL_MODEL: &str = "local_model";
 const KEY_DEFAULT_CODEX_MODEL: &str = "default_codex_model";
 const KEY_LIBRARY_DIR: &str = "library_dir";
 // Nur noch für die Übernahme in `library_dir_from` und das Leeren in `update` (ADR 069).
@@ -118,8 +120,8 @@ const DEFAULT_SETTINGS: Settings = Settings {
     default_model: ModelId::Sonnet,
     default_effort: Effort::High,
     default_mode: Mode::Auto,
-    operating_mode: OperatingMode::Claude,
-    local_model: None,
+    default_operating_mode: OperatingMode::Claude,
+    default_local_model: None,
     default_codex_model: None,
     library_dir: None,
     vault_enabled: false,
@@ -158,9 +160,13 @@ pub fn load(database: &Database) -> Result<Settings, CommandError> {
         default_model: stored_or(&stored, KEY_DEFAULT_MODEL, DEFAULT_SETTINGS.default_model),
         default_effort: stored_or(&stored, KEY_DEFAULT_EFFORT, DEFAULT_SETTINGS.default_effort),
         default_mode: stored_or(&stored, KEY_DEFAULT_MODE, DEFAULT_SETTINGS.default_mode),
-        operating_mode: stored_or(&stored, KEY_OPERATING_MODE, DEFAULT_SETTINGS.operating_mode),
-        local_model: stored
-            .get(KEY_LOCAL_MODEL)
+        default_operating_mode: stored_or(
+            &stored,
+            KEY_DEFAULT_OPERATING_MODE,
+            DEFAULT_SETTINGS.default_operating_mode,
+        ),
+        default_local_model: stored
+            .get(KEY_DEFAULT_LOCAL_MODEL)
             .map(|text: &String| text.trim())
             .filter(|text: &&str| !text.is_empty())
             .map(str::to_owned),
@@ -300,7 +306,7 @@ fn write_skin_choice(
 
 /// Speichert genau die geänderten Schlüssel und gibt den ganzen neuen Stand zurück.
 pub fn update(database: &Database, change: SettingsChange) -> Result<Settings, CommandError> {
-    if let SettingsChange::LocalModel { value } = &change
+    if let SettingsChange::DefaultLocalModel { value } = &change
         && value.trim().is_empty()
     {
         return Err(CommandError::Internal("Modellname leer".to_owned()));
@@ -349,11 +355,15 @@ pub fn update(database: &Database, change: SettingsChange) -> Result<Settings, C
                 setting_rows::write(&transaction, KEY_DEFAULT_MODE, &enum_to_text(&mode)?)?;
                 setting_rows::write(&transaction, KEY_DEFAULT_EFFORT, &enum_to_text(&effort)?)?;
             }
-            SettingsChange::OperatingMode { value } => {
-                setting_rows::write(&transaction, KEY_OPERATING_MODE, &enum_to_text(&value)?)?;
+            SettingsChange::DefaultOperatingMode { value } => {
+                setting_rows::write(
+                    &transaction,
+                    KEY_DEFAULT_OPERATING_MODE,
+                    &enum_to_text(&value)?,
+                )?;
             }
-            SettingsChange::LocalModel { value } => {
-                setting_rows::write(&transaction, KEY_LOCAL_MODEL, value.trim())?;
+            SettingsChange::DefaultLocalModel { value } => {
+                setting_rows::write(&transaction, KEY_DEFAULT_LOCAL_MODEL, value.trim())?;
             }
             SettingsChange::DefaultCodexModel { value } => {
                 // Leer = Standardmodell; `load` liest leere Texte als „nicht gesetzt“.

@@ -18,10 +18,20 @@ Fehlerklassen geprüft: keine einschlägig.
 
 ## Checkliste
 
-- [ ] Umbenennen in `settings/model.rs` und `settings/mod.rs` nach AK; alle Aufrufer nachziehen (Rust und nach `pnpm bindings` TypeScript: `SettingsView.tsx`, `NewSession.tsx`, `src/lib/settings.ts`).
-- [ ] Ungenutzte Hilfen in `src/lib/labels.ts` entfernen (Suche nach Importen).
-- [ ] Suche nach AK ausführen, Treffer im Report-Back auflisten.
-- [ ] Doku nach AK.
-- [ ] `pnpm check` grün.
+- [x] Umbenennen in `settings/model.rs` und `settings/mod.rs` nach AK; alle Aufrufer nachziehen (Rust und nach `pnpm bindings` TypeScript: `SettingsView.tsx`, `NewSession.tsx`, `src/lib/settings.ts`).
+- [x] Ungenutzte Hilfen in `src/lib/labels.ts` entfernen (Suche nach Importen).
+- [x] Suche nach AK ausführen, Treffer im Report-Back auflisten.
+- [x] Doku nach AK.
+- [x] `pnpm check` grün.
 
 ## Report-Back
+
+**Status:** complete.
+
+- **Umbenannt:** `Settings.default_operating_mode`/`default_local_model`, `SettingsChange::DefaultOperatingMode`/`DefaultLocalModel` (TypeScript `defaultOperatingMode`, `defaultLocalModel`, `kind: 'defaultOperatingMode' | 'defaultLocalModel'`). Die Konstanten `KEY_DEFAULT_OPERATING_MODE`/`KEY_DEFAULT_LOCAL_MODEL` tragen den Kommentar, dass der Schlüssel in `settings` `operating_mode` bzw. `local_model` bleibt (ADR 079). Aufrufer: `DefaultModelRow.tsx`, `SettingsView.tsx` (zwei Stellen), `NewSession.tsx` (`startChoice`); Bindings neu erzeugt (`Settings.ts`, `SettingsChange.ts`). `src/lib/settings.ts` brauchte keine Änderung.
+- **Suche nach `operating_mode`/`operatingMode`:** Treffer nur an Session-, Station-, Prozess- und Standard-Stellen. Rust: `sessions/` (Feld der Session, `agent_backend_for`, `process_backend`, `process_mode`), `implementation/` und `db/implementations.rs` (Station), `db/migrations.rs` (Migration 025), `agents/`, `side.rs`, `report/mod.rs`, `print.rs`, `commands/skills.rs`, `lib.rs`; Standard: `settings/mod.rs:358` (`DefaultOperatingMode`). TypeScript: `agentChoice.ts`, `sessions.ts`, `ModelPicker`, `StationModelChip`/`stationState`, `Composer`, `NewSession`, `DefaultModelRow` und `SettingsView` (beide nur `defaultOperatingMode`). Alte Namen (`settings.operatingMode`, `settings.localModel`, `SettingsChange::OperatingMode`/`LocalModel`, `KEY_OPERATING_MODE`) kommen nirgends mehr vor. Keine Stelle wählt das Programm eines Agenten nach einer Einstellung.
+- **`OPERATING_MODE_OPTIONS` und `isLocalOperatingMode`** waren schon in Phase 7 und 8 entfernt (ersetzt durch `isLocalMode` und das Modellmenü); in Phase 9 gab es nichts mehr zu löschen. Der Verweis darauf stand nur noch in der Code-Map und ist dort gestrichen.
+- **Mitgenommen aus `FINDINGS.md` (🟡):** Das `/`-Menü zeigt bei Codex-Sessions nur die Stufen des Codex-Modells der Session (`CommandMenu` bekommt `efforts`, `Composer` reicht `codexEfforts(sessionCodexModel)` durch). Das ist eine kleine Verhaltensänderung und liegt in einem eigenen Commit.
+- **Doku:** Code-Map (Zeilen Betriebsart/Modellmenü, Einstellungen), Glossar (neuer Eintrag „Verfügbarkeit“; „Betriebsart“ und „Modellmenü“ standen seit Phase 7/8 richtig), ADR 016 und 031 (Nachtrag „Geltungsbereich ersetzt durch ADR 079“), ADR 046 (Nachtrag stand seit Phase 4), `docs/knowledge/codex-app-server.md` (Stand `0.169.0-alpha.11.1` samt der neuen Methoden), ADR 079 (Konsequenzen: der Satz „Die Umstellung läuft in Schritten“ ist ersetzt durch die Beschreibung des Endstands; alle Abschnitte der Phasen 1 bis 8 stehen drin).
+- **Geprüft:** `pnpm check` (über `scripts/check.ps1`) grün, Exit 0. Nicht in der laufenden App ausprobiert: das Speichern des Standardmodells in den Einstellungen und der Start eines neuen Vorhabens mit dem gespeicherten Standard.
+- **Chesterton's Fence:** keine unerklärte Stelle gefunden.

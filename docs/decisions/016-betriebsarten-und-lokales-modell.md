@@ -2,6 +2,8 @@
 
 **Status:** angenommen · **Datum:** 2026-10-04
 
+**Nachtrag 2026-12-02: Der Geltungsbereich (Betriebsart global in den Einstellungen) ist ersetzt durch [ADR 079](079-betriebsart-je-session.md): Betriebsart und lokales Modell gelten je Session; die Einstellungen tragen nur noch den Standard für neue Vorhaben.**
+
 ## Kontext
 
 Ist das Kontingent des Claude-Abos aufgebraucht, hängen alle Sessions. Der Benutzer will dann weiterarbeiten können — mit einem Modell, das in LM Studio auf dem eigenen Rechner läuft, aber mit denselben Werkzeugen, Skills, Hooks und Anweisungen wie sonst. Die Claude-Kommandozeile kann Modellanfragen über `ANTHROPIC_BASE_URL` an einen anderen Server schicken; LM Studio spricht dieses Protokoll.

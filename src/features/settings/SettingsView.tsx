@@ -108,7 +108,7 @@ export function SettingsView({
         });
     },
   );
-  const codexModels = useCodexModels(settings?.operatingMode === 'codex');
+  const codexModels = useCodexModels(settings?.defaultOperatingMode === 'codex');
   const terms: string[] = useMemo(() => searchTerms(query), [query]);
   const isSearching: boolean = terms.length > 0;
   const hits: SettingEntry[] = searchEntries(
@@ -272,7 +272,7 @@ export function SettingsView({
   /** Das Bedienelement einer Zeile; Name und ⓘ-Text stehen im Katalog. */
   function renderRow(id: SettingId, current: Settings, loaded: SettingsOverview): ReactElement {
     const currentMode = modeOption(current.defaultMode);
-    const isCodex: boolean = current.operatingMode === 'codex';
+    const isCodex: boolean = current.defaultOperatingMode === 'codex';
     const codexList: readonly CodexModel[] = codexModels.models?.models ?? NO_CODEX_MODELS;
     const defaultCodexModel: CodexModel | null = selectedCodexModel(
       codexList,
