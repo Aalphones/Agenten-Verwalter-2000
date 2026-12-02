@@ -1,3 +1,4 @@
+import { SETTING_INFO } from '@/features/sessions-overview/overviewTexts';
 import type { Settings } from '@/lib/bindings/Settings';
 
 // Alle Zeilen der Einstellungsseite: Name, ⓘ-Text, Kategorie, Abschnitt (ADR 054).
@@ -234,6 +235,13 @@ const ENTRY_DATA = {
     label: 'Speicheranzeige',
     info: 'Zeigt in der Seitenleiste, wie viel Speicher (RAM + Auslagerung) belegt ist, und listet per Klick die Sessions mit ihrem Verbrauch. Ab 92 % warnt eine Leiste.',
     keywords: 'Speicher RAM Arbeitsspeicher Auslagerung Kachel',
+  },
+  sessionOverview: {
+    category: 'app',
+    section: 'Speicher',
+    label: 'Session-Übersicht',
+    info: SETTING_INFO,
+    keywords: 'Sessions Kosten Kontingent Prognose Kachel Übersicht',
   },
   idleRetire: {
     category: 'app',

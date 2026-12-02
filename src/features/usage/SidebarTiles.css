@@ -76,6 +76,12 @@
     color: var(--severity-color, inherit);
     transition: color var(--duration-slow) var(--ease-out);
   }
+
+  /* Prognose: das Limit wird vor dem Reset erreicht. */
+  &__alert {
+    display: inline-flex;
+    color: var(--severity-color);
+  }
 }
 
 /* Im dunklen Modus ist die Hover-Fläche zu blass für eine leere Spur. */

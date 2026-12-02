@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
+import { SeverityIcon } from '@/components/SeverityIcon';
+import { formatClock } from '@/features/context/formatTokens';
 import { MemoryPopover } from '@/features/memory/MemoryPopover';
 import { RamStick } from '@/features/memory/RamStick';
 import { useMemory } from '@/features/memory/useMemory';
+import { RobotIcon } from '@/features/sessions-overview/MetricRing';
+import { activeIds } from '@/features/sessions-overview/overviewModel';
+import { limitTileTitle, tileTitle } from '@/features/sessions-overview/overviewTexts';
+import { SessionsPopover } from '@/features/sessions-overview/SessionsPopover';
+import { useSessionOverview } from '@/features/sessions-overview/useSessionOverview';
 import { GaugeIcon } from '@/features/usage/GaugeIcon';
 import { UsagePopover } from '@/features/usage/UsagePopover';
 import { useUsage } from '@/features/usage/useUsage';
 import { formatResetAt } from '@/features/usage/usageTexts';
 import type { MemorySnapshot } from '@/lib/bindings/MemorySnapshot';
 import type { ProjectSummary } from '@/lib/bindings/ProjectSummary';
+import type { QuotaForecast } from '@/lib/bindings/QuotaForecast';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { UsageLimit } from '@/lib/bindings/UsageLimit';
 import type { UsageOverview } from '@/lib/bindings/UsageOverview';
@@ -17,6 +25,7 @@ import { formatGigabytes, memorySeverityOf } from '@/lib/memory';
 import { severityOf } from '@/lib/severity';
 import type { Severity } from '@/lib/severity';
 import { useMemoryStore } from '@/stores/memory';
+import { useSessionOverviewStore } from '@/stores/sessionOverview';
 import { useSettingsStore } from '@/stores/settings';
 import './SidebarTiles.css';
 
@@ -39,7 +48,13 @@ export function SidebarTiles({ projects, sessions }: SidebarTilesProps): ReactEl
   const isMemoryPopoverOpen: boolean = useMemoryStore((state) => state.isPopoverOpen);
   const closeMemoryPopover = useMemoryStore((state) => state.closePopover);
   const memory: MemorySnapshot | null = useMemory(isMemoryDisplayOn);
-  const tileCount: number = memory === null ? 1 : 2;
+  const isOverviewOn: boolean = useSettingsStore(
+    (state) => state.settings?.sessionOverview ?? false,
+  );
+  const isOverviewOpen: boolean = useSessionOverviewStore((state) => state.isPopoverOpen);
+  const closeOverview = useSessionOverviewStore((state) => state.closePopover);
+  const { overview, details, error, reload } = useSessionOverview(isOverviewOn);
+  const tileCount: number = 1 + (memory === null ? 0 : 1) + (isOverviewOn ? 1 : 0);
 
   useEffect(() => {
     // Ohne Kachel (Anzeige aus, keine Messung) darf kein offenes Fenster zurückbleiben.
@@ -48,25 +63,72 @@ export function SidebarTiles({ projects, sessions }: SidebarTilesProps): ReactEl
     }
   }, [memory, isMemoryPopoverOpen, closeMemoryPopover]);
 
+  useEffect(() => {
+    if (!isOverviewOn && isOverviewOpen) {
+      closeOverview();
+    }
+  }, [isOverviewOn, isOverviewOpen, closeOverview]);
+
   return (
     <div
       className="sidebar-tiles"
       style={{ gridTemplateColumns: `repeat(${String(tileCount)}, minmax(0, 1fr))` }}
     >
-      <QuotaTile isAlone={memory === null} />
+      <QuotaTile isAlone={tileCount === 1} forecast={overview?.forecast ?? null} />
       {memory !== null && <MemoryTile memory={memory} />}
+      {isOverviewOn && <SessionsTile count={activeIds(overview, details).size} reload={reload} />}
       {memory !== null && isMemoryPopoverOpen && (
         <MemoryPopover projects={projects} sessions={sessions} />
+      )}
+      {isOverviewOn && isOverviewOpen && (
+        <SessionsPopover
+          projects={projects}
+          sessions={sessions}
+          overview={overview}
+          details={details}
+          error={error}
+          reload={reload}
+        />
       )}
     </div>
   );
 }
 
-interface QuotaTileProps {
-  isAlone: boolean;
+interface SessionsTileProps {
+  count: number;
+  reload: () => void;
 }
 
-function QuotaTile({ isAlone }: QuotaTileProps): ReactElement {
+function SessionsTile({ count, reload }: SessionsTileProps): ReactElement {
+  const isOpen: boolean = useSessionOverviewStore((state) => state.isPopoverOpen);
+  const togglePopover = useSessionOverviewStore((state) => state.togglePopover);
+
+  return (
+    <button
+      type="button"
+      className="sidebar-tile severity severity--none"
+      aria-label={`Sessions ${String(count)}`}
+      aria-expanded={isOpen}
+      title={tileTitle(count)}
+      onClick={(): void => {
+        if (!isOpen) {
+          reload();
+        }
+        togglePopover();
+      }}
+    >
+      <RobotIcon />
+      <span className="sidebar-tile__value">{String(count)}</span>
+    </button>
+  );
+}
+
+interface QuotaTileProps {
+  isAlone: boolean;
+  forecast: QuotaForecast | null;
+}
+
+function QuotaTile({ isAlone, forecast }: QuotaTileProps): ReactElement {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const overview: UsageOverview | null = useUsage(isOpen);
   const status: UsageStatus | null = overview?.claude ?? null;
@@ -106,6 +168,14 @@ function QuotaTile({ isAlone }: QuotaTileProps): ReactElement {
               </span>
             )}
             <span className="sidebar-tile__value">{`${String(percent)} %`}</span>
+            {forecast?.kind === 'critical' && forecast.hitsLimitAt !== null && (
+              <span
+                className="sidebar-tile__alert severity severity--critical"
+                title={limitTileTitle(formatClock(forecast.hitsLimitAt))}
+              >
+                <SeverityIcon severity="critical" size={12} />
+              </span>
+            )}
           </>
         )}
       </button>

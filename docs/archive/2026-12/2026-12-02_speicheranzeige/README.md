@@ -11,7 +11,7 @@ Am 2026-12-02 um 11:11 ist der Verwalter abgestürzt, weil die Speicherzusage vo
 | 3 | Session-Übersicht im Core: Kosten, Tempo, Anteil, beendete Sessions, Prognose ([phase-3-uebersicht-core.md](phase-3-uebersicht-core.md)) | standard | complete |
 | 4 | Beide Schalter (Core und Einstellungen), Kachel-Leiste mit Tacho und RAM-Riegel, Warnleiste ([phase-4-kacheln.md](phase-4-kacheln.md)) | standard | complete |
 | 5 | Oberfläche: Speicher-Fenster ([phase-5-speicher-fenster.md](phase-5-speicher-fenster.md)) | standard | complete |
-| 6 | Oberfläche: Sessions-Fenster ([phase-6-sessions-fenster.md](phase-6-sessions-fenster.md)) | standard | pending |
+| 6 | Oberfläche: Sessions-Fenster ([phase-6-sessions-fenster.md](phase-6-sessions-fenster.md)) | standard | complete |
 
 **Reihenfolge:** 1 → 2 → 4 → 5 → 3 → 6. Der Plan „Verbrauchsbeleg“ ist umgesetzt und archiviert (`docs/archive/2026-12/2026-12-01_verbrauchsbeleg/`); Phase 3 und 6 lesen `consumption_summaries` (Kosten je Session) und `quota_samples` (Kontingent-Verlauf) aus dessen Migration 026 und `QuotaWindow.usd_per_percent` aus dessen Phase 9. Der Speicher ist das akute Problem, deshalb kommen die Speicher-Phasen zuerst. Phase 4 baut die Kachel-Leiste so, dass die Session-Kachel in Phase 6 nur noch eingehängt wird.
 
@@ -123,12 +123,24 @@ Fehlerklassen geprüft: der Vault hat keine Einträge für Rust, Tauri und Windo
 
 ## Summary
 
+Speichermessung samt Prozessbäumen, Job Object und Beenden von Agenten und Waisen, Speicher-Kachel mit Fenster und Warnleiste, Ruhefrist ab Gelb, Session-Übersicht im Core (Kosten, Tempo, Kontingent-Anteil, heute beendete Sessions, Prognose) und das Sessions-Fenster mit dritter Kachel und Prognose-Symbol an der Kontingent-Kachel. Alle sechs Phasen complete; belegt nur per Prüfkette (Lint, Typecheck, Format, Build, clippy), nichts davon in der laufenden App.
+
 ## Files touched
+
+Core: `src-tauri/src/memory/`, `src-tauri/src/consumption/overview.rs`, `src-tauri/src/commands/{memory,consumption}.rs`, `src-tauri/src/settings/`, `src-tauri/src/sessions/registry.rs`. Oberfläche: `src/features/memory/`, `src/features/sessions-overview/`, `src/features/usage/SidebarTiles.{tsx,css}`, `src/features/settings/{SettingsView.tsx,settingsCatalog.ts}`, `src/stores/{memory,sessionOverview}.ts`, `src/lib/{memory,consumption}.ts`, `docs/code-map.md`.
 
 ## Commits
 
+99c9876, a81d80a, 3db70cc, dbc1be2, 44e9974, fb4f298 sowie der Commit von Phase 6 (`feat(sessions-overview): …`, siehe Git-Log).
+
 ## Deviations from plan
+
+- Phase 6: Die Zahl der Session-Kachel zählt die Vereinigung aus Kostenrechnung (`live`, nur Claude) und Prozessmessung (alle Betriebsarten), damit auch Codex- und lokale Sessions mit laufendem Agenten mitzählen; ihre Kosten und ihr Anteil zeigen „—“. Ein Hook `useSessionOverview` lädt Übersicht und Prozessmessung alle 15 s, solange der Schalter an ist, und reicht sie an Kachel und Fenster weiter; „lädt beim Öffnen“ ist ein `reload()` im Klick der Kachel. Denkstufen-Punkte: drei Punkte, low und medium = 1, high = 2, xhigh und max = 3. Das Flammen-Symbol ist selbst gezeichnet (Entwurfsdatei lag nicht im Repository).
 
 - Phase 5: Bei nicht gemessener Auslagerung zeigen „Ausgelagert“ und „Zugesagt, noch nicht belegt“ beide „nicht messbar“ (der Rest wäre sonst falsch beschriftet); der Balken zeigt dann nur den RAM. Tooltips der Balkenabschnitte per `title` statt eigenem Tooltip.
 
 ## Follow-ups
+
+- Nicht in der laufenden App geprüft: Sessions-Fenster gegen den Entwurf (hell/dunkel, 860 / 1366 / voll), 50 Sessions je Vorhaben, Laufzeit von `session_overview` unter 200 ms (die erste Abfrage nach dem Start rechnet kalt), echter Lauf von „Agent beenden“ aus dem Sessions-Fenster.
+- Offen aus Phase 2: Process-Explorer-Check, dass Kinder im Job liegen, und ein echter Lauf von „Agent beenden“/„Waise beenden“.
+- Der Hook lädt bei eingeschaltetem Schalter dauerhaft alle 15 s Übersicht und Prozessmessung, auch bei geschlossenem Fenster (nötig für die Zahl der Kachel und das Prognose-Symbol).

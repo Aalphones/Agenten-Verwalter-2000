@@ -15,6 +15,7 @@ import { useCodexModels } from '@/features/codex/useCodexModels';
 import { LibraryMirrorRow } from '@/features/environment/LibraryMirrorRow';
 import { useEnvironmentCheck } from '@/features/environment/useEnvironment';
 import { IdleRetireRow } from '@/features/memory/IdleRetireRow';
+import { SETTING_OFF_TEXT, SETTING_ON_TEXT } from '@/features/sessions-overview/overviewTexts';
 import { LibraryDirRow } from '@/features/vault/LibraryDirRow';
 import { LibrarySearchRow } from '@/features/vault/LibrarySearchRow';
 import { SkinPackEditor } from '@/features/skins/SkinPackEditor';
@@ -538,6 +539,18 @@ export function SettingsView({
               }
               onChange={(checked: boolean): void => {
                 save({ kind: 'memoryDisplay', value: checked }).catch(() => undefined);
+              }}
+            />
+          </SettingRow>
+        );
+      case 'sessionOverview':
+        return (
+          <SettingRow id={id}>
+            <Switch
+              checked={current.sessionOverview}
+              label={current.sessionOverview ? SETTING_ON_TEXT : SETTING_OFF_TEXT}
+              onChange={(checked: boolean): void => {
+                save({ kind: 'sessionOverview', value: checked }).catch(() => undefined);
               }}
             />
           </SettingRow>

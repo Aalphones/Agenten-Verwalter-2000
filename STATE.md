@@ -1,8 +1,8 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-02_speicheranzeige/`
-**Phase:** 3/6 — Session-Übersicht im Core (Umsetzung abgeschlossen; Prüfkette grün, Laufzeit unter 200 ms nicht gemessen, Befehl nicht in der echten App gelaufen)
-**Nächster Schritt:** Phase 6 (Sessions-Fenster, Reihenfolge 1→2→4→5→3→6). Offen aus Phase 2: Process-Explorer-Check, dass Kinder im Job liegen, und ein echter Lauf von „Agent beenden“/„Waise beenden“ in der App.
+**Aktiver Plan:** keiner — der nächste kommt aus `docs/planning/`.
+
+**Zuletzt archiviert (Speicheranzeige und Session-Übersicht):** `docs/archive/2026-12/2026-12-02_speicheranzeige/` (ADR 081) — alle 6 Phasen complete; Prüfkette grün, nichts davon in der laufenden App gelaufen: Sessions-Fenster gegen den Entwurf, Laufzeit von `session_overview` unter 200 ms, Process-Explorer-Check, dass Kinder im Job liegen, echter Lauf von „Agent beenden“/„Waise beenden“. Follow-ups in der README.
 
 **Zuletzt archiviert (Verbrauchsbeleg und Vergleich):** `docs/archive/2026-12/2026-12-01_verbrauchsbeleg/` (ADR 080, Migration 026), Release `v0.81.0` — alle 9 Phasen complete; Prüfkette grün, keine Tests, nichts davon in der laufenden App gelaufen. Phase 8 änderte nur den User-Skill `session-review` (Schritt „Verbrauch“, Hebel-Katalog) im Master-Ordner, nicht das Repository; andere Rechner brauchen `setup.cmd`. Follow-ups in der README.
 

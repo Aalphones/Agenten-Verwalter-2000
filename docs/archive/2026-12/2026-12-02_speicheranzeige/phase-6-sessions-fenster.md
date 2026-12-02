@@ -1,6 +1,6 @@
 # Phase 6 — Sessions-Fenster
 
-Rating: standard. **Start erst nach Phase 3.** Ergebnis: Schalter „Session-Übersicht“; dritte Kachel mit der Zahl laufender Agenten; ihr Fenster zeigt Kennzahlen, Prognose bis zum Reset mit Balken nach Vorhaben, Sortierung und Vorhaben-Karten mit aktiven Sessions als Karten und heute beendeten als gedämpfte Zeilen.
+Rating: standard. Status: complete. Ergebnis: Schalter „Session-Übersicht“; dritte Kachel mit der Zahl laufender Agenten; ihr Fenster zeigt Kennzahlen, Prognose bis zum Reset mit Balken nach Vorhaben, Sortierung und Vorhaben-Karten mit aktiven Sessions als Karten und heute beendeten als gedämpfte Zeilen.
 
 ## Kontext (vorher lesen)
 
@@ -25,8 +25,8 @@ Rating: standard. **Start erst nach Phase 3.** Ergebnis: Schalter „Session-Üb
 
 ## Checkliste
 
-- [ ] `SettingsView.tsx`, `settingsCatalog.ts` (AK 1).
-- [ ] `src/features/sessions-overview/SessionsPopover.tsx/.css`, `QuotaForecastBar.tsx`, `ProjectCard.tsx`, `SessionCard.tsx`, `EndedRow.tsx`, `MetricRing.tsx`, `useSessionOverview.ts` (Laden, Takt, Verknüpfen mit Session-Store und Speicher; Gruppieren und Sortieren beim Rendern), `overviewTexts.ts`.
-- [ ] `SidebarTiles.tsx`: Kachel 3 und Prognose-Symbol an der Kontingent-Kachel.
-- [ ] `docs/code-map.md` Zeile „Speicher“ um `src/features/sessions-overview/`.
-- [ ] `powershell -File scripts/check.ps1` ohne Fehler.
+- [x] `SettingsView.tsx`, `settingsCatalog.ts` (AK 1).
+- [x] `src/features/sessions-overview/SessionsPopover.tsx/.css`, `QuotaForecastBar.tsx`, `ProjectCard.tsx`, `SessionCard.tsx`, `EndedRow.tsx`, `MetricRing.tsx`, `useSessionOverview.ts` (Laden, Takt, Verknüpfen mit Session-Store und Speicher; Gruppieren und Sortieren beim Rendern), `overviewTexts.ts`.
+- [x] `SidebarTiles.tsx`: Kachel 3 und Prognose-Symbol an der Kontingent-Kachel.
+- [x] `docs/code-map.md` Zeile „Speicher“ um `src/features/sessions-overview/`.
+- [x] `powershell -File scripts/check.ps1` ohne Fehler.
