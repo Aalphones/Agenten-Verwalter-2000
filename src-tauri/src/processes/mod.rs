@@ -1,7 +1,5 @@
 //! Kindprozesse der App; Plattformunterschiede beim Starten bleiben hier gekapselt.
-use std::process::Command;
-#[cfg(not(windows))]
-use std::process::Stdio;
+use std::process::{Command, Stdio};
 
 /// Unterdrückt das Konsolenfenster, das Windows für jeden Kindprozess einer GUI-App öffnet.
 pub fn hide_console(command: &mut Command) {
@@ -15,6 +13,19 @@ pub fn hide_console(command: &mut Command) {
     {
         let _ = command;
     }
+}
+
+/// `taskkill /T` nimmt die Kindprozesse mit — `bash -c` und die Agenten starten ihre Helfer als
+/// eigene Prozesse, die den Abschuss der Wurzel sonst überleben.
+pub fn kill_process_tree(pid: u32) {
+    let mut taskkill = Command::new("taskkill");
+    taskkill
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    hide_console(&mut taskkill);
+    let _ = taskkill.status();
 }
 
 /// Gegenstück zu `hide_console`: Unter Windows bekommt der Kindprozess ein eigenes sichtbares

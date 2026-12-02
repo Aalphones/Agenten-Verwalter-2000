@@ -82,33 +82,7 @@ pub fn details(snapshot: MemorySnapshot, roots: Vec<AgentRoot>) -> MemoryDetails
         right.tree.bytes.cmp(&left.tree.bytes)
     });
 
-    let mut orphans = Vec::new();
-    for process in &processes {
-        if claimed.contains(&process.pid)
-            || process.parent_pid == 0
-            || by_pid.contains_key(&process.parent_pid)
-            || !is_orphan_image(process, &processes, &by_pid)
-        {
-            continue;
-        }
-        let members = descendants(process.pid, &processes, &by_pid);
-        for pid in &members {
-            claimed.insert(*pid);
-        }
-        let bytes = members
-            .iter()
-            .filter_map(|pid: &u32| by_pid.get(pid))
-            .map(|index: &usize| processes[*index].bytes)
-            .fold(0_u64, u64::saturating_add);
-        orphans.push(MemoryOrphan {
-            pid: process.pid,
-            started_at: process.started_at,
-            bytes,
-            helpers: u32::try_from(members.len().saturating_sub(1)).unwrap_or(u32::MAX),
-            image: process.image.clone(),
-        });
-    }
-    orphans.sort_by_key(|orphan: &MemoryOrphan| std::cmp::Reverse(orphan.bytes));
+    let orphans = collect_orphans(&processes, &by_pid, &mut claimed);
 
     let app_pid = std::process::id();
     let app_members = descendants(app_pid, &processes, &by_pid)
@@ -153,6 +127,59 @@ pub fn details(snapshot: MemorySnapshot, roots: Vec<AgentRoot>) -> MemoryDetails
         app,
         programs,
     }
+}
+
+/// Prozesse außerhalb jedes Session-Baums, deren Elternprozess nicht mehr existiert; ihre Bäume
+/// landen in `claimed`.
+fn collect_orphans(
+    processes: &[ProcessRecord],
+    by_pid: &HashMap<u32, usize>,
+    claimed: &mut HashSet<u32>,
+) -> Vec<MemoryOrphan> {
+    let mut orphans = Vec::new();
+    for process in processes {
+        if claimed.contains(&process.pid)
+            || process.parent_pid == 0
+            || by_pid.contains_key(&process.parent_pid)
+            || !is_orphan_image(process, processes, by_pid)
+        {
+            continue;
+        }
+        let members = descendants(process.pid, processes, by_pid);
+        for pid in &members {
+            claimed.insert(*pid);
+        }
+        let bytes = members
+            .iter()
+            .filter_map(|pid: &u32| by_pid.get(pid))
+            .map(|index: &usize| processes[*index].bytes)
+            .fold(0_u64, u64::saturating_add);
+        orphans.push(MemoryOrphan {
+            pid: process.pid,
+            started_at: process.started_at,
+            bytes,
+            helpers: u32::try_from(members.len().saturating_sub(1)).unwrap_or(u32::MAX),
+            image: process.image.clone(),
+        });
+    }
+    orphans.sort_by_key(|orphan: &MemoryOrphan| std::cmp::Reverse(orphan.bytes));
+    orphans
+}
+
+/// Frischer Schnappschuss: ist `pid` mit genau dieser Startzeit noch eine Waise? Die Startzeit
+/// schützt davor, dass Windows die PID inzwischen an ein fremdes Programm vergeben hat.
+pub fn is_current_orphan(pid: u32, started_at: f64) -> bool {
+    let processes = list();
+    let by_pid: HashMap<u32, usize> = processes
+        .iter()
+        .enumerate()
+        .map(|(index, process): (usize, &ProcessRecord)| (process.pid, index))
+        .collect();
+    collect_orphans(&processes, &by_pid, &mut HashSet::new())
+        .iter()
+        .any(|orphan: &MemoryOrphan| {
+            orphan.pid == pid && (orphan.started_at - started_at).abs() < 1.0
+        })
 }
 
 fn list() -> Vec<ProcessRecord> {

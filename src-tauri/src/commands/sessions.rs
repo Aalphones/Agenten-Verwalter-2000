@@ -55,6 +55,16 @@ pub async fn session_cancel(
     registry.cancel(&app, &session_id)
 }
 
+/// Beendet den Agenten samt Hilfsprozessen; die Session bleibt.
+#[tauri::command]
+pub async fn session_retire_agent(
+    app: tauri::AppHandle,
+    registry: tauri::State<'_, SessionRegistry>,
+    session_id: String,
+) -> Result<(), CommandError> {
+    registry.retire_agent(&app, &session_id)
+}
+
 #[tauri::command]
 pub async fn session_rename(
     app: tauri::AppHandle,

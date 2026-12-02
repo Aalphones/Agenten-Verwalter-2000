@@ -18,7 +18,7 @@ use ureq::http::HeaderValue;
 
 use super::config::{ServerConfig, Transport};
 use crate::processes::hide_console;
-use crate::standalone::tasks::kill_process_tree;
+use crate::processes::kill_process_tree;
 use crate::standalone::tools::INTERRUPTED;
 
 /// Letzte Fassung mit `initialize`-Handschlag (Spezifikation 2025-11-25).

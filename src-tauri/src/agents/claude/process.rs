@@ -11,7 +11,7 @@ use serde_json::Value;
 use crate::agents::claude::local::{self, LocalBackend, LocalProgram};
 use crate::agents::event::{Effort, Mode, ModelId};
 use crate::processes::hide_console;
-use crate::{codex, standalone};
+use crate::{codex, memory, standalone};
 
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// Erlaubt alle Werkzeuge des MCP-Zugangs (`mcp__verwalter__…`).
@@ -94,6 +94,7 @@ pub fn spawn(
     on_output: impl Fn(ProcessOutput) + Send + Sync + 'static,
 ) -> io::Result<ClaudeProcess> {
     let mut child = build_command(&opts).spawn()?;
+    memory::job::adopt(&child);
     let (Some(stdin), Some(stdout), Some(stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {

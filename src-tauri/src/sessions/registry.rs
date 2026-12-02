@@ -62,8 +62,10 @@ use crate::implementation::Countdowns;
 use crate::limit_resume::{self, LimitResumes, LimitStop};
 use crate::mcp::model::{McpAction, McpActionError, McpAuthWait, McpChangedEvent, McpServer};
 use crate::mcp_access::McpAccess;
-use crate::memory::AgentRoot;
+use crate::memory::model::MemoryLevel;
+use crate::memory::{AgentRoot, MemoryService};
 use crate::notices::model::{Denial, Notice};
+use crate::processes::kill_process_tree;
 use crate::projects::model::{ProjectCreated, ProjectSummary};
 use crate::prompt_cache::model::PromptCache;
 use crate::prompt_cache::{TTL_1H_MS, TTL_5M_MS};
@@ -1615,6 +1617,38 @@ impl SessionRegistry {
         }
     }
 
+    /// Beendet den Agenten samt Hilfsprozessen, die Session bleibt; die nächste Nachricht startet
+    /// ihn mit `--resume` neu. Eine laufende Antwort wird wie bei `cancel` abgebrochen, ohne die
+    /// Session abzubrechen.
+    pub fn retire_agent(&self, app: &AppHandle, session_id: &str) -> Result<(), CommandError> {
+        let session = self.get(session_id)?;
+        limit_resume::cancel(app, session_id);
+        update(
+            app,
+            &session,
+            |state: &mut SessionState, outbox: &mut Outbox| {
+                if state.process.is_none() {
+                    return Err(CommandError::Invalid("Kein laufender Agent".to_owned()));
+                }
+                if matches!(
+                    state.status,
+                    SessionStatus::Starting | SessionStatus::Running | SessionStatus::Waiting
+                ) {
+                    // Der Prozess endet gleich ohnehin; schlägt die Unterbrechung fehl, ist er schon weg.
+                    let _ =
+                        interrupt_agent(state, outbox, "Agent vom Benutzer beendet.", "Beendet");
+                    state.abandon_pending(outbox, "Beendet");
+                    state.interrupt_running_tools(outbox);
+                    // Das folgende `Exited` gilt nach `retire_idle_process` als Ausgabe eines
+                    // ersetzten Prozesses; ohne neuen Status bliebe die Session „läuft“ stehen.
+                    state.set_status(outbox, SessionStatus::Completed);
+                }
+                retire_idle_process(state, outbox);
+                Ok(())
+            },
+        )
+    }
+
     pub fn rename(
         &self,
         app: &AppHandle,
@@ -2393,7 +2427,13 @@ impl SessionRegistry {
     /// noch einen Prozess hat und nichts mehr im Hintergrund laufen lässt — ein Dev-Server stürbe
     /// sonst still mit. Gibt rund 390 MB je Session frei; die nächste Nachricht startet den Agenten
     /// mit `--resume` neu.
-    fn reap_idle(&self, app: &AppHandle, idle_ms: f64) {
+    fn reap_idle(&self, app: &AppHandle, base_idle_ms: f64) {
+        // Ab Gelb gilt die halbe Frist; gelesen wird bei jedem Durchlauf, es gibt keinen Nachlauf.
+        let idle_ms = if app.state::<MemoryService>().level() >= MemoryLevel::Caution {
+            base_idle_ms / 2.0
+        } else {
+            base_idle_ms
+        };
         let sessions: Vec<Arc<Session>> = self.lock_sessions().values().cloned().collect();
         let now = now_ms();
         for session in sessions {
@@ -4734,7 +4774,9 @@ fn retire_idle_process(state: &mut SessionState, outbox: &mut Outbox) {
 }
 
 /// Ohne Standardeingabe beendet sich ein ruhender Agent selbst; der Abschuss nach der Frist
-/// fängt einen ab, der hängt.
+/// fängt einen ab, der hängt, und nimmt seine Hilfsprozesse mit — sonst bleiben sie als Waisen
+/// zurück. Der Thread hält das `Child`-Handle, deshalb kann Windows die PID bis dahin nicht
+/// neu vergeben.
 fn retire_process(process: Arc<ClaudeProcess>) {
     process.close_stdin();
     let killer = Arc::clone(&process);
@@ -4742,9 +4784,11 @@ fn retire_process(process: Arc<ClaudeProcess>) {
         .name("claude-retire".to_owned())
         .spawn(move || {
             thread::sleep(KILL_GRACE);
+            kill_process_tree(killer.pid());
             killer.kill();
         });
     if spawned.is_err() {
+        kill_process_tree(process.pid());
         process.kill();
     }
 }

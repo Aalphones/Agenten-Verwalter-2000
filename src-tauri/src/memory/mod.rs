@@ -1,4 +1,5 @@
 //! Speicherzusage und Prozessverbrauch der Agenten.
+pub mod job;
 pub mod model;
 
 #[cfg(windows)]
@@ -125,6 +126,17 @@ pub fn details(
     roots: Vec<AgentRoot>,
 ) -> Result<model::MemoryDetails, String> {
     Ok(processes::details(snapshot, roots))
+}
+
+/// Gilt `pid` mit genau dieser Startzeit jetzt noch als Waise?
+#[cfg(windows)]
+pub fn is_current_orphan(pid: u32, started_at: f64) -> bool {
+    processes::is_current_orphan(pid, started_at)
+}
+
+#[cfg(not(windows))]
+pub fn is_current_orphan(_pid: u32, _started_at: f64) -> bool {
+    false
 }
 
 #[cfg(not(windows))]

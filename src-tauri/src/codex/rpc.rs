@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::memory;
 use crate::processes::hide_console;
 
 /// Zeit, die `codex app-server` nach dem Schließen seiner Standardeingabe zum Beenden bekommt.
@@ -64,6 +65,7 @@ impl RpcClient {
             .stderr(Stdio::piped());
         hide_console(&mut command);
         let mut child = command.spawn()?;
+        memory::job::adopt(&child);
         let (Some(stdin), Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {

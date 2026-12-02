@@ -15,6 +15,12 @@ export function loadMemoryDetails(): Promise<MemoryDetails> {
   return invoke<MemoryDetails>('memory_details');
 }
 
+/** Beendet eine verwaiste Agenten-Kommandozeile samt Hilfsprozessen.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `invalid` (keine Waise mehr) */
+export async function killOrphan(pid: number, startedAt: number): Promise<void> {
+  await invoke('memory_kill_orphan', { pid, startedAt });
+}
+
 /** Änderungen am Speicher-Messwert abonnieren. */
 export function onMemoryChanged(callback: (snapshot: MemorySnapshot) => void): Promise<UnlistenFn> {
   return listen<MemorySnapshot>(MEMORY_CHANGED_EVENT, (event): void => {

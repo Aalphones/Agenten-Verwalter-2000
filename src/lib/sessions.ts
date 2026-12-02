@@ -49,6 +49,12 @@ export async function cancelSession(sessionId: string): Promise<void> {
   await invoke('session_cancel', { sessionId });
 }
 
+/** Beendet den Agenten samt Hilfsprozessen; die Session bleibt und startet bei der nächsten Nachricht neu.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `invalid` (kein laufender Agent) */
+export async function retireAgent(sessionId: string): Promise<void> {
+  await invoke('session_retire_agent', { sessionId });
+}
+
 /** Ändert den Namen der Session (höchstens 60 Zeichen, leer ist ein Fehler).
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `internal` (leerer Name) */
 export async function renameSession(sessionId: string, name: string): Promise<void> {

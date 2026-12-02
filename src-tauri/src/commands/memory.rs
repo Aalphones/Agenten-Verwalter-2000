@@ -22,3 +22,17 @@ pub async fn memory_details(
         .ok_or_else(|| CommandError::Internal("Speichermessung nicht verfügbar".to_owned()))?;
     crate::memory::details(snapshot, registry.agent_roots()).map_err(CommandError::Internal)
 }
+
+/// Beendet eine verwaiste Agenten-Kommandozeile samt Hilfsprozessen. Der Schnappschuss wird hier
+/// frisch genommen: PID und Startzeit müssen noch zu einer Waise passen, sonst träfe der Abschuss
+/// ein Programm, das die PID inzwischen übernommen hat.
+#[tauri::command]
+pub async fn memory_kill_orphan(pid: u32, started_at: f64) -> Result<(), CommandError> {
+    if !crate::memory::is_current_orphan(pid, started_at) {
+        return Err(CommandError::Invalid(
+            "Prozess ist keine Waise mehr — Liste neu laden".to_owned(),
+        ));
+    }
+    crate::processes::kill_process_tree(pid);
+    Ok(())
+}
