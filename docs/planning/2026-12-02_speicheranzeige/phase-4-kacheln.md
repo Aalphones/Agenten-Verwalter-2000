@@ -1,0 +1,30 @@
+# Phase 4 — Schalter, Kachel-Leiste mit Tacho und RAM-Riegel, Warnleiste
+
+Rating: standard. Ergebnis: Einstellungen → App → Abschnitt „Speicher“ mit dem Schalter „Speicheranzeige“ und der Zeile „Ruhende Agenten beenden“; im Fuß der Seitenleiste eine Kachel-Leiste aus Kontingent-Tacho und (bei eingeschaltetem Schalter) RAM-Riegel; Warnleiste ab 92 %.
+
+## Kontext (vorher lesen)
+
+- Entwurf `artifacts/entwurf/entwurf-speicheranzeige.html` und `artifacts/README.md` (Startparameter `state=caution|critical|off|error`, `pop=1`, `quota=gauge`, `#/einstellungen`, `theme=dark`, `w=860|1366`). Verbindlich: Funktionen `renderSidebar` (Kachel-Leiste `.tiles`), `gauge`, `setQuota`, `ramStick`, `renderMain` (Warnleiste `.alert-bar`), `renderSettings`, CSS-Blöcke `.tiles`, `.tile`, `.gauge-*`, `.stick-*`, `.alert-bar`.
+- Bauteile im Design-Vault (`~/.claude/sync/_vault/design/bauteile/daten.md`, Abschnitte „Tacho“ und „RAM-Riegel“; Galerie `baukasten/galerie/daten.html`) — Aufbau und Do/Don't; Werte kommen aber aus `src/styles/theme.css`, nicht aus dem Baukasten.
+- Bestand: `src/app/Sidebar.tsx` (Fuß, `<UsageButton />` ~606), `src/features/usage/UsageButton.tsx/.css` (heutige Kontingent-Zeile mit Halbkreis-Symbol und Balken), `src/features/usage/UsageAlertBar.tsx/.css` und Einbindung in `src/app/App.tsx` ~967 (Muster für die Warnleiste), `src/lib/severity.ts` (Kontext/Kontingent 60/80 — für Speicher gelten 85/92, eigene Konstanten), `src/components/SeverityIcon.tsx`, `src/components/Switch.tsx`.
+- Einstellungen Core: `src-tauri/src/settings/model.rs` (`Settings` ~75, Muster `auto_continue_at_limit` ~100, `SettingsChange` ~157 mit `tag = "kind"`), `src-tauri/src/settings/mod.rs` (Schlüssel ~41, `DEFAULT_SETTINGS` ~131, Einlesen ~196, Zweig im `match`) — Schlüssel/Wert-Texte, kein `serde(default)`. Oberfläche: `src/features/settings/SettingsView.tsx` (Muster `case 'autoContinueAtLimit'` ~384), `src/features/settings/settingsCatalog.ts` (Kategorie `app` ~23, Eintrag `autoContinueAtLimit` ~106 als Muster).
+- Phase 1/2: `src/lib/memory.ts` (`loadMemory`, `onMemoryChanged`), `MemorySnapshot.idleMinutes`.
+- `docs/conventions/react.md`, `typescript.md`; Vault-Fehlerklasse `~/.claude/knowledge/frameworks/react.md` → „`setState` direkt im Effect-Körper bricht die Lint-Prüfung“: Abo-Ergebnisse nur im Callback setzen, Abgeleitetes beim Rendern rechnen.
+
+## AK dieser Phase
+
+1. Core: `Settings.memory_display` und `Settings.session_overview` (beide `bool`, Vorgabe `false`, Schlüssel gleichnamig) samt `SettingsChange::MemoryDisplay { value: bool }` und `SettingsChange::SessionOverview { value: bool }` nach dem Muster `AutoContinueAtLimit`.
+2. Einstellungen → App: neuer Abschnitt „Speicher“ unter „Aufräumen“; Kategorie-Zusammenfassung wird „Version · Ordner · Rechte · Aufräumen · Speicher“. Zeile „Speicheranzeige“ mit `Switch` und Text daneben („An: Speicher-Kachel neben dem Kontingent“ / „Aus: keine Anzeige in der Seitenleiste“) und Info-Knopf mit dem Tooltip aus dem Entwurf. Zeile „Ruhende Agenten beenden“ ohne Bedienelement, Text „nach 30 Min · ab 85 % Speicher nach 15 Min“ (Minuten aus der Grundfrist berechnet), Info-Knopf mit Tooltip aus dem Entwurf. Die Zeile „Session-Übersicht“ kommt erst in Phase 6. Beide Einträge im `settingsCatalog` für die Suche.
+3. Kachel-Leiste `src/features/usage/SidebarTiles.tsx/.css` ersetzt im Fuß der Seitenleiste `UsageButton`: Raster mit einer Spalte je sichtbarer Kachel (`grid-template-columns: repeat(n, minmax(0, 1fr))`), Lücke wie im Entwurf. Kachel 1 Kontingent: Tacho (SVG 22 × 15, Bogen über `pathLength="100"` und `stroke-dasharray`, Zeiger als `g` mit `rotate(p × 1,8°)` um 11/12, Übergang `--duration-slow` mit Feder-Kurve, bei `prefers-reduced-motion` ohne Übergang), Prozentzahl, Farbe nach `severityOf` (60/80). Steht die Kachel allein, zusätzlich Wort „Kontingent“ und Balken wie heute. Klick öffnet weiter `UsagePopover`. Werte ändern sich ohne Neuaufbau des SVG (nur Stil-Eigenschaften), damit Bogen und Zeiger gleiten.
+4. Kachel 2 Speicher, nur bei `memoryDisplay` und vorhandener Messung: RAM-Riegel (SVG 40 × 20, Platine mit Kerbe, sechs Chips als Maske, Füllung von links: im RAM voll, ausgelagert 60 %, nur zugesagt 30 % bzw. Schraffur wie im Entwurf, elf Kontakte), Prozentzahl, Farbe gelb ab 85, rot ab 92 (Konstanten `MEMORY_CAUTION_PERCENT`, `MEMORY_CRITICAL_PERCENT` in `src/lib/memory.ts`). Maske und Muster mit eindeutiger `id` je Instanz (`useId`). Tooltip „Speicher: x GB von y GB zugesagt (RAM + Auslagerung) — Klick für Details“, `aria-label` „Speicher n %“. Klick öffnet in Phase 5 das Speicher-Fenster (bis dahin ohne Wirkung, `aria-expanded` erst ab Phase 5). Fehlt die Messung (`loadMemory` liefert `null`), entfällt die Kachel ganz.
+5. Warnleiste `src/features/memory/MemoryAlertBar.tsx/.css` nach dem Muster `UsageAlertBar`, eingehängt in `App.tsx` neben ihr: nur bei `memoryDisplay` und Stufe `critical`; Text „**Speicher fast voll (n %).** Neue Sessions und Git-Befehle können scheitern. Beende ruhende Sessions.“, Knöpfe „Details“ (öffnet das Speicher-Fenster, ab Phase 5) und „Ausblenden“ (gilt, bis die Stufe `critical` verlässt und wiederkommt; Zustand in einem kleinen Store `src/stores/memory.ts`).
+6. Hell und dunkel, Breiten 860, 1366 und voll wie im Entwurf; Fokusrahmen an jeder Kachel.
+
+## Checkliste
+
+- [ ] Core-Einstellungen (AK 1), `pnpm bindings`.
+- [ ] `SettingsView.tsx`, `settingsCatalog.ts` (AK 2).
+- [ ] `src/features/usage/SidebarTiles.tsx/.css`, `GaugeIcon.tsx` (Tacho), `src/features/memory/RamStick.tsx` (Riegel, auch als Mini-Fassung 22 × 14 mit Prop `mini` für Phase 6), `useMemory.ts` (Snapshot laden, `memory://changed` abonnieren); `Sidebar.tsx` auf `SidebarTiles`; `UsageButton.tsx` wird zur reinen Kontingent-Kachel oder entfällt — die Popover-Logik bleibt in `UsagePopover`.
+- [ ] `MemoryAlertBar.tsx/.css`, `src/stores/memory.ts`, Einbindung in `App.tsx`.
+- [ ] `docs/code-map.md` Zeile „Speicher“ um `src/features/memory/`.
+- [ ] `powershell -File scripts/check.ps1` ohne Fehler.

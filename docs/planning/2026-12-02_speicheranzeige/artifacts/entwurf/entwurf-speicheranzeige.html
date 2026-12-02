@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf Speicheranzeige</title>
+<style>
+/* Tokens 1:1 aus src/styles/theme.css (Stand 2026-12-02) */
+:root {
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  --font-size-2xs: 11px; --font-size-xs: 12px; --font-size-sm: 12.5px; --font-size-md: 13px;
+  --space-2xs: 2px; --space-xs: 4px; --space-sm: 6px; --space-md: 8px; --space-lg: 10px; --space-xl: 12px; --space-2xl: 16px; --space-3xl: 20px;
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px; --radius-xl: 10px; --radius-full: 999px;
+  --duration-base: 160ms; --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --color-bg-base: #ffffff; --color-bg-sidebar: #f8f8f8; --color-bg-popover: #ffffff;
+  --color-bg-hover: #f0f0f0; --color-bg-selected: #e4e6f1;
+  --color-border-subtle: #e5e5e5; --color-border: #cecece;
+  --color-fg-primary: #3c3c3c; --color-fg-secondary: #555555; --color-fg-muted: #6e6e6e;
+  --color-accent: #a8461f; --color-accent-subtle: color-mix(in srgb, #c4572f 10%, transparent);
+  --color-toggle-on: #c4572f; --color-toggle-off: #c8c8c8; --color-fg-on-toggle: #ffffff;
+  --color-status-running: #2563eb; --color-status-waiting: #8a5700;
+  --color-status-error: #d23b33; --color-status-error-subtle: #fdeceb;
+  --color-status-waiting-subtle: color-mix(in srgb, #8a5700 10%, transparent);
+  --color-status-completed: #16803c; --color-status-paused: #6e6e6e;
+  --color-chart-1: #2563eb; --color-chart-5: #098658;
+  --shadow-popover: 0 10px 30px rgb(0 0 0 / 0.14);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --color-bg-base: #1f1f1f; --color-bg-sidebar: #181818; --color-bg-popover: #252526;
+  --color-bg-hover: #2e2e30; --color-bg-selected: #37373d;
+  --color-border-subtle: #2b2b2b; --color-border: #3c3c3c;
+  --color-fg-primary: #d4d4d4; --color-fg-secondary: #b0b0b0; --color-fg-muted: #8f8f8f;
+  --color-accent: #e0825c; --color-accent-subtle: color-mix(in srgb, #e0825c 16%, transparent);
+  --color-toggle-on: #e0825c; --color-toggle-off: #4a4a4f; --color-fg-on-toggle: #f5f5f5;
+  --color-status-running: #5b9dff; --color-status-waiting: #f2b33d;
+  --color-status-error: #f47067; --color-status-error-subtle: color-mix(in srgb, #f47067 11%, transparent);
+  --color-status-waiting-subtle: color-mix(in srgb, #f2b33d 11%, transparent);
+  --color-status-completed: #4cc38a; --color-status-paused: #8f8f8f;
+  --color-chart-1: #5b9dff; --color-chart-5: #4ec9b0;
+  --shadow-popover: 0 10px 30px rgb(0 0 0 / 0.45);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; scrollbar-color: var(--color-border) transparent; }
+html, body { height: 100%; }
+body { margin: 0; background: #0f1012; color: var(--color-fg-primary); font-family: var(--font-sans); font-size: var(--font-size-md); line-height: 1.45; }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- Entwurfsleiste (gehört nicht zur App) ---------- */
+.dev { position: sticky; top: 0; z-index: 100; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 12px; background: #0f1012; color: #c9c9c9; font-size: 12px; border-bottom: 1px solid #2a2a2a; }
+.dev b { color: #8a8a8a; font-weight: 500; margin-right: 4px; }
+.dev__group { display: flex; align-items: center; gap: 2px; }
+.dev button { height: 24px; padding: 0 8px; border: 1px solid #333; border-radius: 4px; background: #1b1c1f; color: #c9c9c9; cursor: pointer; }
+.dev button[aria-pressed="true"] { background: #e0825c; border-color: #e0825c; color: #1d130e; }
+.dev__info { margin-left: auto; }
+.dev__note { flex-basis: 100%; display: none; padding: 8px 10px; border-radius: 6px; background: #1b1c1f; color: #d0d0d0; line-height: 1.5; }
+.dev__note.is-open { display: block; }
+.dev__note ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* ---------- Rahmen ---------- */
+.stage { display: flex; justify-content: center; padding: 16px; }
+.app { display: flex; height: 760px; width: 100%; max-width: 100%; background: var(--color-bg-base); border: 1px solid #2a2a2a; overflow: hidden; }
+.app[data-w="860"] { width: 860px; }
+.app[data-w="1366"] { width: 1366px; }
+
+/* Seitenleiste nach Sidebar.css */
+.sidebar { position: relative; z-index: 1; display: flex; flex-direction: column; width: 256px; min-width: 200px; flex-shrink: 0; border-right: 1px solid var(--color-border-subtle); background: var(--color-bg-sidebar); }
+.sidebar__brand { display: flex; align-items: center; gap: var(--space-lg); height: 48px; padding: 0 var(--space-2xl); font-weight: 600; flex-shrink: 0; }
+.sidebar__actions { padding: var(--space-2xs) var(--space-lg) var(--space-lg); flex-shrink: 0; }
+.sidebar__new { display: flex; align-items: center; gap: var(--space-md); width: 100%; height: 30px; padding: 0 var(--space-lg); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-fg-primary); cursor: pointer; }
+.sidebar__new:hover { background: var(--color-bg-hover); }
+.sidebar__new span { flex-grow: 1; text-align: left; }
+.sidebar__new kbd { font-family: var(--font-mono); font-size: var(--font-size-2xs); color: var(--color-fg-muted); }
+.sidebar__list { flex-grow: 1; min-height: 0; padding: var(--space-2xs) var(--space-lg); overflow-y: auto; }
+.project { display: flex; align-items: flex-start; gap: var(--space-lg); padding: var(--space-sm) var(--space-md) var(--space-sm) 22px; border-radius: var(--radius-md); cursor: pointer; }
+.project:hover { background: var(--color-bg-hover); }
+.project__name { font-weight: 500; }
+.project__meta { font-size: var(--font-size-xs); color: var(--color-fg-muted); }
+.project__status { width: 14px; height: 19px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.session-row { margin-left: 26px; padding: 0 0 1px var(--space-sm); border-left: 1px solid var(--color-border-subtle); }
+.session-row:last-of-type { padding-bottom: 5px; }
+.sidebar-item { display: flex; align-items: center; gap: var(--space-md); height: 26px; padding: 0 var(--space-md); border-radius: 5px; color: var(--color-fg-secondary); font-size: var(--font-size-sm); cursor: pointer; }
+.sidebar-item:hover { background: var(--color-bg-hover); }
+.sidebar-item--active { background: var(--color-bg-selected); color: var(--color-fg-primary); }
+.sidebar-item__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.dot--running { background: var(--color-status-running); }
+.dot--waiting { background: var(--color-status-waiting); }
+.dot--idle { border: 1.4px solid var(--color-status-paused); }
+
+.sidebar__footer { flex-shrink: 0; padding: var(--space-md) var(--space-lg); border-top: 1px solid var(--color-border-subtle); }
+.sidebar__toolbar { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 2px; margin-bottom: var(--space-sm); }
+.sidebar__tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 44px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-fg-secondary); font-size: 11px; cursor: pointer; }
+.sidebar__tool:hover { background: var(--color-bg-hover); }
+.sidebar__tool--active { background: var(--color-bg-selected); }
+
+/* Fußzeilen Kontingent + Speicher nach UsageButton.css */
+.foot-row { position: relative; }
+.foot-row__trigger { display: flex; align-items: center; gap: var(--space-md); width: 100%; height: 30px; padding: 0 var(--space-md); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-fg-secondary); white-space: nowrap; cursor: pointer; }
+.foot-row__trigger:hover { background: var(--color-bg-hover); }
+.foot-row__trigger[aria-expanded="true"] { background: var(--color-bg-selected); }
+.foot-row__name { flex-grow: 1; text-align: left; }
+.foot-row__bar { display: flex; overflow: hidden; width: 32px; height: 4px; border-radius: var(--radius-full); background: var(--color-bg-hover); }
+.foot-row__fill { display: block; height: 4px; background: var(--severity-color, var(--color-fg-secondary)); }
+.foot-row__label { min-width: 34px; font-family: var(--font-mono); font-size: 11.5px; text-align: right; color: var(--severity-color, inherit); }
+.severity--ok { --severity-color: var(--color-status-completed); }
+.severity--caution { --severity-color: var(--color-status-waiting); }
+.severity--critical { --severity-color: var(--color-status-error); }
+.severity-icon { flex-shrink: 0; color: var(--severity-color); }
+
+/* Zwei Kacheln nebeneinander: Kontingent (Limit-Thema) und Speicher (RAM-Riegel) */
+.tiles { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.tile svg { flex-shrink: 0; }
+.tile { display: flex; align-items: center; justify-content: center; gap: var(--space-xs); min-width: 0; height: 34px; padding: 0 var(--space-xs); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-fg-secondary); cursor: pointer; white-space: nowrap; }
+.tile:hover { background: var(--color-bg-hover); }
+.tile[aria-expanded="true"] { background: var(--color-bg-selected); }
+/* Tacho: Bogen und Zeiger gleiten zum neuen Stand */
+.gauge-fill { transition: stroke-dasharray 600ms var(--ease-out), stroke 600ms var(--ease-out); }
+.gauge-needle { transform-box: view-box; transform-origin: 11px 12px; transition: transform 600ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+.tile__value { transition: color 600ms var(--ease-out); }
+.tile--single { grid-column: 1 / -1; justify-content: flex-start; gap: var(--space-md); padding: 0 var(--space-md); }
+.tile__bar { flex-grow: 1; overflow: hidden; height: 6px; border-radius: var(--radius-full); background: var(--color-bg-hover); }
+:root[data-theme="dark"] .tile__bar { background: var(--color-border); }
+.tile__fill { display: block; height: 100%; border-radius: var(--radius-full); background: var(--severity-color); transition: width 600ms var(--ease-out), background 600ms var(--ease-out); }
+.tile__value { font-family: var(--font-mono); font-size: 11.5px; color: var(--severity-color, inherit); }
+.tile__count { font-family: var(--font-mono); font-size: 11.5px; color: var(--color-fg-secondary); }
+.gauge-track { stroke: var(--color-bg-hover); }
+:root[data-theme="dark"] .gauge-track { stroke: var(--color-border); }
+.gauge-fill { stroke: var(--severity-color); }
+.stick-pcb { fill: none; stroke: var(--color-fg-muted); }
+.severity--caution .stick-pcb, .severity--critical .stick-pcb { stroke: var(--severity-color); }
+.stick-empty { fill: var(--color-bg-hover); }
+:root[data-theme="dark"] .stick-empty { fill: var(--color-border); }
+.stick-ram { fill: var(--severity-color); }
+.stick-swap { fill: color-mix(in srgb, var(--severity-color) 60%, transparent); }
+/* Nur zugesagt: Ampelfarbe zart mit Streifen — zählt zur Füllung, bei 100 % ist der Riegel voll */
+.stick-res-bg { fill: color-mix(in srgb, var(--severity-color) 22%, transparent); }
+.stick-res-line { fill: color-mix(in srgb, var(--severity-color) 70%, transparent); }
+.stick-pin { stroke: var(--color-fg-muted); }
+.sand { fill: var(--severity-color); }
+.glass { fill: none; stroke: var(--color-fg-muted); }
+
+/* Sessions-Fenster: dichte Tabelle, sortierbar */
+.popover.popover--wide { width: 420px; max-height: 660px; }
+/* Sessions als Karten */
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; }
+.kpis > div { display: flex; flex-direction: column; gap: 1px; padding: 0 var(--space-md); border-left: 1px solid var(--color-border-subtle); }
+.kpis > div:first-child { padding-left: 0; border-left: 0; }
+.kpis dt { font-size: var(--font-size-2xs); color: var(--color-fg-muted); }
+.kpis dd { margin: 0; font-family: var(--font-mono); font-size: var(--font-size-md); color: var(--color-fg-primary); }
+.seg { display: flex; gap: var(--space-2xs); padding: var(--space-2xs); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); }
+.seg button { height: 22px; padding: 0 var(--space-lg); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-fg-secondary); font-weight: 500; cursor: pointer; }
+.seg button:hover { background: var(--color-bg-hover); }
+.seg button[aria-pressed="true"] { background: var(--color-bg-selected); color: var(--color-fg-primary); }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
+.card__metrics { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+.card__metrics--orphan { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr) !important; }
+/* Prognose: reicht das Kontingent bis zum Reset? */
+.forecast { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-md); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--severity-color) 9%, transparent); }
+.forecast__head { display: flex; align-items: center; gap: var(--space-sm); color: var(--color-fg-primary); font-weight: 600; }
+.forecast__head span:last-child { margin-left: auto; font-weight: 400; font-size: var(--font-size-2xs); color: var(--color-fg-muted); }
+:root { --p1: #2563eb; --p2: #7c3aed; --p3: #098658; --p4: #c4572f; --p5: #a21caf; --p6: #0e7490; --p8: #be185d; --p9: #4d7c0f; --p7: #8f8f8f; --own-app: #5f6368; --own-rest: #c9ccd1; }
+:root[data-theme="dark"] { --p1: #5b9dff; --p2: #a78bfa; --p3: #4ec9b0; --p4: #e0825c; --p5: #e879f9; --p6: #67d4ea; --p8: #f472b6; --p9: #a3d977; --p7: #6e6e6e; --own-app: #9aa0a6; --own-rest: #5c6066; }
+.forecast__bar.forecast__bar--projects { height: 20px; display: flex; overflow: hidden; border-radius: var(--radius-md); }
+.forecast__seg { height: 100%; border: 0; padding: 0; border-right: 1px solid var(--color-bg-popover); background: var(--pc); cursor: pointer; transition: filter 120ms, opacity 120ms; }
+.forecast__seg:hover, .forecast__seg:focus-visible { filter: brightness(1.15); }
+.forecast__bar--dim .forecast__seg:not(.is-hot) { opacity: .35; }
+.forecast__bar--projects .forecast__proj { position: static; flex-shrink: 0; height: 100%; }
+.forecast__bar--projects .forecast__limit { top: 0; bottom: 0; }
+.forecast__wrap { position: relative; }
+.forecast__wrap .forecast__limit { position: absolute; top: -3px; bottom: -3px; right: 0; width: 2px; background: var(--color-fg-primary); }
+.legend { display: flex; flex-wrap: wrap; gap: 2px var(--space-md); margin: 0; padding: 0; list-style: none; }
+.legend button { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-fg-secondary); font-size: var(--font-size-2xs); cursor: pointer; }
+.legend button:hover, .legend button.is-hot { background: var(--color-bg-hover); color: var(--color-fg-primary); }
+.legend i { width: 8px; height: 8px; border-radius: 2px; background: var(--pc); }
+.legend b { font-family: var(--font-mono); font-weight: 400; color: var(--color-fg-muted); }
+.ftip { position: absolute; z-index: 5; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 3px 6px; border-radius: var(--radius-sm); background: var(--color-fg-primary); color: var(--color-bg-base); font-size: var(--font-size-2xs); white-space: nowrap; pointer-events: none; }
+/* Vorhaben-Karte mit Farblinie, Sessions eingerückt darunter */
+.card--project { border-left: 3px solid var(--pc); border-radius: 0 var(--radius-lg) var(--radius-lg) 0; }
+.card--project.is-hot { box-shadow: 0 0 0 1px var(--pc); }
+.card__more { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-fg-secondary); font: inherit; font-size: var(--font-size-2xs); cursor: pointer; }
+.card__more:hover { background: var(--color-bg-hover); color: var(--color-fg-primary); }
+.card__more svg { transition: transform 160ms var(--ease-out); }
+.card__more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.nested { display: flex; flex-direction: column; gap: var(--space-sm); margin: calc(var(--space-sm) * -1 + 2px) 0 0 var(--space-xl); padding: var(--space-sm) 0 0 var(--space-md); border-left: 2px solid var(--pc); }
+.nested .card { background: color-mix(in srgb, var(--pc) 4%, var(--color-bg-popover)); }
+.nested__label { display: flex; justify-content: space-between; gap: var(--space-sm); padding: 2px 2px 0; font-size: var(--font-size-2xs); font-weight: 600; color: var(--color-fg-secondary); text-transform: uppercase; letter-spacing: .04em; }
+.nested__label span:last-child { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.nested__label--ended { margin-top: var(--space-sm); }
+.irows { list-style: none; margin: 0; padding: 0; border: 1px dashed var(--color-border-subtle); border-radius: var(--radius-lg); }
+.irow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 64px; align-items: center; gap: var(--space-sm); padding: 6px var(--space-md); font-size: var(--font-size-2xs); color: var(--color-fg-muted); }
+.irow + .irow { border-top: 1px solid var(--color-border-subtle); }
+.irow__name { display: flex; flex-direction: column; min-width: 0; }
+.irow__name span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-fg-secondary); font-size: var(--font-size-xs); }
+.irow__sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.irow__val { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.irow__share { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.irow__share svg { width: 14px; height: 14px; }
+.pie-fill--ended { stroke: var(--color-fg-muted); }
+.dot--ended { border: 1.4px dashed var(--color-fg-muted); }
+.irows__more { align-self: flex-start; }
+.foot__ended { margin-left: 4px; color: var(--color-fg-muted); }
+.pdot { width: 9px; height: 9px; border-radius: 2px; background: var(--pc); flex-shrink: 0; }
+.proc .card__power { margin-left: auto; }
+.forecast__bar { position: relative; height: 10px; border-radius: var(--radius-full); background: var(--color-bg-hover); overflow: visible; }
+:root[data-theme="dark"] .forecast__bar { background: var(--color-border); }
+.forecast__used { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--radius-full) 0 0 var(--radius-full); background: var(--severity-color); transition: width 600ms var(--ease-out); }
+.forecast__proj { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--severity-color) 75%, transparent) 0 2px, color-mix(in srgb, var(--severity-color) 25%, transparent) 2px 5px); transition: left 600ms var(--ease-out), width 600ms var(--ease-out); }
+.forecast__limit { position: absolute; top: -3px; bottom: -3px; right: 0; width: 2px; background: var(--color-fg-primary); border-radius: 1px; }
+.forecast__scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--color-fg-muted); font-family: var(--font-mono); }
+.forecast__text { margin: 0; color: var(--color-fg-secondary); }
+.forecast__text strong { color: var(--severity-color); font-weight: 600; }
+.card { position: relative; display: flex; flex-direction: column; gap: var(--space-sm); min-width: 0; padding: var(--space-md); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-bg-popover); }
+.card--orphan { border-color: color-mix(in srgb, var(--color-status-waiting) 45%, transparent); background: var(--color-status-waiting-subtle); }
+.card--gone { justify-content: center; align-items: center; color: var(--color-fg-muted); border-style: dashed; text-align: center; }
+.card__head { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
+.card__title { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; }
+.card__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--font-size-xs); font-weight: 600; color: var(--color-fg-primary); }
+.card__sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--font-size-2xs); color: var(--color-fg-muted); }
+.card__power { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+.card__power:hover { background: var(--color-status-error-subtle); color: var(--color-status-error); }
+.card__metrics { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm) var(--space-md); }
+.metric { display: flex; align-items: center; gap: var(--space-sm); min-width: 0; }
+.metric svg { flex-shrink: 0; }
+.metric__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.metric__value { font-family: var(--font-mono); font-size: var(--font-size-2xs); color: var(--color-fg-primary); white-space: nowrap; }
+.metric__label { font-size: 10px; color: var(--color-fg-muted); white-space: nowrap; }
+.metric__rate { font-family: var(--font-mono); font-size: 10px; color: var(--color-status-waiting); white-space: nowrap; }
+.card__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding-top: var(--space-sm); border-top: 1px solid var(--color-border-subtle); font-size: var(--font-size-2xs); color: var(--color-fg-muted); white-space: nowrap; }
+.card__foot span { display: inline-flex; align-items: center; gap: 3px; }
+.cache--warm { color: var(--color-accent-text, var(--color-accent)); }
+.cache--cold { color: var(--color-cache-cold, #3d6fa8); }
+.effort { display: inline-flex; gap: 2px; }
+.effort i { width: 4px; height: 4px; border-radius: 50%; background: var(--color-border); }
+.effort i.on { background: var(--color-fg-secondary); }
+.ring-track { stroke: var(--color-bg-hover); }
+:root[data-theme="dark"] .ring-track { stroke: var(--color-border); }
+.ring-fill { stroke: var(--severity-color, var(--color-fg-secondary)); }
+.pie-fill { stroke: var(--color-fg-secondary); }
+.card__confirm { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-sm); padding: var(--space-md); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--color-bg-popover) 94%, transparent); text-align: center; color: var(--color-fg-primary); }
+.card__confirm div { display: flex; gap: var(--space-sm); }
+.card__confirm .danger { height: 24px; padding: 0 var(--space-md); border: 1px solid var(--color-status-error); border-radius: var(--radius-md); background: var(--color-status-error); color: #fff; cursor: pointer; }
+.card__confirm .quiet { height: 24px; padding: 0 var(--space-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-fg-secondary); cursor: pointer; }
+.stab td.stab__confirm { max-width: none; text-align: right; }
+.stab { width: 100%; border-collapse: collapse; font-size: var(--font-size-xs); }
+.stab th { padding: 0 var(--space-xs) var(--space-xs); font-weight: 500; text-align: right; color: var(--color-fg-muted); white-space: nowrap; }
+.stab th:first-child, .stab td:first-child { text-align: left; }
+.stab th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.stab th button:hover { color: var(--color-fg-primary); }
+.stab th[aria-sort] button { color: var(--color-fg-primary); font-weight: 600; }
+.stab td { padding: 3px var(--space-xs); text-align: right; white-space: nowrap; font-family: var(--font-mono); font-size: var(--font-size-2xs); color: var(--color-fg-primary); border-top: 1px solid var(--color-border-subtle); }
+.stab td:first-child { font-family: var(--font-sans); font-size: var(--font-size-xs); max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.stab tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--color-bg-hover) 50%, transparent); }
+.stab .muted { color: var(--color-fg-muted); }
+.stab .warn { color: var(--color-status-waiting); }
+.stab .crit { color: var(--color-status-error); }
+.stab__name { display: flex; align-items: center; gap: var(--space-sm); }
+.stab__name span { overflow: hidden; text-overflow: ellipsis; }
+.stab__sub { display: block; font-size: var(--font-size-2xs); color: var(--color-fg-muted); }
+.ctx { display: inline-block; width: 28px; height: 4px; margin-right: 4px; vertical-align: middle; border-radius: var(--radius-full); background: var(--color-bg-hover); overflow: hidden; }
+.ctx span { display: block; height: 100%; background: var(--severity-color); }
+.sum-row { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); color: var(--color-fg-muted); }
+.sum-row strong { font-family: var(--font-mono); font-weight: 500; color: var(--color-fg-primary); }
+
+/* Segmente: RAM, ausgelagert, zugesagt ohne Ablage */
+.seg-ram { background: var(--severity-color); }
+.seg-swap { background: color-mix(in srgb, var(--severity-color) 60%, transparent); }
+.seg-reserved { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--severity-color) 70%, transparent) 0 1.5px, color-mix(in srgb, var(--severity-color) 22%, transparent) 1.5px 3.5px); }
+
+/* Popover nach Popover.css + UsagePopover.css */
+.popover { position: absolute; bottom: calc(100% + var(--space-md)); left: 0; z-index: 10; width: 400px; max-height: 640px; overflow-y: auto; padding: var(--space-xs); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-bg-popover); box-shadow: var(--shadow-popover); }
+.mem { display: flex; flex-direction: column; gap: var(--space-lg); padding: var(--space-md) var(--space-lg); font-size: var(--font-size-xs); color: var(--color-fg-secondary); }
+.mem__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-lg); }
+.mem__title { margin: 0; font-size: var(--font-size-md); font-weight: 600; color: var(--color-fg-primary); }
+.mem__sum { display: flex; align-items: center; gap: var(--space-sm); font-family: var(--font-mono); font-size: var(--font-size-2xs); color: var(--severity-color); }
+.owners { position: relative; display: flex; flex-direction: column; gap: var(--space-xs); }
+.owners__bar { background: var(--color-bg-hover); }
+.own--orphan { background: repeating-linear-gradient(135deg, var(--color-status-waiting) 0 2px, color-mix(in srgb, var(--color-status-waiting) 35%, transparent) 2px 4.5px) !important; }
+.legend i.own--orphan { background: var(--color-status-waiting); }
+.forecast__seg[tabindex="-1"] { cursor: default; }
+.proc--owned { box-shadow: inset 2px 0 0 var(--pc); transition: opacity 120ms, background 120ms; }
+.proc.is-hot, .proc.is-hot:nth-of-type(even) { background: color-mix(in srgb, var(--pc) 10%, transparent); }
+.proc.is-dim { opacity: .45; }
+.mem__bar { display: flex; overflow: hidden; height: 8px; border-radius: var(--radius-full); background: var(--color-bg-hover); }
+.mem__legend { display: grid; grid-template-columns: 10px 1fr auto; gap: 3px var(--space-sm); align-items: center; margin: 0; }
+.mem__legend dt { width: 10px; height: 10px; border-radius: 2px; }
+.mem__legend dd { margin: 0; }
+.mem__legend .num { font-family: var(--font-mono); font-size: var(--font-size-2xs); text-align: right; color: var(--color-fg-primary); }
+.mem__limit { color: var(--color-fg-muted); }
+.mem__section { display: flex; flex-direction: column; gap: 3px; padding-top: var(--space-lg); border-top: 1px solid var(--color-border-subtle); }
+.mem__subtitle { display: flex; justify-content: space-between; margin: 0 0 var(--space-xs); font-size: var(--font-size-xs); font-weight: 600; color: var(--color-fg-primary); }
+.mem__subtitle span { font-weight: 400; color: var(--color-fg-muted); font-family: var(--font-mono); font-size: var(--font-size-2xs); }
+.proc { display: grid; grid-template-columns: 10px minmax(0, 1fr) 58px 70px; align-items: center; gap: var(--space-sm); min-height: 42px; padding: 6px var(--space-sm); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.proc:nth-of-type(even) { background: color-mix(in srgb, var(--color-fg-primary) 4%, transparent); }
+.proc:hover, .proc:nth-of-type(even):hover { background: var(--color-bg-hover); }
+.proc--orphan { background: var(--color-status-waiting-subtle); }
+.proc__text { display: flex; flex-direction: column; min-width: 0; }
+.proc__name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--color-fg-primary); }
+.proc__meta { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--font-size-2xs); color: var(--color-fg-muted); }
+.proc__meta--warn { color: var(--color-status-waiting); }
+.proc__mb { font-family: var(--font-mono); font-size: var(--font-size-2xs); text-align: right; color: var(--color-fg-primary); }
+.proc__btn { height: 24px; padding: 0 var(--space-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-fg-secondary); cursor: pointer; }
+.proc__btn:hover { background: var(--color-bg-hover); color: var(--color-status-error); border-color: var(--color-status-error); }
+.proc--other { grid-template-columns: 10px minmax(0, 1fr) 58px 70px; }
+.proc__confirm { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding: var(--space-xs) 0 var(--space-sm); color: var(--color-fg-primary); }
+.proc__confirm .danger { height: 24px; padding: 0 var(--space-md); border: 1px solid var(--color-status-error); border-radius: var(--radius-md); background: var(--color-status-error); color: #fff; cursor: pointer; }
+.proc__confirm .quiet { height: 24px; padding: 0 var(--space-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-fg-secondary); cursor: pointer; }
+.proc__gone { grid-column: 2 / -1; color: var(--color-fg-muted); }
+.mem__more { align-self: flex-start; height: 24px; padding: 0 var(--space-md); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+.mem__more:hover { background: var(--color-bg-hover); color: var(--color-fg-secondary); }
+.mem__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--color-border-subtle); color: var(--color-fg-muted); }
+.mem__foot p { margin: 0; }
+.info { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: var(--color-fg-muted); cursor: help; vertical-align: middle; }
+
+/* Hauptbereich */
+.main { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; }
+.header { display: flex; align-items: center; height: 48px; padding: 0 var(--space-3xl); border-bottom: 1px solid var(--color-border-subtle); font-weight: 600; flex-shrink: 0; }
+.alert-bar { display: flex; align-items: center; gap: var(--space-lg); padding: var(--space-md) var(--space-3xl); border-bottom: 1px solid var(--color-border-subtle); background: var(--color-status-error-subtle); color: var(--color-fg-secondary); font-size: var(--font-size-sm); flex-shrink: 0; }
+.alert-bar__icon { display: flex; color: var(--color-status-error); }
+.alert-bar p { flex: 1; min-width: 0; margin: 0; }
+.alert-bar strong { color: var(--color-fg-primary); font-weight: 600; }
+.alert-bar button { flex-shrink: 0; padding: var(--space-xs) var(--space-lg); border: 1px solid var(--color-status-error); border-radius: var(--radius-md); background: transparent; color: var(--color-status-error); cursor: pointer; }
+.alert-bar button:hover { background: var(--color-status-error-subtle); }
+.chat { flex-grow: 1; padding: var(--space-3xl); overflow: auto; color: var(--color-fg-muted); }
+.chat__msg { max-width: 640px; margin: 0 0 var(--space-2xl); padding: var(--space-lg) var(--space-xl); border-radius: var(--radius-lg); background: var(--color-bg-hover); color: var(--color-fg-secondary); }
+.chat__msg--me { margin-left: auto; background: var(--color-bg-selected); }
+
+/* Einstellungen nach SettingsView/SettingRow */
+.settings { display: flex; flex-grow: 1; min-height: 0; }
+.settings__nav { width: 200px; padding: var(--space-lg); border-right: 1px solid var(--color-border-subtle); flex-shrink: 0; }
+.settings__navitem { display: flex; flex-direction: column; padding: var(--space-sm) var(--space-md); border-left: 2px solid transparent; color: var(--color-fg-secondary); cursor: pointer; }
+.settings__navitem small { color: var(--color-fg-muted); font-size: var(--font-size-2xs); }
+.settings__navitem--active { border-left-color: var(--color-accent); background: var(--color-bg-selected); color: var(--color-fg-primary); }
+.settings__body { flex-grow: 1; padding: var(--space-3xl); overflow: auto; }
+.settings__section { margin: var(--space-3xl) 0 var(--space-sm); font-size: var(--font-size-xs); font-weight: 600; color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: .04em; }
+.setting-row { display: grid; grid-template-columns: 230px minmax(0, 1fr); align-items: center; gap: var(--space-2xl); padding: var(--space-md) 0; border-top: 1px solid var(--color-border-subtle); min-height: 40px; }
+.setting-row__label { display: flex; align-items: center; gap: var(--space-sm); }
+.setting-row__control { display: flex; align-items: center; gap: var(--space-md); min-width: 0; color: var(--color-fg-secondary); }
+.setting-row__control .static { color: var(--color-fg-muted); }
+.switch { position: relative; flex-shrink: 0; width: 34px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-full); background: var(--color-toggle-off); cursor: pointer; transition: background var(--duration-base) var(--ease-out); }
+.switch--on { background: var(--color-toggle-on); }
+.switch__knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--color-fg-on-toggle); transition: left var(--duration-base) var(--ease-out); }
+.switch--on .switch__knob { left: 16px; }
+.app[data-w="860"] .settings__nav { width: 150px; }
+.app[data-w="860"] .setting-row { grid-template-columns: 170px minmax(0, 1fr); }
+.sample { color: var(--color-fg-muted); font-style: italic; }
+</style>
+</head>
+<body>
+<div class="dev" id="dev"></div>
+<div class="stage"><div class="app" id="app"></div></div>
+
+<script>
+// ---------- Daten ----------
+// Gemessen am 2026-12-02 gegen 11:45 auf dem Rechner des Benutzers (Speicher je claude.exe samt Hilfsprozessen).
+// Session- und Vorhaben-Namen sind Beispiele.
+const SESSIONS = [
+  { pid: 35572, orphan: true, mb: 3464, helpers: 4, name: 'Unbekannte Session', meta: 'läuft seit 10:59 · ohne Verwalter' },
+  { pid: 23656, mb: 644, helpers: 2, project: 'Kassenmodul', name: 'Umsetzung Phase 2', state: 'running' },
+  { pid: 4760,  mb: 579, helpers: 1, project: 'Kassenmodul', name: 'Tests Phase 2', state: 'waiting' },
+  { pid: 34128, mb: 555, helpers: 1, project: 'Mitglieder-App', name: 'Pipeline beobachten', state: 'running', background: true },
+  { pid: 25660, mb: 551, helpers: 1, project: 'Mitglieder-App', name: 'Login-Fehler', state: 'idle', idle: 22 },
+  { pid: 22888, mb: 550, project: 'Agenten Verwalter', name: 'Speicheranzeige planen', state: 'running', active: true },
+  { pid: 12488, mb: 524, project: 'Agenten Verwalter', name: 'Verbrauchsbeleg', state: 'idle', idle: 14 },
+  { pid: 3944,  mb: 516, project: 'Agenten Verwalter', name: 'Review Phase 4', state: 'idle', idle: 9 },
+  { pid: 16028, mb: 475, project: 'Inventar', name: 'Lieferschein-Import', state: 'idle', idle: 27 },
+  { pid: 33176, mb: 473, project: 'Inventar', name: 'Etiketten', state: 'waiting' },
+  { pid: 35244, mb: 461, project: 'Webseite', name: 'Startseite', state: 'idle', idle: 5 },
+  { pid: 17656, mb: 451, project: 'Webseite', name: 'Kontaktformular', state: 'idle', idle: 3 },
+  { pid: 35068, mb: 446, project: 'Doku', name: 'Handbuch Kapitel 3', state: 'idle', idle: 18 },
+  { pid: 30388, mb: 442, project: 'Doku', name: 'Glossar', state: 'idle', idle: 2 },
+  { pid: 17100, mb: 432, project: 'Auswertung', name: 'Monatsbericht', state: 'running' },
+  { pid: 10320, mb: 414, project: 'Auswertung', name: 'Diagramme', state: 'idle', idle: 11 },
+  { pid: 35104, mb: 394, project: 'Auswertung', name: 'Datenimport', state: 'idle', idle: 1 },
+];
+const OTHERS = [
+  { name: 'Verwalter-Fenster', meta: 'Oberfläche dieser App', mb: 3180 },
+  { name: 'Microsoft Defender', meta: 'Virenschutz', mb: 1030 },
+  { name: 'Google Chrome', meta: '11 Prozesse', mb: 750 },
+  { name: 'Creative Cloud', meta: '5 Prozesse', mb: 380 },
+  { name: 'Windows Explorer', meta: '', mb: 360 },
+];
+// Zustände: Zusage in GB. „ok“ ist der gemessene Stand, die anderen sind Beispiele.
+const LEVELS = {
+  ok:       { ram: 11.2, swap: 0.47, commit: 24.5 },
+  caution:  { ram: 12.6, swap: 1.9,  commit: 25.9 },
+  critical: { ram: 13.3, swap: 3.6,  commit: 27.9 },
+};
+const RAM_TOTAL = 13.7, LIMIT = 29.7;
+const CAUTION = 85, CRITICAL = 92;
+
+// ---------- Zustand ----------
+const params = new URLSearchParams(location.search);
+const S = {
+  level: params.get('state') || 'ok',      // off | ok | caution | critical | error
+  enabled: params.get('state') !== 'off',
+  pop: params.get('pop') === '1',
+  theme: params.get('theme') || 'light',
+  w: params.get('w') || 'full',
+  view: location.hash === '#/einstellungen' ? 'settings' : 'chat',
+  confirm: params.get('confirm') ? Number(params.get('confirm')) : null,
+  ended: new Set(),
+  showAll: false,
+  alertHidden: false,
+  info: false,
+  quota: params.get('quota') || 'gauge',
+  sessions: params.get('sess') === '1',
+  tempo: params.get('tempo') || 'normal',
+  spop: params.get('spop') === '1',
+  sort: params.get('sort') || 'usd',
+};
+if (S.spop) S.sessions = true;
+
+// Beispielwerte für das Sessions-Fenster (kommen später aus dem Verbrauchsbeleg bzw. dem Verwalter)
+const MODELS = ['Opus 5.5 · hoch', 'Sonnet 5.5 · mittel', 'Opus 5.5 · mittel', 'Sonnet 5.5 · niedrig', 'Fable 5.2 · hoch'];
+for (const [i, s] of SESSIONS.entries()) {
+  const r = ((s.pid * 7919) % 1000) / 1000;
+  s.usd = s.orphan ? null : +(0.4 + r * 9).toFixed(2);
+  s.rate = s.orphan ? null : s.state === 'running' ? +(0.05 + r * 0.4).toFixed(2) : 0;
+  s.share = s.orphan ? null : +(r * 9).toFixed(1);
+  s.ctx = s.orphan ? null : Math.round(12 + r * 80);
+  s.cache = s.orphan ? null : s.state === 'running' ? 'warm' : (s.idle ?? 0) < 5 ? `warm · ${5 - (s.idle ?? 0)} Min` : 'kalt';
+  s.model = s.orphan ? '—' : MODELS[i % MODELS.length];
+  s.runtime = s.orphan ? '47 Min' : `${Math.round(5 + r * 170)} Min`;
+}
+// Beendete Sessions des heutigen Tages (Agent beendet, Verbrauch zählt weiter). Umsetzungen erzeugen 30–50 je Vorhaben.
+const ENDED_COUNT = { 'Kassenmodul': 38, 'Mitglieder-App': 44, 'Agenten Verwalter': 47, 'Inventar': 22, 'Webseite': 12, 'Doku': 9, 'Auswertung': 31 };
+const ENDED_NAMES = ['Umsetzung Phase', 'Review Phase', 'Tests Phase', 'Nacharbeit Phase', 'Plan prüfen', 'Commit Phase'];
+const ENDED = [];
+for (const [project, n] of Object.entries(ENDED_COUNT)) {
+  for (let k = 0; k < n; k++) {
+    const seed = (project.length * 131 + k * 977) % 1000, r = ((seed * 7919) % 1000) / 1000;
+    const base = ENDED_NAMES[k % ENDED_NAMES.length];
+    const endMin = 7 * 60 + 30 + Math.round(((k * 37) % 250));
+    ENDED.push({ pid: 900000 + ENDED.length, inactive: true, project, mb: 0,
+      name: base.endsWith('Phase') ? `${base} ${1 + Math.floor(k / ENDED_NAMES.length)}` : `${base} ${1 + Math.floor(k / ENDED_NAMES.length)}`,
+      usd: +(0.08 + r * r * 6).toFixed(2), rate: 0, share: +(r * r * 6).toFixed(1), ctx: Math.round(10 + r * 85),
+      model: MODELS[k % MODELS.length], runtime: `${Math.round(3 + r * 60)} Min`, endedAt: clock(endMin) });
+  }
+}
+// Anteile so skalieren, dass alle Sessions zusammen 31 von 34 Prozentpunkten tragen (Rest: andere Geräte, claude.ai).
+{ const all = [...SESSIONS.filter(s => !s.orphan), ...ENDED];
+  const raw = all.reduce((a, s) => a + s.share, 0);
+  for (const s of all) s.share = +(s.share / raw * 31).toFixed(2); }
+const PROJECTS = [];
+for (const s of SESSIONS) {
+  const name = s.orphan ? 'Ohne Verwalter' : s.project;
+  let p = PROJECTS.find(x => x.name === name);
+  if (!p) PROJECTS.push(p = { name, orphan: !!s.orphan, items: [], color: s.orphan ? 'var(--p7)' : `var(--p${[1, 2, 3, 4, 5, 6, 8, 9][PROJECTS.filter(x => !x.orphan).length % 8]})` });
+  p.items.push(s);
+}
+for (const p of PROJECTS) p.ended = ENDED.filter(s => s.project === p.name);
+S.moreEnded = new Set();
+S.open = new Set((params.get('open') || '').split(',').filter(Boolean));
+S.hot = null;
+S.memHot = params.get('memhot');
+if (S.level === 'off') S.level = 'ok';
+
+function percent() { const l = LEVELS[S.level] || LEVELS.ok; return Math.round(l.commit / LIMIT * 100); }
+function severity(p) { return p >= CRITICAL ? 'critical' : p >= CAUTION ? 'caution' : 'ok'; }
+function gb(v) { return v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' GB'; }
+function mb(v) { return v >= 1000 ? gb(v / 1024) : v + ' MB'; }
+function sevIcon(s, size = 12) {
+  const shape = s === 'ok' ? '<circle cx="7" cy="7" r="5.5"/><path d="M4.6 7.2 6.3 8.9 9.5 5.3"/>'
+    : s === 'caution' ? '<path d="M7 1.8 12.6 11.6H1.4Z"/><path d="M7 5.6v2.8M7 9.9v.1"/>'
+    : '<circle cx="7" cy="7" r="5.5"/><path d="M7 4.2v3.4M7 9.6v.1"/>';
+  return `<svg class="severity-icon" width="${size}" height="${size}" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
+}
+const INFO_ICON = '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5.5"/><path d="M7 6.4v3.4"/><circle cx="7" cy="4.3" r="0.5" fill="currentColor"/></svg>';
+
+// ---------- Entwurfsleiste ----------
+function devGroup(label, key, options) {
+  return `<div class="dev__group"><b>${label}</b>${options.map(([v, t]) => `<button data-dev="${key}" data-v="${v}" aria-pressed="${String(currentDev(key) === v)}">${t}</button>`).join('')}</div>`;
+}
+function currentDev(key) {
+  if (key === 'state') return !S.enabled ? 'off' : S.level;
+  if (key === 'theme') return S.theme;
+  if (key === 'quota') return S.quota;
+  if (key === 'sess') return S.sessions ? '1' : '0';
+  if (key === 'tempo') return S.tempo;
+  if (key === 'w') return S.w;
+  if (key === 'view') return S.view;
+}
+function renderDev() {
+  document.getElementById('dev').innerHTML =
+    devGroup('Zustand', 'state', [['off', 'Anzeige aus'], ['ok', 'Normal (gemessen)'], ['caution', 'Gelb'], ['critical', 'Rot'], ['error', 'Messung fehlt']]) +
+    devGroup('Kontingent', 'quota', [['gauge', 'Tacho'], ['glass', 'Sanduhr']]) +
+    `<div class="dev__group"><button data-dev="qplus">+15 %</button><button data-dev="qreset">Reset</button></div>` +
+    devGroup('Tempo', 'tempo', [['calm', 'ruhig'], ['normal', 'normal'], ['hot', 'hoch']]) +
+    devGroup('Sessions', 'sess', [['0', 'aus'], ['1', 'an']]) +
+    devGroup('Ansicht', 'view', [['chat', 'Session'], ['settings', 'Einstellungen']]) +
+    devGroup('Breite', 'w', [['860', '860'], ['1366', '1366'], ['full', 'Voll']]) +
+    devGroup('Thema', 'theme', [['light', 'Hell'], ['dark', 'Dunkel']]) +
+    `<button class="dev__info" data-dev="info" aria-pressed="${S.info}">ⓘ Aufgabe</button>` +
+    `<div class="dev__note${S.info ? ' is-open' : ''}"><strong>Aufgabe:</strong> sehen, ob der Speicher knapp wird, und dann gezielt Speicher frei machen.
+      <ul>
+        <li>Zeile „Speicher“ in der Seitenleiste nur, wenn in Einstellungen → App eingeschaltet (Vorgabe aus).</li>
+        <li>Zahl = Speicherzusage (RAM + Auslagerung) gegen die Grenze von Windows; Balken getrennt nach RAM, ausgelagert, zugesagt.</li>
+        <li>Gelb ab 85 %, Rot ab 92 %; bei Rot Warnleiste über der Session.</li>
+        <li>Klick öffnet Details: Sessions mit Speicher samt Hilfsprozessen, Waisen markiert, „Beenden“ je Zeile; darunter die fünf größten anderen Programme.</li>
+        <li>Ab Gelb beendet der Verwalter ruhende Agenten nach 15 statt 30 Minuten, auch bei ausgeschalteter Anzeige.</li>
+        <li>Messung fehlt → Zeile entfällt ganz, kein Platzhalter.</li>
+        <li>Die App hat kein Handy-Layout; geprüft bei 860, 1366 und voller Breite.</li>
+      </ul>
+      Gemessen: Prozessgrößen und der Stand „Normal“ (11:45). Beispiele: Namen der Sessions, Zustände Gelb und Rot.</div>`;
+}
+
+// ---------- Seitenleiste ----------
+function renderSidebar() {
+  const groups = [];
+  for (const s of SESSIONS.filter(s => !s.orphan)) {
+    let g = groups.find(x => x.project === s.project);
+    if (!g) groups.push(g = { project: s.project, items: [] });
+    g.items.push(s);
+  }
+  const list = groups.slice(0, 5).map(g => `
+    <div class="project"><span class="project__status">${dotFor(g.items.some(i => i.state === 'running') ? 'running' : g.items.some(i => i.state === 'waiting') ? 'waiting' : 'idle')}</span>
+      <span><span class="project__name">${g.project}</span><br><span class="project__meta">${g.items.length} Sessions</span></span></div>
+    ${g.items.map(i => `<div class="session-row"><div class="sidebar-item${i.active ? ' sidebar-item--active' : ''}">${dotFor(i.state)}<span class="sidebar-item__name">${i.name}</span></div></div>`).join('')}`).join('');
+
+  const p = percent(), sev = severity(p), l = LEVELS[S.level] || LEVELS.ok;
+  const showMem = S.enabled && S.level !== 'error';
+  return `
+  <nav class="sidebar" aria-label="Vorhaben">
+    <div class="sidebar__brand"><svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" rx="2"/><rect x="5.5" y="5.5" width="7" height="7" rx="2"/></svg>Agenten Verwalter 2000</div>
+    <div class="sidebar__actions"><button class="sidebar__new"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9"/></svg><span>Neues Vorhaben</span><kbd>Ctrl N</kbd></button></div>
+    <div class="sidebar__list">${list}</div>
+    <div class="sidebar__footer">
+      <div class="sidebar__toolbar">
+        <button class="sidebar__tool"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1.5h7.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H3.5A1.5 1.5 0 0 1 2 10.5v-8A1 1 0 0 1 3 1.5zM2 10.5A1.5 1.5 0 0 1 3.5 9h8"/></svg><span>Bibliothek</span></button>
+        <button class="sidebar__tool"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 3h11v2.5h-11zM2.5 5.5V12h9V5.5M5.5 8h3"/></svg><span>Archiv</span></button>
+        <button class="sidebar__tool${S.view === 'settings' ? ' sidebar__tool--active' : ''}" data-act="settings"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4h5.5M10.5 4H12M2 10h1.5M6.5 10H12"/><circle cx="9" cy="4" r="1.5"/><circle cx="5" cy="10" r="1.5"/></svg><span>Einstellungen</span></button>
+      </div>
+      <div class="tiles" style="grid-template-columns:repeat(${1 + (showMem ? 1 : 0) + (S.sessions ? 1 : 0)}, minmax(0, 1fr))">
+        <button class="tile severity severity--${severity60(QUOTA)}${showMem || S.sessions ? '' : ' tile--single'}" title="Kontingent deines Abos: ${QUOTA} % des 5-Stunden-Fensters verbraucht, zurückgesetzt um 14:00 — Klick für Details" aria-label="Kontingent ${QUOTA} %">
+          ${S.quota === 'glass' ? hourglass(QUOTA) : gauge(QUOTA)}
+          ${forecast().kind === 'critical' ? `<span class="severity--critical" title="Prognose: Limit um ${clock(forecast().hitAt)}, vor dem Reset">${sevIcon('critical', 11)}</span>` : ''}
+          ${showMem || S.sessions ? '' : `<span>Kontingent</span><span class="tile__bar"><span class="tile__fill" style="width:${QUOTA}%"></span></span>`}
+          <span class="tile__value">${QUOTA} %</span>
+        </button>
+        ${showMem ? `
+        <button class="tile severity severity--${sev}" data-act="pop" aria-expanded="${S.pop}" title="Speicher: ${gb(l.commit)} von ${gb(LIMIT)} zugesagt (RAM + Auslagerung) — Klick für Details" aria-label="Speicher ${p} %">
+          ${ramStick(l, 'side')}
+          <span class="tile__value">${p} %</span>
+        </button>` : ''}
+        ${S.sessions ? `
+        <button class="tile" data-act="spop" aria-expanded="${S.spop}" title="${liveCount()} Sessions mit laufendem Agenten — Klick für Übersicht" aria-label="${liveCount()} Sessions mit laufendem Agenten">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="10" height="8" rx="2"/><path d="M7 1.5V4M5 8h.01M9 8h.01"/></svg>
+          <span class="tile__count">${liveCount()}</span>
+        </button>` : ''}
+        ${S.pop && showMem ? renderPopover(p, sev, l) : ''}
+        ${S.spop && S.sessions ? renderSessionsPopover() : ''}
+      </div>
+    </div>
+  </nav>`;
+}
+let QUOTA = Number(params.get('q') || 34); // Beispielwert
+function severity60(p) { return p >= 80 ? 'critical' : p >= 60 ? 'caution' : 'ok'; }
+function liveCount() { return SESSIONS.filter(s => !S.ended.has(s.pid)).length; }
+
+// Kontingent als Tacho: Bogen füllt sich bis zum Verbrauch, Nadel zeigt den Stand.
+function gauge(p) {
+  // Zeiger liegt waagerecht nach links (0 %) und wird um p × 1,8° gedreht.
+  return `<svg class="gauge" width="22" height="15" viewBox="0 0 22 15" fill="none" stroke-linecap="round" aria-hidden="true">
+    <path class="gauge-track" d="M2.5 12a8.5 8.5 0 0 1 17 0" stroke-width="3"/>
+    <path class="gauge-fill" d="M2.5 12a8.5 8.5 0 0 1 17 0" stroke-width="3" pathLength="100" style="stroke-dasharray:${p} 100"/>
+    <g class="gauge-needle" style="transform:rotate(${(p * 1.8).toFixed(1)}deg)"><path d="M11 12H5" stroke="currentColor" stroke-width="1.4"/></g>
+    <circle cx="11" cy="12" r="1.4" fill="currentColor"/></svg>`;
+}
+// Neuer Kontingent-Stand ohne Neuzeichnen, damit Bogen und Zeiger sichtbar gleiten.
+function setQuota(p) {
+  QUOTA = Math.max(0, Math.min(100, p));
+  const tile = document.querySelector('.tile');
+  if (!tile || S.quota !== 'gauge') return render();
+  tile.className = tile.className.replace(/severity--\w+/, `severity--${severity60(QUOTA)}`);
+  tile.querySelector('.gauge-fill').style.strokeDasharray = `${QUOTA} 100`;
+  tile.querySelector('.gauge-needle').style.transform = `rotate(${(QUOTA * 1.8).toFixed(1)}deg)`;
+  tile.querySelector('.tile__value').textContent = `${QUOTA} %`;
+  const fill = tile.querySelector('.tile__fill');
+  if (fill) fill.style.width = `${QUOTA}%`;
+  tile.setAttribute('aria-label', `Kontingent ${QUOTA} %`);
+}
+// Kontingent als Sanduhr: oben rinnt ab, was verbraucht ist; unten sammelt es sich.
+function hourglass(p) {
+  const top = 6 * (1 - p / 100), bottom = 6 * p / 100;
+  return `<svg width="13" height="17" viewBox="0 0 13 17" aria-hidden="true">
+    <clipPath id="hg-top"><path d="M3 2h7c0 3-2 4.5-3.5 6.3C5 6.5 3 5 3 2z"/></clipPath>
+    <clipPath id="hg-bot"><path d="M3 15h7c0-3-2-4.5-3.5-6.3C5 10.5 3 12 3 15z"/></clipPath>
+    <rect class="sand" clip-path="url(#hg-top)" x="0" y="${(8.3 - top).toFixed(2)}" width="13" height="${top.toFixed(2)}" opacity=".85"/>
+    <rect class="sand" clip-path="url(#hg-bot)" x="0" y="${(15 - bottom).toFixed(2)}" width="13" height="${bottom.toFixed(2)}"/>
+    <path class="glass" stroke-width="1.3" stroke-linecap="round" d="M2 1.5h9M2 15.5h9M3 2c0 3 2 4.5 3.5 6.5C8 6.5 10 5 10 2M3 15c0-3 2-4.5 3.5-6.5C8 10.5 10 12 10 15"/></svg>`;
+}
+// Speicher als RAM-Riegel: acht Chips füllen sich von links — blau im RAM, grün ausgelagert, schraffiert nur zugesagt.
+function ramStick(l, id) {
+  const W = 38, x0 = 3, n = 6, gap = 1.4, cw = (W - 6 - gap * (n - 1)) / n, w = W - 6, ch = 10;
+  const ram = l.ram / LIMIT * w, swap = l.swap / LIMIT * w, res = (l.commit - l.ram - l.swap) / LIMIT * w;
+  const chips = Array.from({ length: n }, (_, i) => `<rect x="${(x0 + i * (cw + gap)).toFixed(2)}" y="3" width="${cw.toFixed(2)}" height="${ch}" rx=".8" fill="#fff"/>`).join('');
+  const pins = Array.from({ length: 11 }, (_, i) => `<path class="stick-pin" d="M${(4 + i * 3.9).toFixed(1)} 16.4v2" stroke-width="1.1"/>`).join('');
+  return `<svg width="${W + 2}" height="20" viewBox="0 0 ${W + 2} 20" aria-hidden="true">
+    <defs><mask id="chips-${id}">${chips}</mask>
+      <pattern id="hatch-${id}" width="2.6" height="2.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.6" height="2.6" class="stick-res-bg"/><rect width="1.2" height="2.6" class="stick-res-line"/></pattern></defs>
+    <path class="stick-pcb" stroke-width="1.2" stroke-linejoin="round" d="M1.5 1.5h${W - 1}v14h-${((W - 1) / 2 - 2).toFixed(1)}v-1.8h-3v1.8h-${((W - 1) / 2 - 1).toFixed(1)}z"/>
+    <g mask="url(#chips-${id})">
+      <rect class="stick-empty" x="${x0}" y="3" width="${w}" height="${ch}"/>
+      <rect class="stick-ram" x="${x0}" y="3" width="${ram.toFixed(2)}" height="${ch}"/>
+      <rect class="stick-swap" x="${(x0 + ram).toFixed(2)}" y="3" width="${swap.toFixed(2)}" height="${ch}"/>
+      <rect fill="url(#hatch-${id})" x="${(x0 + ram + swap).toFixed(2)}" y="3" width="${res.toFixed(2)}" height="${ch}"/>
+    </g>${pins}</svg>`;
+}
+function dotFor(state) { return `<span class="dot dot--${state}" aria-label="${state === 'running' ? 'läuft' : state === 'waiting' ? 'wartet' : 'ruht'}"></span>`; }
+
+// ---------- Details-Fenster ----------
+function renderPopover(p, sev, l) {
+  const live = SESSIONS.filter(s => !S.ended.has(s.pid));
+  const sum = live.reduce((a, s) => a + s.mb, 0);
+  const shown = S.showAll ? SESSIONS : SESSIONS.slice(0, 8);
+  const reserved = l.commit - l.ram - l.swap;
+  const idleRule = sev === 'ok' ? 'Ruhende Agenten enden nach 30 Min.' : 'Speicher knapp: ruhende Agenten enden schon nach 15 Min.';
+  return `
+  <div class="popover" role="dialog" aria-label="Speicher">
+    <div class="mem severity severity--${sev}">
+      <div class="mem__head">
+        <h2 class="mem__title">Speicher</h2>
+        <span class="mem__sum">${sevIcon(sev)}${gb(l.commit)} von ${gb(LIMIT)} · ${p} %</span>
+      </div>
+      ${ownersHtml(l)}
+      <h3 class="mem__subtitle">Wo es liegt</h3>
+      <div class="mem__bar" role="img" aria-label="Im RAM ${gb(l.ram)}, ausgelagert ${gb(l.swap)}, zugesagt ohne Ablage ${gb(reserved)}">
+        <span class="seg-ram" style="width:${l.ram / LIMIT * 100}%"></span>
+        <span class="seg-swap" style="width:${l.swap / LIMIT * 100}%"></span>
+        <span class="seg-reserved" style="width:${reserved / LIMIT * 100}%"></span>
+      </div>
+      <dl class="mem__legend">
+        <dt class="seg-ram"></dt><dd>Im RAM <span class="mem__limit">von ${gb(RAM_TOTAL)}</span></dd><dd class="num">${gb(l.ram)}</dd>
+        <dt class="seg-swap"></dt><dd>Ausgelagert auf die Festplatte</dd><dd class="num">${gb(l.swap)}</dd>
+        <dt class="seg-reserved"></dt><dd>Zugesagt, noch nicht belegt <button class="info" title="Programme haben sich diesen Speicher reserviert, aber noch nicht benutzt. Er zählt trotzdem gegen die Grenze: ist sie erreicht, startet kein Programm mehr.">${INFO_ICON}</button></dd><dd class="num">${gb(reserved)}</dd>
+      </dl>
+
+      <section class="mem__section" aria-label="Sessions">
+        <h3 class="mem__subtitle">Sessions <span>${live.length} · ${mb(sum)}</span></h3>
+        ${shown.map(renderProc).join('')}
+        ${SESSIONS.length > 8 ? `<button class="mem__more" data-act="more">${S.showAll ? 'Weniger anzeigen' : `${SESSIONS.length - 8} weitere anzeigen`}</button>` : ''}
+      </section>
+
+      <section class="mem__section" aria-label="Andere Programme">
+        <h3 class="mem__subtitle">Andere Programme <span>größte 5</span></h3>
+        ${OTHERS.map(o => `<div class="proc proc--other"><span></span><span class="proc__text"><span class="proc__name">${o.name}</span>${o.meta ? `<span class="proc__meta">${o.meta}</span>` : ''}</span><span class="proc__mb">${mb(o.mb)}</span><span></span></div>`).join('')}
+      </section>
+
+      <div class="mem__foot"><p>${idleRule}</p><span>Stand 11:45</span></div>
+    </div>
+  </div>`;
+}
+// Wer belegt die Zusage: je Vorhaben (Sessions samt Hilfsprozessen), Waise, Verwalter-Fenster, andere Programme, Rest (Windows und Kleinkram).
+function ownersHtml(l) {
+  const limitMb = LIMIT * 1024, commitMb = l.commit * 1024;
+  const projects = projectStats().filter(p => !p.orphan && p.mb > 0).sort((a, b) => b.mb - a.mb);
+  const orphan = SESSIONS.find(s => s.orphan && !S.ended.has(s.pid));
+  const app = OTHERS[0].mb, others = OTHERS.slice(1).reduce((a, o) => a + o.mb, 0);
+  const used = projects.reduce((a, p) => a + p.mb, 0) + (orphan?.mb ?? 0) + app + others;
+  const rest = Math.max(0, commitMb - used);
+  const pct = v => (v / limitMb * 100).toFixed(2);
+  const segs = [
+    ...projects.map(p => ({ name: p.name, mb: p.mb, color: p.color, act: true })),
+    ...(orphan ? [{ name: 'Waise ohne Verwalter', mb: orphan.mb, cls: 'own--orphan', act: true, key: 'Ohne Verwalter' }] : []),
+    { name: 'Verwalter-Fenster', mb: app, color: 'var(--own-app)' },
+    { name: 'Andere Programme (größte 4)', mb: others, color: 'var(--p7)' },
+    { name: 'Windows und weitere Programme', mb: rest, color: 'var(--own-rest)' },
+  ];
+  const agents = projects.reduce((a, p) => a + p.mb, 0) + (orphan?.mb ?? 0);
+  const btn = g => `<button class="forecast__seg${g.cls ? ' ' + g.cls : ''}${S.memHot && S.memHot === (g.key || g.name) ? ' is-hot' : ''}" style="--pc:${g.color || 'transparent'};width:${pct(g.mb)}%" ${g.act ? `data-act="memhot" data-project="${g.key || g.name}"` : 'tabindex="-1"'} data-tip="${g.name}: ${mb(g.mb)}" aria-label="${g.name}: ${mb(g.mb)}"></button>`;
+  return `<div class="owners">
+    <h3 class="mem__subtitle">Wer belegt <span>Agenten ${mb(agents)} · ${Math.round(agents / commitMb * 100)} % der Zusage</span></h3>
+    <div class="owners__wrap"><div class="forecast__bar forecast__bar--projects owners__bar${S.memHot ? ' forecast__bar--dim' : ''}">${segs.map(btn).join('')}</div></div>
+    <div class="forecast__scale"><span>0</span><span>Grenze ${gb(LIMIT)}</span></div>
+    <ul class="legend">${segs.map(g => `<li><button class="${S.memHot && S.memHot === (g.key || g.name) ? 'is-hot' : ''}" style="--pc:${g.color || 'var(--color-status-waiting)'}" ${g.act ? `data-act="memhot" data-project="${g.key || g.name}"` : ''} data-tip="${g.name}"><i class="${g.cls || ''}"></i>${g.name.replace(' (größte 4)', '').replace(' und weitere Programme', ' u. a.')} <b>${mb(g.mb)}</b></button></li>`).join('')}</ul>
+  </div>`;
+}
+function renderProc(s) {
+  if (S.ended.has(s.pid)) {
+    return `<div class="proc"><span></span><span class="proc__gone">${s.orphan ? 'Waise beendet' : `${s.name}: Agent beendet, Session bleibt`} · ${mb(s.mb)} frei</span></div>`;
+  }
+  const meta = s.orphan ? s.meta
+    : [s.project, s.state === 'running' ? 'antwortet' : s.state === 'waiting' ? 'wartet auf dich' : `ruht ${s.idle} Min`, s.background ? 'Hintergrund-Aufgabe' : null, s.helpers ? `+${s.helpers} Hilfsprozess${s.helpers > 1 ? 'e' : ''}` : null].filter(Boolean).join(' · ');
+  const confirm = S.confirm === s.pid ? `
+    <div class="proc__confirm" role="alert">${s.state === 'running' ? 'Antwort läuft und bricht ab.' : 'Hintergrund-Aufgabe endet mit.'}
+      <button class="danger" data-act="kill" data-pid="${s.pid}">Agent beenden</button>
+      <button class="quiet" data-act="cancel">Abbrechen</button></div>` : '';
+  const pkey = s.orphan ? 'Ohne Verwalter' : s.project;
+  const pc = PROJECTS.find(p => p.name === pkey)?.color;
+  const hot = S.memHot ? (S.memHot === pkey ? ' is-hot' : ' is-dim') : '';
+  return `<div class="proc proc--owned${s.orphan ? ' proc--orphan' : ''}${hot}" style="--pc:${s.orphan ? 'var(--color-status-waiting)' : pc}" data-owner="${pkey}">
+    ${s.orphan ? `<span class="severity--caution">${sevIcon('caution', 10)}</span>` : dotFor(s.state)}
+    <span class="proc__text"><span class="proc__name">${s.name}</span><span class="proc__meta${s.orphan ? ' proc__meta--warn' : ''}">${meta}</span></span>
+    <span class="proc__mb">${mb(s.mb)}</span>
+    <button class="card__power" data-act="end" data-pid="${s.pid}" title="${s.orphan ? 'Prozess samt Hilfsprozessen beenden' : 'Agent beenden — die Session bleibt und läuft bei der nächsten Nachricht wieder an'}" aria-label="${s.name} beenden">${ICON.power}</button>
+    ${confirm}
+  </div>`;
+}
+
+// ---------- Sessions-Fenster ----------
+const COLS = [
+  ['mb', 'RAM', s => s.mb],
+  ['usd', 'Kosten', s => s.usd ?? -1],
+  ['rate', '$/min', s => s.rate ?? -1],
+  ['share', 'Anteil 5 h', s => s.share ?? -1],
+  ['ctx', 'Kontext', s => s.ctx ?? -1],
+];
+// ---------- Prognose ----------
+// Tempo = Anstieg des Kontingents in % je Minute über die letzten 15 Minuten (aus den gemeldeten Ständen).
+const NOW_MIN = 11 * 60 + 45, RESET_MIN = 14 * 60;
+const TEMPOS = { calm: 0.2, normal: 0.45, hot: 0.8 };
+function clock(m) { const h = Math.floor(m / 60) % 24, mm = Math.round(m % 60); return `${h}:${String(mm).padStart(2, '0')}`; }
+function forecast() {
+  const tempo = TEMPOS[S.tempo] ?? TEMPOS.normal, left = RESET_MIN - NOW_MIN;
+  const atReset = QUOTA + tempo * left;
+  const hitAt = tempo > 0 ? NOW_MIN + (100 - QUOTA) / tempo : Infinity;
+  const kind = atReset >= 100 ? 'critical' : atReset >= 85 ? 'caution' : 'ok';
+  return { tempo, left, atReset, hitAt, kind };
+}
+function forecastHtml() {
+  const f = forecast();
+  const proj = Math.min(100, f.atReset) - QUOTA;
+  const head = f.kind === 'critical' ? 'Läuft vor dem Reset ins Limit' : f.kind === 'caution' ? 'Wird knapp' : 'Reicht bis zum Reset';
+  const text = f.kind === 'critical'
+    ? `Bei diesem Tempo ist das Limit um <strong>${clock(f.hitAt)}</strong> erreicht, <strong>${Math.round(RESET_MIN - f.hitAt)} Min</strong> vor dem Reset.`
+    : `Bei diesem Tempo stehen am Reset um ${clock(RESET_MIN)} etwa <strong>${Math.round(f.atReset)} %</strong> auf der Uhr.`;
+  const groups = projectStats().filter(p => !p.orphan && p.share > 0);
+  const other = Math.max(0, QUOTA - groups.reduce((a, p) => a + p.share, 0));
+  const segs = groups.map(p => `<button class="forecast__seg${S.hot === p.name ? ' is-hot' : ''}" style="--pc:${p.color};width:${p.share}%" data-act="hot" data-project="${p.name}" data-tip="${p.name}: ${fmt(p.share, 1)} %" aria-label="${p.name}: ${fmt(p.share, 1)} Prozentpunkte"></button>`).join('')
+    + (other > 0.3 ? `<button class="forecast__seg" style="--pc:var(--p7);width:${other}%" data-tip="Andere Geräte und claude.ai: ${fmt(other, 1)} %" aria-label="Andere Geräte: ${fmt(other, 1)} Prozentpunkte"></button>` : '');
+  return `<div class="forecast severity severity--${f.kind}" role="status">
+    <div class="forecast__head">${sevIcon(f.kind)}<span>${head}</span><span>Tempo ${fmt(f.tempo, 2)} %/min</span></div>
+    <div class="forecast__wrap">
+      <div class="forecast__bar forecast__bar--projects${S.hot ? ' forecast__bar--dim' : ''}">${segs}<span class="forecast__proj" style="width:${proj}%" data-tip="Hochrechnung bis zum Reset: +${Math.round(proj)} %"></span></div>
+      <span class="forecast__limit" aria-hidden="true"></span>
+    </div>
+    <div class="forecast__scale"><span>jetzt ${QUOTA} %</span><span>Limit</span></div>
+    <ul class="legend">${groups.map(p => `<li><button class="${S.hot === p.name ? 'is-hot' : ''}" style="--pc:${p.color}" data-act="hot" data-project="${p.name}"><i></i>${p.name} <b>${fmt(p.share, 1)}</b></button></li>`).join('')}${other > 0.3 ? `<li><button style="--pc:var(--p7)" data-tip="Andere Geräte und claude.ai"><i></i>Andere <b>${fmt(other, 1)}</b></button></li>` : ''}</ul>
+    <p class="forecast__text">${text}</p>
+  </div>`;
+}
+
+const SORTS = [['mb', 'RAM'], ['usd', 'Kosten'], ['rate', 'Tempo'], ['ctx', 'Kontext']];
+const fmt = (v, d = 2) => v.toFixed(d).replace('.', ',');
+function ring(p, cls) {
+  return `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle class="ring-track" cx="10" cy="10" r="7.5" stroke-width="3"/><circle class="${cls}" cx="10" cy="10" r="7.5" stroke-width="3" pathLength="100" stroke-dasharray="${p} 100" transform="rotate(-90 10 10)" stroke-linecap="${p > 0 && p < 100 ? 'round' : 'butt'}"/></svg>`;
+}
+function miniStick(mbv) {
+  // Mini-Riegel: Füllung = Anteil am größten Agenten-Verbrauch dieses Rechners (4 GB als Vollausschlag)
+  const f = Math.min(1, mbv / 4096) * 18;
+  return `<svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path class="stick-pcb" stroke-width="1.1" d="M1 1h20v9h-8.5v-1.2h-3V10H1z"/><rect class="stick-empty" x="2.5" y="2.5" width="17" height="5" rx=".6"/><rect class="stick-ram" x="2.5" y="2.5" width="${Math.max(1, f).toFixed(1)}" height="5" rx=".6"/><path class="stick-pin" d="M3 11.5v1.5M6 11.5v1.5M9 11.5v1.5M13 11.5v1.5M16 11.5v1.5M19 11.5v1.5" stroke-width="1"/></svg>`;
+}
+const ICON = {
+  coin: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M11 6.6c-.4-.6-1.1-.9-2-.9-1.2 0-2 .6-2 1.5 0 2 4 1.1 4 3.1 0 .9-.8 1.6-2 1.6-.9 0-1.7-.4-2.1-1M9 4.5v1.2M9 12.3v1.2"/></svg>',
+  flame: '<svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M7 1.5c.5 2.2 3.5 3.6 3.5 6.6A3.5 3.5 0 0 1 7 12.5a3.5 3.5 0 0 1-3.5-3.6c0-1.5.8-2.4 1.6-3.1.2 1.1.7 1.7 1.3 2 0-2.1-.3-4.3.6-6.3z"/></svg>',
+  snow: '<svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M7 1v12M1.8 4l10.4 6M1.8 10l10.4-6M5.5 2.2 7 3.5l1.5-1.3M5.5 11.8 7 10.5l1.5 1.3"/></svg>',
+  clock: '<svg width="11" height="11" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5.5"/><path d="M7 4v3.2l2 1.3"/></svg>',
+  power: '<svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M7 1.5v5"/><path d="M4.2 3.6a4.5 4.5 0 1 0 5.6 0"/></svg>',
+};
+function effortDots(model) {
+  const level = model.includes('hoch') ? 3 : model.includes('mittel') ? 2 : 1;
+  return `<span class="effort" aria-label="Denkstufe ${level} von 3">${[1, 2, 3].map(i => `<i class="${i <= level ? 'on' : ''}"></i>`).join('')}</span>`;
+}
+function projectStats() {
+  return PROJECTS.map(p => {
+    const live = p.items.filter(s => !S.ended.has(s.pid));
+    // Hier beendete Agenten wandern zu den inaktiven Sessions: Verbrauch bleibt, RAM ist frei.
+    const inactive = [...(p.ended || []), ...p.items.filter(s => S.ended.has(s.pid) && !s.orphan).map(s => ({ ...s, inactive: true, mb: 0, rate: 0, endedAt: 'gerade' }))];
+    const all = [...live, ...inactive];
+    return { ...p, live, inactive,
+      mb: live.reduce((a, s) => a + s.mb, 0),
+      usd: all.reduce((a, s) => a + (s.usd ?? 0), 0),
+      rate: live.reduce((a, s) => a + (s.rate ?? 0), 0),
+      share: all.reduce((a, s) => a + (s.share ?? 0), 0),
+      ctx: Math.max(0, ...live.map(s => s.ctx ?? 0)),
+      running: live.filter(s => s.state === 'running').length };
+  });
+}
+function renderProjectCard(p) {
+  const isOpen = S.open.has(p.name);
+  const key = { mb: s => s.mb, usd: s => s.usd ?? -1, rate: s => s.rate ?? -1, ctx: s => s.ctx ?? -1 }[S.sort] || (s => s.mb);
+  if (p.orphan) return p.items.map(renderCard).join('');
+  if (p.live.length === 0 && p.inactive.length === 0) return `<div class="card card--gone" style="--pc:${p.color}">${p.name}<br>keine Sessions heute</div>`;
+  // Reihenfolge: aktive zuerst, dann inaktive — je Gruppe größter Verbraucher oben. Gleichstand (RAM, Tempo bei Beendeten = 0) entscheidet die Kosten.
+  const chev = '<svg width="10" height="10" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5 7 9l3.5-3.5"/></svg>';
+  const order = (a, b) => (key(b) - key(a)) || ((b.usd ?? 0) - (a.usd ?? 0));
+  const active = [...p.live].sort(order), inactive = [...p.inactive].sort(order);
+  const ENDED_SHOWN = 5, allEnded = S.moreEnded.has(p.name);
+  const endedUsd = inactive.reduce((a, s) => a + s.usd, 0), endedShare = inactive.reduce((a, s) => a + s.share, 0);
+  const nested = `<div class="nested" style="--pc:${p.color}">
+    ${active.length ? `<div class="nested__label"><span>Aktiv</span><span>${active.length}</span></div>${active.map(renderCard).join('')}` : ''}
+    ${inactive.length ? `<div class="nested__label nested__label--ended"><span>Beendet heute</span><span>${inactive.length} · ${fmt(endedUsd)} $ · ${fmt(endedShare, 1)} %</span></div>
+      <ul class="irows">${(allEnded ? inactive : inactive.slice(0, ENDED_SHOWN)).map(renderInactiveRow).join('')}</ul>
+      ${inactive.length > ENDED_SHOWN ? `<button class="card__more irows__more" data-act="more-ended" data-project="${p.name}" aria-expanded="${allEnded}">${allEnded ? 'Weniger' : `${inactive.length - ENDED_SHOWN} weitere beendete zeigen`} ${chev}</button>` : ''}` : ''}
+  </div>`;
+  const total = p.live.length + p.inactive.length;
+  const ctxSev = p.ctx >= 80 ? 'critical' : p.ctx >= 60 ? 'caution' : 'ok';
+  return `<div class="card card--project${S.hot === p.name ? ' is-hot' : ''}" style="--pc:${p.color}" id="proj-${p.name.replace(/\W/g, '')}">
+    <div class="card__head"><span class="pdot"></span>
+      <span class="card__title"><span class="card__name">${p.name}</span><span class="card__sub">${p.live.length} aktiv · ${p.inactive.length} beendet${p.running ? ` · ${p.running} antwortet` : ''}</span></span>
+    </div>
+    <div class="card__metrics">
+      <div class="metric">${miniStick(p.mb / 2)}<span class="metric__text"><span class="metric__value">${mb(p.mb)}</span><span class="metric__label">RAM</span></span></div>
+      <div class="metric severity--${ctxSev}">${ring(p.ctx, 'ring-fill')}<span class="metric__text"><span class="metric__value">${p.ctx} %</span><span class="metric__label">Kontext max.</span></span></div>
+      <div class="metric">${ICON.coin}<span class="metric__text"><span class="metric__value">${fmt(p.usd)} $</span>${p.rate ? `<span class="metric__rate">+${fmt(p.rate)} $/min</span>` : '<span class="metric__label">Kosten</span>'}</span></div>
+      <div class="metric">${ring(Math.min(100, p.share / QUOTA * 100), 'pie-fill')}<span class="metric__text"><span class="metric__value">${fmt(p.share, 1)} %</span><span class="metric__label">Kontingent</span></span></div>
+    </div>
+    <div class="card__foot">
+      <span>${active.map(s => dotFor(s.state)).join('')}${p.inactive.length ? `<span class="foot__ended">+ ${p.inactive.length} beendet</span>` : ''}</span>
+      <button class="card__more" data-act="open" data-project="${p.name}" aria-expanded="${isOpen}">${isOpen ? 'Weniger' : `${total} Sessions zeigen`} ${chev}</button>
+    </div>
+  </div>
+  ${isOpen ? nested : ''}`;
+}
+function renderInactiveRow(s) {
+  return `<li class="irow" title="${s.name} · ${s.model} · Laufzeit ${s.runtime}">
+    <span class="dot dot--ended" aria-label="beendet"></span>
+    <span class="irow__name"><span>${s.name}</span><span class="irow__sub">beendet ${s.endedAt === 'gerade' ? 'gerade eben' : s.endedAt} · ${s.model.split(' · ')[0]}</span></span>
+    <span class="irow__val">${fmt(s.usd)} $</span>
+    <span class="irow__val irow__share">${ring(Math.min(100, s.share / QUOTA * 100), 'pie-fill pie-fill--ended')}${fmt(s.share, 1)} %</span>
+  </li>`;
+}
+function renderSessionsPopover() {
+  const key = { mb: p => p.mb, usd: p => p.usd, rate: p => p.rate, ctx: p => p.ctx }[S.sort] || (p => p.mb);
+  const stats = projectStats().sort((a, b) => (b.orphan - a.orphan) || key(b) - key(a));
+  const live = SESSIONS.filter(s => !S.ended.has(s.pid) && !s.orphan);
+  const usd = stats.reduce((a, p) => a + p.usd, 0), rate = live.reduce((a, s) => a + s.rate, 0);
+  const running = live.filter(s => s.state === 'running').length;
+  return `<div class="popover popover--wide" role="dialog" aria-label="Sessions">
+    <div class="mem">
+      <div class="mem__head"><h2 class="mem__title">Sessions</h2><span class="sample">Beispielwerte</span></div>
+      <dl class="kpis">
+        <div><dt>Laufen</dt><dd>${liveCount()} <span style="font-size:var(--font-size-2xs);color:var(--color-fg-muted)">· ${running} antworten</span></dd></div>
+        <div><dt>Kosten heute</dt><dd>${fmt(usd)} $</dd></div>
+        <div><dt>Tempo gerade</dt><dd>${fmt(rate)} $/min</dd></div>
+      </dl>
+      ${forecastHtml()}
+      <div class="mem__head"><span class="mem__limit">Sortiert nach</span>
+        <div class="seg">${SORTS.map(([k, l]) => `<button data-act="sort" data-key="${k}" aria-pressed="${S.sort === k}">${l}</button>`).join('')}</div></div>
+      <div class="cards">${stats.map(renderProjectCard).join('')}</div>
+      <div class="mem__foot"><p>Kosten = API-Gegenwert · Anteil = Näherung</p><span>Stand 11:45</span></div>
+    </div></div>`;
+}
+function renderCard(s) {
+  if (S.ended.has(s.pid)) return `<div class="card card--gone">${s.orphan ? 'Waise beendet' : `${s.name}<br>Agent beendet`}<br>${mb(s.mb)} frei</div>`;
+  const ctxSev = s.ctx == null ? 'ok' : s.ctx >= 80 ? 'critical' : s.ctx >= 60 ? 'caution' : 'ok';
+  const state = s.orphan ? 'ohne Verwalter · seit 10:59' : `${s.project} · ${s.state === 'running' ? 'antwortet' : s.state === 'waiting' ? 'wartet auf dich' : `ruht ${s.idle} Min`}`;
+  const confirm = S.confirm === s.pid ? `<div class="card__confirm" role="alert">${s.state === 'running' ? 'Antwort läuft und bricht ab.' : 'Hintergrund-Aufgabe endet mit.'}<div><button class="danger" data-act="kill" data-pid="${s.pid}">Beenden</button><button class="quiet" data-act="cancel">Abbrechen</button></div></div>` : '';
+  const metrics = s.orphan ? `
+      <div class="metric">${miniStick(s.mb)}<span class="metric__text"><span class="metric__value">${mb(s.mb)}</span><span class="metric__label">RAM</span></span></div>
+      <div class="metric"><span class="metric__text"><span class="metric__label" style="white-space:normal">Gehört zu keinem Fenster mehr</span></span></div>` : `
+      <div class="metric">${miniStick(s.mb)}<span class="metric__text"><span class="metric__value">${mb(s.mb)}</span><span class="metric__label">RAM</span></span></div>
+      <div class="metric severity--${ctxSev}">${ring(s.ctx, 'ring-fill')}<span class="metric__text"><span class="metric__value">${s.ctx} %</span><span class="metric__label">Kontext</span></span></div>
+      <div class="metric">${ICON.coin}<span class="metric__text"><span class="metric__value">${fmt(s.usd)} $</span>${s.rate ? `<span class="metric__rate">+${fmt(s.rate)} $/min</span>` : '<span class="metric__label">Kosten</span>'}</span></div>
+      <div class="metric">${ring(Math.min(100, s.share / 34 * 100), 'pie-fill')}<span class="metric__text"><span class="metric__value">${fmt(s.share, 1)} %</span><span class="metric__label">Kontingent</span></span></div>`;
+  const foot = s.orphan ? '' : `
+    <div class="card__foot">
+      <span class="${s.cache === 'kalt' ? 'cache--cold' : 'cache--warm'}" title="Zwischenspeicher ${s.cache === 'kalt' ? 'kalt: die nächste Nachricht kostet mehr' : 'warm'}">${s.cache === 'kalt' ? ICON.snow : ICON.flame}${s.cache === 'kalt' ? 'kalt' : s.cache.replace('warm · ', '')}</span>
+      <span title="${s.model}">${s.model.split(' · ')[0].replace(' 5.5', '').replace(' 5.2', '')} ${effortDots(s.model)}</span>
+      <span title="Laufzeit">${ICON.clock}${s.runtime}</span>
+    </div>`;
+  return `<div class="card${s.orphan ? ' card--orphan' : ''}">
+    <div class="card__head">${s.orphan ? `<span class="severity--caution">${sevIcon('caution', 11)}</span>` : dotFor(s.state)}
+      <span class="card__title"><span class="card__name">${s.name}</span><span class="card__sub">${state}</span></span>
+      <button class="card__power" data-act="end" data-pid="${s.pid}" title="${s.orphan ? 'Prozess samt Hilfsprozessen beenden' : 'Agent beenden — die Session bleibt und läuft bei der nächsten Nachricht wieder an'}" aria-label="${s.name} beenden">${ICON.power}</button>
+    </div>
+    <div class="card__metrics${s.orphan ? ' card__metrics--orphan' : ''}">${metrics}</div>${foot}${confirm}
+  </div>`;
+}
+function renderSessionRow(s) {
+  if (S.ended.has(s.pid)) return `<tr><td colspan="10" class="muted">${s.name}: Agent beendet · ${mb(s.mb)} frei</td></tr>`;
+  const ctxSev = s.ctx == null ? 'ok' : s.ctx >= 80 ? 'critical' : s.ctx >= 60 ? 'caution' : 'ok';
+  const confirm = S.confirm === s.pid ? `<tr><td colspan="10" class="stab__confirm"><div class="proc__confirm" role="alert" style="justify-content:flex-end">${s.state === 'running' ? 'Antwort läuft und bricht ab.' : 'Hintergrund-Aufgabe endet mit.'}<button class="danger" data-act="kill" data-pid="${s.pid}">Agent beenden</button><button class="quiet" data-act="cancel">Abbrechen</button></div></td></tr>` : '';
+  return `<tr>
+    <td><span class="stab__name">${s.orphan ? `<span class="severity--caution">${sevIcon('caution', 10)}</span>` : dotFor(s.state)}<span>${s.name}<span class="stab__sub${s.orphan ? ' warn' : ''}">${s.orphan ? 'ohne Verwalter' : `${s.project} · ${s.state === 'running' ? 'antwortet' : s.state === 'waiting' ? 'wartet' : `ruht ${s.idle} Min`}`}</span></span></span></td>
+    <td>${mb(s.mb)}</td>
+    <td>${s.usd == null ? '<span class="muted">—</span>' : s.usd.toFixed(2).replace('.', ',') + ' $'}</td>
+    <td class="${s.rate > 0.3 ? 'warn' : s.rate ? '' : 'muted'}">${s.rate == null ? '—' : s.rate.toFixed(2).replace('.', ',')}</td>
+    <td>${s.share == null ? '<span class="muted">—</span>' : s.share.toFixed(1).replace('.', ',') + ' %'}</td>
+    <td class="severity--${ctxSev}">${s.ctx == null ? '<span class="muted">—</span>' : `<span class="ctx"><span style="width:${s.ctx}%"></span></span>${s.ctx} %`}</td>
+    <td class="${s.cache === 'kalt' ? 'muted' : ''}">${s.cache ?? '—'}</td>
+    <td style="font-family:var(--font-sans)">${s.model}</td>
+    <td class="muted">${s.runtime}</td>
+    <td><button class="proc__btn" data-act="end" data-pid="${s.pid}">Beenden</button></td>
+  </tr>${confirm}`;
+}
+
+// ---------- Hauptbereich ----------
+function renderMain() {
+  const p = percent(), sev = severity(p);
+  const alert = S.enabled && S.level !== 'error' && sev === 'critical' && !S.alertHidden ? `
+    <div class="alert-bar" role="status"><span class="alert-bar__icon">${sevIcon('critical', 14)}</span>
+      <p><strong>Speicher fast voll (${p} %).</strong> Neue Sessions und Git-Befehle können scheitern. Beende ruhende Sessions.</p>
+      <button data-act="pop-open">Details</button><button data-act="hide-alert">Ausblenden</button></div>` : '';
+  if (S.view === 'settings') return `<div class="main"><div class="header">Einstellungen</div>${alert}${renderSettings()}</div>`;
+  return `<div class="main"><div class="header">Speicheranzeige planen</div>${alert}
+    <div class="chat"><p class="chat__msg chat__msg--me">Können wir die Speicherauslastung im Verwalter anzeigen?</p>
+    <p class="chat__msg">Ja. <span class="sample">(Chat-Inhalt ist Beispiel)</span></p></div></div>`;
+}
+function renderSettings() {
+  const on = S.enabled;
+  const cats = [['Allgemein', 'Konto · Darstellung'], ['Agent', 'Betriebsart · Modelle · Modus · Claude Code'], ['Bibliothek', 'Ordner · Abgleich · Suche'], ['Skins', 'Figuren · Stil · Pakete'], ['App', 'Version · Ordner · Rechte · Aufräumen · Speicher']];
+  return `<div class="settings">
+    <div class="settings__nav">${cats.map(([l, s]) => `<div class="settings__navitem${l === 'App' ? ' settings__navitem--active' : ''}"><span>${l}</span><small>${s}</small></div>`).join('')}</div>
+    <div class="settings__body">
+      <div class="settings__section">Aufräumen</div>
+      <div class="setting-row"><div class="setting-row__label">Beim Archivieren ausdünnen <button class="info" title="Beispielzeile aus dem Bestand">${INFO_ICON}</button></div><div class="setting-row__control"><span class="static">wie heute</span></div></div>
+      <div class="settings__section">Speicher</div>
+      <div class="setting-row">
+        <div class="setting-row__label">Speicheranzeige <button class="info" title="Zeigt in der Seitenleiste, wie viel Speicher (RAM + Auslagerung) belegt ist, und listet per Klick die Sessions mit ihrem Verbrauch. Ab 92 % warnt eine Leiste.">${INFO_ICON}</button></div>
+        <div class="setting-row__control"><button class="switch${on ? ' switch--on' : ''}" role="switch" aria-checked="${on}" aria-label="Speicheranzeige" data-act="toggle"><span class="switch__knob"></span></button>
+          <span>${on ? 'An: Speicher-Kachel neben dem Kontingent' : 'Aus: keine Anzeige in der Seitenleiste'}</span></div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row__label">Session-Übersicht <button class="info" title="Zeigt in der Seitenleiste die Zahl der Sessions mit laufendem Agenten. Ein Klick öffnet eine Tabelle mit RAM, Kosten, Kosten pro Minute, Anteil am Kontingent, Kontext, Zwischenspeicher, Modell und Laufzeit je Session.">${INFO_ICON}</button></div>
+        <div class="setting-row__control"><button class="switch${S.sessions ? ' switch--on' : ''}" role="switch" aria-checked="${S.sessions}" aria-label="Session-Übersicht" data-act="toggle-sessions"><span class="switch__knob"></span></button>
+          <span>${S.sessions ? 'An: Session-Zahl in der Seitenleiste' : 'Aus: keine Session-Zahl in der Seitenleiste'}</span></div>
+      </div>
+      <div class="setting-row">
+        <div class="setting-row__label">Ruhende Agenten beenden <button class="info" title="Ein Agent, der so lange nichts tut, wird beendet; die Session bleibt und läuft bei der nächsten Nachricht wieder an. Sessions mit Hintergrund-Aufgabe bleiben verschont.">${INFO_ICON}</button></div>
+        <div class="setting-row__control"><span class="static">nach 30 Min · ab 85 % Speicher nach 15 Min</span></div>
+      </div>
+    </div></div>`;
+}
+
+// ---------- Zeichnen + Bedienung ----------
+function render() {
+  document.documentElement.dataset.theme = S.theme;
+  renderDev();
+  const app = document.getElementById('app');
+  app.dataset.w = S.w;
+  app.innerHTML = renderSidebar() + renderMain();
+}
+document.addEventListener('click', (e) => {
+  const d = e.target.closest('[data-dev]');
+  if (d) {
+    const k = d.dataset.dev, v = d.dataset.v;
+    if (k === 'qplus') return setQuota(QUOTA + 15);
+    if (k === 'qreset') return setQuota(0);
+    if (k === 'state') { S.enabled = v !== 'off'; S.level = v === 'off' ? S.level : v; S.alertHidden = false; }
+    if (k === 'theme') S.theme = v;
+    if (k === 'quota') S.quota = v;
+    if (k === 'sess') { S.sessions = v === '1'; S.spop = false; }
+    if (k === 'tempo') S.tempo = v;
+    if (k === 'w') S.w = v;
+    if (k === 'view') { S.view = v; history.replaceState(null, '', v === 'settings' ? '#/einstellungen' : '#/session'); }
+    if (k === 'info') S.info = !S.info;
+    return render();
+  }
+  const a = e.target.closest('[data-act]');
+  if (!a) { if ((S.pop || S.spop) && !e.target.closest('.popover')) { S.pop = false; S.spop = false; S.confirm = null; render(); } return; }
+  const act = a.dataset.act, pid = Number(a.dataset.pid);
+  if (act === 'pop') { S.pop = !S.pop; S.spop = false; S.confirm = null; }
+  if (act === 'spop') { S.spop = !S.spop; S.pop = false; S.confirm = null; }
+  if (act === 'sort') S.sort = a.dataset.key;
+  if (act === 'open') { const n = a.dataset.project; S.open.has(n) ? S.open.delete(n) : S.open.add(n); }
+  if (act === 'hot') {
+    const n = a.dataset.project;
+    S.hot = S.hot === n ? null : n;
+    if (S.hot) S.open.add(n);
+    render();
+    if (S.hot) document.getElementById('proj-' + n.replace(/\W/g, ''))?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (act === 'toggle-sessions') { S.sessions = !S.sessions; S.spop = false; }
+  if (act === 'pop-open') S.pop = true;
+  if (act === 'hide-alert') S.alertHidden = true;
+  if (act === 'more') S.showAll = !S.showAll;
+  if (act === 'memhot') {
+    const n = a.dataset.project;
+    S.memHot = S.memHot === n ? null : n;
+    if (S.memHot) S.showAll = true;
+    render();
+    if (S.memHot) document.querySelector(`.proc[data-owner="${n}"]`)?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (act === 'more-ended') { const n = a.dataset.project; S.moreEnded.has(n) ? S.moreEnded.delete(n) : S.moreEnded.add(n); }
+  if (act === 'settings') { S.view = 'settings'; history.replaceState(null, '', '#/einstellungen'); }
+  if (act === 'toggle') { S.enabled = !S.enabled; S.pop = false; }
+  if (act === 'cancel') S.confirm = null;
+  if (act === 'kill') { S.ended.add(pid); S.confirm = null; }
+  if (act === 'end') {
+    const s = SESSIONS.find(x => x.pid === pid);
+    if (s.state === 'running' || s.background) S.confirm = pid; else S.ended.add(pid);
+  }
+  render();
+});
+// Tooltip für Balken-Abschnitte und Legende
+document.addEventListener('mouseover', (e) => {
+  const t = e.target.closest('[data-tip]');
+  document.querySelectorAll('.ftip').forEach(x => x.remove());
+  if (!t) return;
+  const wrap = t.closest('.forecast, .owners'); if (!wrap) return;
+  const r = t.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+  const tip = document.createElement('span');
+  tip.className = 'ftip'; tip.textContent = t.dataset.tip;
+  tip.style.left = `${r.left - w.left + r.width / 2}px`; tip.style.top = `${r.top - w.top - 24}px`; tip.style.bottom = 'auto';
+  wrap.style.position = 'relative'; wrap.appendChild(tip);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.pop) { S.pop = false; S.confirm = null; render(); } });
+render();
+// Startzustand für Prüfbilder: ?scroll=<px> scrollt das offene Fenster
+if (params.get('scroll')) document.querySelectorAll('.popover, .popover *').forEach(el => { if (el.scrollHeight > el.clientHeight + 5) el.scrollTop = Number(params.get('scroll')); });
+</script>
+</body>
+</html>
