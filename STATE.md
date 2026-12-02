@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-12-02_speicheranzeige/`
-**Phase:** 1/6 — Speichermessung im Core (Umsetzung läuft)
-**Nächster Schritt:** Laufzeitabgleich und 300-Prozess-Messung klären, dann die Umsetzung an Review übergeben.
+**Phase:** 1/6 — Speichermessung im Core (Umsetzung abgeschlossen, Review folgt)
+**Nächster Schritt:** Review prüft den fehlenden Laufzeitabgleich und die Messdauer bei 300 Prozessen.
 
 **Zuletzt archiviert (Verbrauchsbeleg und Vergleich):** `docs/archive/2026-12/2026-12-01_verbrauchsbeleg/` (ADR 080, Migration 026), Release `v0.81.0` — alle 9 Phasen complete; Prüfkette grün, keine Tests, nichts davon in der laufenden App gelaufen. Phase 8 änderte nur den User-Skill `session-review` (Schritt „Verbrauch“, Hebel-Katalog) im Master-Ordner, nicht das Repository; andere Rechner brauchen `setup.cmd`. Follow-ups in der README.
 
