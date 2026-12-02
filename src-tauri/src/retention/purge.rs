@@ -18,6 +18,7 @@ use crate::db::implementations as implementation_rows;
 use crate::db::projects as project_rows;
 use crate::db::runs as run_rows;
 use crate::db::sessions::{self as session_rows, SessionPaths};
+use crate::db::{consumption as consumption_rows, own_runs};
 use crate::error::CommandError;
 use crate::filesystem::workspace::{WORKSPACES_DIR, data_dir};
 use crate::filesystem::{is_plain_id, remove_path};
@@ -302,6 +303,11 @@ pub fn planned_paths(data_dir: &Path, files: &ProjectFiles) -> Vec<PathBuf> {
 pub fn delete_rows(database: &Database, project_id: &str) -> Result<bool, CommandError> {
     database.with(|connection| {
         let transaction = connection.transaction()?;
+        for session in session_rows::load_for_project(&transaction, project_id)? {
+            own_runs::delete_for_session(&transaction, &session.id)?;
+            consumption_rows::delete_for_session(&transaction, &session.id)?;
+        }
+        own_runs::delete_for_project(&transaction, project_id)?;
         session_rows::delete_for_project(&transaction, project_id)?;
         run_rows::delete_for_project(&transaction, project_id)?;
         if !project_rows::delete_archived(&transaction, project_id)? {

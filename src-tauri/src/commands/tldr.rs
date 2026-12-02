@@ -1,4 +1,6 @@
-use crate::agents::claude::print::{HaikuRequest, PrintProgram, ask_haiku, print_program};
+use crate::agents::claude::print::{
+    HaikuRequest, OWN_RUN_TLDR_SESSION, OwnRun, PrintProgram, ask_haiku, print_program,
+};
 use crate::error::CommandError;
 use crate::sessions::registry::SessionRegistry;
 use crate::tldr::brief::{BriefInput, HandoffSummary, fallback_text, summarized_text};
@@ -33,6 +35,14 @@ pub async fn tldr_handoff_brief(
     session_id: String,
 ) -> Result<HandoffBrief, CommandError> {
     let input: BriefInput = registry.handoff_brief_input(&session_id)?;
+    let project_id = registry.project_id_of(&session_id)?;
+    let own_run = OwnRun {
+        purpose: OWN_RUN_TLDR_SESSION,
+        session_id: Some(session_id.clone()),
+        project_id: Some(project_id),
+        implementation_id: None,
+        phase_key: None,
+    };
     // Haiku braucht bis zu anderthalb Minuten — nicht auf dem Thread der übrigen Befehle.
     tauri::async_runtime::spawn_blocking(move || {
         let asked: Result<HandoffSummary, String> = print_program(&app, &session_id)
@@ -45,7 +55,7 @@ pub async fn tldr_handoff_brief(
                     timeout: TLDR_TIMEOUT,
                     cancel: None,
                 };
-                ask_haiku(&app, &program, &request)
+                ask_haiku(&app, &program, &request, &own_run)
             });
         match asked {
             Ok(summary) => HandoffBrief {

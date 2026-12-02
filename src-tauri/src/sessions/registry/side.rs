@@ -146,6 +146,8 @@ impl SessionRegistry {
                 },
                 prompt: prompt(question, quote.as_deref()),
                 timeout,
+                database: Arc::clone(&session.database),
+                project_id: session.project_id.clone(),
             }
         };
         emit_side_changed(app, &session.id);

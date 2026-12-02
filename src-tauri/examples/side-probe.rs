@@ -9,6 +9,7 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Instant;
 
 use verwalter_lib::agents::claude::locate::find_claude;
@@ -48,7 +49,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         );
         return Ok(ExitCode::from(2));
     }
-    let database = Database::open(&database_path)?;
+    let database = Arc::new(Database::open(&database_path)?);
     let (row, repositories) = database.with(|connection| {
         let rows = sessions::load_active(connection)?;
         let Some(row) = rows
@@ -102,6 +103,8 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         options,
         prompt: prompt(question, None),
         timeout: TIMEOUT_CLAUDE,
+        database: Arc::clone(&database),
+        project_id: row.project_id.clone(),
     };
     let transcript = transcript_path(&row.id);
     let project_dir = transcript.as_deref().and_then(Path::parent);

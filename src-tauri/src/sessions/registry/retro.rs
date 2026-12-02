@@ -11,7 +11,8 @@ use tauri::{AppHandle, Emitter};
 
 use super::{Session, SessionRegistry, now_ms, project_not_found};
 use crate::agents::claude::print::{
-    HaikuRequest, PrintProgram, ask_haiku, ask_model, print_program,
+    HaikuRequest, OWN_RUN_MINI_RETRO, OWN_RUN_TOOL_RETRO, OwnRun, PrintProgram, ask_haiku,
+    ask_model, print_program,
 };
 use crate::agents::event::ModelId;
 use crate::db::tool_details;
@@ -338,6 +339,13 @@ fn ask_all(app: &AppHandle, project_id: &str, prepared: &[PreparedSession]) -> V
                                 .as_ref()
                                 .map_err(String::clone)
                                 .and_then(|program: &PrintProgram| {
+                                    let own_run = OwnRun {
+                                        purpose: OWN_RUN_MINI_RETRO,
+                                        session_id: Some(session.id.clone()),
+                                        project_id: Some(project_id.to_owned()),
+                                        implementation_id: None,
+                                        phase_key: None,
+                                    };
                                     ask_model::<SessionFindings>(
                                         app,
                                         program,
@@ -349,6 +357,7 @@ fn ask_all(app: &AppHandle, project_id: &str, prepared: &[PreparedSession]) -> V
                                             timeout: RETRO_TIMEOUT,
                                             cancel: None,
                                         },
+                                        &own_run,
                                     )
                                 });
                             let finished = done.fetch_add(1, Ordering::SeqCst) + 1;
@@ -358,6 +367,13 @@ fn ask_all(app: &AppHandle, project_id: &str, prepared: &[PreparedSession]) -> V
                                     .as_ref()
                                     .map_err(String::clone)
                                     .and_then(|program: &PrintProgram| {
+                                        let own_run = OwnRun {
+                                            purpose: OWN_RUN_TOOL_RETRO,
+                                            session_id: Some(session.id.clone()),
+                                            project_id: Some(project_id.to_owned()),
+                                            implementation_id: None,
+                                            phase_key: None,
+                                        };
                                         ask_haiku::<ToolFindings>(
                                             app,
                                             program,
@@ -368,6 +384,7 @@ fn ask_all(app: &AppHandle, project_id: &str, prepared: &[PreparedSession]) -> V
                                                 timeout: RETRO_TIMEOUT,
                                                 cancel: None,
                                             },
+                                            &own_run,
                                         )
                                     });
                                 let finished = done.fetch_add(1, Ordering::SeqCst) + 1;

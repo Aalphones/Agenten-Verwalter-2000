@@ -24,7 +24,9 @@ use std::thread;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::agents::claude::print::{CANCELLED, HaikuRequest, ask_haiku, print_program};
+use crate::agents::claude::print::{
+    CANCELLED, HaikuRequest, OWN_RUN_REPORT_TIDY, OwnRun, ask_haiku, print_program,
+};
 use crate::agents::event::ChatEntry;
 use crate::artifacts::server::ArtifactServer;
 use crate::changes::ChangesInput;
@@ -620,9 +622,17 @@ fn tidy_phase(
         return registry.store_report_tidy_error(&view.id, &phase.id, None);
     }
     let answer = order_session_id(&registry, view, phase)
-        .and_then(|session_id: String| print_program(app, &session_id))
         .map_err(|error: CommandError| error.to_string())
-        .and_then(|program| {
+        .and_then(|session_id: String| {
+            let own_run = OwnRun {
+                purpose: OWN_RUN_REPORT_TIDY,
+                session_id: Some(session_id.clone()),
+                project_id: Some(view.project_id.clone()),
+                implementation_id: Some(view.id.clone()),
+                phase_key: Some(phase.key.clone()),
+            };
+            let program =
+                print_program(app, &session_id).map_err(|error: CommandError| error.to_string())?;
             ask_haiku::<TidyAnswer>(
                 app,
                 &program,
@@ -633,6 +643,7 @@ fn tidy_phase(
                     timeout: tidy::TIDY_TIMEOUT,
                     cancel: Some(cancel),
                 },
+                &own_run,
             )
         });
     if answer

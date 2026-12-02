@@ -1,12 +1,15 @@
 //! Nebenfrage: ein Einmal-Aufruf auf einem Fork der Session (ADR 044). Der Hauptprozess bleibt
 //! unberührt, der Fork hinterlässt kein Transkript.
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::Value;
 
 use crate::agents::claude::print::exchange;
+use crate::agents::claude::print::{OWN_RUN_SIDE_QUESTION, OwnRun, PrintUsage, record_own_run};
 use crate::agents::claude::process::{SpawnOptions, common_args};
+use crate::db::Database;
 use crate::processes::hide_console;
 
 /// Werkzeuge sind so gesperrt, ohne die Werkzeugliste zu ändern — eine andere Liste entwertete den
@@ -19,6 +22,8 @@ pub struct SideRequest {
     pub options: SpawnOptions,
     pub prompt: String,
     pub timeout: Duration,
+    pub database: Arc<Database>,
+    pub project_id: String,
 }
 
 pub struct SideAnswer {
@@ -26,19 +31,50 @@ pub struct SideAnswer {
     /// Alle Eingabe-Token, auch die aus dem Cache.
     pub input_tokens: u64,
     pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    pub output_tokens: u64,
+    pub usd: Option<f64>,
     pub turns: u64,
 }
 
 /// Startet die Kommandozeile, schickt die Frage über die Standardeingabe und liefert die Antwort.
 /// Der Prozess wird in jedem Fall beendet, auch nach Zeitlimit oder Fehler.
 pub fn run_side(request: &SideRequest) -> Result<SideAnswer, String> {
-    let mut child = side_command(&request.options)
-        .spawn()
-        .map_err(|error| format!("Claude-Kommandozeile startet nicht: {error}"))?;
-    let output = exchange(&mut child, &request.prompt, request.timeout, None);
-    let _ = child.kill();
-    let _ = child.wait();
-    side_answer(&output?)
+    let output = match side_command(&request.options).spawn() {
+        Ok(mut child) => {
+            let output = exchange(&mut child, &request.prompt, request.timeout, None);
+            let _ = child.kill();
+            let _ = child.wait();
+            output
+        }
+        Err(error) => Err(format!("Claude-Kommandozeile startet nicht: {error}")),
+    };
+    let fallback_model = request.options.local.as_ref().map_or_else(
+        || request.options.model.cli_id().to_owned(),
+        |backend| backend.model.clone(),
+    );
+    let usage = output
+        .as_ref()
+        .ok()
+        .and_then(|output: &String| side_usage(output, &fallback_model));
+    let outcome = output.and_then(|output: String| side_answer(&output, &fallback_model));
+    let run = OwnRun {
+        purpose: OWN_RUN_SIDE_QUESTION,
+        session_id: Some(request.options.session_id.clone()),
+        project_id: Some(request.project_id.clone()),
+        implementation_id: None,
+        phase_key: None,
+    };
+    record_own_run(
+        &request.database,
+        &run,
+        usage.as_ref(),
+        &fallback_model,
+        outcome.is_ok(),
+        request.options.local.is_some(),
+    )
+    .map_err(|error| format!("Lauf nicht gespeichert: {error}"))?;
+    outcome
 }
 
 fn side_command(options: &SpawnOptions) -> Command {
@@ -63,7 +99,28 @@ fn side_command(options: &SpawnOptions) -> Command {
     command
 }
 
-fn side_answer(output: &str) -> Result<SideAnswer, String> {
+fn side_usage(output: &str, fallback_model: &str) -> Option<PrintUsage> {
+    let answer: Value = serde_json::from_str(output).ok()?;
+    let usage = answer.get("usage")?.as_object()?;
+    let count = |key: &str| -> u64 { usage.get(key).and_then(Value::as_u64).unwrap_or_default() };
+    let model = answer
+        .get("modelUsage")
+        .and_then(Value::as_object)
+        .and_then(|models| models.keys().next())
+        .cloned()
+        .unwrap_or_else(|| fallback_model.to_owned());
+    Some(PrintUsage {
+        model,
+        input: count("input_tokens"),
+        cache_write: count("cache_creation_input_tokens"),
+        cache_read: count("cache_read_input_tokens"),
+        output: count("output_tokens"),
+        usd: answer.get("total_cost_usd").and_then(Value::as_f64),
+        duration_ms: answer.get("duration_ms").and_then(Value::as_u64),
+    })
+}
+
+fn side_answer(output: &str, fallback_model: &str) -> Result<SideAnswer, String> {
     if output.trim().is_empty() {
         return Err("Claude beendete sich ohne Antwort".to_owned());
     }
@@ -80,20 +137,22 @@ fn side_answer(output: &str) -> Result<SideAnswer, String> {
         }
         return Err(text);
     }
-    let usage = answer.get("usage");
-    let count = |key: &str| -> u64 {
-        usage
-            .and_then(|usage: &Value| usage.get(key))
-            .and_then(Value::as_u64)
-            .unwrap_or(0)
-    };
-    let cache_read_tokens = count("cache_read_input_tokens");
+    let usage = side_usage(output, fallback_model).unwrap_or(PrintUsage {
+        model: fallback_model.to_owned(),
+        input: 0,
+        cache_write: 0,
+        cache_read: 0,
+        output: 0,
+        usd: None,
+        duration_ms: None,
+    });
     Ok(SideAnswer {
         text,
-        input_tokens: count("input_tokens")
-            + count("cache_creation_input_tokens")
-            + cache_read_tokens,
-        cache_read_tokens,
+        input_tokens: usage.input + usage.cache_write + usage.cache_read,
+        cache_read_tokens: usage.cache_read,
+        cache_write_tokens: usage.cache_write,
+        output_tokens: usage.output,
+        usd: usage.usd,
         turns: answer.get("num_turns").and_then(Value::as_u64).unwrap_or(0),
     })
 }

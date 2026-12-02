@@ -217,9 +217,12 @@ fn tidy_of(
         codex: None,
         cancel: None,
     };
-    let value = run_print(&exe, cwd, &request, tidy::TIDY_TIMEOUT)?;
-    println!("## Antwort\n{value:#}\n");
-    let answer: TidyAnswer = serde_json::from_value(value)
+    let response = run_print(&exe, cwd, &request, tidy::TIDY_TIMEOUT)?;
+    if let Some(error) = response.error {
+        return Err(error);
+    }
+    println!("## Antwort\n{:#}\n", response.structured);
+    let answer: TidyAnswer = serde_json::from_value(response.structured)
         .map_err(|error| format!("Antwort von Claude nicht lesbar: {error}"))?;
     let explain_stops = tidy::explain_stops(&unexplained);
     let explain_ids: Vec<String> = explain_stops

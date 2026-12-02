@@ -15,7 +15,7 @@ Der Verwalter zeigt heute, was den Kontext belegt (Kontext-Fenster), aber nicht,
 | Phase | Thema | Rating | Status |
 |---|---|---|---|
 | 1 | Beleg aus dem Transkript im Core, Prüfprogramm ([phase-1-kern-beleg.md](phase-1-kern-beleg.md)) | heikel | complete |
-| 2 | Migration, Kassenbuch der Verwalter-Läufe ([phase-2-kassenbuch.md](phase-2-kassenbuch.md)) | standard | pending |
+| 2 | Migration, Kassenbuch der Verwalter-Läufe ([phase-2-kassenbuch.md](phase-2-kassenbuch.md)) | standard | complete |
 | 3 | Kennzahlen speichern, Nachrechnen, Vergleich und Marken im Core ([phase-3-vergleich-core.md](phase-3-vergleich-core.md)) | standard | pending |
 | 4 | Befehle, MCP-Werkzeuge, Retro-Dateien ([phase-4-befehle-mcp-retro.md](phase-4-befehle-mcp-retro.md)) | standard | pending |
 | 5 | Oberfläche: Verbrauch der Session ([phase-5-oberflaeche-session.md](phase-5-oberflaeche-session.md)) | standard | pending |

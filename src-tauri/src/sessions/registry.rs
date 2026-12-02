@@ -49,9 +49,10 @@ use crate::db::implementations as implementation_rows;
 use crate::db::projects::{self as project_rows, ProjectRow};
 use crate::db::sessions::{self as session_rows, SessionRow};
 use crate::db::{
-    Database, background as background_rows, chat_entries, repositories as repository_rows,
-    session_commits, session_files as session_file_rows, session_links, session_repositories,
-    session_ticket_worktrees, tool_details as tool_detail_rows,
+    Database, background as background_rows, chat_entries, consumption as consumption_rows,
+    own_runs, repositories as repository_rows, session_commits, session_files as session_file_rows,
+    session_links, session_repositories, session_ticket_worktrees,
+    tool_details as tool_detail_rows,
 };
 use crate::error::CommandError;
 use crate::files::history::{HistoryInput, SessionRef};
@@ -1632,6 +1633,8 @@ impl SessionRegistry {
             let transaction = connection.transaction()?;
             // Vor dem Löschen gelesen: danach findet die Dateien niemand mehr.
             let files = ProjectFiles::gather(&transaction, &session.project_id)?;
+            own_runs::delete_for_session(&transaction, &session.id)?;
+            consumption_rows::delete_for_session(&transaction, &session.id)?;
             session_rows::delete(&transaction, &session.id)?;
             let remaining: i64 = transaction.query_row(
                 "SELECT COUNT(*) FROM sessions WHERE project_id = ?1",
@@ -1640,6 +1643,7 @@ impl SessionRegistry {
             )?;
             let is_last = remaining == 0;
             if is_last {
+                own_runs::delete_for_project(&transaction, &session.project_id)?;
                 project_rows::delete(&transaction, &session.project_id)?;
             }
             transaction.commit()?;

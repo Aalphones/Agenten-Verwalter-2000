@@ -248,7 +248,10 @@ fn ask_haiku_for_all(
             cancel: None,
         };
         let outcome = run_print(&exe, folder, &request, RETRO_TIMEOUT).and_then(|answer| {
-            serde_json::from_value::<ToolFindings>(answer)
+            if let Some(error) = answer.error {
+                return Err(error);
+            }
+            serde_json::from_value::<ToolFindings>(answer.structured)
                 .map_err(|error| format!("Antwort von Claude nicht lesbar: {error}"))
         });
         match &outcome {

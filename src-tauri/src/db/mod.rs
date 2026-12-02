@@ -5,8 +5,10 @@
 //! darf deshalb kein Code eine Session sperren.
 pub mod background;
 pub mod chat_entries;
+pub mod consumption;
 pub mod implementations;
 pub mod migrations;
+pub mod own_runs;
 pub mod projects;
 pub mod report;
 pub mod repositories;

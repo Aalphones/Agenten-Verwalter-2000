@@ -8,17 +8,19 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::attribute::{Attribution, RewriteRaw, attribute, carried, last_calls_of_epochs};
 use super::classify::{
-    SUB_AGENT_OWN_CALLS, SUB_SEARCH, THEME_AGENTS, THEME_READ, THEME_REWRITE, THEME_RULES,
-    THEME_SHOTS, THEME_UNASSIGNED, file_name,
+    SUB_AGENT_OWN_CALLS, SUB_SEARCH, THEME_AGENTS, THEME_OWN_RUNS, THEME_READ, THEME_REWRITE,
+    THEME_RULES, THEME_SHOTS, THEME_UNASSIGNED, file_name,
 };
 use super::model::{
-    Billing, CallPoint, ConsumptionReceipt, ModelShare, ReceiptBlock, ReceiptItem, RepeatedRead,
-    Rewrite, SubagentReceipt, Theme, ThemeSub,
+    Billing, CallPoint, ConsumptionReceipt, ModelShare, OwnRunSum, ReceiptBlock, ReceiptItem,
+    RepeatedRead, Rewrite, SubagentReceipt, Theme, ThemeSub,
 };
 use super::transcript::{Block, Call, Origin, Parsed, parse};
 use super::weights::{
     WEIGHT_INPUT, WEIGHT_OUTPUT, WEIGHT_READ, WEIGHT_WRITE_1H, WEIGHT_WRITE_5M, fallback_factor,
 };
+use crate::agents::claude::locate;
+use crate::db::{Database, own_runs};
 
 const STAGE_SESSION: &str = "Session";
 const MAX_ITEMS_PER_SUB: usize = 40;
@@ -162,6 +164,98 @@ pub fn build(path: &Path) -> io::Result<ConsumptionReceipt> {
         computed_at: now_millis(),
         transcript_bytes: fs::metadata(path)?.len(),
     })
+}
+
+pub fn receipt_from_transcript_with_own_runs(
+    database: &Database,
+    path: &Path,
+    session_id: &str,
+) -> Result<ConsumptionReceipt, String> {
+    let mut receipt = build(path).map_err(|error| error.to_string())?;
+    let runs = database
+        .with(|connection| own_runs::sums_for_session(connection, session_id))
+        .map_err(|error| error.to_string())?;
+    add_own_runs(&mut receipt, runs);
+    Ok(receipt)
+}
+
+pub fn receipt_for_session(
+    database: &Database,
+    session_id: &str,
+) -> Result<ConsumptionReceipt, String> {
+    let transcript = locate::transcript_paths(session_id)
+        .into_iter()
+        .find(|path: &PathBuf| {
+            path.extension().and_then(|extension| extension.to_str()) == Some("jsonl")
+        })
+        .ok_or_else(|| format!("Kein Transkript für Session {session_id} gefunden"))?;
+    receipt_from_transcript_with_own_runs(database, &transcript, session_id)
+}
+
+fn add_own_runs(receipt: &mut ConsumptionReceipt, runs: Vec<OwnRunSum>) {
+    if runs.is_empty() {
+        return;
+    }
+    let mut subs: Vec<ThemeSub> = Vec::new();
+    let mut sums = Vec::with_capacity(runs.len());
+    for run in runs {
+        sums.push(run.clone());
+        let name = own_run_purpose_name(&run.purpose).to_owned();
+        let sub_index = match subs.iter().position(|sub: &ThemeSub| sub.name == name) {
+            Some(index) => index,
+            None => {
+                subs.push(ThemeSub {
+                    name,
+                    usd: 0.0,
+                    tokens: 0,
+                    calls: 0,
+                    items: Vec::new(),
+                    more: 0,
+                });
+                subs.len() - 1
+            }
+        };
+        let sub = &mut subs[sub_index];
+        sub.usd += run.usd.unwrap_or_default();
+        sub.tokens = sub.tokens.saturating_add(run.tokens);
+        sub.calls = sub.calls.saturating_add(run.runs);
+        sub.items.push(ReceiptItem {
+            label: run.model,
+            detail: format!("{} Läufe", run.runs),
+            calls: run.runs,
+            tokens: run.tokens,
+            at_call: 0,
+            carried: 0,
+            usd: run.usd.unwrap_or_default(),
+        });
+    }
+    let tokens = subs
+        .iter()
+        .map(|sub: &ThemeSub| sub.tokens)
+        .fold(0_u32, u32::saturating_add);
+    let usd: f64 = subs.iter().map(|sub: &ThemeSub| sub.usd).sum();
+    receipt.usd += usd;
+    receipt.own_runs = sums;
+    receipt.themes.push(Theme {
+        name: THEME_OWN_RUNS.to_owned(),
+        usd,
+        tokens,
+        subs,
+    });
+}
+
+fn own_run_purpose_name(purpose: &str) -> &str {
+    match purpose {
+        "report_tidy" => "Review-Bericht ordnen",
+        "tldr_session" => "TL;DR Session",
+        "tldr_project" => "TL;DR Vorhaben",
+        "title" => "Titel",
+        "commit_message" => "Commit-Vorschlag",
+        "mini_retro" => "Mini-Retro",
+        "tool_retro" => "Werkzeug-Retro",
+        "side_question" => "Nebenfrage",
+        _ => purpose,
+    }
 }
 
 /// Rechnet Gewichts-Einheiten in Dollar um: der Betrag des Hauptverlaufs verteilt sich nach Einheiten.

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -17,7 +17,8 @@ use crate::agents::claude::locate::find_claude;
 use crate::agents::codex::{self, find_codex};
 use crate::agents::event::ModelId;
 use crate::agents::standalone;
-use crate::db::Database;
+use crate::db::own_runs::OwnRunRecord;
+use crate::db::{Database, own_runs};
 use crate::error::CommandError;
 use crate::filesystem::workspace::data_dir;
 use crate::processes::hide_console;
@@ -27,6 +28,14 @@ use crate::settings::model::OperatingMode;
 
 /// Der Fehlertext eines Aufrufs, den sein Abbruch-Flag beendet hat.
 pub const CANCELLED: &str = "abgebrochen";
+pub const OWN_RUN_COMMIT_MESSAGE: &str = "commit_message";
+pub const OWN_RUN_MINI_RETRO: &str = "mini_retro";
+pub const OWN_RUN_REPORT_TIDY: &str = "report_tidy";
+pub const OWN_RUN_SIDE_QUESTION: &str = "side_question";
+pub const OWN_RUN_TITLE: &str = "title";
+pub const OWN_RUN_TLDR_PROJECT: &str = "tldr_project";
+pub const OWN_RUN_TLDR_SESSION: &str = "tldr_session";
+pub const OWN_RUN_TOOL_RETRO: &str = "tool_retro";
 /// So oft sieht das Warten auf die Antwort nach dem Abbruch-Flag.
 const CANCEL_CHECK_STEP: Duration = Duration::from_millis(250);
 
@@ -51,6 +60,31 @@ pub struct CodexTarget {
     pub exe: PathBuf,
     /// Leer: das Standardmodell von Codex.
     pub model: Option<String>,
+}
+
+pub struct OwnRun {
+    pub purpose: &'static str,
+    pub session_id: Option<String>,
+    pub project_id: Option<String>,
+    pub implementation_id: Option<String>,
+    pub phase_key: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct PrintUsage {
+    pub model: String,
+    pub input: u64,
+    pub cache_write: u64,
+    pub cache_read: u64,
+    pub output: u64,
+    pub usd: Option<f64>,
+    pub duration_ms: Option<u64>,
+}
+
+pub struct PrintAnswer {
+    pub structured: Value,
+    pub usage: Option<PrintUsage>,
+    pub error: Option<String>,
 }
 
 /// Das Programm, das einen Einmal-Aufruf beantwortet, samt der Betriebsart der Session
@@ -121,8 +155,9 @@ pub fn ask_haiku<T: DeserializeOwned>(
     app: &AppHandle,
     program: &PrintProgram,
     request: &HaikuRequest<'_>,
+    run: &OwnRun,
 ) -> Result<T, String> {
-    ask_model(app, program, ModelId::Haiku, request)
+    ask_model(app, program, ModelId::Haiku, request, run)
 }
 
 /// Ein Einmal-Aufruf des gewählten Modells; in den Betriebsarten mit LM Studio antwortet das
@@ -132,6 +167,7 @@ pub fn ask_model<T: DeserializeOwned>(
     program: &PrintProgram,
     model: ModelId,
     request: &HaikuRequest<'_>,
+    run: &OwnRun,
 ) -> Result<T, String> {
     let cwd = data_dir(app).map_err(|error: CommandError| error.to_string())?;
     let print_request = PrintRequest {
@@ -144,9 +180,48 @@ pub fn ask_model<T: DeserializeOwned>(
         codex: program.codex.as_ref(),
         cancel: request.cancel,
     };
-    let answer = run_print(&program.exe, &cwd, &print_request, request.timeout)?;
-    serde_json::from_value::<T>(answer)
-        .map_err(|error| format!("Antwort von Claude nicht lesbar: {error}"))
+    let print_result = run_print(&program.exe, &cwd, &print_request, request.timeout);
+    let (usage, outcome) = match print_result {
+        Ok(answer) => {
+            let PrintAnswer {
+                structured,
+                usage,
+                error,
+            } = answer;
+            let outcome = match error {
+                Some(error) => Err(error),
+                None => serde_json::from_value::<T>(structured)
+                    .map_err(|error| format!("Antwort von Claude nicht lesbar: {error}")),
+            };
+            (usage, outcome)
+        }
+        Err(error) => (None, Err(error)),
+    };
+    let fallback_model = program
+        .backend
+        .as_ref()
+        .map(|backend: &LocalBackend| backend.model.clone())
+        .or_else(|| {
+            program
+                .codex
+                .as_ref()
+                .and_then(|target: &CodexTarget| target.model.clone())
+        })
+        .unwrap_or_else(|| model.cli_id().to_owned());
+    let selected_model = usage
+        .as_ref()
+        .map_or(fallback_model.as_str(), |usage| usage.model.as_str());
+    let database = app.state::<Arc<Database>>();
+    record_own_run(
+        &database,
+        run,
+        usage.as_ref(),
+        selected_model,
+        outcome.is_ok(),
+        program.backend.is_some() || program.codex.is_some(),
+    )
+    .map_err(|error: CommandError| format!("Lauf nicht gespeichert: {error}"))?;
+    outcome
 }
 
 pub struct HaikuRequest<'a> {
@@ -158,14 +233,65 @@ pub struct HaikuRequest<'a> {
     pub cancel: Option<&'a AtomicBool>,
 }
 
-/// Startet `claude.exe`, schickt `input` über die Standardeingabe und liefert `structured_output`.
+/// Speichert die Nutzung eines einmaligen Aufrufs, auch wenn dieser fehlgeschlagen ist.
+pub fn record_own_run(
+    database: &Database,
+    run: &OwnRun,
+    usage: Option<&PrintUsage>,
+    fallback_model: &str,
+    ok: bool,
+    local_or_codex: bool,
+) -> Result<(), CommandError> {
+    let tokens = |read: fn(&PrintUsage) -> u64| {
+        usage.map_or(0, |usage: &PrintUsage| {
+            i64::try_from(read(usage)).unwrap_or(i64::MAX)
+        })
+    };
+    let model = usage.map_or(fallback_model, |usage: &PrintUsage| usage.model.as_str());
+    let usd = if local_or_codex {
+        None
+    } else {
+        usage.and_then(|usage: &PrintUsage| usage.usd)
+    };
+    let duration_ms = usage
+        .and_then(|usage: &PrintUsage| usage.duration_ms)
+        .map(|duration: u64| i64::try_from(duration).unwrap_or(i64::MAX));
+    let at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs_f64()
+        * 1000.0;
+    database.with(|connection| {
+        own_runs::insert(
+            connection,
+            &OwnRunRecord {
+                at,
+                purpose: run.purpose,
+                model,
+                session_id: run.session_id.as_deref(),
+                project_id: run.project_id.as_deref(),
+                implementation_id: run.implementation_id.as_deref(),
+                phase_key: run.phase_key.as_deref(),
+                input_tokens: tokens(|usage: &PrintUsage| usage.input),
+                cache_write_tokens: tokens(|usage: &PrintUsage| usage.cache_write),
+                cache_read_tokens: tokens(|usage: &PrintUsage| usage.cache_read),
+                output_tokens: tokens(|usage: &PrintUsage| usage.output),
+                usd,
+                duration_ms,
+                ok,
+            },
+        )
+    })
+}
+
+/// Startet einen Einmal-Aufruf und liefert strukturierte Antwort, Nutzung und Fehlerstatus.
 /// Der Prozess wird in jedem Fall beendet, auch nach Zeitlimit, Abbruch oder Fehler.
 pub fn run_print(
     exe: &Path,
     cwd: &Path,
     request: &PrintRequest<'_>,
     timeout: Duration,
-) -> Result<Value, String> {
+) -> Result<PrintAnswer, String> {
     let mut child = print_command(exe, cwd, request)
         .spawn()
         .map_err(|error| format!("Claude-Kommandozeile startet nicht: {error}"))?;
@@ -174,7 +300,46 @@ pub fn run_print(
     // dem Schließen der Pipes.
     let _ = child.kill();
     let _ = child.wait();
-    structured_output(&output?)
+    let output = output?;
+    let answer: Value = serde_json::from_str(&output)
+        .map_err(|error| format!("Antwort von Claude nicht lesbar: {error}"))?;
+    let fallback_model = request
+        .local
+        .map_or_else(|| request.model.cli_id(), |backend| backend.model.as_str());
+    let fallback_model = request
+        .codex
+        .and_then(|target| target.model.as_deref())
+        .unwrap_or(fallback_model);
+    let usage = print_usage(&answer, fallback_model);
+    let (structured, error) = match structured_output(&output) {
+        Ok(structured) => (structured, None),
+        Err(error) => (Value::Null, Some(error)),
+    };
+    Ok(PrintAnswer {
+        structured,
+        usage,
+        error,
+    })
+}
+
+fn print_usage(answer: &Value, fallback_model: &str) -> Option<PrintUsage> {
+    let usage = answer.get("usage")?.as_object()?;
+    let count = |key: &str| -> u64 { usage.get(key).and_then(Value::as_u64).unwrap_or_default() };
+    let model = answer
+        .get("modelUsage")
+        .and_then(Value::as_object)
+        .and_then(|models| models.keys().next())
+        .cloned()
+        .unwrap_or_else(|| fallback_model.to_owned());
+    Some(PrintUsage {
+        model,
+        input: count("input_tokens"),
+        cache_write: count("cache_creation_input_tokens"),
+        cache_read: count("cache_read_input_tokens"),
+        output: count("output_tokens"),
+        usd: answer.get("total_cost_usd").and_then(Value::as_f64),
+        duration_ms: answer.get("duration_ms").and_then(Value::as_u64),
+    })
 }
 
 /// Ohne Werkzeuge, MCP-Server, Hooks und Transkript; `--bare` scheidet aus, weil es sich nur mit

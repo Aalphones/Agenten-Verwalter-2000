@@ -11,7 +11,10 @@ use super::{
     Outbox, PROJECT_CHANGED_EVENT, ProjectState, Session, SessionRegistry, SessionState, now_ms,
     project_not_found, update,
 };
-use crate::agents::claude::print::{HaikuRequest, PrintProgram, ask_haiku, print_program};
+use crate::agents::claude::print::{
+    HaikuRequest, OWN_RUN_TITLE, OWN_RUN_TLDR_PROJECT, OWN_RUN_TLDR_SESSION, OwnRun, PrintProgram,
+    ask_haiku, print_program,
+};
 use crate::db::projects as project_rows;
 use crate::db::tldr as tldr_rows;
 use crate::error::CommandError;
@@ -33,6 +36,10 @@ const NO_SESSION_HISTORY: &str = "Diese Session hat noch keinen Verlauf.";
 const NO_PROJECT_HISTORY: &str = "Noch keine Session mit Verlauf.";
 
 impl SessionRegistry {
+    pub fn project_id_of(&self, session_id: &str) -> Result<String, CommandError> {
+        Ok(self.get(session_id)?.project_id.clone())
+    }
+
     pub fn session_tldr_view(&self, session_id: &str) -> Result<SessionTldrView, CommandError> {
         let session = self.get(session_id)?;
         let state = session.lock();
@@ -100,10 +107,18 @@ impl SessionRegistry {
         emit_tldr_changed(app, &session.project_id, Some(&session.id));
         let thread_app = app.clone();
         let thread_session_id = session.id.clone();
+        let thread_project_id = session.project_id.clone();
         let spawned = thread::Builder::new()
             .name("tldr-session".to_owned())
             .spawn(move || {
-                run_session_tldr(&thread_app, &thread_session_id, &program, &transcript, seq);
+                run_session_tldr(
+                    &thread_app,
+                    &thread_session_id,
+                    &thread_project_id,
+                    &program,
+                    &transcript,
+                    seq,
+                );
             });
         if let Err(error) = spawned {
             let message = format!("TL;DR startet nicht: {error}");
@@ -182,12 +197,16 @@ impl SessionRegistry {
     /// Nummer 1 auch das Vorhaben. Ein inzwischen von Hand gesetzter Name bleibt stehen, ein
     /// fehlgeschlagener Aufruf lässt den Namen aus dem ersten Satz.
     pub fn start_auto_title(&self, app: &AppHandle, session_id: &str, first_message: &str) {
+        let Ok(session) = self.get(session_id) else {
+            return;
+        };
         let Ok(program) = print_program(app, session_id) else {
             return;
         };
         let input: String = first_message.chars().take(TITLE_INPUT_CHARS).collect();
         let thread_app = app.clone();
         let thread_session_id = session_id.to_owned();
+        let thread_project_id = session.project_id.clone();
         let _ = thread::Builder::new()
             .name("title-session".to_owned())
             .spawn(move || {
@@ -198,7 +217,16 @@ impl SessionRegistry {
                     timeout: TLDR_TIMEOUT,
                     cancel: None,
                 };
-                let Ok(answer) = ask_haiku::<TitleAnswer>(&thread_app, &program, &request) else {
+                let own_run = OwnRun {
+                    purpose: OWN_RUN_TITLE,
+                    session_id: Some(thread_session_id.clone()),
+                    project_id: Some(thread_project_id),
+                    implementation_id: None,
+                    phase_key: None,
+                };
+                let Ok(answer) =
+                    ask_haiku::<TitleAnswer>(&thread_app, &program, &request, &own_run)
+                else {
                     return;
                 };
                 let Some(title) = clean_title(&answer.title) else {
@@ -312,16 +340,25 @@ impl SessionState {
 fn run_session_tldr(
     app: &AppHandle,
     session_id: &str,
+    project_id: &str,
     program: &PrintProgram,
     transcript: &str,
     seq: u32,
 ) {
+    let own_run = OwnRun {
+        purpose: OWN_RUN_TLDR_SESSION,
+        session_id: Some(session_id.to_owned()),
+        project_id: Some(project_id.to_owned()),
+        implementation_id: None,
+        phase_key: None,
+    };
     let outcome: Result<SessionTldr, String> = ask_tldr(
         app,
         program,
         SESSION_SYSTEM_PROMPT,
         SESSION_SCHEMA,
         transcript,
+        &own_run,
     );
     let registry = app.state::<SessionRegistry>();
     let Ok(session) = registry.get(session_id) else {
@@ -392,7 +429,14 @@ fn run_project_tldr(app: &AppHandle, project_id: &str, program: &PrintProgram) {
         };
         emit_tldr_changed(app, project_id, Some(&member.id));
         match print_program(app, &member.id) {
-            Ok(own_program) => run_session_tldr(app, &member.id, &own_program, &transcript, seq),
+            Ok(own_program) => run_session_tldr(
+                app,
+                &member.id,
+                &member.project_id,
+                &own_program,
+                &transcript,
+                seq,
+            ),
             Err(error) => fail_session_tldr(app, member, error.to_string()),
         }
     }
@@ -409,12 +453,20 @@ fn run_project_tldr(app: &AppHandle, project_id: &str, program: &PrintProgram) {
     let outcome: Result<ProjectTldr, String> = if sources.is_empty() {
         Err(NO_PROJECT_HISTORY.to_owned())
     } else {
+        let own_run = OwnRun {
+            purpose: OWN_RUN_TLDR_PROJECT,
+            session_id: None,
+            project_id: Some(project_id.to_owned()),
+            implementation_id: None,
+            phase_key: None,
+        };
         ask_tldr(
             app,
             program,
             PROJECT_SYSTEM_PROMPT,
             PROJECT_SCHEMA,
             &project_input(&sources),
+            &own_run,
         )
     };
     let source_count = u32::try_from(sources.len()).unwrap_or(u32::MAX);
@@ -461,6 +513,7 @@ fn ask_tldr<T: DeserializeOwned>(
     system_prompt: &str,
     json_schema: &str,
     input: &str,
+    run: &OwnRun,
 ) -> Result<T, String> {
     let request = HaikuRequest {
         system_prompt,
@@ -469,7 +522,7 @@ fn ask_tldr<T: DeserializeOwned>(
         timeout: TLDR_TIMEOUT,
         cancel: None,
     };
-    ask_haiku(app, program, &request)
+    ask_haiku(app, program, &request, run)
 }
 
 fn tldr_json<T: serde::Serialize>(tldr: &T) -> Result<String, CommandError> {

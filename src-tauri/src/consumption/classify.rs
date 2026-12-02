@@ -16,6 +16,7 @@ pub const THEME_COMMANDS: &str = "Befehle";
 pub const THEME_AGENTS: &str = "Unteragenten";
 pub const THEME_IMPLEMENTATION: &str = "Umsetzung & Stationen";
 pub const THEME_VERWALTER: &str = "Verwalter";
+pub const THEME_OWN_RUNS: &str = "Läufe des Verwalters";
 pub const THEME_WEB: &str = "Web";
 pub const THEME_TALK: &str = "Gespräch";
 pub const THEME_THINK: &str = "Denken";

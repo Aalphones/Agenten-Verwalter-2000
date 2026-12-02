@@ -3,7 +3,9 @@ use std::sync::Arc;
 
 use tauri_plugin_opener::OpenerExt;
 
-use crate::agents::claude::print::{HaikuRequest, ask_haiku, print_program};
+use crate::agents::claude::print::{
+    HaikuRequest, OWN_RUN_COMMIT_MESSAGE, OwnRun, ask_haiku, print_program,
+};
 use crate::changes::{model::ChangesReach, sources};
 use crate::db::{Database, session_commits};
 use crate::error::CommandError;
@@ -309,6 +311,14 @@ pub async fn git_suggest_message(
     paths: Vec<String>,
 ) -> Result<String, CommandError> {
     let dir = entry_dir(&registry, &session_id, &key)?;
+    let project_id = registry.project_id_of(&session_id)?;
+    let own_run = OwnRun {
+        purpose: OWN_RUN_COMMIT_MESSAGE,
+        session_id: Some(session_id.clone()),
+        project_id: Some(project_id),
+        implementation_id: None,
+        phase_key: None,
+    };
     // Haiku braucht bis zu einer Minute — nicht auf dem Thread der übrigen Befehle; auch die Frage
     // an LM Studio nach dem Programm (höchstens 3 s) gehört dorthin.
     tauri::async_runtime::spawn_blocking(move || {
@@ -322,7 +332,7 @@ pub async fn git_suggest_message(
             cancel: None,
         };
         let suggested: SuggestedMessage =
-            ask_haiku(&app, &program, &request).map_err(CommandError::Internal)?;
+            ask_haiku(&app, &program, &request, &own_run).map_err(CommandError::Internal)?;
         Ok(suggested.message.trim().to_owned())
     })
     .await
