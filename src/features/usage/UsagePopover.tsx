@@ -11,6 +11,7 @@ import type { UsageShare } from '@/lib/bindings/UsageShare';
 import type { UsageSnapshot } from '@/lib/bindings/UsageSnapshot';
 import type { UsageStatus } from '@/lib/bindings/UsageStatus';
 import { refreshUsage } from '@/lib/usage';
+import { useSessionsStore } from '@/stores/sessions';
 import './UsagePopover.css';
 
 const USAGE_POPOVER_WIDTH = 380;
@@ -20,6 +21,9 @@ const NUMBER_FORMAT = new Intl.NumberFormat('de-DE');
 const PERIODS = ['day', 'week'] as const;
 type Period = (typeof PERIODS)[number];
 const PERIOD_LABEL: Readonly<Record<Period, string>> = { day: 'Tag', week: 'Woche' };
+
+const COMPARE_LABEL = 'Verbrauch vergleichen →';
+const COMPARE_TITLE = 'Verbrauch über alle Sessions vergleichen';
 
 const SKILL_EXPLANATION =
   'Aufwendige Skills lassen sich eingrenzen oder per Frontmatter auf ein günstigeres Modell legen.';
@@ -33,6 +37,7 @@ interface UsagePopoverProps {
 }
 
 export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactElement {
+  const openConsumptionCompare = useSessionsStore((state) => state.openConsumptionCompare);
   const [period, setPeriod] = useState<Period>('day');
   // Das Fenster wird bei jedem Öffnen neu eingehängt; so bleibt der Reset-Zeitpunkt beim Rendern stabil.
   const [now] = useState<number>(() => Date.now());
@@ -48,6 +53,11 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
         console.error('Kontingent nicht abrufbar', reason);
       });
     }
+  }
+
+  function openCompare(): void {
+    openConsumptionCompare();
+    onClose();
   }
 
   function renderClaudeDrivers(): ReactElement | null {
@@ -110,7 +120,17 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
           />
         )}
         <div className="usage-popover__foot">
-          <span>{fetchedAt !== null && `Stand ${formatClock(fetchedAt)}`}</span>
+          <span className="usage-popover__foot-start">
+            <button
+              type="button"
+              className="usage-popover__compare"
+              title={COMPARE_TITLE}
+              onClick={openCompare}
+            >
+              {COMPARE_LABEL}
+            </button>
+            {fetchedAt !== null && <span>{`Stand ${formatClock(fetchedAt)}`}</span>}
+          </span>
           <button
             type="button"
             className="usage-popover__refresh"

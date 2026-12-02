@@ -23,10 +23,10 @@ Rating: standard. Ergebnis: „Verbrauch vergleichen“ im Kontingent-Fenster ö
 
 ## Checkliste
 
-- [ ] `src/stores/sessions.ts`: `showConsumptionCompare`, `openConsumptionCompare`, `closeConsumptionCompare` analog `showLibrary`; Filterzustand des Vergleichs im Store.
-- [ ] `src/app/App.tsx`: Weiche und `isMainReplaced` erweitern.
-- [ ] `src/features/usage/UsagePopover.tsx/.css`: Link-Knopf im Fuß.
-- [ ] `src/features/consumption/ConsumptionCompare.tsx/.css`, `CompareFilters.tsx`, `CompareChart.tsx`, `CompareMarks.tsx` (Tabelle, Dialog, Entfernen mit Rückgängig), `CompareSkills.tsx`, `useConsumptionCompare.ts` (Laden, Nachrechnen-Abo, Filterwechsel lädt neu).
-- [ ] Texte in `consumptionTexts.ts`; „?“-Erklärungen an Wirkung und Änderung.
-- [ ] `docs/code-map.md` Zeilen „Verbrauch“ und „Kontingent“; `docs/glossary.md` ggf. ergänzen.
-- [ ] `powershell -File scripts/check.ps1` grün.
+- [x] `src/stores/sessions.ts`: `showConsumptionCompare`, `openConsumptionCompare`, `closeConsumptionCompare` analog `showLibrary`; Filterzustand des Vergleichs im Store.
+- [x] `src/app/App.tsx`: Weiche und `isMainReplaced` erweitern.
+- [x] `src/features/usage/UsagePopover.tsx/.css`: Link-Knopf im Fuß.
+- [x] `src/features/consumption/ConsumptionCompare.tsx/.css`, `CompareFilters.tsx`, `CompareChart.tsx`, `CompareMarks.tsx` (Tabelle, Dialog, Entfernen mit Rückgängig), `CompareSkills.tsx`, `useConsumptionCompare.ts` (Laden, Nachrechnen-Abo, Filterwechsel lädt neu); zusätzlich `useMarkRemoval.ts` (8-s-Frist).
+- [x] Texte (Abweichung: eigene Datei `compareTexts.ts` statt `consumptionTexts.ts`); „?“-Erklärungen an Wirkung und Änderung.
+- [x] `docs/code-map.md` Zeilen „Verbrauch“ und „Kontingent“; `docs/glossary.md` braucht keine Ergänzung.
+- [x] `powershell -File scripts/check.ps1` grün.

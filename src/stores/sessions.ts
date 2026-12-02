@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { CompareFilter } from '@/lib/bindings/CompareFilter';
 import type { ModelId } from '@/lib/bindings/ModelId';
 
 export const SESSION_VIEWS = [
@@ -38,6 +39,13 @@ export interface NewSessionPrefill {
   repositoryIds: string[];
 }
 
+/** Voreinstellung des Verbrauchsvergleichs: alles, Stufe „Umsetzung“, alle Modelle. */
+export const DEFAULT_COMPARE_FILTER: CompareFilter = {
+  rangeDays: null,
+  stage: 'Umsetzung',
+  modelFamily: null,
+};
+
 interface SessionsState {
   activeSessionId: string | null;
   /** Reiter der offenen Session; beim Wechsel kommt der zuletzt gewählte Reiter der Ziel-Session zurück. */
@@ -51,6 +59,10 @@ interface SessionsState {
   showSettings: boolean;
   /** `true`: der Bereich „Bibliothek“ statt Session, Übersicht oder Einstellungen. */
   showLibrary: boolean;
+  /** `true`: der Verbrauchsvergleich über alle Sessions statt Session, Übersicht oder Einstellungen. */
+  showConsumptionCompare: boolean;
+  /** Filter des Verbrauchsvergleichs; bleibt beim Schließen und Öffnen erhalten. */
+  compareFilter: CompareFilter;
   activeProjectId: string | null;
   /** `true`: die Übersicht des Vorhabens `activeProjectId` statt einer Session. */
   showProjectOverview: boolean;
@@ -78,6 +90,9 @@ interface SessionsState {
   closeSettings: () => void;
   openLibrary: () => void;
   closeLibrary: () => void;
+  openConsumptionCompare: () => void;
+  closeConsumptionCompare: () => void;
+  setCompareFilter: (filter: CompareFilter) => void;
   setExpanded: (projectId: string, value: boolean) => void;
   setShowAllSessions: (projectId: string, value: boolean) => void;
   startRename: (kind: RenameKind, id: string) => void;
@@ -92,6 +107,8 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   newSessionPrefill: null,
   showSettings: false,
   showLibrary: false,
+  showConsumptionCompare: false,
+  compareFilter: DEFAULT_COMPARE_FILTER,
   activeProjectId: null,
   showProjectOverview: false,
   showImplementation: false,
@@ -107,6 +124,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       activeView: state.viewBySession[sessionId] ?? 'chat',
       showNewSession: false,
       showLibrary: false,
+      showConsumptionCompare: false,
       showSettings: false,
       showProjectOverview: false,
       showImplementation: false,
@@ -120,6 +138,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       projectView: 'overview',
       showNewSession: false,
       showLibrary: false,
+      showConsumptionCompare: false,
       showSettings: false,
     });
   },
@@ -141,6 +160,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       showImplementation: true,
       implementationView: view,
       showLibrary: false,
+      showConsumptionCompare: false,
       showProjectOverview: false,
       showSettings: false,
       showNewSession: false,
@@ -154,6 +174,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       showNewSession: true,
       newSessionPrefill: null,
       showLibrary: false,
+      showConsumptionCompare: false,
       showSettings: false,
       showProjectOverview: false,
       showImplementation: false,
@@ -164,6 +185,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
       showNewSession: true,
       newSessionPrefill: prefill,
       showLibrary: false,
+      showConsumptionCompare: false,
       showSettings: false,
       showProjectOverview: false,
       showImplementation: false,
@@ -176,6 +198,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
     set({
       showSettings: true,
       showLibrary: false,
+      showConsumptionCompare: false,
       showNewSession: false,
       showProjectOverview: false,
       showImplementation: false,
@@ -187,6 +210,7 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   openLibrary: (): void => {
     set({
       showLibrary: true,
+      showConsumptionCompare: false,
       showSettings: false,
       showNewSession: false,
       showProjectOverview: false,
@@ -195,6 +219,22 @@ export const useSessionsStore = create<SessionsState>((set) => ({
   },
   closeLibrary: (): void => {
     set({ showLibrary: false });
+  },
+  openConsumptionCompare: (): void => {
+    set({
+      showConsumptionCompare: true,
+      showLibrary: false,
+      showSettings: false,
+      showNewSession: false,
+      showProjectOverview: false,
+      showImplementation: false,
+    });
+  },
+  closeConsumptionCompare: (): void => {
+    set({ showConsumptionCompare: false });
+  },
+  setCompareFilter: (filter: CompareFilter): void => {
+    set({ compareFilter: filter });
   },
   setExpanded: (projectId: string, value: boolean): void => {
     set((state: SessionsState) => ({ expanded: { ...state.expanded, [projectId]: value } }));

@@ -66,4 +66,26 @@ export function formatMetric(metric: string, value: number): string {
   }
 }
 
+/** Wert einer Kennzahl der Vergleichsansicht: Cent je Aufruf, Anteil als Prozent. */
+export function formatTrendValue(metric: string, value: number): string {
+  switch (metric) {
+    case 'usd_per_call':
+      return formatCents(value);
+    case 'base_share':
+      return formatShare(value);
+    default:
+      return formatMetric(metric, value);
+  }
+}
+
+/** Änderung als Anteil: „−16 %“ oder „+12 %“ mit Minuszeichen. */
+export function formatDelta(delta: number): string {
+  const percent: number = Math.round(delta * PERCENT);
+  if (percent === 0) {
+    return '±0 %';
+  }
+  const sign: string = percent < 0 ? '−' : '+';
+  return `${sign}${WHOLE_NUMBER.format(Math.abs(percent))} %`;
+}
+
 export { formatClock, formatTokens };

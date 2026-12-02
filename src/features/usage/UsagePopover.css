@@ -208,6 +208,26 @@
     color: var(--color-fg-muted);
   }
 
+  &__foot-start {
+    display: flex;
+    align-items: center;
+    gap: var(--space-lg);
+    min-width: 0;
+  }
+
+  &__compare {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-accent);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
   &__refresh {
     height: 24px;
     padding: 0 var(--space-lg);

@@ -19,6 +19,7 @@ import { useProjectArtifacts } from '@/features/artifacts/useProjectArtifacts';
 import { ChatView } from '@/features/chat/ChatView';
 import { useGitStatus } from '@/features/git/useGitStatus';
 import { implementationArtifacts } from '@/features/implementation/implementationArtifacts';
+import { ConsumptionCompare } from '@/features/consumption/ConsumptionCompare';
 import { ConsumptionView } from '@/features/consumption/ConsumptionView';
 import { NoteView } from '@/features/notes/NoteView';
 import { freshPhaseIds } from '@/features/report/reportDigest';
@@ -130,6 +131,8 @@ export function App(): ReactElement {
   const openSettings = useSessionsStore((state) => state.openSettings);
   const showLibrary: boolean = useSessionsStore((state) => state.showLibrary);
   const openLibrary = useSessionsStore((state) => state.openLibrary);
+  const showConsumptionCompare: boolean = useSessionsStore((state) => state.showConsumptionCompare);
+  const closeConsumptionCompare = useSessionsStore((state) => state.closeConsumptionCompare);
   const [isArchiveOpen, setIsArchiveOpen] = useState<boolean>(false);
   // Der Vault-Einstieg gilt nur mit gesetztem Ordner und eingeschaltetem Schalter.
   const hasVault: boolean = useSettingsStore(
@@ -167,6 +170,7 @@ export function App(): ReactElement {
         !state.showNewSession &&
         !state.showSettings &&
         !state.showLibrary &&
+        !state.showConsumptionCompare &&
         !state.showProjectOverview &&
         !state.showImplementation
       ) {
@@ -202,6 +206,7 @@ export function App(): ReactElement {
         state.showNewSession ||
         state.showSettings ||
         state.showLibrary ||
+        state.showConsumptionCompare ||
         state.showImplementation
       ) {
         return;
@@ -234,9 +239,10 @@ export function App(): ReactElement {
     };
   }, []);
   useSessionOverlaps();
-  // „Neues Vorhaben“, die Einstellungen und die Bibliothek ersetzen den Inhalt; Session und Übersicht sind dann
+  // „Neues Vorhaben“, die Einstellungen, die Bibliothek und der Verbrauchsvergleich ersetzen den Inhalt; Session und Übersicht sind dann
   // nicht sichtbar.
-  const isMainReplaced: boolean = showNewSession || showSettings || showLibrary;
+  const isMainReplaced: boolean =
+    showNewSession || showSettings || showLibrary || showConsumptionCompare;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
@@ -887,6 +893,9 @@ export function App(): ReactElement {
   function renderMain(): ReactElement {
     if (showLibrary) {
       return <LibraryView />;
+    }
+    if (showConsumptionCompare) {
+      return <ConsumptionCompare onClose={closeConsumptionCompare} />;
     }
     if (showSettings) {
       return (
