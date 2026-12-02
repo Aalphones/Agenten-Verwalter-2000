@@ -31,7 +31,7 @@ Rating: standard · Modell: sonnet
 - [ ] Start-Hook in `start_claimed`, `first_message` erweitern, Gate und Abschluss in `complete_station`.
 - [ ] Probeläufe zu jeder AK; Ausgaben im Report-Back (je höchstens 10 Zeilen).
 - [ ] ADR `docs/decisions/082-stations-skripte.md` (10 Zeilen: Kontext Retro, Optionen Manifest mit MCP-Schritten / nur Skripte / Freigabe per Hash, Entscheidung samt „ohne Freigabe“ und „startet trotzdem“, Konsequenzen: Repo-Code läuft unbeaufsichtigt mit Benutzerrechten, Fertigmeldung kann warten).
-- [ ] `docs/stations-skripte.md` für Projekt-Autoren: Kontrakt aus der README (Manifest-Tabelle, Platzhalter, Umgebung, Ausgabe, Gate-/Abschluss-Verhalten, `vars` und `bericht`), ein vollständiges Beispiel; in `AGENTS.md` Tabelle „Dokumentation“ verlinken.
+- [ ] `docs/stations-skripte.md` für Projekt-Autoren: Kontrakt aus der README (Manifest-Tabelle, Platzhalter samt `{skill:<name>}` für Skripte in Skill-Ordnern, Umgebung, Ausgabe, Gate-/Abschluss-Verhalten, `vars` und `bericht`), ein vollständiges Beispiel; in `AGENTS.md` Tabelle „Dokumentation“ verlinken.
 - [ ] `docs/glossary.md`: „Stations-Skripte“, „Manifest (Stations-Skripte)“, „Gate“. `docs/code-map.md`-Zeile aus Phase 2 um die Einhängepunkte ergänzen.
 - [ ] Commit.
 

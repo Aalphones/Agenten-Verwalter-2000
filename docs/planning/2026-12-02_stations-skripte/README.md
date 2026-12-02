@@ -9,9 +9,10 @@ Ein Repository legt unter `.verwalter/stationen.json` fest, was der Verwalter be
 | 1 | Felder `vars` an Umsetzung und Phase, Feld `bericht` an der Fertigmeldung ([phase-1-vars-und-bericht.md](phase-1-vars-und-bericht.md)) | standard | pending |
 | 2 | Kern: Manifest lesen, Platzhalter, Programm- und MCP-Schritte ausführen, Probe ([phase-2-kern.md](phase-2-kern.md)) | heikel | pending |
 | 3 | Verdrahtung in Start, Gate und Abschluss der Station, Doku, ADR 082 ([phase-3-verdrahtung.md](phase-3-verdrahtung.md)) | standard | pending |
+| 3a | Retro- und Prüf-Skills des Benutzers schlagen Stations-Skripte vor (außerhalb des Repos; Auftrag im Brief der Station) | standard | pending |
 | 4 | facepass: Manifest, Skills ohne doppelte Schritte; Plan-Abschluss mit Versions-Tag ([phase-4-facepass.md](phase-4-facepass.md)) | standard | pending |
 
-Reihenfolge 1 → 2 → 3 → 4, jede baut auf der vorigen auf. Phase 4 braucht das facepass-Repository im Vorhaben (Benutzer-Station davor).
+Reihenfolge 1 → 2 → 3 → 3a → 4, jede baut auf der vorigen auf (3a braucht das fertige Format aus Phase 3). Phase 4 braucht das facepass-Repository im Vorhaben (Benutzer-Station davor).
 
 ## Entscheidungen des Benutzers (2026-12-02)
 
@@ -22,6 +23,8 @@ Reihenfolge 1 → 2 → 3 → 4, jede baut auf der vorigen auf. Phase 4 braucht 
 - Ticketbezug über neue Felder `vars` an Umsetzung und Phase (`implementation_create`, `implementation_set_phases`).
 - Der Stations-Kommentar kommt über ein neues optionales Feld `bericht` an `implementation_complete_station`.
 - facepass wird im selben Plan umgestellt (letzte Phase).
+- Skripte dürfen auch in einem Skill-Ordner liegen: das Manifest bleibt im Repo, `run`-Schritte erreichen sie über den Platzhalter `{skill:<name>}`.
+- Die Retro- und Prüf-Skills sollen wiederkehrende Aufrufketten als Manifest-Schritte vorschlagen; eigene Phase 3a nach Phase 3.
 
 ## Von mir gesetzt
 
@@ -73,7 +76,7 @@ Unbekannte Felder, unbekannte Platzhalter oder verletzte Regeln machen das ganze
 
 ### Platzhalter
 
-In jedem String von `run` und von `mcp.arguments` (rekursiv, auch in verschachtelten Objekten und Listen): `{source}`, `{implementation}` (Name), `{phase.key}`, `{phase.title}`, `{stage}`, `{repo}` (absoluter Pfad des Haupt-Checkouts), `{workspace}` (Ordner des Vorhabens), `{vars.<schlüssel>}` (Phase vor Umsetzung), nur in `abschluss` zusätzlich `{result}` und `{bericht}`. `{{` und `}}` stehen für wörtliche Klammern. Fehlt ein Wert (Schlüssel nicht gesetzt, leerer `bericht`), wird der Schritt übersprungen.
+In jedem String von `run` und von `mcp.arguments` (rekursiv, auch in verschachtelten Objekten und Listen): `{source}`, `{implementation}` (Name), `{phase.key}`, `{phase.title}`, `{stage}`, `{repo}` (absoluter Pfad des Haupt-Checkouts), `{workspace}` (Ordner des Vorhabens), `{vars.<schlüssel>}` (Phase vor Umsetzung), `{skill:<name>}` (absoluter Pfad des Skill-Ordners `<name>`, Name `^[a-z0-9][a-z0-9-]{0,63}$`: zuerst `<Haupt-Checkout>/.claude/skills/<name>`, dann `.claude/skills/<name>` im Benutzerordner; fehlt beides, scheitert der Schritt mit „Skill <name> nicht gefunden“), nur in `abschluss` zusätzlich `{result}` und `{bericht}`. `{{` und `}}` stehen für wörtliche Klammern. Fehlt ein Wert (Schlüssel nicht gesetzt, leerer `bericht`), wird der Schritt übersprungen.
 
 ### Umgebung der `run`-Schritte
 
