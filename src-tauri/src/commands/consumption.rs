@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,8 +13,11 @@ use crate::consumption::implementation::implementation_receipt;
 use crate::consumption::model::{
     CompareFilter, CompareView, ConsumptionReceipt, ImplementationConsumption,
 };
+use crate::consumption::overview::{self, SessionOverview};
 use crate::db::{Database, consumption as rows};
 use crate::error::CommandError;
+use crate::memory::AgentRoot;
+use crate::sessions::registry::SessionRegistry;
 
 const DATE_FORMAT: &str = "%Y-%m-%d";
 const USER_CREATED_MARK: &str = "user";
@@ -28,6 +32,25 @@ pub async fn consumption_session(
         let database = Arc::clone(&app.state::<Arc<Database>>());
         let cache = Arc::clone(&app.state::<Arc<ConsumptionCache>>());
         consumption::receipt_for_session_cached(&database, &session_id, &cache)
+            .map_err(CommandError::Internal)
+    })
+    .await
+    .map_err(|error| CommandError::Internal(error.to_string()))?
+}
+
+/// Kosten, Tempo und Kontingent-Anteil je Session samt Prognose bis zum Reset, auf einem Arbeitsthread.
+#[tauri::command]
+pub async fn session_overview(app: tauri::AppHandle) -> Result<SessionOverview, CommandError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let database = Arc::clone(&app.state::<Arc<Database>>());
+        let cache = Arc::clone(&app.state::<Arc<ConsumptionCache>>());
+        let live_ids: HashSet<String> = app
+            .state::<SessionRegistry>()
+            .agent_roots()
+            .into_iter()
+            .map(|root: AgentRoot| root.session_id)
+            .collect();
+        overview::session_overview(&database, &cache, &live_ids, now_millis())
             .map_err(CommandError::Internal)
     })
     .await

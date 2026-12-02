@@ -53,7 +53,7 @@ pub struct SessionOverview {
 
 ## Checkliste
 
-- [ ] `consumption/`: `usd_since`, `overview.rs` mit Typen und Rechnung.
-- [ ] `commands/consumption.rs`: `session_overview`, `lib.rs`, `gen-bindings`, `pnpm bindings`, `src/lib/consumption.ts` um `loadSessionOverview`.
-- [ ] `docs/code-map.md` Zeile „Speicher“ um die Session-Übersicht ergänzen; `docs/glossary.md`: „Kontingent-Anteil“, „Tempo“.
-- [ ] `powershell -File scripts/check.ps1` ohne Fehler.
+- [x] `consumption/`: `usd_since`, `overview.rs` mit Typen und Rechnung.
+- [x] `commands/consumption.rs`: `session_overview`, `lib.rs`, `gen-bindings`, `pnpm bindings`, `src/lib/consumption.ts` um `loadSessionOverview`.
+- [x] `docs/code-map.md` Zeile „Speicher“ um die Session-Übersicht ergänzen; `docs/glossary.md`: „Kontingent-Anteil“, „Tempo“.
+- [x] `powershell -File scripts/check.ps1` ohne Fehler.

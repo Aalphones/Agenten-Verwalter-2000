@@ -15,6 +15,7 @@ pub mod classify;
 pub mod compare;
 pub mod implementation;
 pub mod model;
+pub mod overview;
 pub mod probe;
 pub mod quota;
 pub mod receipt;
@@ -106,12 +107,37 @@ pub fn receipt_for_session_cached(
 ) -> Result<ConsumptionReceipt, String> {
     let path = transcript_of(session_id)
         .ok_or_else(|| format!("Kein Transkript für Session {session_id} gefunden"))?;
+    let (receipt, row) = analysis_cached(database, session_id, &path, cache)?;
+    finish_session_receipt(database, session_id, receipt, row)
+}
+
+/// Beleg und Kennzahlen-Zeile aus dem Zwischenspeicher, ohne etwas in die Datenbank zu schreiben.
+/// Die Datenbank wird nur kurz für die Stufe gelesen, nie während der Rechnung.
+pub fn analysis_cached(
+    database: &Database,
+    session_id: &str,
+    path: &Path,
+    cache: &cache::ConsumptionCache,
+) -> Result<(ConsumptionReceipt, SummaryRow), String> {
     let stage = database
         .with(|connection| rows::stage_of_session(connection, session_id))
         .map_err(|error| error.to_string())?
         .unwrap_or_else(|| STAGE_SESSION.to_owned());
-    let (receipt, row) = cache.get_or_compute(session_id, &path, || summarize(&path, &stage))?;
-    finish_session_receipt(database, session_id, receipt, row)
+    cache.get_or_compute(session_id, path, || summarize(path, &stage))
+}
+
+/// Kosten aller Aufrufe der Session mit Zeitstempel ab `since_ms`, aus demselben
+/// zwischengespeicherten Durchlauf wie der Beleg.
+pub fn usd_since(
+    database: &Database,
+    session_id: &str,
+    cache: &cache::ConsumptionCache,
+    since_ms: f64,
+) -> Result<f64, String> {
+    let path = transcript_of(session_id)
+        .ok_or_else(|| format!("Kein Transkript für Session {session_id} gefunden"))?;
+    let (_, row) = analysis_cached(database, session_id, &path, cache)?;
+    Ok(row.usd_since(since_ms))
 }
 
 fn finish_session_receipt(

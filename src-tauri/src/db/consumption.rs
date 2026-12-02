@@ -138,6 +138,7 @@ fn read_summary(row: &Row<'_>) -> rusqlite::Result<SummaryRow> {
         base_parts: serde_json::from_str::<BaseParts>(&base_parts).unwrap_or_default(),
         usd_buckets: row.get(17)?,
         rule_files: row.get(18)?,
+        call_costs: Vec::new(),
     })
 }
 
@@ -193,6 +194,35 @@ pub fn claude_session_ids(connection: &Connection) -> Result<Vec<String>, Comman
         .query_map([], |row| row.get(0))?
         .collect::<rusqlite::Result<Vec<String>>>()?;
     Ok(ids)
+}
+
+/// Eine Claude-Session eines nicht archivierten Vorhabens, wie die Session-Übersicht sie braucht.
+#[derive(Debug, Clone)]
+pub struct OverviewSession {
+    pub id: String,
+    pub project_id: String,
+    pub name: String,
+    pub running_ms: f64,
+}
+
+/// Claude-Sessions nicht archivierter Vorhaben; eine kurze Abfrage, keine Verbindung über die Rechnung.
+pub fn overview_sessions(connection: &Connection) -> Result<Vec<OverviewSession>, CommandError> {
+    let mut statement = connection.prepare(
+        "SELECT s.id, s.project_id, s.name, s.running_ms FROM sessions s \
+         JOIN projects p ON p.id = s.project_id \
+         WHERE s.operating_mode = 'claude' AND s.archived_at IS NULL AND p.archived_at IS NULL",
+    )?;
+    let sessions = statement
+        .query_map([], |row| {
+            Ok(OverviewSession {
+                id: row.get(0)?,
+                project_id: row.get(1)?,
+                name: row.get(2)?,
+                running_ms: row.get(3)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(sessions)
 }
 
 /// Stufe der Station, die diese Session ist; `None` bei einer gewöhnlichen Session.

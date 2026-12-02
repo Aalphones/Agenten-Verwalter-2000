@@ -307,6 +307,7 @@ pub fn run() {
             commands::retro::retro_run,
             commands::consumption::consumption_session,
             commands::consumption::consumption_implementation,
+            commands::consumption::session_overview,
             commands::consumption::consumption_compare,
             commands::consumption::consumption_backfill,
             commands::consumption::consumption_mark_add,

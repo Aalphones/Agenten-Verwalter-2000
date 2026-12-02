@@ -8,7 +8,7 @@ Am 2026-12-02 um 11:11 ist der Verwalter abgestürzt, weil die Speicherzusage vo
 |---|---|---|---|
 | 1 | Speichermessung im Core: Zusage, Prozessbäume der Sessions, Waisen, fremde Programme ([phase-1-messung.md](phase-1-messung.md)) | heikel | complete |
 | 2 | Job Object, Agent beenden, Waise beenden, Ruhefrist ab Gelb ([phase-2-job-object-beenden.md](phase-2-job-object-beenden.md)) | heikel | complete |
-| 3 | Session-Übersicht im Core: Kosten, Tempo, Anteil, beendete Sessions, Prognose ([phase-3-uebersicht-core.md](phase-3-uebersicht-core.md)) | standard | pending |
+| 3 | Session-Übersicht im Core: Kosten, Tempo, Anteil, beendete Sessions, Prognose ([phase-3-uebersicht-core.md](phase-3-uebersicht-core.md)) | standard | complete |
 | 4 | Beide Schalter (Core und Einstellungen), Kachel-Leiste mit Tacho und RAM-Riegel, Warnleiste ([phase-4-kacheln.md](phase-4-kacheln.md)) | standard | complete |
 | 5 | Oberfläche: Speicher-Fenster ([phase-5-speicher-fenster.md](phase-5-speicher-fenster.md)) | standard | complete |
 | 6 | Oberfläche: Sessions-Fenster ([phase-6-sessions-fenster.md](phase-6-sessions-fenster.md)) | standard | pending |

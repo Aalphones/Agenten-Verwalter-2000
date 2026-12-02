@@ -5,6 +5,7 @@ import type { CompareFilter } from '@/lib/bindings/CompareFilter';
 import type { CompareView } from '@/lib/bindings/CompareView';
 import type { ConsumptionReceipt } from '@/lib/bindings/ConsumptionReceipt';
 import type { ImplementationConsumption } from '@/lib/bindings/ImplementationConsumption';
+import type { SessionOverview } from '@/lib/bindings/SessionOverview';
 
 const CONSUMPTION_BACKFILL_EVENT = 'consumption://backfill';
 
@@ -18,6 +19,11 @@ export function loadImplementationConsumption(
   implementationId: string,
 ): Promise<ImplementationConsumption> {
   return invoke<ImplementationConsumption>('consumption_implementation', { implementationId });
+}
+
+/** Kosten, Tempo und Kontingent-Anteil je Session samt beendeten Sessions und Prognose. */
+export function loadSessionOverview(): Promise<SessionOverview> {
+  return invoke<SessionOverview>('session_overview');
 }
 
 /** Lädt Kennzahlen, Wochenreihen, Marken und Skill-Größen für den gewählten Filter. */

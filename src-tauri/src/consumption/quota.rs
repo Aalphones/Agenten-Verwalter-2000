@@ -73,7 +73,7 @@ pub fn quota_windows(samples: &[QuotaSample], rows: &[SummaryRow]) -> Vec<QuotaW
     windows
 }
 
-fn median(mut values: Vec<f64>) -> Option<f64> {
+pub fn median(mut values: Vec<f64>) -> Option<f64> {
     if values.is_empty() {
         return None;
     }

@@ -27,6 +27,9 @@ use verwalter_lib::{
         BackfillState, CompareFilter, CompareView, ConsumptionReceipt, ImplementationConsumption,
         StationConsumption,
     },
+    consumption::overview::{
+        EndedSession, ForecastKind, QuotaForecast, SessionCost, SessionOverview,
+    },
     context::model::{
         ContextBreakdown, ContextCategory, ContextChangedEvent, ContextFile, SessionContext,
     },
@@ -345,5 +348,10 @@ fn main() -> Result<(), ts_rs::ExportError> {
     CompareFilter::export_all(&cfg)?;
     CompareView::export_all(&cfg)?;
     BackfillState::export_all(&cfg)?;
+    SessionCost::export_all(&cfg)?;
+    EndedSession::export_all(&cfg)?;
+    ForecastKind::export_all(&cfg)?;
+    QuotaForecast::export_all(&cfg)?;
+    SessionOverview::export_all(&cfg)?;
     Ok(())
 }

@@ -32,6 +32,14 @@ pub struct SummaryParts {
     pub base_parts: BaseParts,
     pub usd_buckets: BTreeMap<String, f64>,
     pub rule_files: BTreeMap<String, (u32, u32, f64)>,
+    pub call_costs: Vec<CallCost>,
+}
+
+/// Kosten eines Aufrufs der Hauptsession mit seinem Zeitpunkt (Millisekunden seit 1970).
+#[derive(Debug, Clone, Copy)]
+pub struct CallCost {
+    pub at: f64,
+    pub usd: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -58,9 +66,20 @@ pub struct SummaryRow {
     pub usd_buckets: String,
     /// Phase 9: Kosten je Regeldatei, als JSON-Objekt.
     pub rule_files: String,
+    /// Nur im Zwischenspeicher, nicht in der Datenbank: Kosten je Aufruf für `usd_since`.
+    pub call_costs: Vec<CallCost>,
 }
 
 impl SummaryRow {
+    /// Summe der Kosten aller Aufrufe der Hauptsession ab `since_ms` (einschließlich).
+    pub fn usd_since(&self, since_ms: f64) -> f64 {
+        self.call_costs
+            .iter()
+            .filter(|call: &&CallCost| call.at >= since_ms)
+            .map(|call: &CallCost| call.usd)
+            .sum()
+    }
+
     /// Modellfamilie: der Teil vor dem ersten `-` nach `claude-`.
     pub fn family(&self) -> &str {
         model_family(&self.model)
@@ -159,5 +178,6 @@ pub fn summary_of(
         base_parts: parts.base_parts,
         usd_buckets: serde_json::to_string(&parts.usd_buckets).unwrap_or_else(|_| empty_object()),
         rule_files: serde_json::to_string(&parts.rule_files).unwrap_or_else(|_| empty_object()),
+        call_costs: parts.call_costs,
     }
 }

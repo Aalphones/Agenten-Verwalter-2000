@@ -16,7 +16,7 @@ use super::model::{
     Billing, CallPoint, ConsumptionReceipt, ModelShare, OwnRunSum, ReceiptBlock, ReceiptItem,
     RepeatedRead, Rewrite, SubagentReceipt, Theme, ThemeSub,
 };
-use super::summary::{SummaryParts, parts_of};
+use super::summary::{CallCost, SummaryParts, parts_of};
 use super::transcript::{Block, Call, Origin, Parsed, parse};
 use super::weights::{
     WEIGHT_INPUT, WEIGHT_OUTPUT, WEIGHT_READ, WEIGHT_WRITE_1H, WEIGHT_WRITE_5M, fallback_factor,
@@ -107,8 +107,12 @@ pub fn build_with_parts(path: &Path) -> io::Result<(ConsumptionReceipt, SummaryP
             .filter(|v| *v != 0.0)
             .unwrap_or_else(|| fallback_factor(&call.model));
         let at = (call.at / 600_000.0).floor() * 600_000.0;
-        *parts.usd_buckets.entry(format!("{at:.0}")).or_default() +=
-            call.usage.weighted_units() * factor;
+        let call_usd = call.usage.weighted_units() * factor;
+        *parts.usd_buckets.entry(format!("{at:.0}")).or_default() += call_usd;
+        parts.call_costs.push(CallCost {
+            at: call.at,
+            usd: call_usd,
+        });
     }
     for block in &parsed.blocks {
         let skill = block
