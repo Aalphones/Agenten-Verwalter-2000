@@ -5,7 +5,7 @@ Der Verwalter liefert fünf Ablauf-Skills mit (`implement`, `plan`, `review`, `c
 | Phase | Inhalt | Stufe | Status |
 |---|---|---|---|
 | 1 | Auslieferung in allen Betriebsarten, Menü | standard | complete |
-| 2 | Skill-Texte, Doku, Release | standard | pending |
+| 2 | Skill-Texte, Doku, Release | standard | complete |
 
 **Start erst, wenn „Stufe je Station“ (`docs/planning/2026-12-03_stations-stufe/`) archiviert ist** — beide arbeiten im selben Haupt-Checkout. Die Umsetzung beginnt deshalb mit einer Freigabe-Station des Benutzers.
 
@@ -59,14 +59,14 @@ Der Verwalter liefert fünf Ablauf-Skills mit (`implement`, `plan`, `review`, `c
 
 **Akzeptanzkriterien:** finale AK 1; jeder Text höchstens 80 Zeilen und deckt seine Punkte unten ab; kein Text nennt Profile, `mode-*`-Skills oder Pfade des Benutzers. In jedem Text gilt: Regeln des Projekts (`AGENTS.md`, `CLAUDE.md`) gehen vor.
 
-- [ ] **`implement`:** Beginnt die Nachricht mit `Station:`, stehen Phase, Quelle und Auftrag darin, sonst den offenen Plan unter `docs/planning/` nehmen und bei mehreren fragen. Nur den Plan und die eigene Phase lesen. Genau diese Phase umsetzen, Akzeptanzkriterien am Code prüfen, Prüfbefehle des Projekts laufen lassen und nie abschwächen. Phase im Plan abhaken. Commit nach `../commit/SKILL.md` (lesen, relativ zum Skill-Ordner). Letzte Phase: finale Akzeptanzkriterien prüfen, Plan nach `docs/archive/JJJJ-MM/` verschieben. Station: zum Schluss `implementation_complete_station` mit einer Ergebniszeile; bei offener Frage nicht melden, sondern fragen.
-- [ ] **`plan`:** Code lesen, bevor gefragt wird; nur Entscheidungen fragen, die das Ergebnis ändern. Plan nach `docs/planning/JJJJ-MM-TT_<slug>.md`, ab drei Phasen als Ordner mit `README.md` und `phase-N-<thema>.md`: Phasentabelle, Entscheidungen, Akzeptanzkriterien, je Phase Dateien und Checkliste, Risiken. Jede Phase ist ohne Rückfrage in einer frischen Session umsetzbar. Freigabe abwarten, Plan nach `../commit/SKILL.md` committen, dann `implementation_create`: je Phase eine Station `Umsetzung` mit `skill: "implement"`; kennt das Schema `tier`, die Stufe setzen; `Review` mit `skill: "review"` nur auf Wunsch des Benutzers.
-- [ ] **`review`:** Umfang aus Station oder Argument, sonst offene Änderungen. Erst Prüfbefehle des Projekts, dann Diff gegen Akzeptanzkriterien, Korrektheit, Sicherheit, Randfälle, vergessene Doku. Befunde nach Schwere mit `datei:zeile` und konkretem Fehlerfall; nichts ändern. Station: `implementation_complete_station`, bei Befunden, die behoben werden müssen, mit `fix_needed: true`; sind `report_*`-Werkzeuge da, je Befund ein `report_note` mit `kind: finding`.
-- [ ] **`commit`:** `git status` und Diff ansehen, nur eigene Dateien einzeln stagen, fremde Änderungen liegen lassen. Nachricht im Stil der letzten Commits, sonst Conventional Commits, mit dem Warum. Keine Zugangsdaten. Auf dem aktuellen Branch committen; Push, Merge, Force-Push, `--amend` auf Gepushtes und `reset --hard` nur auf Anweisung des Benutzers oder des Projekts.
-- [ ] **`session-review`:** Mit `vorhaben <Ordner>` die Dateien `befunde.md`, `werkzeuge.md` und `verbrauch.md` des Ordners lesen (fehlende melden), Verläufe nur zum Nachprüfen; ohne Argument die laufende Session auswerten. Ergebnis: was lief gut, was kostete Zeit, höchstens fünf Vorschläge mit Beleg und Zieldatei. Änderungen erst nach Freigabe.
-- [ ] ADR (nächste freie Nummer nach „Stufe je Station“, voraussichtlich 084): Ablage im Ordner des Vorhabens, nur bei freiem Namen, nur auf Aufruf; verworfen `--add-dir`, `~\.claude`, Plugin (Name bekäme ein Präfix).
-- [ ] `docs/code-map.md` (Zeile „Skills und Befehle“), `docs/glossary.md` („Skill“, neu „Mitgelieferter Skill“), `AGENTS.md` nur falls nötig.
-- [ ] `scripts/check.ps1` grün, finale AK am Code abgleichen, Plan archivieren, `STATE.md`, Minor-Release nach `docs/conventions/releases.md`.
+- [x] **`implement`:** Beginnt die Nachricht mit `Station:`, stehen Phase, Quelle und Auftrag darin, sonst den offenen Plan unter `docs/planning/` nehmen und bei mehreren fragen. Nur den Plan und die eigene Phase lesen. Genau diese Phase umsetzen, Akzeptanzkriterien am Code prüfen, Prüfbefehle des Projekts laufen lassen und nie abschwächen. Phase im Plan abhaken. Commit nach `../commit/SKILL.md` (lesen, relativ zum Skill-Ordner). Letzte Phase: finale Akzeptanzkriterien prüfen, Plan nach `docs/archive/JJJJ-MM/` verschieben. Station: zum Schluss `implementation_complete_station` mit einer Ergebniszeile; bei offener Frage nicht melden, sondern fragen.
+- [x] **`plan`:** Code lesen, bevor gefragt wird; nur Entscheidungen fragen, die das Ergebnis ändern. Plan nach `docs/planning/JJJJ-MM-TT_<slug>.md`, ab drei Phasen als Ordner mit `README.md` und `phase-N-<thema>.md`: Phasentabelle, Entscheidungen, Akzeptanzkriterien, je Phase Dateien und Checkliste, Risiken. Jede Phase ist ohne Rückfrage in einer frischen Session umsetzbar. Freigabe abwarten, Plan nach `../commit/SKILL.md` committen, dann `implementation_create`: je Phase eine Station `Umsetzung` mit `skill: "implement"`; kennt das Schema `tier`, die Stufe setzen; `Review` mit `skill: "review"` nur auf Wunsch des Benutzers.
+- [x] **`review`:** Umfang aus Station oder Argument, sonst offene Änderungen. Erst Prüfbefehle des Projekts, dann Diff gegen Akzeptanzkriterien, Korrektheit, Sicherheit, Randfälle, vergessene Doku. Befunde nach Schwere mit `datei:zeile` und konkretem Fehlerfall; nichts ändern. Station: `implementation_complete_station`, bei Befunden, die behoben werden müssen, mit `fix_needed: true`; sind `report_*`-Werkzeuge da, je Befund ein `report_note` mit `kind: finding`.
+- [x] **`commit`:** `git status` und Diff ansehen, nur eigene Dateien einzeln stagen, fremde Änderungen liegen lassen. Nachricht im Stil der letzten Commits, sonst Conventional Commits, mit dem Warum. Keine Zugangsdaten. Auf dem aktuellen Branch committen; Push, Merge, Force-Push, `--amend` auf Gepushtes und `reset --hard` nur auf Anweisung des Benutzers oder des Projekts.
+- [x] **`session-review`:** Mit `vorhaben <Ordner>` die Dateien `befunde.md`, `werkzeuge.md` und `verbrauch.md` des Ordners lesen (fehlende melden), Verläufe nur zum Nachprüfen; ohne Argument die laufende Session auswerten. Ergebnis: was lief gut, was kostete Zeit, höchstens fünf Vorschläge mit Beleg und Zieldatei. Änderungen erst nach Freigabe.
+- [x] ADR (nächste freie Nummer nach „Stufe je Station“, voraussichtlich 084): Ablage im Ordner des Vorhabens, nur bei freiem Namen, nur auf Aufruf; verworfen `--add-dir`, `~\.claude`, Plugin (Name bekäme ein Präfix).
+- [x] `docs/code-map.md` (Zeile „Skills und Befehle“), `docs/glossary.md` („Skill“, neu „Mitgelieferter Skill“), `AGENTS.md` nur falls nötig.
+- [x] `scripts/check.ps1` grün, finale AK am Code abgleichen, Plan archivieren, `STATE.md`, Minor-Release nach `docs/conventions/releases.md`.
 
 ## Risiken und Wackelstellen
 
@@ -77,10 +77,23 @@ Der Verwalter liefert fünf Ablauf-Skills mit (`implement`, `plan`, `review`, `c
 
 ## Summary
 
+Beide Phasen umgesetzt, Release `v0.84.0`. Finale Kriterien: 1 am Code (Claude zusätzlich: alle fünf Namen greifen mit `claude -p --setting-sources project` als Skill im Arbeitsordner, 2.1.334, mit Platzhalter-Text), 2 `bundled::sync` mit `collect` über Benutzerordner und Repositories, 3 `builtin::menu_entries`, 4 `disable-model-invocation` in allen fünf, `instructions::skill_list` und Autark-Systemprompt ohne Arbeitsordner, 5 `match_invocation` über `collect_with_bundled` setzt den Namen, den `is_retro_session` prüft.
+
 ## Files touched
+
+`src-tauri/src/skills/` (`bundled.rs`, `bundled/`, `mod.rs`, `builtin.rs`), `sessions/registry.rs`, `codex/session.rs`, `standalone/session.rs`, `docs/decisions/084-mitgelieferte-skills.md`, `docs/code-map.md`, `docs/glossary.md`.
 
 ## Commits
 
+`bb0c715` (Auslieferung und Menü), `9d1c342` (Texte und Doku).
+
 ## Deviations from plan
 
+- Start trotz offenem Plan „Stufe je Station“, vom Benutzer freigegeben; ADR 083 bleibt für ihn reserviert.
+- `implement` und `plan` nennen den Weg, wenn `../commit/SKILL.md` fehlt, weil der Benutzer einen eigenen `commit` hat.
+- `session-review` hat zusätzlich einen kurzen Abschnitt für den Fall als Station.
+
 ## Follow-ups
+
+- Nicht in der laufenden App gelaufen; Codex und Autark nur am Code gelesen.
+- Der Text `plan` nennt `tier`; das Feld bringt erst „Stufe je Station“.
