@@ -201,7 +201,6 @@ fn session_for_number(
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct CompareArguments {
     stage: Option<String>,
     model: Option<String>,
@@ -355,7 +354,6 @@ fn append_probe_lines(
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct WhatIfArguments {
     base_minus_tokens: Option<u32>,
     stage: Option<String>,
@@ -394,7 +392,6 @@ fn whatif(call: &ToolCall, database: &Database) -> Result<ToolResult, String> {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct RulesArguments {
     range_days: Option<u32>,
 }
