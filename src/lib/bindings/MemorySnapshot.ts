@@ -5,4 +5,8 @@ export type MemorySnapshot = {
 /**
  * serde liefert Größen als JSON-Zahl; sie bleiben unter der TypeScript-Genauigkeitsgrenze.
  */
-commitBytes: number, limitBytes: number, ramUsedBytes: number, ramTotalBytes: number, swapUsedBytes: number, swapMeasured: boolean, percent: number, level: MemoryLevel, idleMinutes: number, measuredAt: number, };
+commitBytes: number, limitBytes: number, ramUsedBytes: number, ramTotalBytes: number, swapUsedBytes: number, swapMeasured: boolean, 
+/**
+ * Reserviertes zählt mit: Windows ja, Linux nein.
+ */
+countsReserved: boolean, percent: number, level: MemoryLevel, idleMinutes: number, measuredAt: number, };

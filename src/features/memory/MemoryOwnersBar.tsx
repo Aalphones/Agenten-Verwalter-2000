@@ -9,6 +9,8 @@ interface MemoryOwnersBarProps {
   segments: readonly OwnerSegment[];
   limitBytes: number;
   commitBytes: number;
+  /** Ob `commitBytes` auch Reserviertes enthält (Zusage) oder nur Belegtes. */
+  countsReserved: boolean;
   /** Schlüssel des hervorgehobenen Eigentümers; `null` ohne Hervorhebung. */
   hotKey: string | null;
   onToggle: (key: string) => void;
@@ -20,9 +22,11 @@ export function MemoryOwnersBar({
   segments,
   limitBytes,
   commitBytes,
+  countsReserved,
   hotKey,
   onToggle,
 }: MemoryOwnersBarProps): ReactElement {
+  const shareBase: string = countsReserved ? 'der Zusage' : 'des belegten Speichers';
   const agentsBytes: number = segments
     .filter((segment: OwnerSegment) => segment.isInteractive)
     .reduce((sum: number, segment: OwnerSegment) => sum + segment.bytes, 0);
@@ -33,7 +37,7 @@ export function MemoryOwnersBar({
     <section className="memory-owners" aria-label={OWNERS_TITLE}>
       <h3 className="memory-popover__subtitle">
         {OWNERS_TITLE}
-        <span>{`Agenten ${formatBytes(agentsBytes)} · ${String(agentsPercent)} % der Zusage`}</span>
+        <span>{`Agenten ${formatBytes(agentsBytes)} · ${String(agentsPercent)} % ${shareBase}`}</span>
       </h3>
       <div className={`memory-owners__bar${hotKey === null ? '' : ' memory-owners__bar--dim'}`}>
         {segments.map((segment: OwnerSegment) => {

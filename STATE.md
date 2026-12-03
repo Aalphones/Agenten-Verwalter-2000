@@ -6,6 +6,8 @@
 
 **Nächster Schritt:** Phase 2, Aufgabenliste für Codex einschalten.
 
+**Zweiter aktiver Plan:** `docs/planning/2026-12-03_speicheranzeige-linux.md` — Phase 1 von 2 abgeschlossen (Linux misst RAM plus Swap, Kachel und Texte; Linux nur per Kompilier-Check belegt). Nächster Schritt: Phase 2, Prozessliste, Waisen und Beenden von Prozessbäumen, Doku, Release.
+
 **Zuletzt archiviert (Stufe je Station):** `docs/archive/2026-12/2026-12-03_stations-stufe/` (ADR 083, Migration 029) — alle drei Phasen abgeschlossen. Planer-Skills im Master aktualisiert und lokal gespiegelt. Laufzeitbelege für Start, Karte und Modellmenü stehen aus.
 
 **Zuletzt archiviert (Mitgelieferte Standard-Skills):** `docs/archive/2026-12/2026-12-03_standard-skills.md` (ADR 084, keine Migration), Release `v0.84.0` — beide Phasen complete; Prüfkette grün, die fünf Namen per `claude -p` mit Platzhalter-Text im Arbeitsordner belegt; nicht in der laufenden App gelaufen, Codex und Autark nur am Code gelesen. Follow-ups im Plan.

@@ -199,7 +199,8 @@ function MemoryTile({ memory }: MemoryTileProps): ReactElement {
   const isOpen: boolean = useMemoryStore((state) => state.isPopoverOpen);
   const togglePopover = useMemoryStore((state) => state.togglePopover);
   const severity: Severity = memorySeverityOf(memory.percent);
-  const title = `Speicher: ${formatGigabytes(memory.commitBytes)} von ${formatGigabytes(memory.limitBytes)} zugesagt (RAM + Auslagerung) — Klick für Details`;
+  const usageLabel: string = memory.countsReserved ? 'zugesagt' : 'belegt';
+  const title = `Speicher: ${formatGigabytes(memory.commitBytes)} von ${formatGigabytes(memory.limitBytes)} ${usageLabel} (RAM + Auslagerung) — Klick für Details`;
 
   return (
     <button

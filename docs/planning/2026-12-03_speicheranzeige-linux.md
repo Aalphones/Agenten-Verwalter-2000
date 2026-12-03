@@ -4,7 +4,7 @@ Die Speicher-Kachel fehlt unter Linux, weil der Core dort nicht misst (`MemorySe
 
 | Phase | Inhalt | Stufe | Status |
 |---|---|---|---|
-| 1 | Messung, Kachel und Texte | standard | pending |
+| 1 | Messung, Kachel und Texte | standard | complete |
 | 2 | Prozessliste, Waisen und Beenden von Prozessbäumen, Doku, Release | heikel | pending |
 
 Nicht gleichzeitig mit `docs/planning/2026-12-03_stations-stufe/` im selben Arbeitsbaum umsetzen.
@@ -47,15 +47,15 @@ Das ganze Projekt lässt sich unter Windows nicht für Linux prüfen (GTK fehlt)
 
 **Akzeptanzkriterien:** finale AK 1 am Code belegt; AK 2 für die Texte; Linux-Clippy im Scratchpad-Crate und `scripts/check.ps1` grün.
 
-- [ ] `memory/model.rs`: `MemorySnapshot` bekommt `counts_reserved: bool` („Reserviertes zählt mit: Windows ja, Linux nein“). `pnpm bindings`.
-- [ ] Neues Modul `memory/snapshot.rs`: `struct Reading { commit_bytes, limit_bytes, ram_used_bytes, ram_total_bytes, swap_used_bytes: u64, swap_measured, counts_reserved: bool }` und `pub fn build(reading: Reading) -> Option<MemorySnapshot>`. Dorthin wandern aus `system.rs` unverändert die Rechnung für Prozent (samt Schutz vor Grenze 0), Stufe, `VERWALTER_IDLE_SECONDS`/`idle_minutes` und `measured_at`. `system.rs` liefert nur noch die Messwerte mit `counts_reserved: true`.
-- [ ] Neue Datei `memory/system_linux.rs` mit derselben Schnittstelle wie `system.rs` (`Sampler::new()`, `snapshot(&mut self) -> Option<MemorySnapshot>`): liest `/proc/meminfo` (Werte in kB × 1024), rechnet nach der Formel oben, `swap_measured: true`, `counts_reserved: false`. Fehlt `MemTotal` oder `MemAvailable`, ist das Ergebnis `None`; fehlende Swap-Zeilen zählen als 0.
-- [ ] `memory/mod.rs`: unter Linux `#[cfg(target_os = "linux")] #[path = "system_linux.rs"] mod system;`. Messdienst (`start`, `update`, `SAMPLE_INTERVAL`, zugehörige Importe) von `cfg(windows)` auf `cfg(any(windows, target_os = "linux"))` erweitern, die leere Fassung gilt nur noch für den Rest. `details`, `is_current_orphan` und `probe_once` bleiben bis Phase 2 reine Windows-Funktionen.
-- [ ] `MemoryTile`: bei `countsReserved === false` lautet der Tooltip `Speicher: <x> von <y> belegt (RAM + Auslagerung) — Klick für Details`, sonst wie bisher.
-- [ ] `MemoryPlacementBar`: bei `countsReserved === false` entfallen Balkenabschnitt, Legendenzeile samt Info-Knopf und der Teil im `aria-label` zu `PLACEMENT_RESERVED`.
-- [ ] `MemoryOwnersBar`: neue Eigenschaft `countsReserved: boolean` (aus `MemoryPopover`, `details.snapshot.countsReserved`); Text `… % der Zusage` bzw. `… % des belegten Speichers`.
-- [ ] `memoryTexts.ts`: `OWNER_REST = 'System und weitere Programme'`, `OWNER_REST_SHORT = 'System u. a.'`.
-- [ ] `scripts/check.ps1` grün, Commit.
+- [x] `memory/model.rs`: `MemorySnapshot` bekommt `counts_reserved: bool` („Reserviertes zählt mit: Windows ja, Linux nein“). `pnpm bindings`.
+- [x] Neues Modul `memory/snapshot.rs`: `struct Reading { commit_bytes, limit_bytes, ram_used_bytes, ram_total_bytes, swap_used_bytes: u64, swap_measured, counts_reserved: bool }` und `pub fn build(reading: Reading) -> Option<MemorySnapshot>`. Dorthin wandern aus `system.rs` unverändert die Rechnung für Prozent (samt Schutz vor Grenze 0), Stufe, `VERWALTER_IDLE_SECONDS`/`idle_minutes` und `measured_at`. `system.rs` liefert nur noch die Messwerte mit `counts_reserved: true`.
+- [x] Neue Datei `memory/system_linux.rs` mit derselben Schnittstelle wie `system.rs` (`Sampler::new()`, `snapshot(&mut self) -> Option<MemorySnapshot>`): liest `/proc/meminfo` (Werte in kB × 1024), rechnet nach der Formel oben, `swap_measured: true`, `counts_reserved: false`. Fehlt `MemTotal` oder `MemAvailable`, ist das Ergebnis `None`; fehlende Swap-Zeilen zählen als 0.
+- [x] `memory/mod.rs`: unter Linux `#[cfg(target_os = "linux")] #[path = "system_linux.rs"] mod system;`. Messdienst (`start`, `update`, `SAMPLE_INTERVAL`, zugehörige Importe) von `cfg(windows)` auf `cfg(any(windows, target_os = "linux"))` erweitern, die leere Fassung gilt nur noch für den Rest. `details`, `is_current_orphan` und `probe_once` bleiben bis Phase 2 reine Windows-Funktionen.
+- [x] `MemoryTile`: bei `countsReserved === false` lautet der Tooltip `Speicher: <x> von <y> belegt (RAM + Auslagerung) — Klick für Details`, sonst wie bisher.
+- [x] `MemoryPlacementBar`: bei `countsReserved === false` entfallen Balkenabschnitt, Legendenzeile samt Info-Knopf und der Teil im `aria-label` zu `PLACEMENT_RESERVED`.
+- [x] `MemoryOwnersBar`: neue Eigenschaft `countsReserved: boolean` (aus `MemoryPopover`, `details.snapshot.countsReserved`); Text `… % der Zusage` bzw. `… % des belegten Speichers`.
+- [x] `memoryTexts.ts`: `OWNER_REST = 'System und weitere Programme'`, `OWNER_REST_SHORT = 'System u. a.'`.
+- [x] `scripts/check.ps1` grün, Commit.
 
 ## Phase 2 — Prozessliste, Waisen und Beenden
 

@@ -25,6 +25,8 @@ pub struct MemorySnapshot {
     #[ts(type = "number")]
     pub swap_used_bytes: u64,
     pub swap_measured: bool,
+    /// Reserviertes zählt mit: Windows ja, Linux nein.
+    pub counts_reserved: bool,
     pub percent: u8,
     pub level: MemoryLevel,
     pub idle_minutes: u32,

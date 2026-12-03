@@ -8,8 +8,8 @@ export const PROGRAMS_HINT = 'größte 5';
 export const OWNER_ORPHAN = 'Waisen ohne Verwalter';
 export const OWNER_APP = 'Verwalter-Fenster';
 export const OWNER_OTHERS = 'Andere Programme';
-export const OWNER_REST = 'Windows und weitere Programme';
-export const OWNER_REST_SHORT = 'Windows u. a.';
+export const OWNER_REST = 'System und weitere Programme';
+export const OWNER_REST_SHORT = 'System u. a.';
 
 export const PLACEMENT_RAM = 'Im RAM';
 export const PLACEMENT_SWAP = 'Ausgelagert auf die Festplatte';

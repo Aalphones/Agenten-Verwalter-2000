@@ -4,18 +4,23 @@ pub mod model;
 
 #[cfg(windows)]
 mod processes;
+#[cfg(any(windows, target_os = "linux"))]
+mod snapshot;
 #[cfg(windows)]
+mod system;
+#[cfg(target_os = "linux")]
+#[path = "system_linux.rs"]
 mod system;
 
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use std::thread;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use std::time::Duration;
 
 use tauri::AppHandle;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use tauri::{Emitter, Manager};
 
 use model::{MemoryLevel, MemorySnapshot};
@@ -23,7 +28,7 @@ use model::{MemoryLevel, MemorySnapshot};
 pub const CAUTION_PERCENT: u8 = 85;
 pub const CRITICAL_PERCENT: u8 = 92;
 pub const MEMORY_CHANGED_EVENT: &str = "memory://changed";
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Clone)]
@@ -42,7 +47,7 @@ pub struct MemoryService {
 }
 
 impl MemoryService {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     pub fn start(app: AppHandle) -> MemoryService {
         let service = MemoryService::default();
         let sampler_app = app;
@@ -66,7 +71,7 @@ impl MemoryService {
         service
     }
 
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     pub fn start(_app: AppHandle) -> MemoryService {
         MemoryService::default()
     }
@@ -83,7 +88,7 @@ impl MemoryService {
         }
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     fn update(&self, app: &AppHandle, snapshot: MemorySnapshot) {
         let level = match snapshot.level {
             MemoryLevel::Ok => 0,

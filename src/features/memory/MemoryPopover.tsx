@@ -107,6 +107,7 @@ export function MemoryPopover({ projects, sessions }: MemoryPopoverProps): React
               segments={owners}
               limitBytes={details.snapshot.limitBytes}
               commitBytes={details.snapshot.commitBytes}
+              countsReserved={details.snapshot.countsReserved}
               hotKey={hotKey}
               onToggle={toggleHot}
             />

@@ -30,7 +30,7 @@ export function formatGigabytes(bytes: number): string {
   return `${GIGABYTE_FORMAT.format(bytes / BYTES_PER_GIGABYTE)} GB`;
 }
 
-/** Letzten Speicher-Messwert laden; ohne Windows-Messung gibt es keine Kachel. */
+/** Letzten Speicher-Messwert laden; ohne Messung gibt es keine Kachel. */
 export function loadMemory(): Promise<MemorySnapshot | null> {
   return invoke<MemorySnapshot | null>('memory_load');
 }

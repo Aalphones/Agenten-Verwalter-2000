@@ -1,7 +1,6 @@
 //! Windows-Speicherzusage und Auslagerungsdatei-Zähler.
 use std::mem::size_of;
 use std::ptr::{null, null_mut};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use windows_sys::Win32::System::Performance::{
     PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA, PDH_FMT_COUNTERVALUE, PDH_FMT_DOUBLE,
@@ -10,8 +9,8 @@ use windows_sys::Win32::System::Performance::{
 };
 use windows_sys::Win32::System::ProcessStatus::{GetPerformanceInfo, PERFORMANCE_INFORMATION};
 
-use super::model::{MemoryLevel, MemorySnapshot};
-use super::{CAUTION_PERCENT, CRITICAL_PERCENT};
+use super::model::MemorySnapshot;
+use super::snapshot::{self, Reading};
 
 const PAGEFILE_COUNTER: &[u16] = &[
     92, 80, 97, 105, 103, 105, 110, 103, 32, 70, 105, 108, 101, 40, 95, 84, 111, 116, 97, 108, 41,
@@ -20,8 +19,6 @@ const PAGEFILE_COUNTER: &[u16] = &[
 /// Index-Nummern von „Paging File“ und „% Usage“ in der Leistungszähler-Registry (sprachunabhängig).
 const PAGING_FILE_INDEX: u32 = 700;
 const PAGING_USAGE_INDEX: u32 = 702;
-const SECONDS_PER_MINUTE: u64 = 60;
-const DEFAULT_IDLE_SECONDS: u64 = 1800;
 
 pub struct Sampler {
     query: *mut core::ffi::c_void,
@@ -74,7 +71,6 @@ impl Sampler {
         // SAFETY: performance is writable and cb is its exact structure size.
         if unsafe { GetPerformanceInfo(&mut performance, performance.cb) } == 0
             || performance.PageSize == 0
-            || performance.CommitLimit == 0
         {
             return None;
         }
@@ -87,41 +83,17 @@ impl Sampler {
             .PhysicalTotal
             .saturating_sub(performance.PhysicalAvailable) as u64)
             .saturating_mul(page_size);
-        let percent =
-            ((commit_bytes.saturating_mul(100) + limit_bytes / 2) / limit_bytes).min(100) as u8;
-        let level = if percent >= CRITICAL_PERCENT {
-            MemoryLevel::Critical
-        } else if percent >= CAUTION_PERCENT {
-            MemoryLevel::Caution
-        } else {
-            MemoryLevel::Ok
-        };
         let (swap_used_bytes, swap_measured) =
             self.swap_used_bytes(limit_bytes.saturating_sub(ram_total_bytes));
-        let idle_seconds = std::env::var("VERWALTER_IDLE_SECONDS")
-            .ok()
-            .and_then(|value: String| value.parse::<u64>().ok())
-            .filter(|value: &u64| *value > 0)
-            .unwrap_or(DEFAULT_IDLE_SECONDS);
-        let idle_minutes = if level == MemoryLevel::Caution || level == MemoryLevel::Critical {
-            (idle_seconds / 2 / SECONDS_PER_MINUTE).max(1)
-        } else {
-            (idle_seconds / SECONDS_PER_MINUTE).max(1)
-        };
 
-        Some(MemorySnapshot {
+        snapshot::build(Reading {
             commit_bytes,
             limit_bytes,
             ram_used_bytes,
             ram_total_bytes,
             swap_used_bytes,
             swap_measured,
-            percent,
-            level,
-            idle_minutes: u32::try_from(idle_minutes).unwrap_or(u32::MAX),
-            measured_at: SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0.0, |elapsed: Duration| elapsed.as_secs_f64() * 1000.0),
+            counts_reserved: true,
         })
     }
 
