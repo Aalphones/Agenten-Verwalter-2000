@@ -182,7 +182,7 @@ fn screen_spec() -> ToolSpec {
 fn at_schema() -> Value {
     json!({
         "type": "string",
-        "description": "\"<pfad>:<zeile>\" oder \"<pfad>:<von>-<bis>\", höchstens 80 Zeilen; Pfad relativ zur Wurzel eines Repositorys (mit /) oder absolut",
+        "description": "\"<pfad>:<zeile>\" oder \"<pfad>:<von>-<bis>\", höchstens 80 Zeilen; Pfad relativ zur Wurzel eines Repositorys (mit /) oder absolut; relativ und mehrfach vorhanden gilt die von dieser Station, sonst die in der Umsetzung bearbeitete Fassung",
     })
 }
 
@@ -635,7 +635,15 @@ fn resolved(station: &Station<'_>, path: &str) -> Result<ResolvedPath, String> {
         .registry
         .changes_input(station.call.session_id, ChangesReach::Project)
         .map_err(text_of)?;
-    anchor::resolve_path(&sources::sources(&input), path)
+    let view = station
+        .registry
+        .implementation_view(&station.implementation_id)
+        .map_err(text_of)?;
+    let write_ranks = station
+        .registry
+        .report_write_ranks(&view, station.call.session_id)
+        .map_err(text_of)?;
+    anchor::resolve_path(&sources::sources(&input), path, &write_ranks)
 }
 
 fn anchored(resolved: ResolvedPath, from: u32, to: u32) -> Result<Anchor, String> {

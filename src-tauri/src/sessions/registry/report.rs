@@ -1,5 +1,5 @@
 //! Was Werkzeuge und Ordnung des Review-Berichts aus der Datenbank brauchen (ADR 073).
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::SessionRegistry;
 use crate::agents::event::ChatEntry;
@@ -31,6 +31,15 @@ pub struct ReportSessions {
     pub files: Vec<SessionFileRow>,
 }
 
+/// Die Sessions aller Stationen in Plan-Reihenfolge.
+fn station_sessions(view: &ImplementationView) -> Vec<String> {
+    view.phases
+        .iter()
+        .flat_map(|phase: &PhaseView| &phase.stations)
+        .filter_map(|station: &StationView| station.session_id.clone())
+        .collect()
+}
+
 impl SessionRegistry {
     /// Auch die Sessions, die nicht mehr geladen sind: ihre Commits und Dateien kommen aus der
     /// Datenbank.
@@ -38,12 +47,7 @@ impl SessionRegistry {
         &self,
         view: &ImplementationView,
     ) -> Result<ReportSessions, CommandError> {
-        let stations: Vec<String> = view
-            .phases
-            .iter()
-            .flat_map(|phase: &PhaseView| &phase.stations)
-            .filter_map(|station: &StationView| station.session_id.clone())
-            .collect();
+        let stations = station_sessions(view);
         let (rows, commits, touched, files) = self.database.with(|connection| {
             Ok((
                 session_rows::load_for_project(connection, &view.project_id)?,
@@ -76,6 +80,24 @@ impl SessionRegistry {
             commits,
             files,
         })
+    }
+
+    /// Die normalisierten Pfade der geschriebenen Dateien im Vorrang für `anchor::resolve_path`:
+    /// erst die der Session, dann die aller Stationen der Umsetzung.
+    pub fn report_write_ranks(
+        &self,
+        view: &ImplementationView,
+        session_id: &str,
+    ) -> Result<[HashSet<String>; 2], CommandError> {
+        let own = [session_id.to_owned()];
+        let stations = station_sessions(view);
+        let (own, all) = self.database.with(|connection| {
+            Ok((
+                session_files::load_for(connection, &own)?,
+                session_files::load_for(connection, &stations)?,
+            ))
+        })?;
+        Ok([own.into_keys().collect(), all.into_keys().collect()])
     }
 
     /// Was zu den Phasen einer Umsetzung gespeichert ist; Phasen ohne Zeile fehlen.

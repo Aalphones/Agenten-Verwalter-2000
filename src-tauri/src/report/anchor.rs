@@ -1,6 +1,6 @@
 //! Der Ort eines Eintrags: aus `at` oder aus dem letzten Schreib-Aufruf der Session, aufgelöst
 //! gegen die Repository-Einträge der Changes.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::ops::ControlFlow;
 use std::path::{Component, Path, PathBuf};
@@ -61,9 +61,15 @@ pub fn parse_at(at: &str) -> Result<(String, u32, u32), String> {
     Ok((path.to_owned(), from, to))
 }
 
-/// Ein relativer Pfad muss in genau einem Eintrag eine Datei sein; ein absoluter muss unter dem
-/// Ordner eines Eintrags liegen. Bei verschachtelten Ordnern gilt der innerste.
-pub fn resolve_path(sources: &[Source], path: &str) -> Result<ResolvedPath, String> {
+/// Ein relativer Pfad, der in mehreren Einträgen eine Datei ist, wird über die Schreibzugriffe
+/// entschieden; ein absoluter muss unter dem Ordner eines Eintrags liegen. Bei verschachtelten
+/// Ordnern gilt der innerste. `write_ranks` sind Mengen normalisierter Pfade geschriebener Dateien
+/// im Vorrang: die erste, mit der `preferred` eindeutig wird, entscheidet.
+pub fn resolve_path(
+    sources: &[Source],
+    path: &str,
+    write_ranks: &[HashSet<String>],
+) -> Result<ResolvedPath, String> {
     let given = native_path(path);
     // `..` führte an der Prüfung gegen die Ordner vorbei.
     if given
@@ -92,6 +98,12 @@ pub fn resolve_path(sources: &[Source], path: &str) -> Result<ResolvedPath, Stri
         [] => Err(OUTSIDE_REPOSITORIES.to_owned()),
         [only] => attribute(sources, only),
         several => {
+            let chosen = write_ranks
+                .iter()
+                .find_map(|written: &HashSet<String>| preferred(sources, several, written));
+            if let Some(file) = chosen {
+                return attribute(sources, file);
+            }
             let listed: Vec<String> = several
                 .iter()
                 .map(|file: &PathBuf| file.display().to_string())
@@ -105,16 +117,58 @@ pub fn resolve_path(sources: &[Source], path: &str) -> Result<ResolvedPath, Stri
     }
 }
 
-fn attribute(sources: &[Source], file: &Path) -> Result<ResolvedPath, String> {
-    let file_key = key_of(file);
-    let owner = sources
+/// Die eine gemeinte unter mehreren gleichnamigen Dateien: die geschriebene; ist keine
+/// geschrieben, die in dem Ticket-Worktree, in dem sonst geschrieben wurde. Jede andere Lage
+/// wäre geraten.
+fn preferred<'a>(
+    sources: &[Source],
+    candidates: &'a [PathBuf],
+    written: &HashSet<String>,
+) -> Option<&'a PathBuf> {
+    let own: Vec<&PathBuf> = candidates
+        .iter()
+        .filter(|file: &&PathBuf| written.contains(&key_of(file)))
+        .collect();
+    if !own.is_empty() {
+        return only(own);
+    }
+    let written_worktrees: HashSet<&str> = written
+        .iter()
+        .filter_map(|file_key: &String| owner_of(sources, file_key))
+        .filter(|source: &&Source| !source.is_main)
+        .map(|source: &Source| source.key.as_str())
+        .collect();
+    only(
+        candidates
+            .iter()
+            .filter(|file: &&PathBuf| {
+                owner_of(sources, &key_of(file))
+                    .is_some_and(|source: &Source| written_worktrees.contains(source.key.as_str()))
+            })
+            .collect(),
+    )
+}
+
+fn only(files: Vec<&PathBuf>) -> Option<&PathBuf> {
+    match files.as_slice() {
+        [file] => Some(file),
+        _ => None,
+    }
+}
+
+/// Der innerste Eintrag, unter dessen Ordner der Vergleichsschlüssel liegt.
+fn owner_of<'a>(sources: &'a [Source], file_key: &str) -> Option<&'a Source> {
+    sources
         .iter()
         .filter(|source: &&Source| {
             let prefix = format!("{}{}", key_of(&source.dir), std::path::MAIN_SEPARATOR);
             file_key.starts_with(&prefix)
         })
         .max_by_key(|source: &&Source| segments(&source.dir).len())
-        .ok_or_else(|| OUTSIDE_REPOSITORIES.to_owned())?;
+}
+
+fn attribute(sources: &[Source], file: &Path) -> Result<ResolvedPath, String> {
+    let owner = owner_of(sources, &key_of(file)).ok_or_else(|| OUTSIDE_REPOSITORIES.to_owned())?;
     // Aus dem Pfad selbst, nicht aus dem Vergleichsschlüssel: der ist unter Windows klein.
     let relative = segments(file)
         .into_iter()

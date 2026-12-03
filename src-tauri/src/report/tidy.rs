@@ -335,7 +335,7 @@ fn written_file(target: &str, summary: Option<&ToolSummary>, sources: &[Source])
     let input: Option<Value> =
         summary.and_then(|summary: &ToolSummary| serde_json::from_str(&summary.input).ok());
     let path = anchor::written_path(target, input.as_ref())?;
-    match anchor::resolve_path(sources, &path.to_string_lossy()) {
+    match anchor::resolve_path(sources, &path.to_string_lossy(), &[]) {
         Ok(resolved) => Some(resolved.path),
         Err(_) => path
             .file_name()

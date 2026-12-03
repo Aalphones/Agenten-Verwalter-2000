@@ -6,6 +6,8 @@
 //! an Haiku; mit `--haiku` zusätzlich Antwort und Prüfergebnis, ohne etwas zu speichern)
 //! bzw. `… -- <Datenbank-Kopie> [<Umsetzungs-ID>] anchor <Session-ID>` (druckt den Ort, den ein
 //! `report_note` ohne `at` jetzt bekäme, oder den Fehlersatz)
+//! bzw. `… -- <Datenbank-Kopie> <Umsetzungs-ID> anchor <Session-ID> <at>` (dasselbe für ein `at`,
+//! aufgelöst wie im Werkzeug)
 //! bzw. `… -- <Datenbank-Kopie> <Umsetzungs-ID> view` (druckt den Bericht, wie ihn `report_load`
 //! zusammensetzt; die Dauer geht nach stderr)
 //! bzw. `… -- <Datenbank-Kopie> <Umsetzungs-ID> checks <Phasen-Key>` (druckt die Ordner der
@@ -13,7 +15,7 @@
 //! bzw. `… -- <Datenbank-Kopie> <Umsetzungs-ID> gap <Station-ID>` (druckt den Satz, mit dem die
 //! erste Fertigmeldung der Station abgelehnt würde, oder `keine Lücke`).
 //! Fehler als `FEHLER: <Satz>`.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,6 +31,7 @@ use verwalter_lib::changes::sources::{self, Source};
 use verwalter_lib::db::implementations::{self, StoredImplementation};
 use verwalter_lib::db::projects::{self, ProjectRow};
 use verwalter_lib::db::report::{self as report_rows, EntryRow, PhaseRow};
+use verwalter_lib::db::session_files::SessionFileRow;
 use verwalter_lib::db::sessions::{self, SessionRow};
 use verwalter_lib::db::{
     Database, chat_entries, session_commits, session_files, session_repositories,
@@ -37,6 +40,7 @@ use verwalter_lib::db::{
 use verwalter_lib::error::CommandError;
 use verwalter_lib::implementation::build_view;
 use verwalter_lib::implementation::model::{ImplementationView, PhaseView, StationView};
+use verwalter_lib::report::anchor::ResolvedPath;
 use verwalter_lib::report::assemble::{self, AssembleContext};
 use verwalter_lib::report::checks::{self, PhaseEvidence, SessionLog};
 use verwalter_lib::report::model::{
@@ -50,7 +54,7 @@ use verwalter_lib::report::{
 use verwalter_lib::settings::{self, model::Settings};
 use verwalter_lib::worktrees;
 
-const USAGE: &str = "Aufruf: report-probe <Datenbank-Kopie> <Umsetzungs-ID> raw <Phasen-Key> | <Datenbank-Kopie> <Umsetzungs-ID> tidy <Phasen-Key> [--haiku] | <Datenbank-Kopie> [<Umsetzungs-ID>] anchor <Session-ID> | <Datenbank-Kopie> <Umsetzungs-ID> view | <Datenbank-Kopie> <Umsetzungs-ID> checks <Phasen-Key> | <Datenbank-Kopie> <Umsetzungs-ID> gap <Station-ID>";
+const USAGE: &str = "Aufruf: report-probe <Datenbank-Kopie> <Umsetzungs-ID> raw <Phasen-Key> | <Datenbank-Kopie> <Umsetzungs-ID> tidy <Phasen-Key> [--haiku] | <Datenbank-Kopie> [<Umsetzungs-ID>] anchor <Session-ID> | <Datenbank-Kopie> <Umsetzungs-ID> anchor <Session-ID> <at> | <Datenbank-Kopie> <Umsetzungs-ID> view | <Datenbank-Kopie> <Umsetzungs-ID> checks <Phasen-Key> | <Datenbank-Kopie> <Umsetzungs-ID> gap <Station-ID>";
 const NO_GAP: &str = "keine Lücke";
 const HAIKU_FLAG: &str = "--haiku";
 
@@ -81,6 +85,9 @@ fn main() -> ExitCode {
         }
         [_, "anchor", session_id] | [_, _, "anchor", session_id] => {
             anchor_of(&database_path, session_id)
+        }
+        [_, implementation_id, "anchor", session_id, at] => {
+            anchor_at_of(&database_path, implementation_id, session_id, at)
         }
         [_, implementation_id, "view"] => view_of(&database_path, implementation_id),
         [_, implementation_id, "gap", station_id] => {
@@ -315,13 +322,49 @@ fn anchor_of(database_path: &Path, session_id: &str) -> Result<String, String> {
         .with(|connection| anchor::load_last_write(connection, session_id))
         .map_err(text_of)?;
     let (file, from, to) = anchor::last_edit_anchor(&entries, &details, anchor::read_text)?;
-    let resolved = anchor::resolve_path(&sources::sources(&input), &file.to_string_lossy())?;
+    let resolved = anchor::resolve_path(&sources::sources(&input), &file.to_string_lossy(), &[])?;
+    Ok(anchor_report(&resolved, from, to))
+}
+
+/// Der Ort, den ein `at` der Session in dieser Umsetzung bekäme.
+fn anchor_at_of(
+    database_path: &Path,
+    implementation_id: &str,
+    session_id: &str,
+    at: &str,
+) -> Result<String, String> {
+    let database = Database::open(database_path).map_err(text_of)?;
+    let (path, from, to) = anchor::parse_at(at)?;
+    let loaded = load_report(&database, implementation_id)?;
+    let input = database
+        .with(|connection| active_input(connection, session_id))
+        .map_err(text_of)?;
+    let own = written_files(&loaded.context.files, Some(session_id));
+    let all = written_files(&loaded.context.files, None);
+    let resolved = anchor::resolve_path(&sources::sources(&input), &path, &[own, all])?;
+    Ok(anchor_report(&resolved, from, to))
+}
+
+/// Die geschriebenen Pfade der Stationen, mit `only` nur die dieser Session.
+fn written_files(files: &[SessionFileRow], only: Option<&str>) -> HashSet<String> {
+    files
+        .iter()
+        .filter(|(session_id, _, _): &&SessionFileRow| {
+            only.is_none_or(|wanted: &str| session_id == wanted)
+        })
+        .map(|(_, file, _): &SessionFileRow| file.clone())
+        .collect()
+}
+
+fn anchor_report(resolved: &ResolvedPath, from: u32, to: u32) -> String {
     let content = anchor::read_text(&resolved.absolute).unwrap_or_default();
     let lines = anchor::lines_text(&content, from, to).unwrap_or_default();
-    Ok(format!(
-        "Repository {} · {}:{from}-{to}\n{lines}",
-        resolved.repository_key, resolved.path
-    ))
+    format!(
+        "Repository {} · {}:{from}-{to}\n{}\n{lines}",
+        resolved.repository_key,
+        resolved.path,
+        resolved.absolute.display()
+    )
 }
 
 /// Die Changes-Eingabe, wie die Werkzeuge einer laufenden Station sie sehen.
