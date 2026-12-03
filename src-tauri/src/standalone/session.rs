@@ -224,11 +224,15 @@ pub fn run(args: AgentArgs) -> i32 {
         },
         mcp: mcp_servers,
     };
+    // Nur für getippte Aufrufe: im Arbeitsordner liegen die mitgelieferten Skills, die weder das
+    // Werkzeug `Skill` noch der Systemprompt dem Modell anbieten.
+    let mut invocation_roots: Vec<(String, PathBuf)> = skill_roots;
+    invocation_roots.push(skill_root(&shared.cwd));
     let mut session = Session {
         shared: Arc::new(shared),
         has_vision: environment.has_vision,
         home,
-        skill_roots,
+        skill_roots: invocation_roots,
         system_prompt,
         measure: ContextMeasure::default(),
         model: args.model,

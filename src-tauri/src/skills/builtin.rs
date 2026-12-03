@@ -2,6 +2,7 @@
 //! `system/init`, für Autark und Codex der Verwalter selbst.
 use std::path::{Path, PathBuf};
 
+use super::bundled;
 use super::model::{SkillInfo, SkillKind, SkillOrigin};
 use crate::db::{self, Database};
 use crate::error::CommandError;
@@ -138,8 +139,8 @@ fn owned(names: &[&str]) -> Vec<String> {
     names.iter().map(|name: &&str| (*name).to_owned()).collect()
 }
 
-/// Die Einträge des `/`-Menüs: erst die Dateien, dann die mitgelieferten Befehle der Betriebsart
-/// `mode`, nach Name sortiert.
+/// Die Einträge des `/`-Menüs: erst die Dateien, dann die mitgelieferten Skills und die Befehle der
+/// Betriebsart `mode`, gemeinsam nach Name sortiert.
 pub fn menu_entries(
     database: &Database,
     home: &Path,
@@ -147,6 +148,7 @@ pub fn menu_entries(
     mode: OperatingMode,
 ) -> Vec<SkillInfo> {
     let mut files: Vec<SkillInfo> = super::collect(home, roots);
+    let mut delivered: Vec<SkillInfo> = bundled::missing(&files);
     let mut builtins: Vec<String> = names_for(database, mode);
     match mode {
         // Die Kommandozeile kennt die Datei-Einträge selbst: sie behalten Beschreibung und Herkunft.
@@ -157,13 +159,20 @@ pub fn menu_entries(
             files.retain(|file: &SkillInfo| !builtins.contains(&file.name))
         }
     }
-    builtins.sort_by_key(|name: &String| name.to_lowercase());
-    files.extend(builtins.into_iter().map(|name: String| SkillInfo {
+    // Die gespeicherte Liste der Kommandozeile kann abgelegte Skills des Verwalters enthalten.
+    builtins.retain(|name: &String| {
+        !delivered
+            .iter()
+            .any(|skill: &SkillInfo| &skill.name == name)
+    });
+    delivered.extend(builtins.into_iter().map(|name: String| SkillInfo {
         description: describe(&name),
         name,
         kind: SkillKind::Command,
         origin: SkillOrigin::Builtin,
     }));
+    delivered.sort_by_key(|skill: &SkillInfo| skill.name.to_lowercase());
+    files.extend(delivered);
     files
 }
 

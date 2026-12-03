@@ -191,6 +191,13 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
     let output = Output::default();
     let scratchpad = scratchpad(&session_id);
     output.line(&output::init(&session_id, &model, &cwd, &[], &scratchpad));
+    // Der Arbeitsordner zuletzt: dort liegen die mitgelieferten Skills.
+    let skill_roots: Vec<(String, PathBuf)> = args
+        .add_dirs
+        .iter()
+        .chain([&cwd])
+        .map(|folder: &PathBuf| skill_root(folder))
+        .collect();
     let mut session = Session {
         output,
         rpc,
@@ -204,11 +211,7 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
         limit_windows: LimitWindows::default(),
         mode: args.mode,
         cwd,
-        skill_roots: args
-            .add_dirs
-            .iter()
-            .map(|folder: &PathBuf| skill_root(folder))
-            .collect(),
+        skill_roots,
         add_dirs: args.add_dirs,
         home,
         scratchpad,

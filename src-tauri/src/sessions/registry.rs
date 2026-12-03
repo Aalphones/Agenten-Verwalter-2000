@@ -681,7 +681,10 @@ impl SessionRegistry {
             })
             .collect();
         let task_skill: Option<SkillRef> = home_dir(app).ok().and_then(|home: PathBuf| {
-            skills::match_invocation(task, &skills::collect(&home, &repository_roots))
+            skills::match_invocation(
+                task,
+                &skills::collect_with_bundled(&home, &repository_roots),
+            )
         });
         let mut state = SessionState::new(name.clone(), model, effort, mode);
         state.name_auto = true;
@@ -1356,7 +1359,7 @@ impl SessionRegistry {
         // Dateizugriffe gehören nicht unter die Session-Sperre.
         let skill: Option<SkillRef> = skills::match_invocation(
             text,
-            &skills::collect(&home_dir(app)?, &self.skill_roots(session_id)?),
+            &skills::collect_with_bundled(&home_dir(app)?, &self.skill_roots(session_id)?),
         );
         let folders: Vec<Option<PathBuf>> = self.comment_folders(session_id, comments);
         // Vor `update` gelesen: Vorhaben- und Session-Sperre nie zugleich.
@@ -2266,12 +2269,7 @@ impl SessionRegistry {
     /// Name und Arbeitsordner jedes Repositorys der Session — dort suchen Skills und Befehle.
     pub fn skill_roots(&self, session_id: &str) -> Result<Vec<(String, PathBuf)>, CommandError> {
         let (workspace, repositories) = self.repositories_of(session_id)?;
-        Ok(repositories
-            .iter()
-            .map(|repository: &SessionRepository| {
-                (repository.name.clone(), repository.working_dir(&workspace))
-            })
-            .collect())
+        Ok(skill_roots_in(&workspace, &repositories))
     }
 
     pub fn log(&self, session_id: &str) -> Result<Vec<String>, CommandError> {
@@ -4624,6 +4622,8 @@ fn start_process(
             }
         }
     }
+    // Nach `ensure`: erst dann liegen die Skills der Worktrees da, die den Namen belegen können.
+    deliver_bundled_skills(app, &session.workspace, &repositories);
     if let Some(previous) = state.process.take() {
         retire_process(previous);
         state.interrupt_background(outbox);
@@ -4719,6 +4719,31 @@ fn start_process(
     }
     state.last_total_cost = 0.0;
     Ok(())
+}
+
+/// Name und Arbeitsordner je Repository.
+fn skill_roots_in(workspace: &Path, repositories: &[SessionRepository]) -> Vec<(String, PathBuf)> {
+    repositories
+        .iter()
+        .map(|repository: &SessionRepository| {
+            (repository.name.clone(), repository.working_dir(workspace))
+        })
+        .collect()
+}
+
+/// Legt die mitgelieferten Skills, deren Name beim Benutzer und in den Repositories frei ist, in den
+/// Arbeitsordner. Scheitert das, startet der Agent ohne sie.
+fn deliver_bundled_skills(app: &AppHandle, workspace: &Path, repositories: &[SessionRepository]) {
+    let delivered: Result<(), String> = home_dir(app)
+        .map_err(|error: CommandError| error.to_string())
+        .and_then(|home: PathBuf| {
+            let taken = skills::collect(&home, &skill_roots_in(workspace, repositories));
+            skills::bundled::sync(workspace, &taken)
+                .map_err(|error: std::io::Error| error.to_string())
+        });
+    if let Err(error) = delivered {
+        eprintln!("Mitgelieferte Skills nicht abgelegt: {error}");
+    }
 }
 
 /// Legt den Scratchpad-Ordner der Session an und merkt ihn sich; ein Ordner, den eine ältere

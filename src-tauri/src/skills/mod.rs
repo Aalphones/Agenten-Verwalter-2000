@@ -1,6 +1,7 @@
 //! Skills und Befehle, die das `/`-Menü anbietet. Quelle ist das Dateisystem, nicht `system/init`:
 //! „Neue Session“ braucht die Liste, bevor ein Agent je lief.
 pub mod builtin;
+pub mod bundled;
 pub mod frontmatter;
 pub mod model;
 
@@ -25,6 +26,14 @@ pub fn collect(home: &Path, repositories: &[(String, PathBuf)]) -> Vec<SkillInfo
         .into_iter()
         .map(|(info, _)| info)
         .collect()
+}
+
+/// Wie `collect`, dahinter die mitgelieferten Skills, deren Name noch frei ist.
+pub fn collect_with_bundled(home: &Path, repositories: &[(String, PathBuf)]) -> Vec<SkillInfo> {
+    let mut skills: Vec<SkillInfo> = collect(home, repositories);
+    let delivered: Vec<SkillInfo> = bundled::missing(&skills);
+    skills.extend(delivered);
+    skills
 }
 
 /// Wie `collect`, je Eintrag mit seiner Datei (`SKILL.md` bzw. Befehlsdatei).

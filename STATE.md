@@ -1,6 +1,8 @@
 # STATE
 
-**Aktiver Plan:** keiner. Nächster Folgeplan laut README-Follow-ups: mitgelieferte Standard-Skills.
+**Aktiver Plan:** `docs/planning/2026-12-03_standard-skills.md`
+**Phase:** 2/2 — Skill-Texte, Doku, Release (pending); Phase 1 complete, nur am Code und per Prüfkette belegt
+**Nächster Schritt:** Phase 2 umsetzen. Parallel offen: `docs/planning/2026-12-03_stations-stufe/` (Start im selben Haupt-Checkout vom Benutzer trotzdem freigegeben) — vorher `git status` prüfen; ADR-Nummer für Phase 2 erst beim Schreiben als nächste freie bestimmen.
 
 **Zuletzt archiviert (Stations-Skripte):** `docs/archive/2026-12/2026-12-02_stations-skripte/` (ADR 082, Migrationen 027 und 028), Release `v0.83.0` — alle Phasen complete; Prüfkette grün und `station-hooks-probe --dry` gegen facepass, nichts davon in einer echten Station gelaufen (Start-Block, Gate, Abschluss mit `bericht`, 70-s-Messung, MCP-Pfad, lesende Probe gegen ein Ticket). facepass-Manifest direkt auf `master` (`0955558`). Verbrauchsmarke „Stations-Skripte facepass aktiv“ gesetzt. Follow-ups in der README.
 

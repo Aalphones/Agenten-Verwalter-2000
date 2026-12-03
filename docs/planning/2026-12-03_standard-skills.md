@@ -4,7 +4,7 @@ Der Verwalter liefert fünf Ablauf-Skills mit (`implement`, `plan`, `review`, `c
 
 | Phase | Inhalt | Stufe | Status |
 |---|---|---|---|
-| 1 | Auslieferung in allen Betriebsarten, Menü | standard | pending |
+| 1 | Auslieferung in allen Betriebsarten, Menü | standard | complete |
 | 2 | Skill-Texte, Doku, Release | standard | pending |
 
 **Start erst, wenn „Stufe je Station“ (`docs/planning/2026-12-03_stations-stufe/`) archiviert ist** — beide arbeiten im selben Haupt-Checkout. Die Umsetzung beginnt deshalb mit einer Freigabe-Station des Benutzers.
@@ -42,16 +42,16 @@ Der Verwalter liefert fünf Ablauf-Skills mit (`implement`, `plan`, `review`, `c
 
 **Akzeptanzkriterien:** finale AK 2 bis 5 am Code belegt; Prüfkette grün.
 
-- [ ] `src-tauri/src/skills/bundled/<name>/SKILL.md` für die fünf Namen anlegen, in Phase 1 mit Kopfdaten (`name`, `description`, `disable-model-invocation: true`) und einem Satz Inhalt.
-- [ ] Neues Modul `src-tauri/src/skills/bundled.rs`: `const BUNDLED: [(&str, &str); 5]` (Name, Text per `include_str!`).
-- [ ] `bundled::missing(taken: &[SkillInfo]) -> Vec<SkillInfo>`: die Skills, deren Name in `taken` fehlt (Vergleich ohne Groß-/Kleinschreibung, Skills und Befehle), mit `kind: Skill`, `origin: Builtin`, Beschreibung aus den Kopfdaten.
-- [ ] `bundled::sync(workspace: &Path, taken: &[SkillInfo]) -> io::Result<()>`: schreibt jeden fehlenden Skill nach `skills_dir(workspace)\<name>\SKILL.md` (nur bei abweichendem Inhalt) und löscht den Ordner jedes vergebenen Namens. Andere Ordner dort bleiben unberührt.
-- [ ] `skills::collect_with_bundled(home, repositories)`: `collect` plus `bundled::missing`. Beide Aufrufe von `match_invocation` in `registry.rs` nutzen sie statt `collect`.
-- [ ] Agenten-Start in `registry.rs`: nach der Schleife über `worktrees::ensure` `bundled::sync` mit den Skills aus Benutzerordner und Repositories der Session aufrufen, vor `spawn`. Ein Fehler geht nach `eprintln!` und verhindert den Start nicht. `side.rs` (Nebenfrage) schreibt nichts.
-- [ ] Codex (`codex/session.rs`): `skill_roots` der Session um den Arbeitsordner (`skill_root(&cwd)`) als letzten Eintrag ergänzen. `instructions::skill_list` bleibt, wie sie ist (AK 4).
-- [ ] Autark (`standalone/session.rs`): nur das Feld `skill_roots` der `Session` (Quelle von `expand_message`) bekommt den Arbeitsordner als letzten Eintrag; `ToolContext` und Systemprompt behalten die bisherige Liste (AK 4).
-- [ ] `builtin::menu_entries`: `bundled::missing(&files)` an die mitgelieferten Einträge hängen; Namen, die dort stehen, aus `builtins` streichen (die gespeicherte Liste der Kommandozeile kann sie enthalten), danach gemeinsam nach Name sortieren.
-- [ ] `scripts/check.ps1` grün, Commit.
+- [x] `src-tauri/src/skills/bundled/<name>/SKILL.md` für die fünf Namen anlegen, in Phase 1 mit Kopfdaten (`name`, `description`, `disable-model-invocation: true`) und einem Satz Inhalt.
+- [x] Neues Modul `src-tauri/src/skills/bundled.rs`: `const BUNDLED: [(&str, &str); 5]` (Name, Text per `include_str!`).
+- [x] `bundled::missing(taken: &[SkillInfo]) -> Vec<SkillInfo>`: die Skills, deren Name in `taken` fehlt (Vergleich ohne Groß-/Kleinschreibung, Skills und Befehle), mit `kind: Skill`, `origin: Builtin`, Beschreibung aus den Kopfdaten.
+- [x] `bundled::sync(workspace: &Path, taken: &[SkillInfo]) -> io::Result<()>`: schreibt jeden fehlenden Skill nach `skills_dir(workspace)\<name>\SKILL.md` (nur bei abweichendem Inhalt) und löscht den Ordner jedes vergebenen Namens. Andere Ordner dort bleiben unberührt.
+- [x] `skills::collect_with_bundled(home, repositories)`: `collect` plus `bundled::missing`. Beide Aufrufe von `match_invocation` in `registry.rs` nutzen sie statt `collect`.
+- [x] Agenten-Start in `registry.rs`: nach der Schleife über `worktrees::ensure` `bundled::sync` mit den Skills aus Benutzerordner und Repositories der Session aufrufen, vor `spawn`. Ein Fehler geht nach `eprintln!` und verhindert den Start nicht. `side.rs` (Nebenfrage) schreibt nichts.
+- [x] Codex (`codex/session.rs`): `skill_roots` der Session um den Arbeitsordner (`skill_root(&cwd)`) als letzten Eintrag ergänzen. `instructions::skill_list` bleibt, wie sie ist (AK 4).
+- [x] Autark (`standalone/session.rs`): nur das Feld `skill_roots` der `Session` (Quelle von `expand_message`) bekommt den Arbeitsordner als letzten Eintrag; `ToolContext` und Systemprompt behalten die bisherige Liste (AK 4).
+- [x] `builtin::menu_entries`: `bundled::missing(&files)` an die mitgelieferten Einträge hängen; Namen, die dort stehen, aus `builtins` streichen (die gespeicherte Liste der Kommandozeile kann sie enthalten), danach gemeinsam nach Name sortieren.
+- [x] `scripts/check.ps1` grün, Commit.
 
 ## Phase 2 — Skill-Texte, Doku, Release
 
