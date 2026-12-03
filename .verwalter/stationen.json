@@ -4,6 +4,7 @@
     { "name": "Fetch", "run": ["git", "fetch", "--quiet"] },
     { "name": "Status", "run": ["git", "status", "--short", "--branch"] },
     { "name": "Letzte Commits", "run": ["git", "log", "--oneline", "-5"] },
-    { "name": "Worktrees", "run": ["git", "worktree", "list"] }
+    { "name": "Worktrees", "run": ["git", "worktree", "list"] },
+    { "name": "Plan und Phase", "run": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/station-start.ps1", "-PlanDir", "{source}", "-Phase", "{phase.key}"], "stages": ["Umsetzung"], "max_chars": 16000 }
   ]
 }
