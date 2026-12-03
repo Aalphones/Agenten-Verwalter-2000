@@ -2,6 +2,7 @@
 //! Zeilenprotokolls — die Namen und Eingaben wie bei der Claude-Kommandozeile, damit die
 //! Übersetzung des Verwalters und die Changes sie unverändert lesen (Kontrakt-Tabelle im Plan).
 use std::path::Path;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -14,6 +15,9 @@ const WRITE_TOOL: &str = "Write";
 const EDIT_TOOL: &str = "Edit";
 const WEB_SEARCH_TOOL: &str = "WebSearch";
 const TODO_TOOL: &str = "TodoWrite";
+const AGENT_TOOL: &str = "Agent";
+const READ_TOOL: &str = "Read";
+const SLEEP_TOOL: &str = "Sleep";
 const MCP_PREFIX: &str = "mcp__";
 
 const STATUS_COMPLETED: &str = "completed";
@@ -25,19 +29,23 @@ const COMMAND_FAILED: &str = "Befehl fehlgeschlagen.";
 const MCP_FAILED: &str = "MCP-Aufruf fehlgeschlagen.";
 const SEARCH_DONE: &str = "Suche ausgeführt.";
 const PLAN_UPDATED: &str = "Aufgabenliste aktualisiert.";
+const IMAGE_VIEWED: &str = "Bild angesehen.";
+const SLEPT: &str = "Gewartet.";
 
 /// Elemente, die der Chat nicht zeigt: die Eingabe des Benutzers, Codex' Plantext (der Plan kommt
-/// als `turn/plan/updated`) und der Hinweis auf eine Verlaufs-Verdichtung.
-const SILENT_TYPES: [&str; 5] = [
+/// als `turn/plan/updated`), der Hinweis auf eine Verlaufs-Verdichtung und die Aufrufe, mit denen
+/// Codex Unteragenten steuert (deren Stand zeigt `subAgentActivity`).
+const SILENT_TYPES: [&str; 6] = [
     "userMessage",
     "plan",
     "contextCompaction",
     "enteredReviewMode",
     "exitedReviewMode",
+    "collabAgentToolCall",
 ];
 /// Elemente, die nur beim Abschluss etwas zeigen — oder, wie `agentMessage`, die Sitzung selbst
 /// behandelt.
-const COMPLETION_ONLY_TYPES: [&str; 3] = ["agentMessage", "reasoning", "webSearch"];
+const COMPLETION_ONLY_TYPES: [&str; 4] = ["agentMessage", "reasoning", "webSearch", "imageView"];
 
 /// `None`: ein Typ, den dieser Übersetzer nicht kennt.
 pub fn started(session_id: &str, cwd: &Path, item: &Value) -> Option<Vec<Value>> {
@@ -63,6 +71,11 @@ pub fn started(session_id: &str, cwd: &Path, item: &Value) -> Option<Vec<Value>>
         "mcpToolCall" => Some(vec![tool_calls(
             session_id,
             vec![tool_use(item_id, &mcp_tool_name(item), mcp_arguments(item))],
+        )]),
+        "subAgentActivity" => Some(subagent_lines(session_id, item)),
+        "sleep" => Some(vec![tool_calls(
+            session_id,
+            vec![tool_use(item_id, SLEEP_TOOL, sleep_input(item))],
         )]),
         other if is_known_without_start(other) => Some(Vec::new()),
         _ => None,
@@ -93,6 +106,13 @@ pub fn completed(session_id: &str, cwd: &Path, item: &Value) -> Option<Vec<Value
         )]),
         "webSearch" => Some(search_lines(session_id, item)),
         "reasoning" => Some(thinking_lines(session_id, item)),
+        "imageView" => Some(image_lines(session_id, item)),
+        "sleep" => Some(vec![tool_result_line(
+            session_id,
+            vec![tool_result(item_id, SLEPT, false)],
+        )]),
+        // Schon beim Beginn vollständig; das Ende eines Unteragenten meldet Codex gar nicht ab.
+        "subAgentActivity" => Some(Vec::new()),
         other if is_known_without_start(other) => Some(Vec::new()),
         _ => None,
     }
@@ -274,6 +294,54 @@ fn search_lines(session_id: &str, item: &Value) -> Vec<Value> {
         tool_calls(session_id, vec![tool_use(item_id, WEB_SEARCH_TOOL, input)]),
         tool_result_line(session_id, vec![tool_result(item_id, SEARCH_DONE, false)]),
     ]
+}
+
+/// Eine Zeile je Meldung über einen Unteragenten, samt Ergebnis: auf ein späteres Ende wartet sie
+/// nicht.
+fn subagent_lines(session_id: &str, item: &Value) -> Vec<Value> {
+    let item_id = text_of(item, "id");
+    let description = format!(
+        "{}: {}",
+        text_of(item, "agentPath"),
+        subagent_activity(text_of(item, "kind"))
+    );
+    let mut input = json!({ "description": description });
+    let model = text_of(item, "model");
+    if !model.is_empty() {
+        input["model"] = json!(model);
+    }
+    vec![
+        tool_calls(session_id, vec![tool_use(item_id, AGENT_TOOL, input)]),
+        tool_result_line(session_id, vec![tool_result(item_id, &description, false)]),
+    ]
+}
+
+fn subagent_activity(kind: &str) -> &str {
+    match kind {
+        "started" => "gestartet",
+        "interacted" => "nachgefragt",
+        "interrupted" => "abgebrochen",
+        STATUS_COMPLETED => "fertig",
+        other => other,
+    }
+}
+
+fn image_lines(session_id: &str, item: &Value) -> Vec<Value> {
+    let item_id = text_of(item, "id");
+    let input = json!({ "file_path": text_of(item, "path") });
+    vec![
+        tool_calls(session_id, vec![tool_use(item_id, READ_TOOL, input)]),
+        tool_result_line(session_id, vec![tool_result(item_id, IMAGE_VIEWED, false)]),
+    ]
+}
+
+fn sleep_input(item: &Value) -> Value {
+    let milliseconds = item
+        .get("durationMs")
+        .and_then(Value::as_u64)
+        .unwrap_or_default();
+    let seconds = Duration::from_millis(milliseconds).as_secs_f64().round();
+    json!({ "description": format!("Warten, {seconds} s") })
 }
 
 /// Die Suchanfrage steht im Element oder, je nach Aktion, in `action`.
