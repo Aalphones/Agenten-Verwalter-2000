@@ -20,15 +20,19 @@ const SHELL_MATCHER: &str = "^Bash$";
 const SESSION_SOURCE: &str = "sessionFlags";
 const TRUSTED: &str = "trusted";
 const FAILED: &str = "failed";
-const NOT_ACTIVE: &str = "Deine PreToolUse-Hooks greifen in dieser Codex-Session nicht";
+const NOT_ACTIVE: &str =
+    "Deine PreToolUse- und PostToolUse-Hooks greifen in dieser Codex-Session nicht vollständig";
 
 struct Handler {
+    event: String,
+    matcher: &'static str,
     command_line: String,
     timeout_secs: u64,
 }
 
 /// Die Hooks einer Session: was Codex anmelden soll und was dabei schiefging.
 pub struct HookRegistration {
+    pending_groups: usize,
     handlers: Vec<Handler>,
     /// `config.hooks` samt Vertrauen; `None` ohne Hooks oder wenn die Anmeldung scheiterte.
     config: Option<Value>,
@@ -40,13 +44,16 @@ impl HookRegistration {
     /// `warning` sagt es.
     pub fn prepare(rpc: &RpcClient, home: &Path, cwd: &Path, add_dirs: &[PathBuf]) -> Self {
         let mut registration = HookRegistration {
+            pending_groups: 0,
             handlers: Vec::new(),
             config: None,
             problem: None,
         };
-        let hooks = Hooks::load(home, cwd, add_dirs);
+        let hooks = Hooks::load_codex(home, cwd, add_dirs);
+        registration.pending_groups = hooks.pending_groups;
         let shell_hooks = hooks.shell_hooks();
-        if shell_hooks.is_empty() {
+        let edit_hooks = hooks.edit_hooks();
+        if shell_hooks.is_empty() && edit_hooks.is_empty() {
             return registration;
         }
         let exe = match env::current_exe() {
@@ -59,10 +66,20 @@ impl HookRegistration {
         registration.handlers = shell_hooks
             .into_iter()
             .map(|(command, timeout): (&str, Duration)| Handler {
-                command_line: hook_adapter::command_line(&exe, command, timeout),
+                event: EVENT_NAME.into(),
+                matcher: SHELL_MATCHER,
+                command_line: hook_adapter::command_line(&exe, command, timeout, ""),
                 timeout_secs: hook_adapter::codex_timeout(timeout),
             })
             .collect();
+        for (event, command, timeout, names) in edit_hooks {
+            registration.handlers.push(Handler {
+                event: event.into(),
+                matcher: "^apply_patch$",
+                command_line: hook_adapter::command_line(&exe, command, timeout, &names),
+                timeout_secs: hook_adapter::codex_timeout(timeout),
+            });
+        }
         match registration.trusted_config(rpc, cwd) {
             Ok(config) => registration.config = Some(config),
             Err(error) => registration.problem = Some(error),
@@ -77,6 +94,14 @@ impl HookRegistration {
     /// Prüft am echten Thread, ob Codex jeden Hook ausführen wird; `Some` mit dem Hinweis für den
     /// Benutzer, wenn nicht.
     pub fn warning(&self, rpc: &RpcClient, thread_id: &str) -> Option<String> {
+        let mut messages: Vec<String> = self.active_warning(rpc, thread_id).into_iter().collect();
+        if self.pending_groups > 0 {
+            messages.push(format!("{} Projekt-Hook-Gruppen warten auf Freigabe in ~/.claude/verwalter-hook-freigaben.json (Anleitung in ADR 079).", self.pending_groups));
+        }
+        (!messages.is_empty()).then(|| messages.join("\n"))
+    }
+
+    fn active_warning(&self, rpc: &RpcClient, thread_id: &str) -> Option<String> {
         if let Some(problem) = &self.problem {
             return Some(format!("{NOT_ACTIVE}: {problem}"));
         }
@@ -92,7 +117,7 @@ impl HookRegistration {
             .iter()
             .filter(|handler: &&Handler| {
                 listed.iter().any(|hook: &Value| {
-                    is_session_hook(hook, &handler.command_line)
+                    is_session_hook(hook, handler)
                         && text(hook, "trustStatus") == TRUSTED
                         && hook.get("enabled").and_then(Value::as_bool) == Some(true)
                 })
@@ -107,21 +132,26 @@ impl HookRegistration {
     }
 
     fn definitions(&self) -> Value {
-        let groups: Vec<Value> = self
-            .handlers
-            .iter()
-            .map(|handler: &Handler| {
-                json!({
-                    "matcher": SHELL_MATCHER,
-                    "hooks": [{
-                        "type": "command",
-                        "command": handler.command_line,
-                        "timeout": handler.timeout_secs,
-                    }],
+        let mut definitions = json!({});
+        for event in [EVENT_NAME, "PostToolUse"] {
+            let groups: Vec<Value> = self
+                .handlers
+                .iter()
+                .filter(|handler| handler.event == event)
+                .map(|handler| {
+                    json!({
+                        "matcher": handler.matcher,
+                        "hooks": [{
+                            "type": "command",
+                            "command": handler.command_line,
+                            "timeout": handler.timeout_secs,
+                        }],
+                    })
                 })
-            })
-            .collect();
-        json!({ EVENT_NAME: groups })
+                .collect();
+            definitions[event] = json!(groups);
+        }
+        definitions
     }
 
     fn trusted_config(&self, rpc: &RpcClient, cwd: &Path) -> Result<Value, String> {
@@ -157,7 +187,7 @@ impl HookRegistration {
             .filter(|hook: &&Value| {
                 self.handlers
                     .iter()
-                    .any(|handler: &Handler| is_session_hook(hook, &handler.command_line))
+                    .any(|handler: &Handler| is_session_hook(hook, handler))
             })
             .map(|hook: &Value| {
                 let trust = json!({ "trusted_hash": text(hook, "currentHash") });
@@ -182,7 +212,7 @@ pub fn failure(params: &Value) -> Option<String> {
         .map(|entry: &Value| text(entry, "text"))
         .collect();
     Some(format!(
-        "Ein PreToolUse-Hook ist unter Codex gescheitert, der Befehl lief ungeprüft: {}",
+        "Ein Hook ist unter Codex gescheitert: {}",
         details.join("; ")
     ))
 }
@@ -201,8 +231,17 @@ fn list(rpc: &RpcClient, thread_id: &str) -> Result<Vec<Value>, String> {
         .collect())
 }
 
-fn is_session_hook(hook: &Value, command_line: &str) -> bool {
-    text(hook, "source") == SESSION_SOURCE && text(hook, "command") == command_line
+fn is_session_hook(hook: &Value, handler: &Handler) -> bool {
+    let event = if handler.event == EVENT_NAME {
+        "preToolUse"
+    } else {
+        "postToolUse"
+    };
+    text(hook, "source") == SESSION_SOURCE
+        && text(hook, "command") == handler.command_line
+        && text(hook, "eventName") == event
+        && text(hook, "matcher") == handler.matcher
+        && hook["timeoutSec"].as_u64() == Some(handler.timeout_secs)
 }
 
 fn text<'a>(value: &'a Value, field: &str) -> &'a str {

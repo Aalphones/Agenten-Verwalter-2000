@@ -11,6 +11,7 @@ pub mod items;
 pub mod limits;
 pub mod mcp;
 pub mod models;
+mod patch;
 pub mod policy;
 pub mod print;
 pub mod rate_limits;

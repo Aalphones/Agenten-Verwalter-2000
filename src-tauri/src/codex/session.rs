@@ -729,6 +729,20 @@ impl Session {
     /// Gesperrte Befehle meldet das Modell selbst; nur ein gescheiterter Hook braucht den Hinweis,
     /// je Wortlaut einmal.
     fn hook_completed(&mut self, params: &Value) {
+        if params.pointer("/run/source").and_then(Value::as_str) == Some("sessionFlags")
+            && let Some(entries) = params.pointer("/run/entries").and_then(Value::as_array)
+        {
+            for entry in entries {
+                if entry["kind"] == "warning"
+                    && let Some(message) = entry["text"].as_str()
+                    && self
+                        .reported_methods
+                        .insert(format!("hook-warning:{message}"))
+                {
+                    self.notice(message);
+                }
+            }
+        }
         let Some(failure) = hook_registration::failure(params) else {
             return;
         };

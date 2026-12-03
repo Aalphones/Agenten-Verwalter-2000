@@ -1,6 +1,10 @@
 # STATE
 
-**Aktiver Plan:** (kein aktiver Plan)
+**Aktiver Plan:** `docs/planning/2026-12-03_codex-luecken/`
+
+**Stand:** Phase 1 abgeschlossen. Codex führt Datei-Hooks je Datei aus und übernimmt Projekt-Hooks nach Freigabe.
+
+**Nächster Schritt:** Phase 2, Aufgabenliste für Codex einschalten.
 
 **Zuletzt archiviert (Stufe je Station):** `docs/archive/2026-12/2026-12-03_stations-stufe/` (ADR 083, Migration 029) — alle drei Phasen abgeschlossen. Planer-Skills im Master aktualisiert und lokal gespiegelt. Laufzeitbelege für Start, Karte und Modellmenü stehen aus.
 

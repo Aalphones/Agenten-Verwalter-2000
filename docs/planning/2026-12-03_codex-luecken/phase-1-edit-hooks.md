@@ -34,13 +34,17 @@ Die Anmeldung vertraut nur selbst erzeugten Befehlszeilen und nur für den Threa
 
 ## Checkliste
 
-- [ ] Zuerst proben: wie meldet Codex `systemMessage` und `decision: "block"` eines `PostToolUse`-Hooks (`hook/completed`, `run.entries`)? Ergebnis ins Protokollwissen; trägt Codex eines davon nicht, im Report-Back festhalten.
-- [ ] `standalone/hooks.rs`: `PostToolUse` laden, `edit_hooks()` neben `shell_hooks()`, Ausführung für `PostToolUse` mit `hook_event_name` und Rückgabe von `systemMessage`/Sperrgrund.
-- [ ] Patch-Zerlegung als eigenes Modul `src-tauri/src/codex/patch.rs`.
-- [ ] `hook_adapter.rs`: Fall `apply_patch` nach Kontrakt.
-- [ ] `hook_registration.rs`: Gruppen für beide Ereignisse, Vertrauen und `warning`.
-- [ ] `session.rs`: `systemMessage` eines eigenen Hooks aus `hook/completed` als Hinweis (je Wortlaut einmal).
-- [ ] Doku: ADR 079 Nachtrag (die Absätze „Stand der Benutzer-Hooks“ und „Leitplanke“ stimmen sonst nicht mehr), `codex-app-server.md`, `code-map.md`.
-- [ ] `pnpm check` grün, Probe nach AK.
+- [x] Zuerst proben: wie meldet Codex `systemMessage` und `decision: "block"` eines `PostToolUse`-Hooks (`hook/completed`, `run.entries`)? Ergebnis ins Protokollwissen; trägt Codex eines davon nicht, im Report-Back festhalten.
+- [x] `standalone/hooks.rs`: `PostToolUse` laden, `edit_hooks()` neben `shell_hooks()`, Ausführung für `PostToolUse` mit `hook_event_name` und Rückgabe von `systemMessage`/Sperrgrund.
+- [x] Patch-Zerlegung als eigenes Modul `src-tauri/src/codex/patch.rs`.
+- [x] `hook_adapter.rs`: Fall `apply_patch` nach Kontrakt.
+- [x] `hook_registration.rs`: Gruppen für beide Ereignisse, Vertrauen und `warning`.
+- [x] `session.rs`: `systemMessage` eines eigenen Hooks aus `hook/completed` als Hinweis (je Wortlaut einmal).
+- [x] Doku: ADR 079 Nachtrag (die Absätze „Stand der Benutzer-Hooks“ und „Leitplanke“ stimmen sonst nicht mehr), `codex-app-server.md`, `code-map.md`.
+- [x] `pnpm check` grün, Probe nach AK.
 
 ## Report-Back
+
+Der gebaute Übersetzer wurde mit einem isolierten Benutzerprofil und einer Projektkonfiguration in einem neuen und einem fortgesetzten Codex-Thread geprüft. Je zwei erlaubte Dateien entstanden. Beide Nachläufe bekamen absolute Pfade und lieferten Hinweise im Chat. Eine Sperre für die zweite Datei verhinderte beide Änderungen desselben Patches. Ein Benutzer-Hook lief automatisch, eine ungeprüfte Projektgruppe blieb aus. Eine freigegebene Gruppe lief vor der Änderung ihres Zeitlimits und blieb nach dem Fortsetzen aus. Der vorhandene Shell-Hook sperrte im Adapter einen rekursiven grep-Aufruf. Ein unlesbarer Patch lieferte eine Sperre.
+
+Die Freigabe wird in einer JSON-Datei im Benutzerprofil erteilt. Sie bestätigt den konfigurierten Befehl. Ein separat gespeichertes Skript kann bei unveränderter Befehlszeile seinen Inhalt ändern.

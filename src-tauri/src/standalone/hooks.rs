@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::AtomicBool;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use regex::Regex;
 use serde_json::{Value, json};
@@ -64,6 +64,7 @@ impl Matcher {
 }
 
 struct HookEntry {
+    event: &'static str,
     matcher: Matcher,
     command: String,
     timeout: Duration,
@@ -72,6 +73,7 @@ struct HookEntry {
 #[derive(Default)]
 pub struct Hooks {
     entries: Vec<HookEntry>,
+    pub pending_groups: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,28 +98,61 @@ pub struct HookCall<'a> {
 impl Hooks {
     /// Alle Hooks aus den Einstellungsdateien von `settings::files`.
     pub fn load(home: &Path, cwd: &Path, add_dirs: &[PathBuf]) -> Hooks {
+        Self::load_settings(home, cwd, add_dirs, false)
+    }
+
+    pub fn load_codex(home: &Path, cwd: &Path, add_dirs: &[PathBuf]) -> Hooks {
+        Self::load_settings(home, cwd, add_dirs, true)
+    }
+
+    fn load_settings(home: &Path, cwd: &Path, add_dirs: &[PathBuf], codex: bool) -> Hooks {
         let mut hooks = Hooks::default();
+        let approvals = if codex && home.is_absolute() {
+            settings::read(&home.join(".claude/verwalter-hook-freigaben.json"))
+        } else {
+            None
+        };
+        let user_dir = home.join(settings::CLAUDE_DIR);
         for file in settings::files(home, cwd, add_dirs) {
             if let Some(content) = settings::read(&file) {
-                hooks.add_settings(&content, &file);
+                for event in [EVENT_NAME, "PostToolUse"] {
+                    if !codex && event != EVENT_NAME {
+                        continue;
+                    }
+                    let Some(groups) = content
+                        .pointer(&format!("/hooks/{event}"))
+                        .and_then(Value::as_array)
+                    else {
+                        continue;
+                    };
+                    for group in groups {
+                        if codex && !(home.is_absolute() && file.parent() == Some(&user_dir)) {
+                            let allowed = approvals.as_ref().and_then(Value::as_array).is_some_and(
+                                |entries| {
+                                    entries.iter().any(|entry| {
+                                        entry
+                                            .get("file")
+                                            .and_then(Value::as_str)
+                                            .is_some_and(|path| Path::new(path) == file)
+                                            && entry["event"] == event
+                                            && entry.get("group") == Some(group)
+                                    })
+                                },
+                            );
+                            if !allowed {
+                                hooks.pending_groups += 1;
+                                continue;
+                            }
+                        }
+                        hooks.add_group(group, &file, event);
+                    }
+                }
             }
         }
         hooks
     }
 
-    fn add_settings(&mut self, settings: &Value, path: &Path) {
-        let Some(groups) = settings
-            .pointer(&format!("/hooks/{EVENT_NAME}"))
-            .and_then(Value::as_array)
-        else {
-            return;
-        };
-        for group in groups {
-            self.add_group(group, path);
-        }
-    }
-
-    fn add_group(&mut self, group: &Value, path: &Path) {
+    fn add_group(&mut self, group: &Value, path: &Path, event: &'static str) {
         let raw_matcher = group
             .get("matcher")
             .and_then(Value::as_str)
@@ -156,6 +191,7 @@ impl Hooks {
                 .and_then(Value::as_u64)
                 .map_or(DEFAULT_TIMEOUT, Duration::from_secs);
             self.entries.push(HookEntry {
+                event,
                 matcher,
                 command: command.to_owned(),
                 timeout,
@@ -166,7 +202,9 @@ impl Hooks {
     /// Ein einzelner Befehl, der zu jedem Werkzeug passt.
     pub fn single(command: String, timeout: Duration) -> Hooks {
         Hooks {
+            pending_groups: 0,
             entries: vec![HookEntry {
+                event: EVENT_NAME,
                 matcher: Matcher::All,
                 command,
                 timeout,
@@ -179,6 +217,9 @@ impl Hooks {
     pub fn shell_hooks(&self) -> Vec<(&str, Duration)> {
         let mut commands: Vec<(&str, Duration)> = Vec::new();
         for entry in &self.entries {
+            if entry.event != EVENT_NAME {
+                continue;
+            }
             let is_shell_hook =
                 entry.matcher.matches(BASH_TOOL) || entry.matcher.matches(POWERSHELL_TOOL);
             let is_known = commands
@@ -191,13 +232,37 @@ impl Hooks {
         commands
     }
 
+    pub fn edit_hooks(&self) -> Vec<(&str, &str, Duration, String)> {
+        let mut hooks: Vec<(&str, &str, Duration, String)> = Vec::new();
+        for entry in &self.entries {
+            for name in ["Edit", "Write", "MultiEdit"] {
+                if !entry.matcher.matches(name) {
+                    continue;
+                }
+                if let Some((_, _, _, names)) = hooks.iter_mut().find(|(event, command, _, _)| {
+                    *event == entry.event && *command == entry.command
+                }) {
+                    if !names.split(',').any(|known| known == name) {
+                        names.push(',');
+                        names.push_str(name);
+                    }
+                } else {
+                    hooks.push((entry.event, &entry.command, entry.timeout, name.to_owned()));
+                }
+            }
+        }
+        hooks
+    }
+
     /// Alle passenden Hooks der Reihe nach; das erste Blockieren gewinnt sofort, sonst `Ask` vor
     /// `Allow` vor `None`.
     pub fn pre_tool_use(&self, call: &HookCall, cancel: &AtomicBool) -> HookVerdict {
         let matching: Vec<&HookEntry> = self
             .entries
             .iter()
-            .filter(|entry: &&HookEntry| entry.matcher.matches(call.tool))
+            .filter(|entry: &&HookEntry| {
+                entry.event == EVENT_NAME && entry.matcher.matches(call.tool)
+            })
             .collect();
         if matching.is_empty() {
             return HookVerdict::None;
@@ -209,20 +274,10 @@ impl Hooks {
                 return HookVerdict::None;
             }
         };
-        let stdin = json!({
-            "session_id": call.session_id,
-            "transcript_path": call.transcript_path.to_string_lossy(),
-            "cwd": call.cwd.to_string_lossy(),
-            "permission_mode": call.permission_mode,
-            "hook_event_name": EVENT_NAME,
-            "tool_name": call.tool,
-            "tool_input": call.input,
-            "tool_use_id": call.tool_use_id,
-        })
-        .to_string();
+        let stdin = hook_input(call, EVENT_NAME);
         let mut verdict = HookVerdict::None;
         for entry in matching {
-            match run_hook(&bash, entry, call.cwd, &stdin, cancel) {
+            match run_hook(&bash, entry, call.cwd, &stdin, cancel, None) {
                 HookVerdict::Deny(reason) => return HookVerdict::Deny(reason),
                 HookVerdict::Ask => verdict = HookVerdict::Ask,
                 HookVerdict::Allow if verdict == HookVerdict::None => verdict = HookVerdict::Allow,
@@ -231,6 +286,41 @@ impl Hooks {
         }
         verdict
     }
+
+    pub fn run_edit(
+        command: &str,
+        timeout: Duration,
+        call: &HookCall,
+        event: &str,
+        message: &mut Option<String>,
+    ) -> HookVerdict {
+        let Ok(bash) = shell::bash_path() else {
+            return HookVerdict::Deny("Hook-Shell fehlt.".into());
+        };
+        let hooks = Self::single(command.into(), timeout);
+        run_hook(
+            &bash,
+            &hooks.entries[0],
+            call.cwd,
+            &hook_input(call, event),
+            &AtomicBool::new(false),
+            Some(message),
+        )
+    }
+}
+
+fn hook_input(call: &HookCall, event: &str) -> String {
+    json!({
+        "session_id": call.session_id,
+        "transcript_path": call.transcript_path.to_string_lossy(),
+        "cwd": call.cwd.to_string_lossy(),
+        "permission_mode": call.permission_mode,
+        "hook_event_name": event,
+        "tool_name": call.tool,
+        "tool_input": call.input,
+        "tool_use_id": call.tool_use_id,
+    })
+    .to_string()
 }
 
 fn run_hook(
@@ -239,6 +329,7 @@ fn run_hook(
     cwd: &Path,
     stdin: &str,
     cancel: &AtomicBool,
+    edit_message: Option<&mut Option<String>>,
 ) -> HookVerdict {
     let mut command = Command::new(bash);
     command
@@ -266,9 +357,30 @@ fn run_hook(
     }
     let stdout_reader = child.stdout.take().map(spawn_reader);
     let stderr_reader = child.stderr.take().map(spawn_reader);
+    let started = Instant::now();
     let waited = shell::wait_for(&mut child, entry.timeout, cancel);
+    // Ein weiterlaufender Enkelprozess kann die Ausgabe-Pipes offen halten.
+    if edit_message.is_some() {
+        while [&stdout_reader, &stderr_reader]
+            .into_iter()
+            .flatten()
+            .any(|reader| !reader.is_finished())
+        {
+            if started.elapsed() >= entry.timeout {
+                return HookVerdict::Deny("Zeitlimit des Hooks erreicht.".into());
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
     let stdout = stdout_reader.map(collect).unwrap_or_default();
     let stderr = stderr_reader.map(collect).unwrap_or_default();
+    if let Some(message) = edit_message {
+        *message = parsed_output(&stdout)
+            .and_then(|value| value["systemMessage"].as_str().map(str::to_owned));
+        if matches!(waited, Waited::TimedOut) {
+            return HookVerdict::Deny("Zeitlimit des Hooks erreicht.".into());
+        }
+    }
     match waited {
         Waited::Exited(BLOCKING_EXIT_CODE) => HookVerdict::Deny(block_reason(&stdout, &stderr)),
         Waited::Exited(0) => decision_of(&stdout),

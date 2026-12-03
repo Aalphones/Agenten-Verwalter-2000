@@ -77,6 +77,7 @@ Belegt mit `0.169.0-alpha.11.1` am 2026-12-01; die Regeln des Übersetzers stehe
 - 🔴 **Falle Exit-Code:** `powershell -Command` macht aus Exit 2 eines Programms eine 1 — der Hook gilt als gescheitert und der Befehl läuft. Deshalb sperrt der Übersetzer nur über JSON (oder hängt man `; exit $LASTEXITCODE` an).
 - 🔴 **Falle Programm ohne Konsole:** Auf ein Programm im GUI-Subsystem (`verwalter.exe` im Release-Bau) wartet `& '<exe>'` nicht; PowerShell endet mit 0 ohne Ausgabe und der Befehl läuft. Mit `& '<exe>' … | Write-Output` wartet es. Ein Entwicklungs-Bau (Konsole) zeigt den Fehler nicht.
 - **Benachrichtigungen:** `hook/started` und `hook/completed` mit `threadId` und `run` (`status` `completed`/`failed`/`blocked`/`stopped`, `source`, `entries[{kind, text}]`; beim Sperren `kind: "feedback"`).
+- **Dateiänderungen (Probe vom 03.12.2026 mit 0.173.0-alpha.4.1).** `apply_patch` liefert den Patch in `tool_input.command`. Nach einer erlaubten Änderung kamen eine `systemMessage` als `run.entries[].kind = "warning"` und ein gleichzeitig gesendeter Sperrgrund als `feedback` an. Die Datei war bereits geschrieben. Ein Pre-Sperrgrund kam als `feedback` zurück.
 - **Grenzen laut Dokumentation:** von Codex selbst ausgeführte Werkzeuge (Websuche) und `write_stdin` an einen laufenden Befehl lösen nichts aus, einzelne Sonderwerkzeuge auch nicht („a useful guardrail, not a complete enforcement boundary“). `[features] hooks = false` schaltet alle Hooks ab.
 
 ## Eigenheiten

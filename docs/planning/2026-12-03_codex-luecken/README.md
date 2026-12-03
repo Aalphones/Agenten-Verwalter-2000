@@ -4,7 +4,7 @@ Unter Codex laufen die Hooks des Benutzers nur vor Shell-Befehlen, die Aufgabenl
 
 | Phase | Inhalt | Rating | Status |
 |---|---|---|---|
-| 1 | [Hooks vor und nach Dateiänderungen](phase-1-edit-hooks.md) | heikel | pending |
+| 1 | [Hooks vor und nach Dateiänderungen](phase-1-edit-hooks.md) | heikel | complete |
 | 2 | [Aufgabenliste einschalten](phase-2-aufgabenliste.md) | mechanisch | pending |
 | 3 | [Unteragent, Bild und Warten im Chat](phase-3-chat-zeilen.md) | standard | pending |
 
@@ -25,6 +25,8 @@ Unter Codex laufen die Hooks des Benutzers nur vor Shell-Befehlen, die Aufgabenl
 - `pnpm check` grün.
 
 ## Von mir gesetzt
+
+- Entscheidung des Benutzers in Phase 1: Codex übernimmt Benutzer-Hooks automatisch. Für eine Projektgruppe braucht es eine Freigabe im Benutzerprofil, gebunden an Einstellungsdatei, Ereignis und Gruppeninhalt. Das gilt auch für Shell-Hooks.
 
 - **Nicht lesbarer Patch sperrt** (nur `PreToolUse`): eine Wache, die nichts versteht, soll nicht durchwinken. Preis: ändert Codex das Patchformat, steht jede Dateiänderung, bis der Übersetzer nachzieht.
 - **Eine gesperrte Datei sperrt den ganzen Patch:** Codex kann nicht teilweise ausführen.
