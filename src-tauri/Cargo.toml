@@ -60,6 +60,10 @@ libc = "0.2"
 [lints.clippy]
 unwrap_used = "deny"
 
+# Nur Zeilennummern als Debug-Info: hält `target/` klein; für Variablen im Debugger lokal auf `debug = true` stellen.
+[profile.dev]
+debug = "line-tables-only"
+
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
 codegen-units = 1
