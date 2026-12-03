@@ -1,8 +1,8 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-02_stations-skripte/`
-**Phase:** 3/5 — Verdrahtung (complete: Start-, Gate- und Abschluss-Hooks, Laufprotokoll Migration 028, ADR 082, Doku); nächste Phase 3a (Skills des Benutzers) bzw. 4 (facepass)
-**Nächster Schritt:** Phase 3a laut README (außerhalb des Repos), dann `phase-4-facepass.md`; offen aus Phase 3: Live-Läufe in `pnpm tauri dev` (Start, Gate, Abschluss, 70-s-Messung) und MCP-Pfad gegen echten Server
+**Aktiver Plan:** keiner. Nächster Folgeplan laut README-Follow-ups: mitgelieferte Standard-Skills.
+
+**Zuletzt archiviert (Stations-Skripte):** `docs/archive/2026-12/2026-12-02_stations-skripte/` (ADR 082, Migrationen 027 und 028), Release `v0.83.0` — alle Phasen complete; Prüfkette grün und `station-hooks-probe --dry` gegen facepass, nichts davon in einer echten Station gelaufen (Start-Block, Gate, Abschluss mit `bericht`, 70-s-Messung, MCP-Pfad, lesende Probe gegen ein Ticket). facepass-Manifest direkt auf `master` (`0955558`). Verbrauchsmarke „Stations-Skripte facepass aktiv“ gesetzt. Follow-ups in der README.
 
 **Zuletzt archiviert (Speicheranzeige und Session-Übersicht):** `docs/archive/2026-12/2026-12-02_speicheranzeige/` (ADR 081) — alle 6 Phasen complete; Prüfkette grün, nichts davon in der laufenden App gelaufen: Sessions-Fenster gegen den Entwurf, Laufzeit von `session_overview` unter 200 ms, Process-Explorer-Check, dass Kinder im Job liegen, echter Lauf von „Agent beenden“/„Waise beenden“. Follow-ups in der README.
 
