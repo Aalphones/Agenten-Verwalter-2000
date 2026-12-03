@@ -2,7 +2,7 @@
 
 | Phase | Inhalt | Rating | Status |
 |---|---|---|---|
-| 1 | Auflösung nach den Schreibzugriffen der Umsetzung | standard | pending |
+| 1 | Auflösung nach den Schreibzugriffen der Umsetzung | standard | complete |
 
 ## Lage
 
@@ -59,11 +59,20 @@ Bei mehreren Treffern gilt die Fassung, die eine Station der Umsetzung selbst ge
 
 ## Summary
 
+Mehrfach vorhandene relative Pfade in `at` lösen die Berichts-Werkzeuge selbst auf: erst nach den Schreibzugriffen der aufrufenden Station, dann nach denen der Umsetzung. Die Checkliste oben gilt mit der Abweichung unten als erledigt.
+
 ## Files touched
+
+`src-tauri/src/report/{anchor,tools,tidy}.rs`, `src-tauri/src/sessions/registry/report.rs`, `src-tauri/examples/report-probe.rs`, `AGENTS.md`, `docs/decisions/086-bericht-pfade.md`.
 
 ## Commits
 
+`b5e16fd` fix(implementation): mehrfach vorhandene Berichts-Pfade auflösen.
+
 ## Deviations from plan
+
+- Vorrang der aufrufenden Station ergänzt (vom Benutzer freigegeben): in einer echten Umsetzung hatten zwei Phasen dieselbe Datei in Haupt-Checkout und Worktree geschrieben. `resolve_path` nimmt dafür eine Rangfolge von Mengen, die Registry-Methode heißt `report_write_ranks`.
+- Die Worktree-Proben liefen gegen einen eigenen Probe-Worktree mit umgebogenen Pfaden in der Datenbank-Kopie, weil der ursprüngliche Worktree während der Umsetzung entfernt wurde.
 
 ## Follow-ups
 
