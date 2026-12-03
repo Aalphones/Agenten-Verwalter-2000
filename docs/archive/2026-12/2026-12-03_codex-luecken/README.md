@@ -47,11 +47,11 @@ Abgeschlossen am 2026-12-03, alle drei Phasen. Unter Codex laufen die Datei-Hook
 
 ## Commits
 
-`1a786b9` Plan, `7c715af` Datei-Hooks, `f686270` Aufgabenliste, `cf800d8` Chat-Zeilen.
+`1a786b9` Plan, `7c715af` Datei-Hooks, `f686270` Aufgabenliste, `e204560` Chat-Zeilen.
 
 ## Deviations from plan
 
-Phase 1: Codex übernimmt Benutzer-Hooks automatisch, Projekt-Hooks erst nach Freigabe (siehe „Von mir gesetzt“). Phase 3: keine.
+Phase 1: Codex übernimmt Benutzer-Hooks automatisch, Projekt-Hooks erst nach Freigabe (siehe „Von mir gesetzt“). Phase 3: keine. Release: `v0.87.0` stand kurz auf dem falschen Commit (`b3257c9`, Version 0.86.0), der Lauf brach an der Versionsprüfung ab; auf Anweisung des Benutzers gelöscht und auf `6a51742` neu gesetzt.
 
 ## Follow-ups
 
