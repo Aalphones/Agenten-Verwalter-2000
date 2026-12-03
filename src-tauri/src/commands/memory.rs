@@ -33,6 +33,6 @@ pub async fn memory_kill_orphan(pid: u32, started_at: f64) -> Result<(), Command
             "Prozess ist keine Waise mehr — Liste neu laden".to_owned(),
         ));
     }
-    crate::processes::kill_process_tree(pid);
+    crate::processes::kill_orphan_tree(pid);
     Ok(())
 }

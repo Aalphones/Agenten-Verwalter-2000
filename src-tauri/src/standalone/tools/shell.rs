@@ -273,7 +273,7 @@ pub fn wait_for(child: &mut Child, timeout: Duration, cancel: &AtomicBool) -> Wa
 
 fn kill_tree(child: &mut Child) {
     kill_process_tree(child.id());
-    // Falls `taskkill` fehlt oder scheitert; nach Erfolg ist das ein harmloser Fehlschlag.
+    // Falls der Baum-Abschuss scheitert; nach Erfolg ist das ein harmloser Fehlschlag.
     let _ = child.kill();
     let _ = child.wait();
 }

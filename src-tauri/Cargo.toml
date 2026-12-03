@@ -54,6 +54,9 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_JobObjects",
 ] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
 [lints.clippy]
 unwrap_used = "deny"
 

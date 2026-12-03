@@ -1,6 +1,11 @@
 //! Kindprozesse der App; Plattformunterschiede beim Starten bleiben hier gekapselt.
 use std::process::{Command, Stdio};
 
+#[cfg(target_os = "linux")]
+pub mod stat_linux;
+#[cfg(target_os = "linux")]
+mod tree_linux;
+
 /// Unterdrückt das Konsolenfenster, das Windows für jeden Kindprozess einer GUI-App öffnet.
 pub fn hide_console(command: &mut Command) {
     #[cfg(windows)]
@@ -15,9 +20,37 @@ pub fn hide_console(command: &mut Command) {
     }
 }
 
-/// `taskkill /T` nimmt die Kindprozesse mit — `bash -c` und die Agenten starten ihre Helfer als
+/// Beendet den Baum eines eigenen Kindprozesses — `bash -c` und die Agenten starten ihre Helfer als
 /// eigene Prozesse, die den Abschuss der Wurzel sonst überleben.
 pub fn kill_process_tree(pid: u32) {
+    #[cfg(windows)]
+    taskkill(pid);
+    // Linux vergibt die PID nach dem Ende des Kindes neu; ein fremder Prozess darunter hat einen
+    // anderen Elternprozess.
+    #[cfg(target_os = "linux")]
+    if stat_linux::read(pid)
+        .is_some_and(|stat: stat_linux::Stat| stat.parent_pid == std::process::id())
+    {
+        tree_linux::kill_tree(pid);
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let _ = pid;
+}
+
+/// Wie [`kill_process_tree`] für einen Prozess, der kein eigenes Kind ist. Der Aufrufer prüft
+/// unmittelbar davor, dass die PID noch zur Waise gehört.
+pub fn kill_orphan_tree(pid: u32) {
+    #[cfg(windows)]
+    taskkill(pid);
+    #[cfg(target_os = "linux")]
+    tree_linux::kill_tree(pid);
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let _ = pid;
+}
+
+/// `/T` nimmt die Kindprozesse mit.
+#[cfg(windows)]
+fn taskkill(pid: u32) {
     let mut taskkill = Command::new("taskkill");
     taskkill
         .args(["/PID", &pid.to_string(), "/T", "/F"])

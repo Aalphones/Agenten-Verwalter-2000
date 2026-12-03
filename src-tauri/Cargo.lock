@@ -5524,6 +5524,7 @@ dependencies = [
  "hound",
  "html2text",
  "ignore",
+ "libc",
  "parakeet-rs",
  "portable-pty",
  "regex",

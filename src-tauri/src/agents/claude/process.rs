@@ -156,6 +156,8 @@ fn build_command(opts: &SpawnOptions) -> Command {
         .arg("--permission-prompt-tool")
         .arg("stdio");
     common_args(&mut command, opts, opts.mode.cli_value());
+    // Daran erkennt die Speicheranzeige unter Linux eine eigene Waise.
+    command.env(memory::AGENT_VARIABLE, "1");
     if opts.resume {
         command.arg("--resume");
     } else {

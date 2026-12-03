@@ -3,6 +3,11 @@ pub mod job;
 pub mod model;
 
 #[cfg(windows)]
+mod process_list;
+#[cfg(target_os = "linux")]
+#[path = "process_list_linux.rs"]
+mod process_list;
+#[cfg(any(windows, target_os = "linux"))]
 mod processes;
 #[cfg(any(windows, target_os = "linux"))]
 mod snapshot;
@@ -28,6 +33,8 @@ use model::{MemoryLevel, MemorySnapshot};
 pub const CAUTION_PERCENT: u8 = 85;
 pub const CRITICAL_PERCENT: u8 = 92;
 pub const MEMORY_CHANGED_EVENT: &str = "memory://changed";
+/// Steht in der Umgebung jedes gestarteten Agenten und seiner Kinder.
+pub const AGENT_VARIABLE: &str = "VERWALTER_AGENT";
 #[cfg(any(windows, target_os = "linux"))]
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -115,7 +122,7 @@ impl MemoryService {
 }
 
 /// Einmalige Messung ohne App, für `examples/memory-probe.rs`: zwei Proben im Messtakt, dann Details.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn probe_once() -> Option<(MemorySnapshot, std::time::Duration, model::MemoryDetails)> {
     let mut sampler = system::Sampler::new();
     sampler.snapshot();
@@ -126,7 +133,7 @@ pub fn probe_once() -> Option<(MemorySnapshot, std::time::Duration, model::Memor
     Some((snapshot, started.elapsed(), details))
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn details(
     snapshot: MemorySnapshot,
     roots: Vec<AgentRoot>,
@@ -135,17 +142,17 @@ pub fn details(
 }
 
 /// Gilt `pid` mit genau dieser Startzeit jetzt noch als Waise?
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub fn is_current_orphan(pid: u32, started_at: f64) -> bool {
     processes::is_current_orphan(pid, started_at)
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn is_current_orphan(_pid: u32, _started_at: f64) -> bool {
     false
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn details(
     _snapshot: MemorySnapshot,
     _roots: Vec<AgentRoot>,

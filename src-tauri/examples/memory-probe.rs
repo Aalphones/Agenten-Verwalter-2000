@@ -1,6 +1,6 @@
 //! Misst einmal Zusage, Auslagerung und `memory_details`-Dauer ohne App. Aufruf:
 //! `cargo run --manifest-path src-tauri/Cargo.toml --example memory-probe`.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn main() {
     let Some((snapshot, elapsed, details)) = verwalter_lib::memory::probe_once() else {
         println!("Messung nicht möglich");
@@ -26,5 +26,5 @@ fn main() {
         mib(sum - details.app.bytes)
     );
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn main() {}

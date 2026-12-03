@@ -4801,7 +4801,7 @@ fn retire_idle_process(state: &mut SessionState, outbox: &mut Outbox) {
 /// Ohne Standardeingabe beendet sich ein ruhender Agent selbst; der Abschuss nach der Frist
 /// fängt einen ab, der hängt, und nimmt seine Hilfsprozesse mit — sonst bleiben sie als Waisen
 /// zurück. Der Thread hält das `Child`-Handle, deshalb kann Windows die PID bis dahin nicht
-/// neu vergeben.
+/// neu vergeben; unter Linux prüft dafür `kill_process_tree` den Elternprozess.
 fn retire_process(process: Arc<ClaudeProcess>) {
     process.close_stdin();
     let killer = Arc::clone(&process);
