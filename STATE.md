@@ -1,8 +1,8 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-03_stations-stufe/`
-**Phase:** 3/3 — Planer-Skills und Doku (pending)
-**Nächster Schritt:** Planer-Skills und Doku für die Stationsstufe nachziehen. Phase 2 ist implementiert und `pnpm check` ist grün. Anzeige, Modellmenü und Start in der laufenden App stehen als praktische Prüfung aus.
+**Aktiver Plan:** (kein aktiver Plan)
+
+**Zuletzt archiviert (Stufe je Station):** `docs/archive/2026-12/2026-12-03_stations-stufe/` (ADR 083, Migration 029) — alle drei Phasen abgeschlossen. Planer-Skills im Master aktualisiert und lokal gespiegelt. Laufzeitbelege für Start, Karte und Modellmenü stehen aus.
 
 **Zuletzt archiviert (Mitgelieferte Standard-Skills):** `docs/archive/2026-12/2026-12-03_standard-skills.md` (ADR 084, keine Migration), Release `v0.84.0` — beide Phasen complete; Prüfkette grün, die fünf Namen per `claude -p` mit Platzhalter-Text im Arbeitsordner belegt; nicht in der laufenden App gelaufen, Codex und Autark nur am Code gelesen. Follow-ups im Plan.
 

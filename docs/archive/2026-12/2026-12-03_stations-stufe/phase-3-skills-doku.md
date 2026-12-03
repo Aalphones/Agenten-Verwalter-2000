@@ -1,5 +1,7 @@
 # Phase 3 — Planer-Skills und Doku
 
+Status: complete
+
 ## Kontext
 
 Lesen: README dieses Plans; im Master-Ordner der Agenten-Regeln `knowledge/topics/regeldateien.md` und `knowledge/topics/skill-evolution.md` (vor jeder Änderung); `~/.claude/skills/mode-planning/{SKILL,WORK}.md` → „Im Agenten-Verwalter“ bzw. „Nach dem Plan-Vorlegen“; `~/.claude/skills/mode-implementing/SKILL.md` → „Modellwahl pro Phase (private)“; `docs/glossary.md`.
@@ -11,8 +13,10 @@ Lesen: README dieses Plans; im Master-Ordner der Agenten-Regeln `knowledge/topic
 
 ## Checkliste
 
-- [ ] `mode-planning/SKILL.md` (und `WORK.md`, Stationen-Tabelle: Rolle → Stufe oder festes Modell wie bisher, wo die Rolle Opus verlangt)
-- [ ] Eintrag im Decision-Log nach `skill-evolution.md`
-- [ ] `docs/glossary.md`, README des Plans, `STATE.md`
+- [x] `mode-planning/SKILL.md` und `WORK.md` aktualisiert und lokal gespiegelt. Feste Claude-Rollenmodelle bleiben erhalten.
+- [x] Eintrag im Decision-Log nach `skill-evolution.md` angehängt.
+- [x] `docs/glossary.md`, README des Plans und `STATE.md` nachgezogen.
 
 ## Report-Back
+
+Die Planer prüfen das Schema des jeweils aufgerufenen Werkzeugs. Unterstützte Schemata erhalten `tier`, ältere Schemata behalten die bisherige Modellwahl. Das Schema in der laufenden Station bietet noch die ältere Variante.

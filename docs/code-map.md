@@ -7,6 +7,7 @@ Feature → Ordner. Bewusst grob, keine Zeilennummern. Stand: Review-Bericht je 
 | Bereich | Ergänzung |
 |---|---|
 | Umsetzung | `ImplementationHeader` öffnet über „Weitere Aktionen“ die Ansicht `ImplementationConsumption`; `StationTrail` führt zurück in die zuvor geöffnete Umsetzungsansicht. Navigation und Ansichtsschalter liegen in `src/features/implementation/` und `src/stores/sessions.ts`. |
+| Stationsstufe und Modell-Empfehlung | `src-tauri/src/implementation/` verarbeitet und nutzt die Stufe beim Stationsstart, `src-tauri/src/codex/models.rs` ermittelt die Codex-Empfehlung aus der Modellliste. Karte und Modellmenü zeigen die Empfehlungen über `src/features/implementation/` und `src/features/sessions/`. Migration 029 speichert die Stufe. |
 | Verbrauch | `ImplementationConsumption` und `StationConsumptionTable` unter `src/features/consumption/` laden und zeigen die Phasenwerte; Klick öffnet den Stationsbeleg. Die Vergleichsansicht über alle Sessions (`ConsumptionCompare.tsx` mit `CompareFilters`, `CompareChart`, `CompareMarks`, `CompareSkills`, `useConsumptionCompare.ts`, `useMarkRemoval.ts`, Texte in `compareTexts.ts`) ersetzt den Hauptbereich; Auswahl und Filter liegen im Store `sessions.ts` (`showConsumptionCompare`, `compareFilter`). |
 
 ## Namensschema (parallel über die Schichten)

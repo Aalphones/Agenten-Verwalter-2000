@@ -6,7 +6,7 @@ Jede Station bekommt eine Stufe (`mechanisch`, `standard`, `heikel`). Daraus emp
 |---|---|---|---|
 | 1 | [Core: Feld, Empfehlung, Start](phase-1-core.md) | standard | complete |
 | 2 | [Oberfläche: Karte und Modellmenü](phase-2-oberflaeche.md) | standard | complete |
-| 3 | [Planer-Skills und Doku](phase-3-skills-doku.md) | mechanisch | pending |
+| 3 | [Planer-Skills und Doku](phase-3-skills-doku.md) | mechanisch | complete |
 
 ## Entscheidungen (vom Benutzer)
 
@@ -57,10 +57,23 @@ Jede Station bekommt eine Stufe (`mechanisch`, `standard`, `heikel`). Daraus emp
 
 ## Summary
 
+Die Stationsstufe steuert die Empfehlungen auf der Karte, im Modellmenü und beim Start. Die Planer-Skills übernehmen das Phasen-Rating, sobald das Werkzeugschema die Stufe unterstützt.
+
 ## Files touched
+
+Stationsplanung, Startlogik, Codex-Modellliste, Migration 029 und Anzeige in Karte und Modellmenü. Die Planer-Skills `mode-planning/SKILL.md` und `WORK.md` wurden im Regel-Master aktualisiert und lokal gespiegelt. Glossar und Code-Map beschreiben die Stationsstufe.
 
 ## Commits
 
+- `de09c1c` — Stationsstufe speichern und Modelle empfehlen.
+- `9a22994` — Empfehlungen in Karte und Modellmenü anzeigen.
+- Planabschluss und Archivierung im Commit, der diese Archivfassung einführt.
+
 ## Deviations from plan
 
+Für Abschluss und Auslieferung im Arbeitsprofil gilt die Stufe `standard`. Der Gesamt-Review erhält `heikel` und behält sein festes Claude-Modell.
+
 ## Follow-ups
+
+- In der laufenden App stehen die Laufzeitbelege für die finale Abnahme aus. Dazu gehören Modellwahl beim Start, Anzeige in Karte und Menü sowie das Verhalten älterer Stationen ohne Stufe.
+- Projekt-eigene Planer wie facepass können die Stufe übernehmen, sobald ihre Stationsplanung nachgezogen wird.
