@@ -14,7 +14,7 @@ use super::{
     Outbox, PendingRequest, ProjectState, Session, SessionRegistry, SessionState, now_ms,
     summarize, update,
 };
-use crate::agents::event::Attachment;
+use crate::agents::event::{AgentEvent, Attachment};
 use crate::attachments;
 use crate::changes::{self, model::ChangesReach};
 use crate::db::implementations::{
@@ -211,6 +211,20 @@ impl SessionRegistry {
         if let Ok(session) = self.get(session_id) {
             session.log_line(line);
         }
+    }
+
+    /// Hält einen Hinweis zum Stationsstart im Chatverlauf fest.
+    pub fn note_station_start(
+        &self,
+        app: &AppHandle,
+        session_id: &str,
+        text: String,
+    ) -> Result<(), CommandError> {
+        let session = self.get(session_id)?;
+        update(app, &session, |state, outbox| {
+            state.apply_event(outbox, AgentEvent::Info(text));
+            Ok(())
+        })
     }
 
     /// Schreibt die Läufe der Stations-Skripte ins Laufprotokoll.

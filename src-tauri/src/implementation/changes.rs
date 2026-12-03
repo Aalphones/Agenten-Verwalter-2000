@@ -183,6 +183,7 @@ fn has_same_upcoming(phase: &PhaseView, input: &PhaseInput) -> bool {
 fn is_same_station(station: &StationView, wanted: &StationInput) -> bool {
     station.stage == wanted.stage.trim()
         && station.plan() == wanted.plan()
+        && station.tier == wanted.tier_id()
         && station.by_user == wanted.is_by_user()
         && station.skill == wanted.skill_name()
         && station.brief == wanted.brief.as_deref().unwrap_or_default().trim()

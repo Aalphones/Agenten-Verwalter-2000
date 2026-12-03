@@ -100,6 +100,8 @@ Features: `projects` (Vorhaben), `terminal`, `sessions`, `tldr`, `chat`, `attach
 | Sprung zur nächsten wartenden Session oder Station (`Ctrl J`, Einblendung; [ADR 056](decisions/056-stationen-in-der-sidebar.md)) | `src/features/waiting/` (Warteliste, Kürzel-Hook, Einblendung), eingehängt in `src/app/App.tsx` | — |
 | Anzeige-Texte für Modell, Modus, Denkaufwand | `src/lib/labels.ts` | — |
 
+Die Stufe einer Station liegt in `src-tauri/src/implementation/model.rs`. `src-tauri/src/codex/models.rs` markiert die empfohlenen Codex-Modelle in der Modellliste. `src-tauri/src/implementation/start.rs` wendet die Empfehlung beim Start an. [ADR 083](decisions/083-stufe-je-station.md)
+
 ## Wo was wohnt — Faustregeln
 
 - Braucht es Dateisystem, Git, einen Prozess oder die Datenbank? → Core, nie direkt aus React.

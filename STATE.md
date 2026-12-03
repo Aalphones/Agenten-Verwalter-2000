@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-12-03_stations-stufe/`
-**Phase:** 1/3 — Core: Feld, Empfehlung, Start (pending)
-**Nächster Schritt:** Phase 1 umsetzen; vorher `git status` prüfen. ADR 083 bleibt für diesen Plan, 084 ist vergeben.
+**Phase:** 2/3 — Oberfläche: Karte und Modellmenü (pending)
+**Nächster Schritt:** Stufe und Empfehlungen aus dem Core auf der Stationskarte und im Modellmenü anzeigen. Phase 1 ist implementiert und `pnpm check` ist grün. Der Start in der laufenden App steht aus.
 
 **Zuletzt archiviert (Mitgelieferte Standard-Skills):** `docs/archive/2026-12/2026-12-03_standard-skills.md` (ADR 084, keine Migration), Release `v0.84.0` — beide Phasen complete; Prüfkette grün, die fünf Namen per `claude -p` mit Platzhalter-Text im Arbeitsordner belegt; nicht in der laufenden App gelaufen, Codex und Autark nur am Code gelesen. Follow-ups im Plan.
 

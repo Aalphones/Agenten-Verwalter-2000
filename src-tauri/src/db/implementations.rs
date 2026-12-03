@@ -8,7 +8,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use crate::agents::event::{Effort, ModelId};
 use crate::db::{enum_from_text, enum_to_text};
 use crate::error::CommandError;
-use crate::implementation::model::{PendingCancel, PhaseMark, StationPlan};
+use crate::implementation::model::{PendingCancel, PhaseMark, StationPlan, StationTier};
 use crate::settings::model::OperatingMode;
 
 #[derive(Debug, Clone)]
@@ -62,6 +62,7 @@ pub struct StationRow {
     pub phase_id: String,
     pub position: u32,
     pub stage: String,
+    pub tier: Option<StationTier>,
     pub model: Option<ModelId>,
     pub by_user: bool,
     pub skill: Option<String>,
@@ -105,7 +106,7 @@ const PHASE_COLUMNS: &str =
     "id, implementation_id, position, key, title, description, wave, mark, vars";
 const STATION_COLUMNS: &str = "s.id, s.phase_id, s.position, s.stage, s.model, s.by_user, \
      s.skill, s.brief, s.session_id, s.started_at, s.completed_at, s.result, s.effort, \
-     s.operating_mode, s.codex_model, s.local_model";
+     s.operating_mode, s.codex_model, s.local_model, s.tier";
 
 /// Legt die Umsetzung mit ihren Phasen und Stationen in einem Zug an.
 pub fn insert(
@@ -169,8 +170,8 @@ fn insert_phases(
         connection.execute(
             "INSERT INTO implementation_stations (id, phase_id, position, stage, model, by_user, \
                  skill, brief, session_id, started_at, completed_at, result, effort, \
-                 operating_mode, codex_model, local_model) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                 operating_mode, codex_model, local_model, tier) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 station.id,
                 station.phase_id,
@@ -192,6 +193,7 @@ fn insert_phases(
                     .transpose()?,
                 station.codex_model,
                 station.local_model,
+                station.tier.as_ref().map(enum_to_text).transpose()?,
             ],
         )?;
     }
@@ -361,10 +363,10 @@ impl StoredPhase {
     }
 }
 
-/// Die Zeile, wie sie in der Datenbank steht; `model`, `effort` und `operating_mode` werden erst
-/// danach umgewandelt.
+/// Die Zeile, wie sie in der Datenbank steht. Enum-Felder werden anschließend umgewandelt.
 struct StoredStation {
     row: StationRow,
+    tier: Option<String>,
     model: Option<String>,
     effort: Option<String>,
     operating_mode: Option<String>,
@@ -378,6 +380,7 @@ impl StoredStation {
                 phase_id: row.get(1)?,
                 position: row.get(2)?,
                 stage: row.get(3)?,
+                tier: None,
                 model: None,
                 by_user: row.get(5)?,
                 skill: row.get(6)?,
@@ -394,11 +397,13 @@ impl StoredStation {
             model: row.get(4)?,
             effort: row.get(12)?,
             operating_mode: row.get(13)?,
+            tier: row.get(16)?,
         })
     }
 
     fn into_row(self) -> Result<StationRow, CommandError> {
         Ok(StationRow {
+            tier: self.tier.as_deref().map(enum_from_text).transpose()?,
             model: self.model.as_deref().map(enum_from_text).transpose()?,
             effort: self.effort.as_deref().map(enum_from_text).transpose()?,
             operating_mode: self
@@ -500,8 +505,8 @@ pub fn complete_station_with_followups(
         for (offset, followup) in (1..).zip(followups) {
             transaction.execute(
                 "INSERT INTO implementation_stations (id, phase_id, position, stage, model, \
-                     by_user, skill, brief, effort, operating_mode, codex_model, local_model) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                     by_user, skill, brief, effort, operating_mode, codex_model, local_model, tier) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     followup.id,
                     phase_id,
@@ -519,6 +524,7 @@ pub fn complete_station_with_followups(
                         .transpose()?,
                     followup.codex_model,
                     followup.local_model,
+                    followup.tier.as_ref().map(enum_to_text).transpose()?,
                 ],
             )?;
         }

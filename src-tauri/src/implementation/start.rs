@@ -11,6 +11,7 @@ use super::{START_DELAY, StationRef, announce, find_station, now_ms, schedule};
 use crate::agents::availability::AvailabilityService;
 use crate::agents::claude::local;
 use crate::changes::model::ChangesReach;
+use crate::codex::models::CodexService;
 use crate::error::CommandError;
 use crate::git::model::{GitEntryStatus, GitOperation, GitOwnCommit, GitSessionStatus};
 use crate::git::status;
@@ -420,13 +421,46 @@ fn apply_plan(
         let outcome = registry.set_operating_mode(app, id, mode);
         logged(registry, id, "Betriebsart", outcome)?;
     }
-    if let Some(model) = station.model
+    let claude_model = station.model.or_else(|| {
+        if mode == OperatingMode::Claude {
+            station.recommended_model
+        } else {
+            None
+        }
+    });
+    if let Some(model) = claude_model
         && model != created.model
     {
         logged(registry, id, "Modell", registry.set_model(app, id, model))?;
     }
-    if station.codex_model.is_some() && station.codex_model != created.codex_model {
-        let outcome = registry.set_codex_model(app, id, station.codex_model.clone());
+    let mut codex_model = station.codex_model.clone();
+    if codex_model.is_none()
+        && mode == OperatingMode::Codex
+        && let Some(tier) = station.tier
+    {
+        let list = app.state::<CodexService>().models();
+        codex_model = list
+            .models
+            .into_iter()
+            .find(|model| model.recommended_for.contains(&tier))
+            .map(|model| model.id);
+        if codex_model.is_none() {
+            let reason = match list.error {
+                Some(error) => format!("Modellliste nicht abrufbar ({error})"),
+                None => format!("kein Modell der Familie {}", tier.codex_family()),
+            };
+            registry.note_station_start(
+                app,
+                id,
+                format!(
+                    "Codex-Empfehlung für {} fehlt ({reason}). Das geerbte Modell bleibt aktiv.",
+                    tier.label()
+                ),
+            )?;
+        }
+    }
+    if codex_model.is_some() && codex_model != created.codex_model {
+        let outcome = registry.set_codex_model(app, id, codex_model);
         logged(registry, id, "Modell", outcome)?;
     }
     if station.local_model.is_some() && station.local_model != created.local_model {

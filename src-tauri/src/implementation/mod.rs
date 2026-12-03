@@ -28,7 +28,7 @@ use hooks::HookTexts;
 use model::{
     ChangeSummary, ChangeView, ImplementationChangedEvent, ImplementationRemovedEvent,
     ImplementationView, OpenQuestion, PendingCancel, PhaseInput, PhaseView, StationInput,
-    StationPlan, StationState, StationView, vars_of,
+    StationPlan, StationState, StationTier, StationView, vars_of,
 };
 
 pub const IMPLEMENTATION_CHANGED_EVENT: &str = "implementation://changed";
@@ -343,22 +343,28 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
             .find(|station: &&StationView| station.stage == stage)
     };
     // Ohne Vorbild bleibt die Betriebsart offen: die Fix-Runde erbt sie beim Start.
-    let (fix_plan, fix_skill): (StationPlan, Option<String>) =
+    let (fix_plan, fix_skill, fix_tier) =
         match last_of(BUILD_STAGE).or_else(|| last_of(CLOSING_STAGE)) {
-            Some(source) => (source.plan(), source.skill.clone()),
+            Some(source) => (source.plan(), source.skill.clone(), source.tier),
             None => (
                 StationPlan {
                     model: Some(FALLBACK_FIX_MODEL),
                     ..StationPlan::default()
                 },
                 Some(FALLBACK_FIX_SKILL.to_owned()),
+                None,
             ),
         };
-    let row = |stage: String, plan: StationPlan, skill: Option<String>, brief: String| StationRow {
+    let row = |stage: String,
+               plan: StationPlan,
+               tier: Option<StationTier>,
+               skill: Option<String>,
+               brief: String| StationRow {
         id: uuid::Uuid::new_v4().to_string(),
         phase_id: phase.id.clone(),
         position: 0,
         stage,
+        tier,
         model: plan.model,
         effort: plan.effort,
         operating_mode: plan.operating_mode,
@@ -376,12 +382,14 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
         row(
             FIX_STAGE.to_owned(),
             fix_plan,
+            fix_tier,
             fix_skill,
             FIX_BRIEF.to_owned(),
         ),
         row(
             reporting.stage.clone(),
             reporting.plan(),
+            reporting.tier,
             reporting.skill.clone(),
             reporting.brief.clone(),
         ),
@@ -522,6 +530,8 @@ fn station_view(station: &StationRow, live: &HashMap<String, SessionLive>) -> St
         id: station.id.clone(),
         position: station.position,
         stage: station.stage.clone(),
+        tier: station.tier,
+        recommended_model: station.tier.map(StationTier::claude_model),
         // Ein geplantes Claude-Modell legt Claude fest: sonst erbte die Station die Betriebsart der
         // Vorgängerin, und ein dort auf Codex umgestellter Lauf schleppte alle Folgestationen mit.
         operating_mode: station
@@ -711,6 +721,7 @@ pub fn station_rows(phase_id: &str, inputs: &[StationInput]) -> Vec<StationRow> 
                 phase_id: phase_id.to_owned(),
                 position,
                 stage: station.stage.trim().to_owned(),
+                tier: station.tier_id(),
                 model: plan.model,
                 effort: plan.effort,
                 operating_mode: plan.operating_mode,

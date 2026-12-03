@@ -49,7 +49,7 @@ use verwalter_lib::{
     implementation::model::{
         ChangeSummary, ChangeView, ImplementationChangedEvent, ImplementationRemovedEvent,
         ImplementationView, InquiryCreated, OpenQuestion, PhaseInput, PhaseMark, PhaseView,
-        StationInput, StationState, StationView,
+        StationInput, StationState, StationTier, StationView,
     },
     lmstudio::model::{LocalModel, LocalModelKind, LocalModels},
     mcp::model::{
@@ -296,6 +296,7 @@ fn main() -> Result<(), ts_rs::ExportError> {
     PhaseMark::export_all(&cfg)?;
     OpenQuestion::export_all(&cfg)?;
     StationView::export_all(&cfg)?;
+    StationTier::export_all(&cfg)?;
     PhaseView::export_all(&cfg)?;
     ChangeSummary::export_all(&cfg)?;
     ChangeView::export_all(&cfg)?;

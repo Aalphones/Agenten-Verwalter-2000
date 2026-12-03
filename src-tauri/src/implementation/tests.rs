@@ -8,6 +8,8 @@ fn station(stage: &str, model: ModelId, skill: &str) -> StationView {
         id: String::new(),
         position: 0,
         stage: stage.to_owned(),
+        tier: None,
+        recommended_model: None,
         operating_mode: None,
         model: Some(model),
         codex_model: None,

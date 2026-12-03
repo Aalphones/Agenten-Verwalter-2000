@@ -88,12 +88,49 @@ pub struct OpenQuestion {
     pub questions: Vec<Question>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum StationTier {
+    Mechanisch,
+    Standard,
+    Heikel,
+}
+
+impl StationTier {
+    pub const ALL: [Self; 3] = [Self::Mechanisch, Self::Standard, Self::Heikel];
+
+    pub fn claude_model(self) -> ModelId {
+        match self {
+            Self::Mechanisch | Self::Standard => ModelId::Sonnet,
+            Self::Heikel => ModelId::Opusplan,
+        }
+    }
+
+    pub fn codex_family(self) -> &'static str {
+        match self {
+            Self::Mechanisch => "luna",
+            Self::Standard => "sol",
+            Self::Heikel => "astra",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Mechanisch => "mechanisch",
+            Self::Standard => "standard",
+            Self::Heikel => "heikel",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct StationView {
     pub id: String,
     pub position: u32,
     pub stage: String,
+    pub tier: Option<StationTier>,
+    pub recommended_model: Option<ModelId>,
     /// Geplante Betriebsart; `None`: die Station erbt sie beim Start (ADR 079).
     pub operating_mode: Option<OperatingMode>,
     /// Geplantes Claude-Modell.
@@ -282,6 +319,9 @@ pub struct PhaseInput {
 pub struct StationInput {
     #[serde(default)]
     pub stage: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, as = "Option<StationTier>")]
+    pub tier: Option<String>,
     /// Wie `model` als Text. Heißt in den Werkzeugen wie `fix_needed` mit Unterstrich.
     #[serde(
         default,
@@ -318,6 +358,13 @@ const BY_AGENT: &str = "agent";
 const BY_USER: &str = "you";
 
 impl StationInput {
+    /// Nur nach `validate` aufrufen: dann ist eine gesetzte Stufe bekannt.
+    pub fn tier_id(&self) -> Option<StationTier> {
+        self.tier
+            .as_deref()
+            .and_then(|tier| enum_from_text(tier).ok())
+    }
+
     /// Nur nach `validate` aufrufen: dann ist ein gesetzter Name bekannt.
     pub fn operating_mode(&self) -> Option<OperatingMode> {
         self.operating_mode
@@ -478,6 +525,13 @@ fn validate_station(
     }
     if let Some(model) = &station.model {
         check_model(&format!("{field}.model"), model, operating_mode, context)?;
+    }
+    if let Some(tier) = &station.tier
+        && station.tier_id().is_none()
+    {
+        return Err(format!(
+            "{field}.tier: unbekannte Stufe „{tier}“ (mechanisch, standard, heikel)"
+        ));
     }
     if let Some(effort) = &station.effort
         && enum_from_text::<Effort>(effort).is_err()

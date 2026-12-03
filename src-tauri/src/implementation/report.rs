@@ -214,7 +214,7 @@ fn now_lines(view: &ImplementationView) -> Vec<String> {
         entries.push(format!(
             "Phase {} · {}{} {label}",
             phase.key,
-            station.stage,
+            station_description(station),
             number_in_brackets(station)
         ));
         if let Some(question) = station
@@ -237,9 +237,20 @@ fn done_lines(view: &ImplementationView) -> Vec<String> {
                 .map(|number: u32| format!(" #{number}"))
                 .unwrap_or_default();
             let result = station.result.as_deref().unwrap_or("ohne Ergebnis");
-            format!("Phase {} · {}{number} — {result}", phase.key, station.stage)
+            format!(
+                "Phase {} · {}{number} — {result}",
+                phase.key,
+                station_description(station)
+            )
         })
         .collect()
+}
+
+fn station_description(station: &StationView) -> String {
+    station.tier.map_or_else(
+        || station.stage.clone(),
+        |tier| format!("{} ({})", station.stage, tier.label()),
+    )
 }
 
 /// Kommende Stationen gruppiert: „Phase 2 Review · Phase 3–5 · Abschluss“. Ganz offene Phasen mit

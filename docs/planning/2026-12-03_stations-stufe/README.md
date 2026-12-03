@@ -4,7 +4,7 @@ Jede Station bekommt eine Stufe (`mechanisch`, `standard`, `heikel`). Daraus emp
 
 | Phase | Inhalt | Stufe | Status |
 |---|---|---|---|
-| 1 | [Core: Feld, Empfehlung, Start](phase-1-core.md) | standard | pending |
+| 1 | [Core: Feld, Empfehlung, Start](phase-1-core.md) | standard | complete |
 | 2 | [Oberfläche: Karte und Modellmenü](phase-2-oberflaeche.md) | standard | pending |
 | 3 | [Planer-Skills und Doku](phase-3-skills-doku.md) | mechanisch | pending |
 

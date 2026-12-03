@@ -9,6 +9,7 @@ use ts_rs::TS;
 use super::helper::with_server;
 use super::rpc::RpcClient;
 use crate::agents::event::Effort;
+use crate::implementation::model::StationTier;
 use crate::standalone::args::effort_from_cli;
 
 const LIST_TIMEOUT: Duration = Duration::from_secs(20);
@@ -26,6 +27,8 @@ pub struct CodexModel {
     pub efforts: Vec<Effort>,
     pub default_effort: Effort,
     pub is_default: bool,
+    #[serde(default)]
+    pub recommended_for: Vec<StationTier>,
 }
 
 /// Was die Menüs zeigen. Ein Fehler steht in `error`, kein Command-Fehler (wie bei `LocalModels`).
@@ -47,7 +50,28 @@ fn parse(result: &Value) -> Vec<CodexModel> {
     let Some(entries) = result.get("data").and_then(Value::as_array) else {
         return Vec::new();
     };
-    entries.iter().filter_map(parse_model).collect()
+    let mut models: Vec<CodexModel> = entries.iter().filter_map(parse_model).collect();
+    for tier in StationTier::ALL {
+        let newest = models
+            .iter_mut()
+            .filter_map(|model| {
+                let version = model_version(&model.id, tier.codex_family())?;
+                Some((version, model))
+            })
+            .max_by(|(left, _), (right, _)| left.cmp(right));
+        if let Some((_, model)) = newest {
+            model.recommended_for.push(tier);
+        }
+    }
+    models
+}
+
+fn model_version(id: &str, family: &str) -> Option<Vec<u32>> {
+    let (version, suffix) = id.strip_prefix("gpt-")?.rsplit_once('-')?;
+    if suffix != family {
+        return None;
+    }
+    version.split('.').map(|part| part.parse().ok()).collect()
 }
 
 fn parse_model(entry: &Value) -> Option<CodexModel> {
@@ -84,6 +108,7 @@ fn parse_model(entry: &Value) -> Option<CodexModel> {
         efforts,
         default_effort,
         is_default: entry.get("isDefault").and_then(Value::as_bool) == Some(true),
+        recommended_for: Vec::new(),
     })
 }
 

@@ -200,7 +200,8 @@ fn phases_schema(min_stations: u32) -> Value {
                         "properties": {
                             "stage": { "type": "string", "minLength": 1, "maxLength": 40, "description": "z. B. Test, Umsetzung, Review" },
                             "operating_mode": { "type": "string", "enum": ["claude", "codex", "claudeCodeLocal", "standalone"], "description": "Betriebsart der Station; ohne Angabe gilt claude, wenn model gesetzt ist, sonst erbt sie die der letzten Session. model gilt für diese Betriebsart." },
-                            "model": { "type": "string", "minLength": 1, "maxLength": MAX_MODEL_CHARS, "description": "claude oder ohne operating_mode: fable, opusplan, opus, sonnet, haiku; codex: Kennung aus der Modellliste von Codex; claudeCodeLocal und standalone: Kennung des Modells in LM Studio" },
+                    "model": { "type": "string", "minLength": 1, "maxLength": MAX_MODEL_CHARS, "description": "claude oder ohne operating_mode: fable, opusplan, opus, sonnet, haiku; codex: Kennung aus der Modellliste von Codex; claudeCodeLocal und standalone: Kennung des Modells in LM Studio" },
+                    "tier": { "type": "string", "enum": ["mechanisch", "standard", "heikel"], "description": "Komplexität der Station; ohne model wählt der Verwalter daraus das Modell der Betriebsart" },
                             "effort": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"], "description": "Denkaufwand der Session (Claude und Codex); ohne Angabe gilt der Standard" },
                             "by": { "type": "string", "enum": ["agent", "you"], "description": "\"you\": der Benutzer erledigt die Station selbst" },
                             "skill": { "type": "string", "minLength": 1, "maxLength": 40, "description": "Skill ohne \"/\", mit dem die Session beginnt" },

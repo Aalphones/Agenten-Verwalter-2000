@@ -4,8 +4,9 @@ import type { ModelId } from "./ModelId";
 import type { OpenQuestion } from "./OpenQuestion";
 import type { OperatingMode } from "./OperatingMode";
 import type { StationState } from "./StationState";
+import type { StationTier } from "./StationTier";
 
-export type StationView = { id: string, position: number, stage: string, 
+export type StationView = { id: string, position: number, stage: string, tier: StationTier | null, recommendedModel: ModelId | null, 
 /**
  * Geplante Betriebsart; `None`: die Station erbt sie beim Start (ADR 079).
  */
