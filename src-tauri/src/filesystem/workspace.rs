@@ -123,7 +123,12 @@ pub fn link_machine_memory(home: &Path, workspace: &Path) -> std::io::Result<()>
 #[cfg(windows)]
 fn create_directory_link(link: &Path, target: &Path) -> std::io::Result<()> {
     let mut command = Command::new("cmd");
-    command.arg("/C").arg("mklink").arg("/J").arg(link).arg(target);
+    command
+        .arg("/C")
+        .arg("mklink")
+        .arg("/J")
+        .arg(link)
+        .arg(target);
     hide_console(&mut command);
     let output = command.output()?;
     if output.status.success() {
