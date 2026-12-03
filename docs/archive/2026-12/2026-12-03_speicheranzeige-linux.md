@@ -5,7 +5,7 @@ Die Speicher-Kachel fehlt unter Linux, weil der Core dort nicht misst (`MemorySe
 | Phase | Inhalt | Stufe | Status |
 |---|---|---|---|
 | 1 | Messung, Kachel und Texte | standard | complete |
-| 2 | Prozessliste, Waisen und Beenden von Prozessbäumen, Doku, Release | heikel | pending |
+| 2 | Prozessliste, Waisen und Beenden von Prozessbäumen, Doku, Release | heikel | complete |
 
 Nicht gleichzeitig mit `docs/planning/2026-12-03_stations-stufe/` im selben Arbeitsbaum umsetzen.
 
@@ -67,37 +67,53 @@ Das ganze Projekt lässt sich unter Windows nicht für Linux prüfen (GTK fehlt)
 
 ### Prozessliste
 
-- [ ] `memory/processes.rs` bleibt der gemeinsame Teil (`ProcessRecord`, `details`, `collect_orphans`, `is_current_orphan`, `descendants`, `program_for_members`, `current_image`). Alles mit `windows_sys` (`list`, `process_metrics`, `OwnedHandle`, Konstanten) sowie `is_orphan_image` wandert in `memory/process_list.rs`.
-- [ ] Beide Plattform-Dateien bieten `list() -> Vec<ProcessRecord>` und `orphan_name(process, processes, by_pid) -> Option<String>`. Windows: bisherige Bedingungen aus `collect_orphans` (Elternprozess ungleich 0 und nicht mehr vorhanden) plus `is_orphan_image`; Name = `image`. `collect_orphans` prüft selbst nur noch `claimed` und setzt den Namen in `MemoryOrphan::image`.
-- [ ] Neue Datei `memory/process_list_linux.rs`, eingebunden per `#[path]` wie in Phase 1. `list` geht die Zahlen-Ordner unter `/proc` durch; ein zwischendurch verschwundener Prozess wird übersprungen:
+- [x] `memory/processes.rs` bleibt der gemeinsame Teil (`ProcessRecord`, `details`, `collect_orphans`, `is_current_orphan`, `descendants`, `program_for_members`, `current_image`). Alles mit `windows_sys` (`list`, `process_metrics`, `OwnedHandle`, Konstanten) sowie `is_orphan_image` wandert in `memory/process_list.rs`.
+- [x] Beide Plattform-Dateien bieten `list() -> Vec<ProcessRecord>` und `orphan_name(process, processes, by_pid) -> Option<String>`. Windows: bisherige Bedingungen aus `collect_orphans` (Elternprozess ungleich 0 und nicht mehr vorhanden) plus `is_orphan_image`; Name = `image`. `collect_orphans` prüft selbst nur noch `claimed` und setzt den Namen in `MemoryOrphan::image`.
+- [x] Neue Datei `memory/process_list_linux.rs`, eingebunden per `#[path]` wie in Phase 1. `list` geht die Zahlen-Ordner unter `/proc` durch; ein zwischendurch verschwundener Prozess wird übersprungen:
   - `stat`: Name zwischen erster `(` und **letzter** `)` (Namen dürfen Leerzeichen und Klammern enthalten); danach an Leerzeichen trennen: Feld 1 = Eltern-PID, Feld 19 = Startzeit in Takten (von 0 gezählt).
   - `status`: `RssAnon` + `VmSwap` in kB; fehlen sie (Kernel-Threads), 0.
   - Startzeit in Millisekunden = `btime` aus `/proc/stat` × 1000 + Takte × 1000 / `sysconf(_SC_CLK_TCK)`. `btime` **einmal je App-Lauf** lesen (`OnceLock`): der Wert kann bei einer Uhrkorrektur springen, und „Waise beenden“ vergleicht die Startzeit auf die Millisekunde.
   - Name: endet er auf `MainThread` (Node benennt seinen Haupt-Thread um), gilt der Dateiname von `/proc/<pid>/exe`, falls lesbar.
-- [ ] `orphan_name` unter Linux, in dieser Reihenfolge (billig zuerst): Elternprozess hat PID 1 oder heißt `systemd`; `claude` oder `codex` ist gleich dem Prozessnamen oder dem Dateinamen eines der ersten beiden Einträge von `/proc/<pid>/cmdline`; `/proc/<pid>/environ` enthält einen Eintrag, der mit `VERWALTER_AGENT=` beginnt. Nicht lesbar = keine Waise. Ergebnis: `claude` bzw. `codex`.
-- [ ] `agents/claude/process.rs`, `build_command`: `.env("VERWALTER_AGENT", "1")` über eine Konstante `AGENT_VARIABLE` in `memory/mod.rs`. Der Codex-Prozess erbt sie über den Übersetzer.
-- [ ] `memory/mod.rs`: `details`, `is_current_orphan`, `probe_once` gelten für Windows und Linux; `examples/memory-probe.rs` ebenso.
+- [x] `orphan_name` unter Linux, in dieser Reihenfolge (billig zuerst): Elternprozess hat PID 1 oder heißt `systemd`; `claude` oder `codex` ist gleich dem Prozessnamen oder dem Dateinamen eines der ersten beiden Einträge von `/proc/<pid>/cmdline`; `/proc/<pid>/environ` enthält einen Eintrag, der mit `VERWALTER_AGENT=` beginnt. Nicht lesbar = keine Waise. Ergebnis: `claude` bzw. `codex`.
+- [x] `agents/claude/process.rs`, `build_command`: `.env("VERWALTER_AGENT", "1")` über eine Konstante `AGENT_VARIABLE` in `memory/mod.rs`. Der Codex-Prozess erbt sie über den Übersetzer.
+- [x] `memory/mod.rs`: `details`, `is_current_orphan`, `probe_once` gelten für Windows und Linux; `examples/memory-probe.rs` ebenso.
 
 ### Beenden
 
-- [ ] `Cargo.toml`: `[target.'cfg(target_os = "linux")'.dependencies] libc = "0.2"`.
-- [ ] Neue Datei `processes/tree_linux.rs` mit `kill_tree(root: u32)`: PID 0, 1, die eigene und Werte über `i32::MAX` ablehnen (`kill(0)` und `kill(-1)` träfen ganze Gruppen). Dann von der Wurzel abwärts je Prozess erst `SIGSTOP`, danach seine Kinder aus `/proc/*/stat` sammeln, zuletzt allen `SIGKILL`. Das Anhalten verhindert, dass währenddessen neue Kinder entstehen.
-- [ ] `processes::kill_process_tree(pid)` unter Linux: nur wenn die Eltern-PID von `pid` laut `/proc/<pid>/stat` der eigene Prozess ist, dann `kill_tree`. Windows unverändert `taskkill`; übrige Systeme: kein Aufruf.
-- [ ] Neu `processes::kill_orphan_tree(pid)` ohne Eltern-Prüfung (Windows: derselbe `taskkill`); einziger Aufrufer `memory_kill_orphan`, direkt nach `is_current_orphan`.
+- [x] `Cargo.toml`: `[target.'cfg(target_os = "linux")'.dependencies] libc = "0.2"`.
+- [x] Neue Datei `processes/tree_linux.rs` mit `kill_tree(root: u32)`: PID 0, 1, die eigene und Werte über `i32::MAX` ablehnen (`kill(0)` und `kill(-1)` träfen ganze Gruppen). Dann von der Wurzel abwärts je Prozess erst `SIGSTOP`, danach seine Kinder aus `/proc/*/stat` sammeln, zuletzt allen `SIGKILL`. Das Anhalten verhindert, dass währenddessen neue Kinder entstehen.
+- [x] `processes::kill_process_tree(pid)` unter Linux: nur wenn die Eltern-PID von `pid` laut `/proc/<pid>/stat` der eigene Prozess ist, dann `kill_tree`. Windows unverändert `taskkill`; übrige Systeme: kein Aufruf.
+- [x] Neu `processes::kill_orphan_tree(pid)` ohne Eltern-Prüfung (Windows: derselbe `taskkill`); einziger Aufrufer `memory_kill_orphan`, direkt nach `is_current_orphan`.
 
 ### Doku und Abschluss
 
-- [ ] ADR `docs/decisions/085-speicheranzeige-linux.md` (083 ist für „Stufe je Station“ reserviert): Formel, Waisen-Regel, Abschuss mit Eltern-Prüfung, verworfene Wege aus „Von mir gesetzt“.
-- [ ] `docs/glossary.md` („Speicherzusage“, „Waise“), `docs/code-map.md` (Zeile „Speicherzusage und Prozessverbrauch“) und `docs/conventions/releases.md` (Satz zu `taskkill` unter Linux) nachziehen.
-- [ ] Linux-Clippy im Scratchpad-Crate und `scripts/check.ps1` grün, Commit, Push; CI-Job `compile (ubuntu-latest)` grün, **bevor** getaggt wird.
-- [ ] Plan archivieren, `STATE.md` nachziehen, Release nach `docs/conventions/releases.md` (Minor-Version).
+- [x] ADR `docs/decisions/085-speicheranzeige-linux.md` (083 ist für „Stufe je Station“ reserviert): Formel, Waisen-Regel, Abschuss mit Eltern-Prüfung, verworfene Wege aus „Von mir gesetzt“.
+- [x] `docs/glossary.md` („Speicherzusage“, „Waise“), `docs/code-map.md` (Zeile „Speicherzusage und Prozessverbrauch“) und `docs/conventions/releases.md` (Satz zu `taskkill` unter Linux) nachziehen.
+- [x] Linux-Clippy im Scratchpad-Crate und `scripts/check.ps1` grün, Commit, Push; CI-Job `compile (ubuntu-latest)` grün, **bevor** getaggt wird.
+- [x] Plan archivieren, `STATE.md` nachziehen, Release nach `docs/conventions/releases.md` (Minor-Version).
 
 ## Summary
 
+Abgeschlossen am 2026-12-03. Unter Linux misst der Core RAM plus Swap, das Speicher-Fenster listet Sessions, Verwalter, andere Programme und Waisen, und das Beenden nimmt den ganzen Prozessbaum mit. Die finalen Akzeptanzkriterien sind am Code abgeglichen; `scripts/check.ps1` und der CI-Job `compile (ubuntu-latest)` waren grün. Nichts davon ist auf einem Linux-Rechner gelaufen.
+
 ## Files touched
+
+- `src-tauri/src/memory/`: `mod.rs`, `model.rs`, `snapshot.rs`, `system.rs`, `system_linux.rs`, `processes.rs`, `process_list.rs`, `process_list_linux.rs`
+- `src-tauri/src/processes/`: `mod.rs`, `stat_linux.rs`, `tree_linux.rs`
+- `src-tauri/src/commands/memory.rs`, `agents/claude/process.rs`, `Cargo.toml`, `examples/memory-probe.rs`
+- `src/features/memory/`, `src/features/usage/SidebarTiles.tsx`
+- ADR 085, `docs/glossary.md`, `docs/code-map.md`, `docs/conventions/releases.md`
 
 ## Commits
 
+- `48c72e9` feat(memory): Speicher unter Linux messen
+- `b5d6f7d` feat(memory): Speicher-Fenster und Baum-Abschuss unter Linux
+
 ## Deviations from plan
 
+- Das Lesen von `/proc/<pid>/stat` liegt in `processes/stat_linux.rs`, weil Prozessliste und Baum-Abschuss es beide brauchen.
+- `scripts/check.ps1` lief in Phase 2 mit `-SkipFormat`, weil beim Start fremde, nicht committete Dateien im Arbeitsbaum lagen; die Format-Prüfungen der Kette liefen grün.
+
 ## Follow-ups
+
+- Am Linux-Rechner offen: die Checks aus „Risiken“ (zram, Prozessname der Claude-Kommandozeile) und ein echter Lauf von „Agent beenden“ und „Waise beenden“.
