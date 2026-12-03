@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { recommendedCodexModel } from '@/features/codex/codexModels';
 import { useCodexModels } from '@/features/codex/useCodexModels';
 import type { StationRef } from '@/features/implementation/implementationOrder';
 import {
@@ -12,6 +13,8 @@ import {
   OPEN_CHAT_TITLE,
   START_NOW_LABEL,
   plannedHint,
+  recommendationText,
+  recommendationTitle,
   START_NOW_TITLE,
   stateText,
 } from '@/features/implementation/implementationTexts';
@@ -75,11 +78,28 @@ export function StationCard({
   const planned: StationAgent | null = base === null ? null : plannedAgent(station, base);
   const availability: AgentAvailability = useAgentAvailability(planned?.operatingMode ?? 'claude');
   const codex = useCodexModels(
-    planned?.operatingMode === 'codex' || session?.operatingMode === 'codex',
+    planned?.operatingMode === 'codex' ||
+      session?.operatingMode === 'codex' ||
+      (!station.byUser && station.tier !== null && availability.codex),
   );
   const codexList: CodexModel[] = codex.models?.models ?? [];
   const missingMode: OperatingMode | null = blockingMode(station, planned, availability);
   const tone: StationTone = missingMode === null ? stateTone(station.state) : 'wait';
+
+  function renderRecommendation(): ReactElement | null {
+    const { tier, recommendedModel } = station;
+    if (station.byUser || tier === null || recommendedModel === null) {
+      return null;
+    }
+    const codexModel: CodexModel | null = availability.codex
+      ? recommendedCodexModel(codexList, tier)
+      : null;
+    return (
+      <p className="station-card__recommendation" title={recommendationTitle(tier)}>
+        {recommendationText(tier, recommendedModel, codexModel)}
+      </p>
+    );
+  }
 
   function renderState(): ReactElement {
     if (missingMode !== null) {
@@ -242,6 +262,7 @@ export function StationCard({
         </div>
       </div>
       <p className="station-card__phase">{phase.title}</p>
+      {renderRecommendation()}
       <div className="station-card__status">
         {renderState()}
         {renderPlannedHint()}

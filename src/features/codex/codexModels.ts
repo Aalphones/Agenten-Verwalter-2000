@@ -1,9 +1,20 @@
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { Effort } from '@/lib/bindings/Effort';
+import type { StationTier } from '@/lib/bindings/StationTier';
 import { effortLabel } from '@/lib/labels';
 import type { ModelOption } from '@/lib/labels';
 
 const DEFAULT_MODEL_HINT = 'Standard von Codex';
+
+export function recommendedCodexModel(
+  models: readonly CodexModel[],
+  tier: StationTier | null,
+): CodexModel | null {
+  if (tier === null) {
+    return null;
+  }
+  return models.find((model: CodexModel) => model.recommendedFor.includes(tier)) ?? null;
+}
 
 /** Das Modell, das für `id` gilt: das gewählte, bei `null` das Standardmodell von Codex.
  *  `null`, solange die Liste fehlt oder die Kennung nicht darin steht. */

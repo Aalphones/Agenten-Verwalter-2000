@@ -9,9 +9,11 @@ import type { ImplementationView } from '@/lib/bindings/ImplementationView';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { PhaseMark } from '@/lib/bindings/PhaseMark';
 import type { PhaseView } from '@/lib/bindings/PhaseView';
+import type { ModelId } from '@/lib/bindings/ModelId';
 import type { StationState } from '@/lib/bindings/StationState';
+import type { StationTier } from '@/lib/bindings/StationTier';
 import type { StationView } from '@/lib/bindings/StationView';
-import { effortLabel } from '@/lib/labels';
+import { effortLabel, modelName } from '@/lib/labels';
 import type { ImplementationViewKind } from '@/stores/sessions';
 
 export const VIEW_LABEL: Record<ImplementationViewKind, string> = {
@@ -298,6 +300,19 @@ export const CHIP_LIVE_TITLE = 'Modell und Denkaufwand dieser Session';
 export const CHIP_NOTE_PLAN = 'Ändert den Plan dieser Station. Der Start nutzt diese Werte.';
 export const CHIP_PLAN_SUFFIX = '(Plan)';
 export const CHIP_EFFORT_TITLE = 'Denkaufwand';
+
+export function recommendationText(
+  tier: StationTier,
+  claude: ModelId,
+  codex: CodexModel | null,
+): string {
+  const text = `${tier} · empfohlen: ${modelName(claude)}`;
+  return codex === null ? text : `${text} · ${codex.displayName}`;
+}
+
+export function recommendationTitle(tier: StationTier): string {
+  return `Der Planer hat diese Station als ${tier} eingestuft. Ohne eigene Modellwahl startet sie mit dem empfohlenen Modell der Betriebsart.`;
+}
 
 /** „Claude · Sonnet 5.5 · hoch“; lokale Modelle kennen keinen Denkaufwand. */
 export function chipText(agent: StationAgent, codexModels: readonly CodexModel[]): string {

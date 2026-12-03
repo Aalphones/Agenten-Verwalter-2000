@@ -18,6 +18,7 @@ import {
   plannedAgent,
   planOf,
   planWithChoice,
+  startingAgent,
 } from '@/features/implementation/stationState';
 import type { StationAgent } from '@/features/implementation/stationState';
 import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
@@ -42,7 +43,7 @@ interface StationModelChipProps {
   inherited: SessionSummary | null;
   /** Die geplante Betriebsart ist hier nicht nutzbar. */
   isMissing: boolean;
-  /** Nur geladen, wenn die Station mit Codex zu tun hat. */
+  /** Codex-Modellliste für Startvorschau und Denkaufwand. */
   codexModels: readonly CodexModel[];
   onPickPlan: (plan: StationPlan) => void;
   onPickChoice: (choice: AgentChoice) => void;
@@ -71,7 +72,7 @@ export function StationModelChip({
   }
 
   const agent: StationAgent = isUnstarted
-    ? plannedAgent(station, base)
+    ? startingAgent(station, base, codexModels)
     : { ...choiceOf(base), effort: base.effort };
   const text: string = chipText(agent, codexModels);
   const tone: ChipTone = chipTone();
@@ -160,6 +161,7 @@ export function StationModelChip({
       return (
         <LiveModelPicker
           place="station"
+          recommendation={station}
           value={agent}
           lockedMode={null}
           onChange={(choice: AgentChoice): void => {
@@ -179,6 +181,7 @@ export function StationModelChip({
       <SessionModelPicker
         session={session}
         place="station"
+        recommendation={station}
         onChange={onPickChoice}
         onClose={close}
         placement="below"

@@ -7,7 +7,11 @@ import { ModelPickerLocalPanel } from '@/components/ModelPickerLocalPanel';
 import { ModelPickerTabs } from '@/components/ModelPickerTabs';
 import type { ModelPickerTab } from '@/components/ModelPickerTabs';
 import { Popover } from '@/components/Popover';
-import { codexModelOptions, selectedCodexModel } from '@/features/codex/codexModels';
+import {
+  codexModelOptions,
+  recommendedCodexModel,
+  selectedCodexModel,
+} from '@/features/codex/codexModels';
 import { useCodexModels } from '@/features/codex/useCodexModels';
 import { choiceLabel, isTabAvailable, missingModeLead, tabOf } from '@/lib/agentChoice';
 import type { AgentChoice, AgentTab, LocalAgentMode } from '@/lib/agentChoice';
@@ -15,6 +19,7 @@ import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { CodexModels } from '@/lib/bindings/CodexModels';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
+import type { StationView } from '@/lib/bindings/StationView';
 import { MODEL_OPTIONS } from '@/lib/labels';
 import type { ModelOption } from '@/lib/labels';
 import './ModelMenu.css';
@@ -48,6 +53,7 @@ interface ModelPickerProps {
   leading?: ReactNode;
   /** Was ein Wechsel am Prompt-Cache kostet; steht im Reiter Claude über der Fußzeile. */
   warning?: ModelMenuWarning | undefined;
+  recommendation?: Pick<StationView, 'tier' | 'recommendedModel'> | undefined;
 }
 
 /** Das Modellmenü: ein Reiter je Betriebsart, die hier nutzbar ist, darunter deren Modelle
@@ -64,6 +70,7 @@ export function ModelPicker({
   note,
   leading,
   warning,
+  recommendation,
 }: ModelPickerProps): ReactElement {
   const [pickedTab, setPickedTab] = useState<AgentTab | null>(null);
   const tabs: AgentTab[] = ALL_TABS.filter((tab: AgentTab) => isTabAvailable(tab, availability));
@@ -85,6 +92,7 @@ export function ModelPicker({
         key={option.id}
         name={option.name}
         hint={option.hint}
+        isRecommended={recommendation?.recommendedModel === option.id}
         isChecked={value.operatingMode === 'claude' && value.model === option.id}
         onPick={(): void => {
           onChange({ ...value, operatingMode: 'claude', model: option.id });
@@ -101,11 +109,13 @@ export function ModelPicker({
       value.operatingMode === 'codex'
         ? (selectedCodexModel(codexList, value.codexModel)?.id ?? null)
         : null;
+    const recommendedId = recommendedCodexModel(codexList, recommendation?.tier ?? null)?.id;
     return codexModelOptions(codexList).map((option: ModelOption<string>) => (
       <ModelMenuRow
         key={option.id}
         name={option.name}
         hint={option.hint}
+        isRecommended={recommendedId === option.id}
         isChecked={option.id === checkedId}
         onPick={(): void => {
           onChange({ ...value, operatingMode: 'codex', codexModel: option.id });

@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import type { ModelMenuWarning } from '@/components/ModelMenuCacheWarning';
 import { useModelCacheWarning } from '@/features/promptcache/useModelCacheWarning';
 import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
@@ -22,6 +22,7 @@ interface SessionModelPickerProps {
   align: 'start' | 'end';
   /** Wie bei `ModelPicker`: steht über der Überschrift. */
   leading?: ReactNode;
+  recommendation?: ComponentProps<typeof LiveModelPicker>['recommendation'];
 }
 
 /** Das Modellmenü einer bestehenden Session: Wahl, Sperre, Fußnote und Cache-Warnung kommen aus
@@ -34,6 +35,7 @@ export function SessionModelPicker({
   placement,
   align,
   leading,
+  recommendation,
 }: SessionModelPickerProps): ReactElement {
   const lockedMode: OperatingMode | null = lockedModeOf(session);
   const warning: ModelMenuWarning | undefined = useModelCacheWarning(session);
@@ -50,6 +52,7 @@ export function SessionModelPicker({
       note={lockedMode === null ? NOTE_BEFORE_START : lockedNote}
       leading={leading}
       warning={warning}
+      recommendation={recommendation}
     />
   );
 }

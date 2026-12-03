@@ -6,6 +6,7 @@ interface ModelMenuRowProps {
   hint: string;
   isChecked: boolean;
   isDisabled?: boolean;
+  isRecommended?: boolean;
   onPick: () => void;
 }
 
@@ -15,6 +16,7 @@ export function ModelMenuRow({
   hint,
   isChecked,
   isDisabled = false,
+  isRecommended = false,
   onPick,
 }: ModelMenuRowProps): ReactElement {
   return (
@@ -27,7 +29,10 @@ export function ModelMenuRow({
       onClick={onPick}
     >
       <span className="model-menu__text">
-        <span className="model-menu__name">{name}</span>
+        <span className="model-menu__name">
+          {name}
+          {isRecommended && <span className="model-menu__recommendation">Empfohlen</span>}
+        </span>
         <span className="model-menu__hint">{hint}</span>
       </span>
       {isChecked && <CheckMark />}

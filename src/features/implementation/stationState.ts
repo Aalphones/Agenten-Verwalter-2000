@@ -1,4 +1,8 @@
-import { codexEffort, selectedCodexModel } from '@/features/codex/codexModels';
+import {
+  codexEffort,
+  recommendedCodexModel,
+  selectedCodexModel,
+} from '@/features/codex/codexModels';
 import type { DisplayStatus } from '@/features/sessions/sessionStatus';
 import { isLocalMode, isTabAvailable, tabOf } from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
@@ -106,6 +110,31 @@ export function plannedAgent(station: StationView, base: SessionSummary): Statio
 export function planOf(station: StationView): StationPlan {
   const { operatingMode, model, codexModel, localModel, effort } = station;
   return { operatingMode, model, codexModel, localModel, effort };
+}
+
+/** Startwerte der ungestarteten Station, einschließlich der Empfehlung für ihre Betriebsart. */
+export function startingAgent(
+  station: StationView,
+  inherited: SessionSummary,
+  codexModels: readonly CodexModel[],
+): StationAgent {
+  const agent: StationAgent = plannedAgent(station, inherited);
+  if (station.byUser) {
+    return agent;
+  }
+  if (agent.operatingMode === 'claude') {
+    return { ...agent, model: station.model ?? station.recommendedModel ?? inherited.model };
+  }
+  if (agent.operatingMode === 'codex') {
+    return {
+      ...agent,
+      codexModel:
+        station.codexModel ??
+        recommendedCodexModel(codexModels, station.tier)?.id ??
+        inherited.codexModel,
+    };
+  }
+  return agent;
 }
 
 export function hasPlan(station: StationView): boolean {

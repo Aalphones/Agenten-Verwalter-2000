@@ -81,6 +81,13 @@
     font-size: var(--font-size-xs);
   }
 
+  &__recommendation {
+    margin: 0;
+    color: var(--color-fg-secondary);
+    font-size: var(--font-size-xs);
+    overflow-wrap: anywhere;
+  }
+
   &__state {
     color: var(--color-fg-secondary);
   }
