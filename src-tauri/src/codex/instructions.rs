@@ -18,6 +18,12 @@ const SECTION_SEPARATOR: &str = "\n\n";
 const SKILL_LIST_HEADING: &str =
     "The following skills are available. When one matches the task, read its file and follow it:";
 
+/// Die Anweisungsdateien nennen das Werkzeug von Claude Code. Die asynchrone Variante von Codex
+/// zeigt der Verwalter nur als Text.
+const QUESTION_TOOL_NOTE: &str = "# Asking the user\n\nWhere instructions mention \
+`AskUserQuestion`, call `request_user_input`. Do not use `request_user_input_async` for questions: \
+the user gets no answer dialog for it.";
+
 /// Alle Abschnitte als ein Text; `None`, wenn nichts vorliegt.
 pub fn developer_instructions(args: &AgentArgs, cwd: &Path, home: &Path) -> Option<String> {
     let sections = sections(args, cwd, home);
@@ -28,7 +34,8 @@ pub fn developer_instructions(args: &AgentArgs, cwd: &Path, home: &Path) -> Opti
 }
 
 /// In dieser Reihenfolge: Output-Style, Skill-Liste, je Anweisungsdatei ein Abschnitt, je
-/// `--add-dir`-Ordner dessen `AGENTS.md`, Zusatz aus `--append-system-prompt`. Die erste Zeile jedes
+/// `--add-dir`-Ordner dessen `AGENTS.md`, Hinweis zum Fragewerkzeug, Zusatz aus
+/// `--append-system-prompt`. Die erste Zeile jedes
 /// Abschnitts ist seine Überschrift. Die `AGENTS.md` des Arbeitsordners fehlt: die lädt Codex von
 /// allein.
 pub fn sections(args: &AgentArgs, cwd: &Path, home: &Path) -> Vec<String> {
@@ -48,6 +55,7 @@ pub fn sections(args: &AgentArgs, cwd: &Path, home: &Path) -> Vec<String> {
             .filter(|folder: &&PathBuf| folder.as_path() != cwd)
             .filter_map(|folder: &PathBuf| agents_section(folder)),
     );
+    sections.push(QUESTION_TOOL_NOTE.to_owned());
     let appendix = args
         .append_system_prompt
         .as_deref()

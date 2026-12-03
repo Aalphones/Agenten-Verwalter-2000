@@ -47,4 +47,4 @@ Der Benutzer hat neben dem Claude-Abo ein ChatGPT-Abo mit OpenAI Codex. Er will 
 - Nach einem Wechsel der Betriebsart beginnt der Verlauf neu; Codex-Threads und Claude-Transkripte liegen nebeneinander.
 - Das Protokoll und die benutzten Methoden stehen in [docs/knowledge/codex-app-server.md](../knowledge/codex-app-server.md).
 - `/compact` und `/codex-review` setzt der Übersetzer selbst um (ADR 034).
-- Nicht live geprüft, nur gegen das Schema gebaut: `turn/plan/updated`, `mcpToolCall`, `item/tool/requestUserInput`, `account/login/start`. Unbeantwortet (JSON-RPC-Fehler „nicht unterstützt“) bleiben `item/permissions/requestApproval`, `mcpServer/elicitation/request` und `item/tool/call`.
+- Nicht live geprüft, nur gegen das Schema gebaut: `turn/plan/updated`, `mcpToolCall`, `account/login/start`; `item/tool/requestUserInput` ist seit 2026-12-03 gegen Codex geprüft ([Protokollwissen](../knowledge/codex-app-server.md#anfragen-von-codex-an-den-client)), der Fragekasten in der App nicht. Unbeantwortet (JSON-RPC-Fehler „nicht unterstützt“) bleiben `item/permissions/requestApproval`, `mcpServer/elicitation/request` und `item/tool/call`.

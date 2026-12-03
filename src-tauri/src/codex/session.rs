@@ -290,18 +290,22 @@ fn add_instructions(params: &mut Value, args: &AgentArgs, cwd: &Path) {
     }
 }
 
-/// Codex speichert `config` nicht mit dem Thread: Server und Hooks gehen auch beim Fortsetzen mit.
+/// Codex speichert `config` nicht mit dem Thread: Schalter, Server und Hooks gehen auch beim
+/// Fortsetzen mit.
 fn add_config(params: &mut Value, mcp: &McpStatus, hooks: &HookRegistration) {
     let mut config = Map::new();
+    // Ohne den Schalter sperrt Codex `request_user_input` außerhalb seines eigenen Plan-Modus.
+    config.insert(
+        "features".to_owned(),
+        json!({ "default_mode_request_user_input": true }),
+    );
     if let Some(servers) = mcp.servers_config() {
         config.insert("mcp_servers".to_owned(), servers);
     }
     if let Some(hooks) = hooks.config() {
         config.insert("hooks".to_owned(), hooks.clone());
     }
-    if !config.is_empty() {
-        params["config"] = Value::Object(config);
-    }
+    params["config"] = Value::Object(config);
 }
 
 fn model_of(result: &Value) -> String {

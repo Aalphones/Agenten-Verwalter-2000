@@ -53,6 +53,8 @@ Schema `0.169.0-alpha.11.1` und Quelltext `codex-rs/` zum Tag `rust-v0.169.0-alp
 | `mcpServer/elicitation/request` | `{action: "accept", content: {}}` / `{action: "decline"}`, beim Abbrechen `{action: "cancel"}` (siehe [MCP-Server](#mcp-server)) |
 | `item/permissions/requestApproval`, `item/tool/call` | JSON-RPC-Fehler „nicht unterstützt“ |
 
+**Fragen an den Benutzer** (belegt mit `0.173.0-alpha.4.1` am 2026-12-03): `request_user_input` antwortet im Standard-Modus von Codex mit „request_user_input is unavailable in Default mode“. Der Übersetzer setzt deshalb in `thread/start` und `thread/resume` `config.features.default_mode_request_user_input` (laut Codex „under development“, Codex meldet das als `warning`); dann kommt `item/tool/requestUserInput`. Daneben gibt es `request_user_input_async`: es wartet nicht, die Frage kommt als `agentMessage` mit `questions`, von der der Übersetzer nur `text` zeigt. Die Vorgaben an Codex verweisen darum auf `request_user_input`.
+
 ## MCP-Server
 
 Belegt mit `0.169.0-alpha.11.1` am 2026-11-30 (Skript `codex-probe.cjs` bei den Artefakten des Plans „Modellwahl je Session“); die Regeln des Übersetzers stehen in [ADR 079](../decisions/079-betriebsart-je-session.md).
