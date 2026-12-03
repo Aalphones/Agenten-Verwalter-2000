@@ -20,6 +20,8 @@ Dazu gehört der nachgezogene Eintrag in `src-tauri/Cargo.lock`.
 
 ## Ablauf beim Archivieren
 
+Nach Schritt 1 erledigt `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Version <X.Y.Z> [-DryRun]` die Schritte 2 bis 6 und gibt den Actions-Link für Schritt 7 aus; Schritte nicht einzeln nachbauen, außer das Skript bricht ab.
+
 1. Plan archivieren wie gewohnt und committen.
 2. Neue Version festlegen (Regel oben) und in den drei Dateien setzen.
 3. `cargo check --manifest-path src-tauri/Cargo.toml` laufen lassen, damit `Cargo.lock` die neue Version übernimmt; dann `pnpm check` — grün, sonst kein Tag.
