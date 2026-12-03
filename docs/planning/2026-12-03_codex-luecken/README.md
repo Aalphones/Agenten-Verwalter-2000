@@ -5,7 +5,7 @@ Unter Codex laufen die Hooks des Benutzers nur vor Shell-Befehlen, die Aufgabenl
 | Phase | Inhalt | Rating | Status |
 |---|---|---|---|
 | 1 | [Hooks vor und nach Dateiänderungen](phase-1-edit-hooks.md) | heikel | complete |
-| 2 | [Aufgabenliste einschalten](phase-2-aufgabenliste.md) | mechanisch | pending |
+| 2 | [Aufgabenliste einschalten](phase-2-aufgabenliste.md) | mechanisch | complete |
 | 3 | [Unteragent, Bild und Warten im Chat](phase-3-chat-zeilen.md) | standard | pending |
 
 ## Belegte Grundlagen (Probe `artifacts/probe-hooks.cjs`, 2026-12-03)

@@ -299,6 +299,12 @@ fn add_config(params: &mut Value, mcp: &McpStatus, hooks: &HookRegistration) {
         "features".to_owned(),
         json!({ "default_mode_request_user_input": true }),
     );
+    // Ohne den Schalter fehlt `update_plan` und die Aufgabenliste bleibt leer. Der Wert muss eine
+    // Tabelle sein, ein bloßes `true` weist Codex als Konfigurationsfehler ab.
+    config.insert(
+        "tools".to_owned(),
+        json!({ "update_plan": { "enabled": true } }),
+    );
     if let Some(servers) = mcp.servers_config() {
         config.insert("mcp_servers".to_owned(), servers);
     }

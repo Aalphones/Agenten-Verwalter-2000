@@ -2,9 +2,9 @@
 
 **Aktiver Plan:** `docs/planning/2026-12-03_codex-luecken/`
 
-**Stand:** Phase 1 abgeschlossen. Codex führt Datei-Hooks je Datei aus und übernimmt Projekt-Hooks nach Freigabe.
+**Stand:** Phasen 1 und 2 abgeschlossen. Codex führt Datei-Hooks je Datei aus, übernimmt Projekt-Hooks nach Freigabe und führt eine Aufgabenliste (per Probe belegt, in der App nicht gelaufen).
 
-**Nächster Schritt:** Phase 2, Aufgabenliste für Codex einschalten.
+**Nächster Schritt:** Phase 3, Unteragent, Bild und Warten im Chat.
 
 **Zweiter aktiver Plan:** `docs/planning/2026-12-03_speicheranzeige-linux.md` — Phase 1 von 2 abgeschlossen (Linux misst RAM plus Swap, Kachel und Texte; Linux nur per Kompilier-Check belegt). Nächster Schritt: Phase 2, Prozessliste, Waisen und Beenden von Prozessbäumen, Doku, Release.
 
