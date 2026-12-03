@@ -3,7 +3,7 @@
 ## Kontext
 
 - `src-tauri/src/codex/hook_registration.rs` (Anmeldung und Vertrauen), `src-tauri/src/codex/hook_adapter.rs` (`verwalter.exe codex-hook`), `src-tauri/src/standalone/hooks.rs` (Laden und Ausführen; liest heute nur `PreToolUse`, auch der autarke Agent nutzt es), `src-tauri/src/codex/session.rs` (`hook_completed`, `notice`).
-- [Protokollwissen „Hooks“](../../knowledge/codex-app-server.md#hooks) samt den beiden 🔴-Fallen (Exit-Code durch PowerShell, Programm ohne Konsole), [ADR 079 „Hooks unter Codex“](../../decisions/079-betriebsart-je-session.md#hooks-unter-codex), [docs/conventions/rust.md](../../conventions/rust.md).
+- [Protokollwissen „Hooks“](../../../knowledge/codex-app-server.md#hooks) samt den beiden 🔴-Fallen (Exit-Code durch PowerShell, Programm ohne Konsole), [ADR 079 „Hooks unter Codex“](../../../decisions/079-betriebsart-je-session.md#hooks-unter-codex), [docs/conventions/rust.md](../../../conventions/rust.md).
 - Probe: `artifacts/probe-hooks.cjs` (`node probe-hooks.cjs <codex.exe> <leerer Ordner>`, Kopie ins Scratchpad legen, sie schreibt neben sich).
 - Die Edit-Hooks des Benutzers (`~/.claude/sync/hooks/`: `guard-vault-scope.sh`, `guard-skill-edit.sh`, `guard-master-git.sh`, `post-edit.sh`, `commit-master-edit.sh`) lesen `tool_input.file_path` per Textsuche und nehmen den ersten Treffer: je Datei ein Aufruf. 🔴 `guard-vault-scope.sh` prüft auch ein Feld `command` — der Patch-Text geht deshalb nie an einen Hook.
 - Fehlerklassen im Vault geprüft: keine Entity für Rust, Codex oder PowerShell.

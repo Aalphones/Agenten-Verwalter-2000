@@ -1,10 +1,6 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-03_codex-luecken/`
-
-**Stand:** Phasen 1 und 2 abgeschlossen. Codex führt Datei-Hooks je Datei aus, übernimmt Projekt-Hooks nach Freigabe und führt eine Aufgabenliste (per Probe belegt, in der App nicht gelaufen).
-
-**Nächster Schritt:** Phase 3, Unteragent, Bild und Warten im Chat.
+**Zuletzt archiviert (Codex-Lücken):** `docs/archive/2026-12/2026-12-03_codex-luecken/` (keine Migration), Release `v0.87.0` — alle drei Phasen complete; Datei-Hooks, Aufgabenliste und die Zeilen für Unteragent, Bild und Warten per Prüfkette und Proben belegt, Aufgabenliste und neue Zeilen nicht in der laufenden App angesehen. Follow-ups in der README.
 
 **Zuletzt archiviert (Speicheranzeige unter Linux):** `docs/archive/2026-12/2026-12-03_speicheranzeige-linux.md` (ADR 085, keine Migration), Release `v0.86.0` — beide Phasen complete; Prüfkette und CI-Kompilierung für Linux grün, auf keinem Linux-Rechner gelaufen. Follow-ups im Plan.
 

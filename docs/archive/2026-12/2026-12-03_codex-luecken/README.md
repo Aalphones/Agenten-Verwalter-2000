@@ -6,7 +6,7 @@ Unter Codex laufen die Hooks des Benutzers nur vor Shell-Befehlen, die Aufgabenl
 |---|---|---|---|
 | 1 | [Hooks vor und nach Dateiänderungen](phase-1-edit-hooks.md) | heikel | complete |
 | 2 | [Aufgabenliste einschalten](phase-2-aufgabenliste.md) | mechanisch | complete |
-| 3 | [Unteragent, Bild und Warten im Chat](phase-3-chat-zeilen.md) | standard | pending |
+| 3 | [Unteragent, Bild und Warten im Chat](phase-3-chat-zeilen.md) | standard | complete |
 
 ## Belegte Grundlagen (Probe `artifacts/probe-hooks.cjs`, 2026-12-03)
 
@@ -39,10 +39,22 @@ Eingaben an laufende Befehle (`write_stdin`) lösen laut Codex-Dokumentation kei
 
 ## Summary
 
+Abgeschlossen am 2026-12-03, alle drei Phasen. Unter Codex laufen die Datei-Hooks des Benutzers jetzt vor und nach jeder Dateiänderung (Projekt-Hooks nach Freigabe), die Aufgabenliste ist wieder da, und Unteragent, angesehenes Bild und Pause erscheinen als Werkzeug-Zeilen. Per Prüfkette und Proben belegt; Aufgabenliste und neue Zeilen sind in der laufenden App nicht angesehen.
+
 ## Files touched
+
+`src-tauri/src/codex/` (u. a. `hook_adapter.rs`, `hook_registration.rs`, `items.rs`, `session.rs`), `docs/decisions/031-codex.md`, ADR 079, `docs/knowledge/codex-app-server.md`.
 
 ## Commits
 
+`1a786b9` Plan, `7c715af` Datei-Hooks, `f686270` Aufgabenliste, `cf800d8` Chat-Zeilen.
+
 ## Deviations from plan
 
+Phase 1: Codex übernimmt Benutzer-Hooks automatisch, Projekt-Hooks erst nach Freigabe (siehe „Von mir gesetzt“). Phase 3: keine.
+
 ## Follow-ups
+
+- Unter Codex nennt die Rückfrage zu einem Shell-Befehl den Agenten „Claude“ („Claude möchte Bash ausführen …“), beim Probelauf mit Unteragent gesehen; nur Beschriftung, nicht behoben.
+- Codex meldet eine Benachrichtigung `warning`, die der Übersetzer nicht kennt und nur auf stderr nennt.
+- Die Punkte unter „Bleibt offen“.
