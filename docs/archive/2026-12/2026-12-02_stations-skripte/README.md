@@ -10,7 +10,7 @@ Ein Repository legt unter `.verwalter/stationen.json` fest, was der Verwalter be
 | 2 | Kern: Manifest lesen, Platzhalter, Programm- und MCP-Schritte ausführen, Probe ([phase-2-kern.md](phase-2-kern.md)) | heikel | complete |
 | 3 | Verdrahtung in Start, Gate und Abschluss der Station, Doku, ADR 082 ([phase-3-verdrahtung.md](phase-3-verdrahtung.md)) | standard | complete |
 | 3a | Retro- und Prüf-Skills des Benutzers schlagen Stations-Skripte vor und prüfen vorhandene auf Nutzen (außerhalb des Repos; Auftrag im Brief der Station) | standard | complete |
-| 4 | facepass: Manifest, Skills ohne doppelte Schritte; Plan-Abschluss mit Versions-Tag ([phase-4-facepass.md](phase-4-facepass.md)) | standard | pending |
+| 4 | facepass: Manifest, Skills ohne doppelte Schritte; Plan-Abschluss mit Versions-Tag ([phase-4-facepass.md](phase-4-facepass.md)) | standard | complete |
 
 Reihenfolge 1 → 2 → 3 → 3a → 4, jede baut auf der vorigen auf (3a braucht das fertige Format aus Phase 3). Phase 4 braucht das facepass-Repository im Vorhaben (Benutzer-Station davor).
 
@@ -127,12 +127,28 @@ Fehlerklassen geprüft (Vault): werkzeuge/manager.md, werkzeuge/bash-shell.md, s
 
 ## Summary
 
+Projekteigene Stations-Skripte: ein Repository legt unter `.verwalter/stationen.json` Schritte für Start, Gate und Abschluss einer Station fest (Programme und MCP-Aufrufe), Felder `vars` und `bericht` an Umsetzung und Fertigmeldung, Laufprotokoll, Prüf- und Retro-Skills des Benutzers, facepass als Erstnutzer. Alle Phasen complete; belegt per Prüfkette und `station-hooks-probe --dry`, nichts davon in einer echten Station gelaufen.
+
 ## Files touched
+
+Verwalter: `src-tauri/src/station_hooks/`, Anbindung in Start, Gate und Abschluss der Fertigmeldung, Migrationen 027 und 028, `docs/stations-skripte.md`, ADR 082. facepass: `.verwalter/stationen.json`, `.claude/skills/project-implementing/{SKILL.md,references/session-start.md}`, `.claude/skills/project-planning/references/verwalter.md`. Außerhalb von Repos: User-Skills `session-review` und `audit` (Phase 3a).
 
 ## Commits
 
+Verwalter: 29300b3, 954a7e8, 7af443f, 7f06179 sowie Abschluss- und Release-Commit. facepass: 0955558 (direkt auf `master`, ohne Ticket und Arbeitsbaum auf ausdrückliche Anweisung des Benutzers).
+
 ## Deviations from plan
 
+- facepass: Commit direkt auf `master` im Hauptbaum, ohne Ticket, Branch und Arbeitsbaum (Benutzer: „mach einfach im Maschinenraum auf master“); gepusht. Folge: das Manifest wirkt ab dem nächsten Stationsstart eines Vorhabens mit facepass.
+- Probe der lesenden Schritte ohne `--dry` entfiel: der Benutzer wählte „nur trocken prüfen“, kein Ticket genannt. Trocken geprüft: `start`, `gate`, `abschluss` laden fehlerfrei, Platzhalter lösen auf.
+- Stufenzuordnung nach facepass-Skills: `start_work` bei Test, Umsetzung, Fix-Runde, Abschluss, Merge (nicht bei Review und Merge-Review, deren Ticket schon abgeschlossen ist bzw. die am Goal kommentieren); `complete_work` bei Umsetzung, Fix-Runde, Abschluss, Merge; `add_comment` am Phasen-Task bei Review, am Goal bei Merge-Review; Test schließt per `pause_work` selbst ab (kein Manifest-Schritt). Wissensbasis-Check als Gate bei Umsetzung, Fix-Runde, Abschluss, Merge.
+- Server-Schema: `list_comments` und `get_wiki_page` haben kein `max_chars`; die Kürzung läuft über das Manifest-Feld `max_chars` am Schritt.
+- Verbrauchsmarke „Stations-Skripte facepass aktiv“ am 2026-12-03 gesetzt.
+
 ## Follow-ups
+
+- Nicht live erprobt: Start-Block, Gate-Ablehnung, Abschluss mit `bericht`, 70-s-Messung, MCP-Pfad gegen den echten Manager, lesende Probe gegen ein echtes Ticket; ein echter `complete_work` mit langem `bericht` (Verbindungsabbruch bei langen Nachrichten bleibt 🟡).
+- `consumption_compare` gegen die Marke erst nach einigen Stationen mit Manifest aussagekräftig.
+- facepass: `regelabgleich verweise` meldet 7 Befunde, alle schon vor dieser Änderung vorhanden (u. a. `../tools/testlauf.py`, `references/ui.md`); `kb check` erzeugt beim Lauf Änderungen an `docs/INDEX.md` (Abschnitt „Registrierte Quellen“), die nicht mitcommittet wurden.
 
 - Mitgelieferte Standard-Skills (vom Benutzer am 2026-12-02 als eigener Plan nach diesem bestellt): der Verwalter liefert einen allgemeinen Kern der Ablauf-Skills mit (Umsetzen, Planen, Committen, Retro, Prüfen), damit Stationen auch ohne eigene Skills des Benutzers funktionieren; Benutzer- und Projekt-Skills gleichen Namens haben Vorrang. Planen, sobald die Stations-Skripte in Betrieb sind.
