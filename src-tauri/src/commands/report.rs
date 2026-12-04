@@ -2,7 +2,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::error::CommandError;
 use crate::report::model::ReportView;
-use crate::report::{self, TidyRuns};
+use crate::report::{self, SummaryRuns, TidyRuns};
 
 /// Der Review-Bericht einer Umsetzung (ADR 073). `async`, weil Datenbank und Git gelesen werden.
 #[tauri::command]
@@ -36,6 +36,26 @@ pub async fn report_retidy(app: AppHandle, phase_id: String) -> Result<(), Comma
 #[tauri::command]
 pub fn report_cancel_tidy(app: AppHandle, phase_id: String) -> Result<(), CommandError> {
     app.state::<TidyRuns>().cancel(&phase_id);
+    Ok(())
+}
+
+/// Schreibt das Fazit der Umsetzung neu (ADR 089); kehrt sofort zurück, das Ergebnis meldet
+/// `report://changed`. Läuft schon eines, passiert nichts.
+#[tauri::command]
+pub async fn report_summarize(
+    app: AppHandle,
+    implementation_id: String,
+) -> Result<(), CommandError> {
+    report::summarize(&app, &implementation_id)
+}
+
+/// Bricht das laufende Fazit ab; ein früheres bleibt. Läuft keines, ist das kein Fehler.
+#[tauri::command]
+pub fn report_cancel_summary(
+    app: AppHandle,
+    implementation_id: String,
+) -> Result<(), CommandError> {
+    app.state::<SummaryRuns>().cancel(&implementation_id);
     Ok(())
 }
 

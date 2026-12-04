@@ -156,6 +156,10 @@ pub fn assemble(
         implementation_id: view.id.clone(),
         phases: assembled,
         acceptance: acceptance_of(view),
+        // Das Fazit liegt nicht in den Phasen; `report::load` hängt es an.
+        summary: None,
+        summarizing_since: None,
+        summary_error: None,
     }
 }
 

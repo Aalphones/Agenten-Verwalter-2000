@@ -1,6 +1,6 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030). **Phase:** 2/6 complete (Haiku gewichtet die Stopps, Schaubilder oben an der Phase; Prüfkette grün, Probe „tidy 4 --haiku“ bestanden). **Nächster Schritt:** Phase 3 — Fazit der Umsetzung durch Sonnet.
+**Aktiver Plan:** `docs/planning/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030). **Phase:** 3/6 complete (Fazit der Umsetzung durch Sonnet, Befehle `report_summarize`/`report_cancel_summary`; Prüfkette grün, Probe „summary --sonnet“ bestanden, Anstoß in der laufenden App nicht gelaufen). **Nächster Schritt:** Phase 4 — Oberfläche: Überblick.
 
 **Zuletzt archiviert (Berichts-Notizen am Plan-Ordner):** `docs/archive/2026-12/2026-12-04_bericht-plan-ordner.md` (ADR 088, keine Migration), Release `v0.87.3` — Prüfkette grün, per `report-probe` gegen eine Datenbank-Kopie belegt; nicht in der laufenden App gelaufen. Follow-ups im Plan.
 

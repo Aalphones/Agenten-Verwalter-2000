@@ -7,4 +7,8 @@ export type ReportChangedEvent = { implementationId: string,
 /**
  * Die Phasen der Umsetzung, die Haiku gerade ordnet.
  */
-tidyingPhaseIds: Array<string>, };
+tidyingPhaseIds: Array<string>, 
+/**
+ * Sonnet schreibt gerade das Fazit der Umsetzung.
+ */
+summarizing: boolean, };

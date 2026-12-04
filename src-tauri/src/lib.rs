@@ -153,6 +153,7 @@ pub fn run() {
             retention::start(app.handle().clone());
             app.manage(ViewHandles::default());
             app.manage(report::TidyRuns::default());
+            app.manage(report::SummaryRuns::default());
             app.manage(report::ReportNudges::default());
             // Ohne Server fehlen nur Artefakte und Betrachter; `artifacts_list`, `file_view_url` und
             // `vault_preview_url` melden das.
@@ -318,6 +319,8 @@ pub fn run() {
             commands::report::report_retidy,
             commands::report::report_cancel_tidy,
             commands::report::report_tidying,
+            commands::report::report_summarize,
+            commands::report::report_cancel_summary,
             commands::implementation::implementation_list,
             commands::implementation::implementation_report,
             commands::implementation::implementation_new_inquiry,

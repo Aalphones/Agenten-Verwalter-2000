@@ -35,10 +35,26 @@ export function tidyingPhases(implementationId: string): Promise<string[]> {
   return invoke<string[]>('report_tidying', { implementationId });
 }
 
+/** Schreibt das fertige Fazit der Umsetzung neu (Sonnet); kehrt sofort zurück, das Ergebnis meldet `report://changed`.
+ *  Läuft schon eines, passiert nichts.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `database`, `io` */
+export function summarizeReport(implementationId: string): Promise<void> {
+  return invoke('report_summarize', { implementationId });
+}
+
+/** Bricht das laufende Fazit ab; ohne eines passiert nichts. */
+export function cancelSummary(implementationId: string): Promise<void> {
+  return invoke('report_cancel_summary', { implementationId });
+}
+
 export function onReportChanged(
-  callback: (implementationId: string, tidyingPhaseIds: string[]) => void,
+  callback: (implementationId: string, tidyingPhaseIds: string[], isSummarizing: boolean) => void,
 ): Promise<UnlistenFn> {
   return listen<ReportChangedEvent>(REPORT_CHANGED_EVENT, (event: Event<ReportChangedEvent>) => {
-    callback(event.payload.implementationId, event.payload.tidyingPhaseIds);
+    callback(
+      event.payload.implementationId,
+      event.payload.tidyingPhaseIds,
+      event.payload.summarizing,
+    );
   });
 }

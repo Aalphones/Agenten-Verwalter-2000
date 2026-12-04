@@ -304,6 +304,7 @@ pub fn own_runs_theme(runs: &[OwnRunSum]) -> Theme {
 fn own_run_purpose_name(purpose: &str) -> &str {
     match purpose {
         "report_tidy" => "Review-Bericht ordnen",
+        "report_summary" => "Bericht-Fazit",
         "tldr_session" => "TL;DR Session",
         "tldr_project" => "TL;DR Vorhaben",
         "title" => "Titel",

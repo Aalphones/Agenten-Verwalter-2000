@@ -22,12 +22,20 @@
 
 ## Checkliste
 
-- [ ] `summary.rs` nach AK 1–4; Typen `ReportSummary`, `SummaryItem`, `SummaryTodo`, `SummaryPicture` in `model.rs` (Kontrakt der README).
-- [ ] DB-Funktionen `store_summary`, `store_summary_error`, `load_summary` in `db/report.rs`, Durchreichung im `SessionRegistry` wie `store_report_tidy`.
-- [ ] `SummaryRuns`, `run_summary`, Anstoß aus `on_station_completed` nach AK 5–6.
-- [ ] Befehle, Registrierung in `lib.rs`, Wrapper, `ReportChangedEvent.summarizing`.
-- [ ] `report-probe` um `<Kopie> <Umsetzungs-ID> summary [--sonnet]` erweitern (ohne `--sonnet`: Eingabe drucken; mit: Aufruf, Antwort, Prüfergebnis, ohne zu speichern); Zeile in `docs/probes.md` ergänzen.
-- [ ] Probe `summary --sonnet` für `bc1ef815-4aa4-468d-ad0e-ba805943d505` fahren: jeder Verweis gültig, Gesamtbild nur mit Knoten aus den Schaubildern der Phasen 1 und 2; Ergebnis im Report-Back festhalten.
-- [ ] `pnpm bindings`; `scripts/check.ps1` grün; `docs/code-map.md` Zeile „Review-Bericht“ um `summary.rs` ergänzen.
+- [x] `summary.rs` nach AK 1–4; Typen `ReportSummary`, `SummaryItem`, `SummaryTodo`, `SummaryPicture` in `model.rs` (Kontrakt der README).
+- [x] DB-Funktionen `store_summary`, `store_summary_error`, `load_summary` in `db/report.rs`, Durchreichung im `SessionRegistry` wie `store_report_tidy`.
+- [x] `SummaryRuns`, `run_summary`, Anstoß aus `on_station_completed` nach AK 5–6.
+- [x] Befehle, Registrierung in `lib.rs`, Wrapper, `ReportChangedEvent.summarizing`.
+- [x] `report-probe` um `<Kopie> <Umsetzungs-ID> summary [--sonnet]` erweitern (ohne `--sonnet`: Eingabe drucken; mit: Aufruf, Antwort, Prüfergebnis, ohne zu speichern); Zeile in `docs/probes.md` ergänzen.
+- [x] Probe `summary --sonnet` für `bc1ef815-4aa4-468d-ad0e-ba805943d505` fahren: jeder Verweis gültig, Gesamtbild nur mit Knoten aus den Schaubildern der Phasen 1 und 2; Ergebnis im Report-Back festhalten.
+- [x] `pnpm bindings`; `scripts/check.ps1` grün; `docs/code-map.md` Zeile „Review-Bericht“ um `summary.rs` ergänzen.
 
 ## Report-Back
+
+**Nachweis:** `report-probe … summary --sonnet` für `bc1ef815-…` („Bibliothek ansehen und bearbeiten“, 7 Phasen, 27 s): 8 Änderungen, 12 Aufgaben, 6 App-Schritte, 5 Entscheidungen, alle 31 Verweise gültig (Phase und Stopp vorhanden), Gesamtbild nur aus den Knoten des Schaubilds von Phase 1 (das von Phase 2 ließ Sonnet weg), keine neuen Bauteile. Der erste Lauf verwarf alle Punkte, weil Sonnet `phase-1` statt `1` schrieb; seitdem steht der Schlüssel in der Eingabe als „phaseKey: 1“ und der Prompt verlangt ihn unverändert.
+
+**Abweichungen:** (1) Die Bezeichnung „Bericht-Fazit“ steht in `consumption/receipt.rs` (dort sitzt `own_run_purpose_name`), nicht in `classify.rs`. (2) Die Eingabe nennt alle begonnenen Phasen, nicht nur geordnete; eine Phase ohne gültige Ordnung fiele sonst samt ihren Risiken aus dem Fazit. (3) Die Dateiliste kommt aus den Code-Blöcken der Stopps und trägt den Repository-Schlüssel statt des Anzeigenamens.
+
+**Nebenbefund behoben:** `db::report::insert_entry` übergab 24 Parameter bei 22 Platzhaltern und schrieb `headline`/`severity` nicht mit (Phase 1) — jedes `report_note` wäre gescheitert. Spalten und Platzhalter ergänzt.
+
+**Nicht gelaufen:** der automatische Anstoß nach der letzten Agenten-Station, `report_summarize` und der Abbruch in der laufenden App; nur Prüfkette und Probe.

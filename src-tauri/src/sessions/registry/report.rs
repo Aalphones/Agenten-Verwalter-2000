@@ -200,6 +200,37 @@ impl SessionRegistry {
         })
     }
 
+    /// Speichert das Fazit der Umsetzung als JSON.
+    pub fn store_report_summary(
+        &self,
+        implementation_id: &str,
+        summary_json: &str,
+        summary_at: f64,
+    ) -> Result<(), CommandError> {
+        self.database.with(|connection| {
+            report_rows::store_summary(connection, implementation_id, summary_json, summary_at)
+        })
+    }
+
+    /// Setzt den Fehlersatz des Fazits; ein früheres Fazit bleibt.
+    pub fn store_report_summary_error(
+        &self,
+        implementation_id: &str,
+        error: &str,
+    ) -> Result<(), CommandError> {
+        self.database.with(|connection| {
+            report_rows::store_summary_error(connection, implementation_id, error)
+        })
+    }
+
+    pub fn report_summary(
+        &self,
+        implementation_id: &str,
+    ) -> Result<Option<report_rows::SummaryRow>, CommandError> {
+        self.database
+            .with(|connection| report_rows::load_summary(connection, implementation_id))
+    }
+
     pub fn implementation_of_phase(&self, phase_id: &str) -> Result<Option<String>, CommandError> {
         self.database
             .with(|connection| report_rows::implementation_of_phase(connection, phase_id))

@@ -103,8 +103,8 @@ pub fn insert_entry(
         "INSERT INTO report_entries (implementation_id, phase_id, station_id, session_id, number, \
          tool, note_kind, resolves, text, caption, mermaid, image_file, image_width, \
          image_height, marks, screen, repository_key, path, line_from, line_to, anchor_text, \
-         created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, \
-         ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
+         created_at, headline, severity) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, \
+         ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)",
         params![
             entry.implementation_id,
             entry.phase_id,
@@ -275,6 +275,65 @@ pub fn load_phases(
         })?
         .collect::<rusqlite::Result<Vec<PhaseRow>>>()?;
     Ok(phases)
+}
+
+/// Die Zeile von `report_summaries`: das Fazit einer Umsetzung.
+#[derive(Debug, Clone)]
+pub struct SummaryRow {
+    /// Das geprüfte Fazit als JSON (`ReportSummary`).
+    pub summary_json: Option<String>,
+    pub summary_error: Option<String>,
+}
+
+/// Speichert ein gültiges Fazit und räumt einen früheren Fehler weg.
+pub fn store_summary(
+    connection: &Connection,
+    implementation_id: &str,
+    summary_json: &str,
+    summary_at: f64,
+) -> Result<(), CommandError> {
+    connection.execute(
+        "INSERT INTO report_summaries (implementation_id, summary_json, summary_at) \
+         VALUES (?1, ?2, ?3) ON CONFLICT(implementation_id) DO UPDATE SET \
+             summary_json = excluded.summary_json, summary_at = excluded.summary_at, \
+             summary_error = NULL",
+        params![implementation_id, summary_json, summary_at],
+    )?;
+    Ok(())
+}
+
+/// Setzt nur den Fehlersatz des Fazits; ein früheres Fazit bleibt.
+pub fn store_summary_error(
+    connection: &Connection,
+    implementation_id: &str,
+    error: &str,
+) -> Result<(), CommandError> {
+    connection.execute(
+        "INSERT INTO report_summaries (implementation_id, summary_error) VALUES (?1, ?2) \
+         ON CONFLICT(implementation_id) DO UPDATE SET summary_error = excluded.summary_error",
+        params![implementation_id, error],
+    )?;
+    Ok(())
+}
+
+/// Das Fazit der Umsetzung; `None`, wenn nie eines versucht wurde.
+pub fn load_summary(
+    connection: &Connection,
+    implementation_id: &str,
+) -> Result<Option<SummaryRow>, CommandError> {
+    let row = connection
+        .query_row(
+            "SELECT summary_json, summary_error FROM report_summaries WHERE implementation_id = ?1",
+            params![implementation_id],
+            |row| {
+                Ok(SummaryRow {
+                    summary_json: row.get(0)?,
+                    summary_error: row.get(1)?,
+                })
+            },
+        )
+        .optional()?;
+    Ok(row)
 }
 
 /// Die Umsetzung, zu der die Phase gehört; `None` für eine unbekannte Phase.

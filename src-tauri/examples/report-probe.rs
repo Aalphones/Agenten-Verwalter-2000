@@ -10,6 +10,8 @@
 //! aufgelöst wie im Werkzeug)
 //! bzw. `… -- <Datenbank-Kopie> <Umsetzungs-ID> view` (druckt den Bericht, wie ihn `report_load`
 //! zusammensetzt; die Dauer geht nach stderr)
+//! bzw. `… -- <Datenbank-Kopie> <Umsetzungs-ID> summary [--sonnet]` (druckt die Eingabe des Fazits;
+//! mit `--sonnet` zusätzlich Antwort und Prüfergebnis, ohne etwas zu speichern)
 //! bzw. `… -- <Datenbank-Kopie> <Umsetzungs-ID> checks <Phasen-Key>` (druckt die Ordner der
 //! Suche, die gefundenen Berichtsdateien, die Prüfwerte und die Lücken, ohne zu speichern)
 //! bzw. `… -- <Datenbank-Kopie> <Umsetzungs-ID> gap <Station-ID>` (druckt den Satz, mit dem die
@@ -45,8 +47,9 @@ use verwalter_lib::report::assemble::{self, AssembleContext};
 use verwalter_lib::report::checks::{self, PhaseEvidence, SessionLog};
 use verwalter_lib::report::model::{
     PhaseChecks, ReportBlock, ReportCode, ReportNote, ReportPhase, ReportRow, ReportRowKind,
-    ReportScreen, ReportShot, ReportStop, ReportView,
+    ReportScreen, ReportShot, ReportStop, ReportSummary, ReportView,
 };
+use verwalter_lib::report::summary;
 use verwalter_lib::report::tidy::{self, ExplainStop, StationTrace, TidyAnswer, Unexplained};
 use verwalter_lib::report::{
     NO_REPORT_HINT, add_repositories, anchor, explainable, is_unreported, raw, unordered_traces,
@@ -54,9 +57,10 @@ use verwalter_lib::report::{
 use verwalter_lib::settings::{self, model::Settings};
 use verwalter_lib::worktrees;
 
-const USAGE: &str = "Aufruf: report-probe <Datenbank-Kopie> <Umsetzungs-ID> raw <Phasen-Key> | <Datenbank-Kopie> <Umsetzungs-ID> tidy <Phasen-Key> [--haiku] | <Datenbank-Kopie> [<Umsetzungs-ID>] anchor <Session-ID> | <Datenbank-Kopie> <Umsetzungs-ID> anchor <Session-ID> <at> | <Datenbank-Kopie> <Umsetzungs-ID> view | <Datenbank-Kopie> <Umsetzungs-ID> checks <Phasen-Key> | <Datenbank-Kopie> <Umsetzungs-ID> gap <Station-ID>";
+const USAGE: &str = "Aufruf: report-probe <Datenbank-Kopie> <Umsetzungs-ID> raw <Phasen-Key> | <Datenbank-Kopie> <Umsetzungs-ID> tidy <Phasen-Key> [--haiku] | <Datenbank-Kopie> [<Umsetzungs-ID>] anchor <Session-ID> | <Datenbank-Kopie> <Umsetzungs-ID> anchor <Session-ID> <at> | <Datenbank-Kopie> <Umsetzungs-ID> view | <Datenbank-Kopie> <Umsetzungs-ID> summary [--sonnet] | <Datenbank-Kopie> <Umsetzungs-ID> checks <Phasen-Key> | <Datenbank-Kopie> <Umsetzungs-ID> gap <Station-ID>";
 const NO_GAP: &str = "keine Lücke";
 const HAIKU_FLAG: &str = "--haiku";
+const SONNET_FLAG: &str = "--sonnet";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = env::args().skip(1).collect();
@@ -90,6 +94,10 @@ fn main() -> ExitCode {
             anchor_at_of(&database_path, implementation_id, session_id, at)
         }
         [_, implementation_id, "view"] => view_of(&database_path, implementation_id),
+        [_, implementation_id, "summary"] => summary_of(&database_path, implementation_id, false),
+        [_, implementation_id, "summary", SONNET_FLAG] => {
+            summary_of(&database_path, implementation_id, true)
+        }
         [_, implementation_id, "gap", station_id] => {
             gap_of(&database_path, implementation_id, station_id)
         }
@@ -534,6 +542,74 @@ fn view_of(database_path: &Path, implementation_id: &str) -> Result<String, Stri
     );
     eprintln!("Dauer: {} ms", started.elapsed().as_millis());
     Ok(printed(&report))
+}
+
+/// Die Eingabe des Fazits wie `report::run_summary` sie bildet; mit `asks_sonnet` ein echter
+/// Aufruf samt Antwort und Prüfergebnis, ohne etwas zu speichern.
+fn summary_of(
+    database_path: &Path,
+    implementation_id: &str,
+    asks_sonnet: bool,
+) -> Result<String, String> {
+    let database = Database::open(database_path).map_err(text_of)?;
+    let loaded = load_report(&database, implementation_id)?;
+    let report = assemble::assemble(
+        &loaded.view,
+        &loaded.entries,
+        &loaded.phases,
+        &loaded.context,
+    );
+    let input = summary::summary_input(&report, &summary::repo_files(&report));
+    if !asks_sonnet {
+        return Ok(input);
+    }
+    println!("{input}\n");
+    let exe = find_claude().ok_or_else(|| "Claude-Kommandozeile nicht gefunden".to_owned())?;
+    let cwd = database_path
+        .parent()
+        .filter(|parent: &&Path| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let request = PrintRequest {
+        model: ModelId::Sonnet,
+        system_prompt: summary::SUMMARY_SYSTEM,
+        json_schema: summary::SUMMARY_SCHEMA,
+        input: &input,
+        local: None,
+        leading_args: &[],
+        codex: None,
+        cancel: None,
+    };
+    let started = Instant::now();
+    let response = run_print(&exe, cwd, &request, summary::SUMMARY_TIMEOUT)?;
+    eprintln!("Dauer: {} s", started.elapsed().as_secs());
+    if let Some(error) = response.error {
+        return Err(error);
+    }
+    println!("## Antwort\n{:#}\n", response.structured);
+    let answer: ReportSummary = serde_json::from_value(response.structured)
+        .map_err(|error| format!("Antwort von Claude nicht lesbar: {error}"))?;
+    let sent = [
+        answer.changes.len(),
+        answer.todo.len(),
+        answer.check.len(),
+        answer.decisions.len(),
+    ];
+    let checked = summary::check(answer, &report)?;
+    let kept = [
+        checked.changes.len(),
+        checked.todo.len(),
+        checked.check.len(),
+        checked.decisions.len(),
+    ];
+    Ok(format!(
+        "## Prüfung\nbestanden; Punkte gesendet → behalten (Änderungen, Aufgaben, App, Entschieden): {sent:?} → {kept:?}; Gesamtbild: {}\n\n{}",
+        if checked.picture.is_some() {
+            "ja"
+        } else {
+            "nein"
+        },
+        serde_json::to_string_pretty(&checked).map_err(|error| error.to_string())?
+    ))
 }
 
 /// Wie `report::completion_gap` ohne dessen Merkliste: Schalter und Lücke im Bericht.

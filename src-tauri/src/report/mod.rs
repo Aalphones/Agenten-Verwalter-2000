@@ -2,7 +2,8 @@
 //! Einträge an; die Zeilen liegen in `db::report`, die Bilder im Bericht-Ordner. Sind die
 //! Agenten-Stationen einer Phase fertig, ordnet Haiku sie im Thread `report-tidy`; danach liest
 //! derselbe Thread die Prüfwerte. Auf Wunsch ordnet Haiku auch eine laufende Phase, dann ohne
-//! Prüfwerte (ADR 075).
+//! Prüfwerte (ADR 075). Nach der letzten Agenten-Station der Umsetzung schreibt Sonnet im selben
+//! Thread das Fazit (ADR 089).
 pub mod anchor;
 pub mod assemble;
 pub mod checks;
@@ -12,6 +13,7 @@ pub mod model;
 pub mod outside;
 pub mod range;
 pub mod raw;
+pub mod summary;
 pub mod tidy;
 pub mod tools;
 pub mod way;
@@ -25,9 +27,10 @@ use std::thread;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::agents::claude::print::{
-    CANCELLED, HaikuRequest, OWN_RUN_REPORT_TIDY, OwnRun, ask_haiku, print_program,
+    CANCELLED, HaikuRequest, OWN_RUN_REPORT_SUMMARY, OWN_RUN_REPORT_TIDY, OwnRun, ask_haiku,
+    ask_model, print_program,
 };
-use crate::agents::event::ChatEntry;
+use crate::agents::event::{ChatEntry, ModelId};
 use crate::artifacts::server::ArtifactServer;
 use crate::changes::ChangesInput;
 use crate::changes::model::ChangesReach;
@@ -45,7 +48,7 @@ use crate::sessions::registry::SessionRegistry;
 use crate::settings::{self, model::Settings};
 use assemble::AssembleContext;
 use checks::{PhaseEvidence, SessionLog};
-use model::{ReportChangedEvent, ReportPhaseState, ReportView};
+use model::{ReportChangedEvent, ReportPhaseState, ReportSummary, ReportView};
 use tidy::{ExplainStop, StationTrace, TidyAnswer, Unexplained};
 
 pub const REPORT_CHANGED_EVENT: &str = "report://changed";
@@ -54,6 +57,10 @@ const TIDY_THREAD: &str = "report-tidy";
 const UNKNOWN_PHASE: &str = "Phase nicht gefunden:";
 const TIDY_REJECTED: &str = "Ordnung verworfen:";
 const HAIKU_FAILED: &str = "Haiku nicht erreichbar:";
+const SUMMARY_THREAD: &str = "report-summary";
+const SUMMARY_REJECTED: &str = "Fazit verworfen:";
+const SONNET_FAILED: &str = "Sonnet nicht erreichbar:";
+const NOTHING_TO_SUMMARIZE: &str = "noch keine Phase begonnen";
 const NO_SESSION_TO_ORDER: &str = "keine Session des Vorhabens geladen";
 /// Der Fehlertext, mit dem die erste Fertigmeldung ohne Bericht zurückgeht (`completion_gap`).
 pub const NO_REPORT_HINT: &str = "Du hast Dateien geändert, aber nichts im Review-Bericht erklärt. Erkläre deine Änderungen jetzt mit mcp__verwalter__report_note (das Warum in zwei, drei Sätzen, at auf die Stelle) und melde dann erneut fertig. Eine zweite Meldung ohne Erklärung geht durch.";
@@ -100,7 +107,17 @@ pub fn load(app: &AppHandle, implementation_id: &str) -> Result<ReportView, Comm
         .iter()
         .filter_map(|phase: &PhaseView| Some((phase.id.clone(), runs.since(&phase.id)?)))
         .collect();
-    Ok(assemble::assemble(&view, &entries, &phases, &context))
+    let mut report = assemble::assemble(&view, &entries, &phases, &context);
+    if let Some(stored) = registry.report_summary(implementation_id)? {
+        // Ein Fazit, das sich nicht lesen lässt, gilt als keines: das nächste ersetzt es.
+        report.summary = stored
+            .summary_json
+            .as_deref()
+            .and_then(|json: &str| serde_json::from_str::<ReportSummary>(json).ok());
+        report.summary_error = stored.summary_error;
+    }
+    report.summarizing_since = app.state::<SummaryRuns>().since(implementation_id);
+    Ok(report)
 }
 
 /// Was Bericht und Prüfwerte neben den Zeilen der Datenbank aus den Sessions brauchen.
@@ -342,6 +359,205 @@ impl Drop for TidyClaim {
     }
 }
 
+/// Die Umsetzungen, deren Fazit gerade geschrieben wird; je Umsetzung läuft höchstens ein Thread.
+#[derive(Default)]
+pub struct SummaryRuns(Mutex<HashMap<String, SummaryRun>>);
+
+struct SummaryRun {
+    /// ms seit der Epoche.
+    started_at: f64,
+    cancel: Arc<AtomicBool>,
+}
+
+impl SummaryRuns {
+    /// Das Abbruch-Flag des neuen Fazits; `None`, wenn für die Umsetzung schon eines läuft.
+    fn claim(&self, implementation_id: &str) -> Option<Arc<AtomicBool>> {
+        let mut runs = self.lock();
+        if runs.contains_key(implementation_id) {
+            return None;
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        runs.insert(
+            implementation_id.to_owned(),
+            SummaryRun {
+                started_at: now_ms(),
+                cancel: Arc::clone(&cancel),
+            },
+        );
+        Some(cancel)
+    }
+
+    fn release(&self, implementation_id: &str) {
+        self.lock().remove(implementation_id);
+    }
+
+    /// Seit wann das Fazit geschrieben wird, ms seit der Epoche.
+    pub fn since(&self, implementation_id: &str) -> Option<f64> {
+        self.lock()
+            .get(implementation_id)
+            .map(|run: &SummaryRun| run.started_at)
+    }
+
+    /// Setzt das Abbruch-Flag; `true`, wenn ein Fazit lief.
+    pub fn cancel(&self, implementation_id: &str) -> bool {
+        self.lock()
+            .get(implementation_id)
+            .is_some_and(|run: &SummaryRun| {
+                run.cancel.store(true, Ordering::Relaxed);
+                true
+            })
+    }
+
+    fn lock(&self) -> MutexGuard<'_, HashMap<String, SummaryRun>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Gibt die Umsetzung auch dann frei, wenn der Thread abstürzt.
+struct SummaryClaim {
+    app: AppHandle,
+    implementation_id: String,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Drop for SummaryClaim {
+    fn drop(&mut self) {
+        self.app
+            .state::<SummaryRuns>()
+            .release(&self.implementation_id);
+        emit_changed(&self.app, &self.implementation_id);
+    }
+}
+
+/// Merkt das Fazit der Umsetzung vor und meldet es; `None`, wenn schon eines läuft.
+fn claim_summary(app: &AppHandle, implementation_id: &str) -> Option<SummaryClaim> {
+    let cancel = app.state::<SummaryRuns>().claim(implementation_id)?;
+    let claim = SummaryClaim {
+        app: app.clone(),
+        implementation_id: implementation_id.to_owned(),
+        cancel,
+    };
+    emit_changed(app, implementation_id);
+    Some(claim)
+}
+
+/// Schreibt das Fazit auf Wunsch neu; kehrt sofort zurück. Läuft schon eines, passiert nichts.
+pub fn summarize(app: &AppHandle, implementation_id: &str) -> Result<(), CommandError> {
+    let Some(claim) = claim_summary(app, implementation_id) else {
+        return Ok(());
+    };
+    thread::Builder::new()
+        .name(SUMMARY_THREAD.to_owned())
+        .spawn(move || run_claimed_summary(&claim))?;
+    Ok(())
+}
+
+fn run_claimed_summary(claim: &SummaryClaim) {
+    if let Err(error) = run_summary(&claim.app, &claim.implementation_id, &claim.cancel) {
+        eprintln!(
+            "Fazit der Umsetzung {} nicht geschrieben: {error}",
+            claim.implementation_id
+        );
+    }
+}
+
+/// Ob keine Agenten-Station der Umsetzung mehr offen ist; Stationen des Benutzers zählen nicht.
+fn is_last_agent_station_done(view: &ImplementationView) -> bool {
+    view.phases
+        .iter()
+        .flat_map(|phase: &PhaseView| phase.stations.iter())
+        .filter(|station: &&StationView| !station.by_user)
+        .all(|station: &StationView| station.completed_at.is_some())
+}
+
+/// Nach der Ordnung der letzten Phase: schreibt das Fazit im selben Thread, damit es die frische
+/// Ordnung liest.
+fn summarize_if_last(app: &AppHandle, implementation_id: &str) {
+    if is_switched_off(app) {
+        return;
+    }
+    let is_done = app
+        .state::<SessionRegistry>()
+        .implementation_view(implementation_id)
+        .is_ok_and(|view: ImplementationView| is_last_agent_station_done(&view));
+    if !is_done {
+        return;
+    }
+    if let Some(claim) = claim_summary(app, implementation_id) {
+        run_claimed_summary(&claim);
+    }
+}
+
+/// Fragt Sonnet nach dem Fazit der Umsetzung und speichert es oder den Grund, warum es keines gibt;
+/// nach einem Abbruch bleibt das Gespeicherte, wie es ist. Liest Datenbank, Git und das Modell,
+/// ohne dabei eine Sperre zu halten.
+pub fn run_summary(
+    app: &AppHandle,
+    implementation_id: &str,
+    cancel: &AtomicBool,
+) -> Result<(), CommandError> {
+    let registry = app.state::<SessionRegistry>();
+    let report = load(app, implementation_id)?;
+    if report
+        .phases
+        .iter()
+        .all(|phase: &model::ReportPhase| phase.state == ReportPhaseState::NotStarted)
+    {
+        return registry.store_report_summary_error(implementation_id, NOTHING_TO_SUMMARIZE);
+    }
+    let view = registry.implementation_view(implementation_id)?;
+    let input = summary::summary_input(&report, &summary::repo_files(&report));
+    let answer = view
+        .phases
+        .last()
+        .ok_or_else(|| CommandError::Internal(NO_SESSION_TO_ORDER.to_owned()))
+        .and_then(|phase: &PhaseView| order_session_id(&registry, &view, phase))
+        .map_err(|error: CommandError| error.to_string())
+        .and_then(|session_id: String| {
+            let own_run = OwnRun {
+                purpose: OWN_RUN_REPORT_SUMMARY,
+                session_id: Some(session_id.clone()),
+                project_id: Some(view.project_id.clone()),
+                implementation_id: Some(view.id.clone()),
+                phase_key: None,
+            };
+            let program =
+                print_program(app, &session_id).map_err(|error: CommandError| error.to_string())?;
+            ask_model::<ReportSummary>(
+                app,
+                &program,
+                ModelId::Sonnet,
+                &HaikuRequest {
+                    system_prompt: summary::SUMMARY_SYSTEM,
+                    json_schema: summary::SUMMARY_SCHEMA,
+                    input: &input,
+                    timeout: summary::SUMMARY_TIMEOUT,
+                    cancel: Some(cancel),
+                },
+                &own_run,
+            )
+        });
+    if answer
+        .as_ref()
+        .is_err_and(|failure: &String| failure == CANCELLED)
+    {
+        return Ok(());
+    }
+    let checked = match answer {
+        Ok(answer) => summary::check(answer, &report)
+            .map_err(|reason: String| format!("{SUMMARY_REJECTED} {reason}")),
+        Err(failure) => Err(format!("{SONNET_FAILED} {failure}")),
+    };
+    match checked {
+        Ok(summary) => {
+            let json = serde_json::to_string(&summary)
+                .map_err(|error| CommandError::Internal(error.to_string()))?;
+            registry.store_report_summary(implementation_id, &json, summary.at)
+        }
+        Err(message) => registry.store_report_summary_error(implementation_id, &message),
+    }
+}
+
 /// Startet die Ordnung, wenn die Station die letzte Agenten-Station ihrer Phase war. Stationen des
 /// Benutzers zählen nicht: er liest den Bericht, bevor er abnimmt. Ein Fehler geht nur ins
 /// Protokoll — die Fertigmeldung ist schon gespeichert.
@@ -520,6 +736,13 @@ fn start_phase_end(
                     claim.phase_id
                 );
             }
+            if trigger == TidyTrigger::PhaseEnd {
+                let app = claim.app.clone();
+                let implementation_id = claim.implementation_id.clone();
+                // Die Phase gilt nicht länger als „wird geordnet“, solange Sonnet schreibt.
+                drop(claim);
+                summarize_if_last(&app, &implementation_id);
+            }
         })?;
     Ok(())
 }
@@ -571,6 +794,10 @@ fn emit_changed(app: &AppHandle, implementation_id: &str) {
         ReportChangedEvent {
             implementation_id: implementation_id.to_owned(),
             tidying_phase_ids,
+            summarizing: app
+                .state::<SummaryRuns>()
+                .since(implementation_id)
+                .is_some(),
         },
     );
 }

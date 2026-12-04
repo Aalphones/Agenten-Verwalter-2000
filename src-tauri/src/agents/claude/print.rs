@@ -31,6 +31,7 @@ pub const CANCELLED: &str = "abgebrochen";
 pub const OWN_RUN_COMMIT_MESSAGE: &str = "commit_message";
 pub const OWN_RUN_MINI_RETRO: &str = "mini_retro";
 pub const OWN_RUN_REPORT_TIDY: &str = "report_tidy";
+pub const OWN_RUN_REPORT_SUMMARY: &str = "report_summary";
 pub const OWN_RUN_SIDE_QUESTION: &str = "side_question";
 pub const OWN_RUN_TITLE: &str = "title";
 pub const OWN_RUN_TLDR_PROJECT: &str = "tldr_project";

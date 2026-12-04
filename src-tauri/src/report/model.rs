@@ -11,6 +11,84 @@ pub struct ReportView {
     pub implementation_id: String,
     pub phases: Vec<ReportPhase>,
     pub acceptance: Option<ReportAcceptance>,
+    /// Das Fazit der Umsetzung (Sonnet); `None`, solange es keines gibt.
+    pub summary: Option<ReportSummary>,
+    /// Seit wann das Fazit gerade geschrieben wird, ms seit der Epoche.
+    #[ts(type = "number | null")]
+    pub summarizing_since: Option<f64>,
+    /// Warum das letzte Fazit nicht entstand; ein früheres Fazit bleibt daneben stehen.
+    pub summary_error: Option<String>,
+}
+
+/// Das Fazit der ganzen Umsetzung. Sonnet antwortet nach `summary::SUMMARY_SCHEMA` ohne `at`; die
+/// Prüfung setzt es.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportSummary {
+    pub tldr: String,
+    /// Verhaltensänderungen des Systems.
+    pub changes: Vec<SummaryItem>,
+    /// Was der Prüfer tun oder wissen muss.
+    pub todo: Vec<SummaryTodo>,
+    /// Schritte, die der Prüfer in der App ansieht.
+    pub check: Vec<SummaryItem>,
+    pub decisions: Vec<SummaryItem>,
+    #[serde(default)]
+    pub picture: Option<SummaryPicture>,
+    /// Zeitpunkt der Prüfung, ms seit der Epoche.
+    #[serde(default)]
+    pub at: f64,
+}
+
+/// Ein Punkt des Fazits samt Sprungziel: die Phase und, wenn genannt, ihr Stopp.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryItem {
+    pub text: String,
+    /// Ein Halbsatz Begründung oder Folge.
+    #[serde(default)]
+    pub sub: Option<String>,
+    pub phase_key: String,
+    /// `ReportStop.index` in dieser Phase.
+    #[serde(default)]
+    pub stop: Option<u32>,
+}
+
+/// Wie `SummaryItem`, dazu die Art.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryTodo {
+    pub text: String,
+    #[serde(default)]
+    pub sub: Option<String>,
+    pub phase_key: String,
+    #[serde(default)]
+    pub stop: Option<u32>,
+    pub kind: TodoKind,
+}
+
+/// `must` blockiert die Abnahme, `risk` ist ein Risiko, `note` etwas, das der Prüfer wissen soll.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum TodoKind {
+    Must,
+    Risk,
+    Note,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SummaryPicture {
+    pub view: PictureView,
+    pub caption: String,
+    pub mermaid: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum PictureView {
+    Flow,
+    Architecture,
 }
 
 /// Die erste Station `by: "you"` der letzten Phase.
@@ -258,7 +336,6 @@ pub enum ReportNoteKind {
     Mutant,
 }
 
-/// Schwere eines Befunds: `must` blockiert die Abnahme, `should` ist vor dem Merge zu beheben.
 /// Gewicht eines Stopps: `check` muss der Prüfer ansehen, `routine` ist nebensächlich.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -267,6 +344,7 @@ pub enum StopWeight {
     Routine,
 }
 
+/// Schwere eines Befunds: `must` blockiert die Abnahme, `should` ist vor dem Merge zu beheben.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum FindingSeverity {
@@ -383,6 +461,8 @@ pub struct ReportChangedEvent {
     pub implementation_id: String,
     /// Die Phasen der Umsetzung, die Haiku gerade ordnet.
     pub tidying_phase_ids: Vec<String>,
+    /// Sonnet schreibt gerade das Fazit der Umsetzung.
+    pub summarizing: bool,
 }
 
 /// Ein Bildschirm der Sichtabnahme, als JSON in `report_entries.screen`; der freie Kommentar steht
