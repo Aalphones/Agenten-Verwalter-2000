@@ -1,6 +1,6 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030). **Phase:** 3/6 complete (Fazit der Umsetzung durch Sonnet, Befehle `report_summarize`/`report_cancel_summary`; Prüfkette grün, Probe „summary --sonnet“ bestanden, Anstoß in der laufenden App nicht gelaufen). **Nächster Schritt:** Phase 4 — Oberfläche: Überblick.
+**Aktiver Plan:** `docs/planning/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030). **Phase:** 4/6 complete (Überblick mit Fazit, Zustandsleiste und Risiken ohne Fazit; Prüfkette grün, in der laufenden App nicht angesehen). **Nächster Schritt:** Phase 5 — Oberfläche: Phase und Stopp.
 
 **Zuletzt archiviert (Berichts-Notizen am Plan-Ordner):** `docs/archive/2026-12/2026-12-04_bericht-plan-ordner.md` (ADR 088, keine Migration), Release `v0.87.3` — Prüfkette grün, per `report-probe` gegen eine Datenbank-Kopie belegt; nicht in der laufenden App gelaufen. Follow-ups im Plan.
 

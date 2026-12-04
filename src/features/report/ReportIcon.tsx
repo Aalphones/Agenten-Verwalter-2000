@@ -18,7 +18,13 @@ export type ReportIconName =
   | 'flow'
   | 'ui'
   | 'msg'
-  | 'send';
+  | 'send'
+  | 'change'
+  | 'must'
+  | 'risk'
+  | 'note'
+  | 'decide'
+  | 'spark';
 
 const SHAPES: Record<ReportIconName, ReactElement> = {
   map: (
@@ -124,6 +130,45 @@ const SHAPES: Record<ReportIconName, ReactElement> = {
       <path d="m22 2-7 20-4-9-9-4Z" />
       <path d="M22 2 11 13" />
     </>
+  ),
+  change: (
+    <>
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </>
+  ),
+  must: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" x2="12" y1="8" y2="12" />
+      <line x1="12" x2="12.01" y1="16" y2="16" />
+    </>
+  ),
+  risk: (
+    <>
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </>
+  ),
+  note: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </>
+  ),
+  decide: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M6 9v6" />
+      <path d="M18 9a9 9 0 0 1-9 9" />
+      <circle cx="18" cy="6" r="3" />
+    </>
+  ),
+  spark: (
+    <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
   ),
 };
 

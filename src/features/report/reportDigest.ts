@@ -169,6 +169,23 @@ export function barMeta(
   return `${head} · zuletzt ${formatStamp(last.finishedAt)} von ${last.stationLabel}`;
 }
 
+/** Wie es um das Fazit der Umsetzung steht: da, wird geschrieben, kommt noch, fehlgeschlagen oder nie geschrieben. */
+export type SummaryState = 'done' | 'writing' | 'pending' | 'failed' | 'missing';
+
+export function summaryState(report: ReportView): SummaryState {
+  if (report.summarizingSince !== null) {
+    return 'writing';
+  }
+  if (report.summary !== null) {
+    return 'done';
+  }
+  if (report.summaryError !== null) {
+    return 'failed';
+  }
+  const isUnfinished: boolean = report.phases.some((phase: ReportPhase) => phase.state !== 'done');
+  return isUnfinished ? 'pending' : 'missing';
+}
+
 export interface OverviewFacts {
   phasesBegun: number;
   phasesTotal: number;
@@ -244,23 +261,6 @@ export function checksSummary(report: ReportView): ChecksSummary {
   return summary;
 }
 
-export interface LookItem {
-  phaseKey: string;
-  stop: ReportStop;
-}
-
-export function lookItems(report: ReportView): LookItem[] {
-  const items: LookItem[] = [];
-  for (const phase of phasesBegun(report)) {
-    for (const stop of phase.stops) {
-      if (stop.look !== null) {
-        items.push({ phaseKey: phase.key, stop });
-      }
-    }
-  }
-  return items;
-}
-
 export function notesOfBlock(block: ReportBlock): readonly ReportNote[] {
   if (block.type === 'code') {
     return block.notes;
@@ -268,10 +268,29 @@ export function notesOfBlock(block: ReportBlock): readonly ReportNote[] {
   return [];
 }
 
+const HEADLINE_MAX = 90;
+const SENTENCE_END = /[.!?](\s|$)|\n/;
+
+/** Schlagzeile eines Eintrags; ältere Einträge haben keine, dann gilt der erste Satz des Texts. */
+export function headlineOf(headline: string | null, text: string): string {
+  if (headline !== null && headline.trim() !== '') {
+    return headline.trim();
+  }
+  const trimmed: string = text.trim();
+  const end: number = trimmed.search(SENTENCE_END);
+  const sentence: string = end === -1 ? trimmed : trimmed.slice(0, end + 1).trim();
+  if (sentence.length <= HEADLINE_MAX) {
+    return sentence;
+  }
+  return `${sentence.slice(0, HEADLINE_MAX - 1).trimEnd()}…`;
+}
+
 export interface RiskItem {
   phaseKey: string;
   stop: ReportStop;
-  text: string;
+  headline: string;
+  /** Datei des Code-Blocks, an dem die Anmerkung hängt; leer ohne Block. */
+  path: string | null;
 }
 
 /** Risiko-Anmerkungen am Code, gesammelt über alle Stopps. */
@@ -282,7 +301,12 @@ export function riskItems(report: ReportView): RiskItem[] {
       for (const block of stop.blocks) {
         for (const note of notesOfBlock(block)) {
           if (note.kind === 'risk') {
-            items.push({ phaseKey: phase.key, stop, text: note.text });
+            items.push({
+              phaseKey: phase.key,
+              stop,
+              headline: headlineOf(note.headline, note.text),
+              path: block.type === 'code' ? block.path : null,
+            });
           }
         }
       }
@@ -291,10 +315,45 @@ export function riskItems(report: ReportView): RiskItem[] {
   return items;
 }
 
+/** Ein Stopp gehört unter „Zu prüfen“: so gewichtet, aus dem Diff gebaut (unerklärter Code) oder mit Risiko. */
+function isCheckStop(stop: ReportStop): boolean {
+  if (stop.weight === 'check' || stop.derived) {
+    return true;
+  }
+  return stop.blocks.some((block: ReportBlock) =>
+    notesOfBlock(block).some((note: ReportNote) => note.kind === 'risk' || note.kind === 'finding'),
+  );
+}
+
+export interface StopCounts {
+  /** Die Ordnung kennt Gewichte; ohne sie gibt es kein „zu prüfen“ und kein „Routine“. */
+  isWeighted: boolean;
+  check: number;
+  routine: number;
+}
+
+/** Zählt die Stopps der Phase nach „zu prüfen“ und „Routine“; ein Stopp mit offenem Befund der Review zählt mit. */
+export function stopCounts(phase: ReportPhase): StopCounts {
+  const isWeighted: boolean = phase.stops.some((stop: ReportStop) => stop.weight !== null);
+  if (!isWeighted) {
+    return { isWeighted, check: 0, routine: 0 };
+  }
+  const flagged = new Set<number>(
+    (phase.review?.open ?? [])
+      .map((finding: ReportFinding) => finding.stop)
+      .filter((stop: number | null): stop is number => stop !== null),
+  );
+  const check: number = phase.stops.filter(
+    (stop: ReportStop) => isCheckStop(stop) || flagged.has(stop.index),
+  ).length;
+  return { isWeighted, check, routine: phase.stops.length - check };
+}
+
 export interface OpenFinding {
   phase: ReportPhase;
   by: string;
   finding: ReportFinding;
+  headline: string;
 }
 
 export function openFindings(report: ReportView): OpenFinding[] {
@@ -304,7 +363,12 @@ export function openFindings(report: ReportView): OpenFinding[] {
       continue;
     }
     for (const finding of phase.review.open) {
-      items.push({ phase, by: phase.review.by, finding });
+      items.push({
+        phase,
+        by: phase.review.by,
+        finding,
+        headline: headlineOf(finding.headline, finding.text),
+      });
     }
   }
   return items;

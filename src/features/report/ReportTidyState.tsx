@@ -1,7 +1,8 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { useNow } from '@/features/background/useNow';
 import { ReportAskStation } from '@/features/report/ReportAskStation';
 import { ReportRetidyButton } from '@/features/report/ReportRetidyButton';
+import { ReportStateBar } from '@/features/report/ReportStateBar';
 import { formatClock, minutesBetween, reportTidyState } from '@/features/report/reportTidy';
 import {
   CANCEL_FAILED_PREFIX,
@@ -26,40 +27,8 @@ import type { ReportRepository } from '@/lib/bindings/ReportRepository';
 import { cancelTidy } from '@/lib/report';
 import { useActionError } from '@/lib/useActionError';
 import './ReportButton.css';
-import './ReportTidyState.css';
 
 const MS_PER_SECOND = 1000;
-
-interface BarProps {
-  tone: 'running' | 'waiting';
-  title: string;
-  lines: readonly string[];
-  isBusy?: boolean;
-  /** Die Knöpfe der Leiste. */
-  children?: ReactNode;
-}
-
-function Bar({ tone, title, lines, isBusy = false, children = null }: BarProps): ReactElement {
-  return (
-    <div className={`report-state report-state--${tone}`} role="status">
-      {isBusy && <span className="report-state__spin" aria-hidden="true" />}
-      <p className="report-state__text">
-        <b>{title}</b>
-        {lines.map((line: string) => (
-          <span key={line} className="report-state__sub">
-            {line}
-          </span>
-        ))}
-      </p>
-      {children !== null && <div className="report-state__actions">{children}</div>}
-      {isBusy && (
-        <span className="report-state__bar" aria-hidden="true">
-          <i />
-        </span>
-      )}
-    </div>
-  );
-}
 
 function changedFilesText(count: number): string {
   return `${pluralize(count, 'Datei', 'Dateien')} geändert`;
@@ -89,7 +58,7 @@ export function ReportTidyState({ phase }: ReportTidyStateProps): ReactElement |
       Math.floor((now - (phase.tidyingSince ?? now)) / MS_PER_SECOND),
     );
     return (
-      <Bar
+      <ReportStateBar
         tone="running"
         isBusy
         title={phase.state === 'running' ? TIDY_LIVE_RUNNING_TITLE : TIDY_DONE_RUNNING_TITLE}
@@ -107,7 +76,7 @@ export function ReportTidyState({ phase }: ReportTidyStateProps): ReactElement |
         >
           {CANCEL_LABEL}
         </button>
-      </Bar>
+      </ReportStateBar>
     );
   }
 
@@ -120,7 +89,7 @@ export function ReportTidyState({ phase }: ReportTidyStateProps): ReactElement |
     const runtime: string =
       startedAt === null ? '' : ` seit ${String(minutesBetween(startedAt, now))} min`;
     return (
-      <Bar
+      <ReportStateBar
         tone="running"
         title={TIDY_LIVE_OPEN_TITLE}
         lines={[
@@ -129,7 +98,7 @@ export function ReportTidyState({ phase }: ReportTidyStateProps): ReactElement |
         ]}
       >
         <ReportRetidyButton phase={phase} label={ORDER_LIVE_LABEL} variant="primary" />
-      </Bar>
+      </ReportStateBar>
     );
   }
 
@@ -139,7 +108,7 @@ export function ReportTidyState({ phase }: ReportTidyStateProps): ReactElement |
       ? `seitdem ${changedFilesText(phase.filesSince)}, ${pluralize(phase.entriesSince, 'neue Erklärung', 'neue Erklärungen')}`
       : 'seitdem nichts Neues';
     return (
-      <Bar
+      <ReportStateBar
         tone="running"
         title={liveOrderedTitle(formatClock(phase.tidiedAt ?? 0))}
         lines={[
@@ -150,19 +119,19 @@ export function ReportTidyState({ phase }: ReportTidyStateProps): ReactElement |
         {hasNews || phase.tidyError !== null ? (
           <ReportRetidyButton phase={phase} label={RETIDY_LABEL} variant="secondary" />
         ) : null}
-      </Bar>
+      </ReportStateBar>
     );
   }
 
   if (kind === 'failed') {
     return (
-      <Bar
+      <ReportStateBar
         tone="waiting"
         title={TIDY_FAILED_TITLE}
         lines={[`${phase.tidyError ?? ''} · ${TIDY_FAILED_HINT}`]}
       >
         <ReportRetidyButton phase={phase} label={RETIDY_LABEL} variant="secondary" />
-      </Bar>
+      </ReportStateBar>
     );
   }
 
@@ -172,7 +141,7 @@ export function ReportTidyState({ phase }: ReportTidyStateProps): ReactElement |
     ? `${phase.stationLabel} hat ${pluralize(phase.entries, 'Eintrag', 'Einträge')} in den Bericht geschrieben`
     : `${phase.stationLabel} hat 0 Einträge in den Bericht geschrieben · Haiku hatte nichts zu ordnen`;
   return (
-    <Bar
+    <ReportStateBar
       tone="waiting"
       title={hasEntries ? TIDY_UNORDERED_TITLE : TIDY_EMPTY_TITLE}
       lines={[written]}
@@ -181,6 +150,6 @@ export function ReportTidyState({ phase }: ReportTidyStateProps): ReactElement |
         <ReportAskStation sessionId={phase.stationSessionId} variant="secondary" />
       )}
       <ReportRetidyButton phase={phase} label={ORDER_HISTORY_LABEL} variant="primary" />
-    </Bar>
+    </ReportStateBar>
   );
 }

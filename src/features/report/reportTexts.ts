@@ -107,9 +107,45 @@ export const STEPS_TITLE = 'Klickpfad';
 export const STEP_COLUMNS = ['#', 'Öffnen', 'Tun', 'Erwartet', 'Bild'] as const;
 export const BEFORE_LABEL = 'vorher';
 export const AFTER_LABEL = 'nachher';
-export const LOOK_TITLE = 'Genau hinsehen';
-export const RISKS_TITLE = 'Risiken';
 export const PHASES_TITLE = 'Phasen';
+export const TLDR_LABEL = 'TL;DR';
+export const SUMMARY_ORIGIN = 'Sonnet · Fazit';
+export const CHANGES_TITLE = 'Was sich geändert hat';
+export const PICTURE_TITLE = 'Gesamtbild';
+export const TODO_TITLE = 'Was du tun musst';
+export const CHECK_TITLE = 'In der App ansehen';
+export const DECISIONS_TITLE = 'Entschieden';
+export const RISKS_AND_FINDINGS_TITLE = 'Risiken und Befunde';
+export const NOT_YET_TEXT = 'folgt';
+export const SCREENS_LINK_LABEL = 'Sichtabnahme';
+export const PICTURE_FLOW_LABEL = 'Ablauf';
+export const PICTURE_ARCHITECTURE_LABEL = 'Aufbau';
+export const LEGEND_ADDED_LABEL = 'neu';
+export const LEGEND_CHANGED_LABEL = 'geändert';
+export const LEGEND_UNCHANGED_LABEL = 'ohne Rahmen: unverändert';
+export const SUMMARY_WRITING_TITLE = 'Sonnet schreibt das Fazit.';
+export const SUMMARY_WRITING_HINT = 'du kannst die Phasen schon lesen';
+export const SUMMARY_PENDING_TITLE = 'Fazit folgt nach der letzten Station.';
+export const SUMMARY_MISSING_TITLE = 'Kein Fazit.';
+export const SUMMARY_MISSING_HINT =
+  'Dieser Bericht ist älter als das Fazit · Schlagzeilen stammen aus dem ersten Satz jeder Notiz';
+export const SUMMARY_FAILED_TITLE = 'Fazit fehlgeschlagen.';
+export const SUMMARY_WRITE_NOW_LABEL = 'Fazit jetzt schreiben';
+export const SUMMARY_WRITE_LABEL = 'Fazit schreiben lassen';
+export const SUMMARY_REWRITE_LABEL = 'Neu schreiben';
+export const SUMMARY_FAILED_PREFIX = 'Fazit ließ sich nicht starten';
+export const TOC_SUMMARY_WRITING_TEXT = 'Fazit wird geschrieben';
+export const TOC_SUMMARY_PENDING_TEXT = 'Fazit folgt';
+export const TOC_SUMMARY_MISSING_TEXT = 'kein Fazit';
+export const TOC_SUMMARY_FAILED_TEXT = 'Fazit fehlgeschlagen';
+
+export function toCheckText(count: number): string {
+  return `${pluralize(count, 'Stopp', 'Stopps')} zu prüfen`;
+}
+
+export function tocToCheckText(count: number): string {
+  return `${String(count)} zu prüfen`;
+}
 export const MOVED_TITLE = 'Stelle geändert';
 export const MOVED_HINT =
   'Diese Anmerkungen ließen sich im Endstand der Datei nicht mehr an ihrer Zeile finden.';

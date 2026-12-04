@@ -1,0 +1,17 @@
+.report-summary-picture {
+  max-width: 1040px;
+
+  .report-figure {
+    margin: 0;
+  }
+
+  .report-diagram__svg svg {
+    max-width: min(100%, 760px);
+    max-height: 520px;
+  }
+}
+
+/* Das Rahmenzeichen der Legende gilt nur für „neu“ und „geändert“. */
+.report-diagram__legend .report-summary-picture__plain::before {
+  content: none;
+}

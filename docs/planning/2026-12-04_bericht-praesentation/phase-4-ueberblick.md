@@ -20,11 +20,12 @@
 
 ## Checkliste
 
-- [ ] `ReportOverview.tsx` neu aufbauen nach AK 1–5; neue Bauteile `ReportSummaryList.tsx` (Liste aus `SummaryItem`/`SummaryTodo`) und `ReportSummaryState.tsx` (Zustandsleiste) in `src/features/report/`.
-- [ ] Gesamtbild mit dem vorhandenen Mermaid-Bauteil zeichnen (`ReportDiagram`), Legende als eigenes kleines Element.
-- [ ] `reportDigest.ts`: `lookItems` entfernen (keine anderen Aufrufer — vorher per Grep belegen), Kennzahlen-Zeile aus `overviewFacts`.
-- [ ] Texte nach `reportTexts.ts`; Stile in `ReportOverview.css` nach `entwurf.css` (Tokens der App, keine neuen Farben).
-- [ ] `ReportToc.tsx` nach AK 6; Store hört auf `summarizing` aus `report://changed`.
-- [ ] `scripts/check.ps1` grün; in `pnpm tauri dev` den Überblick einer fertigen Umsetzung bei 1366 px hell und dunkel und bei 390 px ansehen und mit dem Entwurf vergleichen.
+- [x] `ReportOverview.tsx` neu aufbauen nach AK 1–5; neue Bauteile `ReportSummaryList.tsx` (Liste aus `SummaryItem`/`SummaryTodo`) und `ReportSummaryState.tsx` (Zustandsleiste) in `src/features/report/`.
+- [x] Gesamtbild mit dem vorhandenen Mermaid-Bauteil zeichnen (`ReportDiagram`), Legende als eigenes kleines Element.
+- [x] `reportDigest.ts`: `lookItems` entfernen (keine anderen Aufrufer — vorher per Grep belegen), Kennzahlen-Zeile aus `overviewFacts`.
+- [x] Texte nach `reportTexts.ts`; Stile in `ReportOverview.css` nach `entwurf.css` (Tokens der App, keine neuen Farben).
+- [x] `ReportToc.tsx` nach AK 6; Store hört auf `summarizing` aus `report://changed`.
+- [x] `scripts/check.ps1` grün.
+- [ ] In `pnpm tauri dev` den Überblick einer fertigen Umsetzung bei 1366 px hell und dunkel und bei 390 px ansehen und mit dem Entwurf vergleichen — nicht gelaufen (Phase 5 oder Betrieb).
 
 ## Report-Back
