@@ -1,18 +1,8 @@
 .report-screens {
   margin-top: var(--space-md);
 
-  &__title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-xs) var(--space-xl);
-    margin: var(--space-5xl) 0 0;
-    font-size: var(--font-size-lg);
-  }
-
-  &__summary {
-    color: var(--color-fg-muted);
-    font-size: var(--font-size-xs);
-    font-weight: 400;
+  /* Die Bildschirme brauchen die volle Breite, nicht die Lesebreite des Aufklappers. */
+  .report-disclosure {
+    max-width: none;
   }
 }

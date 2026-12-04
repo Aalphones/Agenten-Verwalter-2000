@@ -1,22 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { ReportChecks } from '@/features/report/ReportChecks';
 import { FIGURE_DRAWN_EVENT } from '@/features/report/ReportDiagram';
+import { ReportFigureBlock } from '@/features/report/ReportFigure';
 import { ReportResult } from '@/features/report/ReportResult';
 import { ReportReviewSection } from '@/features/report/ReportReviewSection';
+import { ReportRoutine } from '@/features/report/ReportRoutine';
 import { ReportScreens } from '@/features/report/ReportScreens';
 import { ReportStop } from '@/features/report/ReportStop';
 import { ReportTidyState } from '@/features/report/ReportTidyState';
 import { ReportWay } from '@/features/report/ReportWay';
 import { ReportPhaseKeyContext } from '@/features/report/reportCommentsContext';
-import { scopeOf, stopByIndex } from '@/features/report/reportDigest';
+import { ReportSeverityContext } from '@/features/report/reportSeverityContext';
 import {
+  scopeOf,
+  severityByEntry,
+  splitStops,
+  stopByIndex,
+  type SplitStops,
+} from '@/features/report/reportDigest';
+import {
+  CHECK_GROUP_TITLE,
   NEXT_LABEL,
+  NOTHING_TO_CHECK_TEXT,
+  STOPS_GROUP_TITLE,
   OUTSIDE_LABEL,
   PREVIOUS_LABEL,
   phaseHeading,
   pluralize,
+  toCheckText,
 } from '@/features/report/reportTexts';
+import type { FindingSeverity } from '@/lib/bindings/FindingSeverity';
+import type { ReportFigure } from '@/lib/bindings/ReportFigure';
 import type { ReportPhase } from '@/lib/bindings/ReportPhase';
 import type { ReportRepository } from '@/lib/bindings/ReportRepository';
 import type { ReportStop as ReportStopData } from '@/lib/bindings/ReportStop';
@@ -43,7 +58,8 @@ interface ReportPhasePageProps {
   onOpenFile: (repositoryKey: string, path: string, line: number | null) => void;
 }
 
-/** Die Seite einer Phase: Ergebnis, Prüfzeile, Weg, Sichtabnahme, Review, dann die Stopps mit ihrem Code. */
+/** Die Seite einer Phase: TL;DR, Prüfzeile, Schaubilder, „Zu prüfen“ als Karten, „weitere Stellen“, Befunde, dann
+ *  zugeklappt Sichtabnahme und Arbeitsweg. */
 export function ReportPhasePage({
   implementationId,
   phase,
@@ -54,6 +70,13 @@ export function ReportPhasePage({
   onOpenFile,
 }: ReportPhasePageProps): ReactElement {
   const [flashIndex, setFlashIndex] = useState<number | null>(null);
+  /** Nummern der aufgeklappten Stopps; der Inhalt einer Karte wird erst gezeichnet, wenn sie hier steht. */
+  const [openStops, setOpenStops] = useState<readonly number[]>([]);
+  const [isRoutineOpen, setIsRoutineOpen] = useState<boolean>(false);
+  /** Der Sprung, zu dem gescrollt wird, sobald seine Karte offen im DOM steht. */
+  const [jump, setJump] = useState<{ index: number } | null>(null);
+  /** Der zuletzt aufgenommene Sprung des Stores, damit er nur einmal öffnet. */
+  const [handledFocus, setHandledFocus] = useState<ReportFocus | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const flashTimer = useRef<number | null>(null);
   /** Der angesprungene Stopp, solange der Sprung gilt: ein fertig gezeichnetes Schaubild darüber schiebt ihn weg. */
@@ -71,25 +94,47 @@ export function ReportPhasePage({
     }
   }, [implementationId, phase.phaseId, phase.state, markVisited]);
 
-  // Sprung auf einen Stopp dieser Seite: oben zeigen und kurz hervorheben. Ein zweites Mal nach dem nächsten Bild,
-  // weil die Randnotizen der Code-Blöcke ihre Höhe erst beim Messen bekommen.
+  const split: SplitStops = useMemo(() => splitStops(phase), [phase]);
+  const severities: ReadonlyMap<number, FindingSeverity> = useMemo(
+    () => severityByEntry(phase),
+    [phase],
+  );
+
+  const isFocusHere: boolean =
+    focus !== null && focus.implementationId === implementationId && focus.phaseKey === phase.key;
+  // Sprung auf einen Stopp dieser Seite: seine Karte (und bei Routine die Sammelkarte) aufklappen und hervorheben.
+  // Das geschieht beim Zeichnen, damit der Inhalt der Karte schon im selben Durchgang im DOM steht.
+  if (focus !== null && isFocusHere && focus !== handledFocus) {
+    const index: number = focus.stopIndex;
+    setHandledFocus(focus);
+    if (stopByIndex(phase, index) !== undefined) {
+      setOpenStops(openStops.includes(index) ? openStops : [...openStops, index]);
+      if (split.routine.some((stop: ReportStopData) => stop.index === index)) {
+        setIsRoutineOpen(true);
+      }
+      setFlashIndex(index);
+      setJump({ index });
+    }
+  }
+
   useEffect(() => {
-    if (
-      focus === null ||
-      focus.implementationId !== implementationId ||
-      focus.phaseKey !== phase.key
-    ) {
-      return undefined;
+    if (isFocusHere) {
+      clearFocus();
+    }
+  }, [isFocusHere, clearFocus]);
+
+  // Zur geöffneten Karte scrollen. Ein zweites Mal nach dem nächsten Bild, weil die Randnotizen der Code-Blöcke
+  // ihre Höhe erst beim Messen bekommen.
+  useEffect(() => {
+    if (jump === null) {
+      return;
     }
     const target: HTMLElement | null =
-      rootRef.current?.querySelector<HTMLElement>(`[data-stop="${String(focus.stopIndex)}"]`) ??
-      null;
+      rootRef.current?.querySelector<HTMLElement>(`[data-stop="${String(jump.index)}"]`) ?? null;
     if (target === null) {
-      clearFocus();
-      return undefined;
+      return;
     }
     target.scrollIntoView({ block: 'start' });
-    setFlashIndex(focus.stopIndex);
     window.requestAnimationFrame(() => {
       target.scrollIntoView({ block: 'start' });
     });
@@ -101,10 +146,7 @@ export function ReportPhasePage({
       setFlashIndex(null);
       settlingTarget.current = null;
     }, FLASH_MS);
-    // Der Sprung ist erledigt; die Aufräumfunktion dieses Effekts darf den Timer nicht mitnehmen.
-    clearFocus();
-    return undefined;
-  }, [focus, implementationId, phase.key, clearFocus]);
+  }, [jump]);
 
   // Ein Schaubild, das beim Scrollen zum Stopp erst gezeichnet wird, verschiebt die Seite: erneut zum Stopp.
   useEffect(() => {
@@ -171,6 +213,69 @@ export function ReportPhasePage({
     );
   }
 
+  function setStopOpen(index: number, isOpen: boolean): void {
+    setOpenStops((open: readonly number[]) => {
+      if (isOpen) {
+        return open.includes(index) ? open : [...open, index];
+      }
+      return open.filter((value: number) => value !== index);
+    });
+  }
+
+  function renderStop(stop: ReportStopData, isCheck: boolean, isRow: boolean): ReactElement {
+    return (
+      <ReportStop
+        key={stop.index}
+        scope={scope}
+        phase={phase}
+        stop={stop}
+        isFlashing={flashIndex === stop.index}
+        hasMargin={hasMargin}
+        isOpen={openStops.includes(stop.index)}
+        isCheck={isCheck}
+        isRow={isRow}
+        onToggle={(isOpen: boolean): void => {
+          setStopOpen(stop.index, isOpen);
+        }}
+        onOpenFile={onOpenFile}
+      />
+    );
+  }
+
+  /** Mit Gewichten „Zu prüfen“ und die Sammelkarte; ohne (ältere Ordnung) alle Stopps unter „Stopps“. */
+  function renderStops(): ReactElement | null {
+    if (phase.stops.length === 0) {
+      return null;
+    }
+    if (!split.isWeighted) {
+      return (
+        <section className="report-phase__group">
+          <h3 className="report-phase__group-head">
+            {STOPS_GROUP_TITLE}
+            <small>{pluralize(phase.stops.length, 'Stopp', 'Stopps')}</small>
+          </h3>
+          {phase.stops.map((stop: ReportStopData) => renderStop(stop, false, false))}
+        </section>
+      );
+    }
+    return (
+      <section className="report-phase__group">
+        <h3 className="report-phase__group-head">
+          {CHECK_GROUP_TITLE}
+          <small>{split.check.length > 0 ? toCheckText(split.check.length) : 'nichts'}</small>
+        </h3>
+        {split.check.length === 0 && <p className="report-phase__empty">{NOTHING_TO_CHECK_TEXT}</p>}
+        {split.check.map((stop: ReportStopData) => renderStop(stop, true, false))}
+        <ReportRoutine
+          stops={split.routine}
+          isOpen={isRoutineOpen}
+          onToggle={setIsRoutineOpen}
+          renderStop={(stop: ReportStopData): ReactElement => renderStop(stop, false, true)}
+        />
+      </section>
+    );
+  }
+
   function renderFooter(): ReactElement {
     return (
       <footer className="report-phase__foot">
@@ -208,44 +313,43 @@ export function ReportPhasePage({
 
   return (
     <ReportPhaseKeyContext.Provider value={phase.key}>
-      <div ref={rootRef} className="report-phase">
-        <p className="report-phase__kicker">{phaseHeading(phase)}</p>
-        <h2 className="report-phase__title">{phase.title}</h2>
-        {renderMeta()}
-        <ReportTidyState phase={phase} />
-        <ReportResult phase={phase} />
-        {!isRunning && phase.checks !== null && (
-          <ReportChecks
-            checks={phase.checks}
-            phase={phase}
-            onJumpToStop={jumpTo}
-            onOpenFile={onOpenFile}
-          />
-        )}
-        <ReportWay key={phase.phaseId} phase={phase} hasStop={hasStop} onJumpToStop={jumpTo} />
-        {phase.screens.length > 0 && <ReportScreens scope={scope} screens={phase.screens} />}
-        {phase.review !== null && (
-          <ReportReviewSection
-            scope={scope}
-            review={phase.review}
-            hasStop={hasStop}
-            onJumpToStop={jumpTo}
-            onOpenFile={onOpenFile}
-          />
-        )}
-        {phase.stops.map((stop: ReportStopData) => (
-          <ReportStop
-            key={stop.index}
-            scope={scope}
-            phase={phase}
-            stop={stop}
-            isFlashing={flashIndex === stop.index}
-            hasMargin={hasMargin}
-            onOpenFile={onOpenFile}
-          />
-        ))}
-        {renderFooter()}
-      </div>
+      <ReportSeverityContext.Provider value={severities}>
+        <div ref={rootRef} className="report-phase">
+          <p className="report-phase__kicker">{phaseHeading(phase)}</p>
+          <h2 className="report-phase__title">{phase.title}</h2>
+          {renderMeta()}
+          <ReportTidyState phase={phase} />
+          <ReportResult phase={phase} />
+          {!isRunning && phase.checks !== null && (
+            <ReportChecks
+              checks={phase.checks}
+              phase={phase}
+              onJumpToStop={jumpTo}
+              onOpenFile={onOpenFile}
+            />
+          )}
+          {phase.figures.map((figure: ReportFigure) => (
+            <ReportFigureBlock
+              key={`figure-${String(figure.entry)}`}
+              scope={scope}
+              figure={figure}
+            />
+          ))}
+          {renderStops()}
+          {phase.review !== null && (
+            <ReportReviewSection
+              scope={scope}
+              review={phase.review}
+              hasStop={hasStop}
+              onJumpToStop={jumpTo}
+              onOpenFile={onOpenFile}
+            />
+          )}
+          {phase.screens.length > 0 && <ReportScreens scope={scope} screens={phase.screens} />}
+          <ReportWay key={phase.phaseId} phase={phase} hasStop={hasStop} onJumpToStop={jumpTo} />
+          {renderFooter()}
+        </div>
+      </ReportSeverityContext.Provider>
     </ReportPhaseKeyContext.Provider>
   );
 }

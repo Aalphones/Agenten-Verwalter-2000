@@ -139,6 +139,20 @@ export const TOC_SUMMARY_PENDING_TEXT = 'Fazit folgt';
 export const TOC_SUMMARY_MISSING_TEXT = 'kein Fazit';
 export const TOC_SUMMARY_FAILED_TEXT = 'Fazit fehlgeschlagen';
 
+export const CHECK_GROUP_TITLE = 'Zu prüfen';
+export const STOPS_GROUP_TITLE = 'Stopps';
+export const FINDINGS_GROUP_TITLE = 'Befunde';
+export const NOTHING_TO_CHECK_TEXT = 'Nichts, das ein Risiko trägt oder eine Entscheidung braucht.';
+export const SEVERITY_LABEL: Readonly<Record<'must' | 'should' | 'minor', string>> = {
+  must: 'muss',
+  should: 'sollte',
+  minor: 'Kleinkram',
+};
+
+export function moreSpotsTitle(count: number): string {
+  return pluralize(count, 'weitere Stelle', 'weitere Stellen');
+}
+
 export function toCheckText(count: number): string {
   return `${pluralize(count, 'Stopp', 'Stopps')} zu prüfen`;
 }

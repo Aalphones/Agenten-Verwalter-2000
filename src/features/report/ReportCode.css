@@ -370,12 +370,28 @@
   &__note-text {
     min-width: 0;
     overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
   }
 
-  &__note-who {
-    margin-right: var(--space-sm);
+  &__note-kind {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
     color: var(--report-tone, var(--color-fg-muted));
+    font-size: var(--font-size-2xs);
     font-weight: 600;
+  }
+
+  &__note-head {
+    color: var(--color-fg-primary);
+    font-weight: 600;
+  }
+
+  &__note-more {
+    color: var(--color-fg-muted);
   }
 
   &__moved {

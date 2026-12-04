@@ -46,8 +46,8 @@ export function ReportWay({ phase, hasStop, onJumpToStop }: ReportWayProps): Rea
     if (startedAt === null) {
       const detours: number = way.filter((step: ReportWayStep) => step.detour).length;
       return detours === 0
-        ? stagesText(way)
-        : `${stagesText(way)} · ${pluralize(detours, 'Umweg', 'Umwege')}`;
+        ? `${stagesText(way)} der Station`
+        : `${stagesText(way)} der Station · ${pluralize(detours, 'Umweg', 'Umwege')}`;
     }
     const calls: string = pluralize(callCount(way), 'Aufruf', 'Aufrufen');
     if (isRunning) {

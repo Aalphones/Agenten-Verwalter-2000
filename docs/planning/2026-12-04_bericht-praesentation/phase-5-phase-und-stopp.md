@@ -21,13 +21,13 @@
 
 ## Checkliste
 
-- [ ] `ReportStop.tsx` als Karte nach AK 2, 7; offen/zu als lokaler Zustand, von `focus` geöffnet (AK 6).
-- [ ] Neues Bauteil `ReportRoutine.tsx` nach AK 4.
-- [ ] `ReportCode.tsx`: Randnotiz nach AK 3 (`headline` aus `ReportNote`, Fallback wie `split()` im Entwurf, als Funktion `headlineOf` in `reportDigest.ts`).
-- [ ] `ReportReviewSection.tsx`: Befunde als Karten mit Schwere; Review-Schaubilder bleiben dort.
-- [ ] `ReportPhasePage.tsx` nach AK 1, 5, 8; `ReportResult.tsx` zeigt das TL;DR mit Marke.
-- [ ] Stile nach `entwurf.css` in die jeweiligen `Report*.css`.
-- [ ] `scripts/check.ps1` grün; in `pnpm tauri dev` Phase 4 der Bibliothek-Umsetzung öffnen: Karten zu, eine Karte auf (Notizen neben den Zeilen), Sprung aus dem Überblick, 390 px.
-- [ ] `docs/code-map.md`: neue Bauteile `ReportRoutine`, `ReportSummaryList`, `ReportSummaryState`.
+- [x] `ReportStop.tsx` als Karte nach AK 2, 7; offen/zu als lokaler Zustand, von `focus` geöffnet (AK 6).
+- [x] Neues Bauteil `ReportRoutine.tsx` nach AK 4.
+- [x] `ReportCode.tsx`: Randnotiz nach AK 3 (`headline` aus `ReportNote`, Fallback wie `split()` im Entwurf, als Funktion `headlineOf` in `reportDigest.ts`).
+- [x] `ReportReviewSection.tsx`: Befunde als Karten mit Schwere; Review-Schaubilder bleiben dort.
+- [x] `ReportPhasePage.tsx` nach AK 1, 5, 8; `ReportResult.tsx` zeigt das TL;DR mit Marke.
+- [x] Stile nach `entwurf.css` in die jeweiligen `Report*.css`.
+- [ ] (nur Prüfkette grün, App nicht angesehen) `scripts/check.ps1` grün; in `pnpm tauri dev` Phase 4 der Bibliothek-Umsetzung öffnen: Karten zu, eine Karte auf (Notizen neben den Zeilen), Sprung aus dem Überblick, 390 px.
+- [x] `docs/code-map.md`: neue Bauteile `ReportRoutine`, `ReportSummaryList`, `ReportSummaryState`.
 
 ## Report-Back

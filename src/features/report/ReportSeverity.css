@@ -1,0 +1,24 @@
+.report-severity {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-sm);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-2xs);
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+
+  &--must {
+    color: var(--color-status-error);
+  }
+
+  &--should {
+    color: var(--color-status-waiting);
+  }
+
+  &--minor {
+    color: var(--color-fg-muted);
+  }
+}

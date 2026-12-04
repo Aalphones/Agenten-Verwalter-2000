@@ -44,6 +44,26 @@
     }
   }
 
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm) var(--space-md);
+  }
+
+  &__more {
+    color: var(--color-fg-muted);
+    font-size: var(--font-size-sm);
+  }
+
   &__link {
     padding: 0;
     border: 0;
@@ -72,5 +92,14 @@
       font-size: var(--font-size-sm);
       cursor: pointer;
     }
+  }
+}
+
+@media (width <= 640px) {
+  .report-review__link,
+  .report-review__done summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 }

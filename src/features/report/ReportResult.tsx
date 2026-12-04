@@ -7,6 +7,7 @@ import {
   HAIKU_NAME,
   STATION_RESULT_TITLE,
   STATION_RESULT_UNORDERED,
+  TLDR_LABEL,
 } from '@/features/report/reportTexts';
 import type { ReportPhase } from '@/lib/bindings/ReportPhase';
 import './ReportResult.css';
@@ -43,6 +44,10 @@ export function ReportResult({ phase }: ReportResultProps): ReactElement | null 
 
   return (
     <>
+      <p className="report-result__lead report-result__lead--tldr">
+        <span className="report-result__mark">{TLDR_LABEL}</span>
+        {phase.result}
+      </p>
       <p className="report-result__origin">
         <b>{HAIKU_NAME}</b>
         <span>· {sourceText()}</span>
@@ -50,7 +55,6 @@ export function ReportResult({ phase }: ReportResultProps): ReactElement | null 
           <ReportAskStation sessionId={phase.stationSessionId} variant="link" />
         )}
       </p>
-      <p className="report-result__lead">{phase.result}</p>
       {!isRunning && phase.stationResult !== null && (
         <p className="report-result__station">
           {STATION_RESULT_TITLE}: {phase.stationResult}

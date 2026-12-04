@@ -1,3 +1,4 @@
+import type { FindingSeverity } from '@/lib/bindings/FindingSeverity';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
 import type { PhaseView } from '@/lib/bindings/PhaseView';
 import type { ReportBlock } from '@/lib/bindings/ReportBlock';
@@ -285,6 +286,19 @@ export function headlineOf(headline: string | null, text: string): string {
   return `${sentence.slice(0, HEADLINE_MAX - 1).trimEnd()}…`;
 }
 
+/** Schlagzeile und übriger Text einer Notiz; ohne eigene Schlagzeile wird der erste Satz abgetrennt. */
+export function splitNote(headline: string | null, text: string): { head: string; rest: string } {
+  const trimmed: string = text.trim();
+  if (headline !== null && headline.trim() !== '') {
+    return { head: headline.trim(), rest: trimmed };
+  }
+  const head: string = headlineOf(null, trimmed);
+  if (head.endsWith('…')) {
+    return { head, rest: `… ${trimmed.slice(head.length - 1).trim()}` };
+  }
+  return { head, rest: trimmed.slice(head.length).trim() };
+}
+
 export interface RiskItem {
   phaseKey: string;
   stop: ReportStop;
@@ -332,21 +346,48 @@ export interface StopCounts {
   routine: number;
 }
 
-/** Zählt die Stopps der Phase nach „zu prüfen“ und „Routine“; ein Stopp mit offenem Befund der Review zählt mit. */
-export function stopCounts(phase: ReportPhase): StopCounts {
+export interface SplitStops {
+  isWeighted: boolean;
+  /** Unter „Zu prüfen“; ohne Gewichte leer. */
+  check: ReportStop[];
+  /** In der Sammelkarte „weitere Stellen“; ohne Gewichte leer. */
+  routine: ReportStop[];
+}
+
+/** Teilt die Stopps der Phase in „zu prüfen“ und „Routine“; ein Stopp mit offenem Befund der Review zählt mit. */
+export function splitStops(phase: ReportPhase): SplitStops {
   const isWeighted: boolean = phase.stops.some((stop: ReportStop) => stop.weight !== null);
   if (!isWeighted) {
-    return { isWeighted, check: 0, routine: 0 };
+    return { isWeighted, check: [], routine: [] };
   }
   const flagged = new Set<number>(
     (phase.review?.open ?? [])
       .map((finding: ReportFinding) => finding.stop)
       .filter((stop: number | null): stop is number => stop !== null),
   );
-  const check: number = phase.stops.filter(
-    (stop: ReportStop) => isCheckStop(stop) || flagged.has(stop.index),
-  ).length;
-  return { isWeighted, check, routine: phase.stops.length - check };
+  const check: ReportStop[] = [];
+  const routine: ReportStop[] = [];
+  for (const stop of phase.stops) {
+    (isCheckStop(stop) || flagged.has(stop.index) ? check : routine).push(stop);
+  }
+  return { isWeighted, check, routine };
+}
+
+/** Zählt die Stopps der Phase nach „zu prüfen“ und „Routine“. */
+export function stopCounts(phase: ReportPhase): StopCounts {
+  const { isWeighted, check, routine } = splitStops(phase);
+  return { isWeighted, check: check.length, routine: routine.length };
+}
+
+/** Schwere eines Befunds der Review nach seinem Eintrag; für die Randnotiz eines Befunds im Code. */
+export function severityByEntry(phase: ReportPhase): ReadonlyMap<number, FindingSeverity> {
+  const map = new Map<number, FindingSeverity>();
+  for (const finding of [...(phase.review?.open ?? []), ...(phase.review?.resolved ?? [])]) {
+    if (finding.severity !== null) {
+      map.set(finding.entry, finding.severity);
+    }
+  }
+  return map;
 }
 
 export interface OpenFinding {

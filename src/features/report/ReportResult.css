@@ -24,10 +24,26 @@
     white-space: pre-line;
     overflow-wrap: anywhere;
 
+    &--tldr {
+      font-size: 18px;
+    }
+
     &--quiet {
       font-size: var(--font-size-lg);
       line-height: 1.6;
     }
+  }
+
+  /* Marke vor dem TL;DR-Satz. */
+  &__mark {
+    margin-right: var(--space-md);
+    padding: 1px var(--space-md);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    color: var(--color-accent-text);
+    font-size: var(--font-size-2xs);
+    font-weight: 600;
+    vertical-align: 2px;
   }
 
   &__station {

@@ -10,7 +10,7 @@ Der Review-Bericht einer Umsetzung ist zu lang: 93 Phasen mit Bericht tragen 524
 | 2 | Kern: Haiku gewichtet, Schaubilder an die Phase | standard | complete |
 | 3 | Kern: Fazit der Umsetzung durch Sonnet | heikel | complete |
 | 4 | Oberfläche: Überblick | standard | complete |
-| 5 | Oberfläche: Phase und Stopp | heikel | pending |
+| 5 | Oberfläche: Phase und Stopp | heikel | complete |
 | 6 | Abschluss | mechanisch | pending |
 
 ## Kontrakt

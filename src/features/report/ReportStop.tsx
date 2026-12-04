@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, SyntheticEvent } from 'react';
 import { ReportCodeBlock } from '@/features/report/ReportCode';
 import { ReportCommentButton } from '@/features/report/ReportCommentButton';
 import { ReportCommentCards } from '@/features/report/ReportCommentCards';
@@ -26,7 +26,8 @@ import './ReportStop.css';
 
 const KIND_ICONS: readonly ReportIconName[] = ['data', 'sec', 'flow', 'ui'];
 const SECURITY_KIND = 'sec';
-const LOOK_LABEL = 'Worauf achten';
+/** So viele Dateinamen stehen rechts in der zugeklappten Karte. */
+const SUMMARY_FILES = 2;
 
 interface ReportStopProps {
   /** Bereich der Phase (`scopeOf`). */
@@ -35,6 +36,13 @@ interface ReportStopProps {
   stop: ReportStopData;
   isFlashing: boolean;
   hasMargin: boolean;
+  /** Die Karte ist offen; erst dann wird ihr Inhalt gezeichnet, damit die Randnotizen messen können. */
+  isOpen: boolean;
+  /** „Zu prüfen“: Seitenlinie Bernstein statt grau. */
+  isCheck: boolean;
+  /** Zeile in der Sammelkarte „weitere Stellen“ statt eigener Karte. */
+  isRow?: boolean;
+  onToggle: (isOpen: boolean) => void;
   onOpenFile: (repositoryKey: string, path: string, line: number | null) => void;
 }
 
@@ -48,13 +56,28 @@ function codeBlocks(stop: ReportStopData): ReportCode[] {
   );
 }
 
-/** Ein Stopp als Abschnitt der Phasen-Seite: Titel, Art und Urheber, Worauf achten, Lead, dann die Blöcke. */
+function fileNames(stop: ReportStopData): string[] {
+  const names: string[] = [];
+  for (const code of codeBlocks(stop)) {
+    const name: string = code.path.slice(code.path.lastIndexOf('/') + 1);
+    if (!names.includes(name)) {
+      names.push(name);
+    }
+  }
+  return names;
+}
+
+/** Ein Stopp als Karte der Phasen-Seite: zugeklappt Art, Titel, Worauf achten und Dateien, offen Urheber, Lead und Blöcke. */
 export function ReportStop({
   scope,
   phase,
   stop,
   isFlashing,
   hasMargin,
+  isOpen,
+  isCheck,
+  isRow = false,
+  onToggle,
   onOpenFile,
 }: ReportStopProps): ReactElement {
   const icon: ReportIconName | null = kindIcon(stop.kind);
@@ -115,51 +138,84 @@ export function ReportStop({
     );
   }
 
+  const files: string[] = fileNames(stop);
+  const shownFiles: string = files.slice(0, SUMMARY_FILES).join(' · ');
+  const moreFiles: string =
+    files.length > SUMMARY_FILES ? ` +${String(files.length - SUMMARY_FILES)}` : '';
+  const weightClass: string = isCheck ? 'report-stop--check' : 'report-stop--routine';
+  const classes: string[] = ['report-stop', isRow ? 'report-stop--row' : weightClass];
+  if (isFlashing) {
+    classes.push('report-stop--flash');
+  }
+
   return (
-    <section
-      className={`report-stop${isFlashing ? ' report-stop--flash' : ''}`}
-      data-stop={stop.index}
-    >
-      <h3 className="report-stop__title">{stop.title}</h3>
-      <p className="report-stop__meta">
-        {renderOrigin()}
-        {commenting.isEnabled && (
-          <span className="report-stop__comment">
-            <ReportCommentButton
-              ariaLabel={`Kommentar zum Stopp ${stop.title}`}
-              onComment={(anchor: Element): void => {
-                commenting.commentOnEntry(anchor, target);
-              }}
-            />
+    <>
+      <details
+        className={classes.join(' ')}
+        data-stop={stop.index}
+        open={isOpen}
+        onToggle={(event: SyntheticEvent<HTMLDetailsElement>): void => {
+          onToggle(event.currentTarget.open);
+        }}
+      >
+        <summary className="report-stop__summary">
+          <span className="report-stop__icon" title={stopKindLabel(stop.kind)}>
+            <ReportIcon name={icon ?? 'flow'} />
           </span>
+          <span className="report-stop__title">{stop.title}</span>
+          {!isRow && stop.look !== null && <span className="report-stop__look">{stop.look}</span>}
+          <span className="report-stop__files">
+            {shownFiles}
+            {moreFiles}
+          </span>
+        </summary>
+        {isOpen && (
+          <div className="report-stop__body">
+            <p className="report-stop__meta">
+              {renderOrigin()}
+              {commenting.isEnabled && (
+                <span className="report-stop__comment">
+                  <ReportCommentButton
+                    ariaLabel={`Kommentar zum Stopp ${stop.title}`}
+                    onComment={(anchor: Element): void => {
+                      commenting.commentOnEntry(anchor, target);
+                    }}
+                  />
+                </span>
+              )}
+            </p>
+            {isRow && stop.look !== null && (
+              <p className="report-stop__look-line">
+                <ReportIcon name="eye" />
+                <span>{stop.look}</span>
+              </p>
+            )}
+            {stop.lead !== null && <p className="report-stop__lead">{stop.lead.text}</p>}
+            {stop.blocks.map((block: ReportBlock, position: number) => {
+              if (block.type === 'code') {
+                return (
+                  <ReportCodeBlock
+                    key={`${block.repositoryKey}:${block.path}:${String(position)}`}
+                    code={block}
+                    hasMargin={hasMargin}
+                    tidiedAt={phase.tidiedAt}
+                    unexplained={isUnexplained ? renderUnexplained() : null}
+                    onOpenFile={onOpenFile}
+                  />
+                );
+              }
+              return (
+                <ReportFigureBlock
+                  key={`figure-${String(block.entry)}`}
+                  scope={scope}
+                  figure={block}
+                />
+              );
+            })}
+          </div>
         )}
-      </p>
-      {stop.look !== null && (
-        <p className="report-stop__look">
-          <ReportIcon name="eye" />
-          <b>{LOOK_LABEL}</b>
-          <span>{stop.look}</span>
-        </p>
-      )}
-      {stop.lead !== null && <p className="report-stop__lead">{stop.lead.text}</p>}
-      {stop.blocks.map((block: ReportBlock, position: number) => {
-        if (block.type === 'code') {
-          return (
-            <ReportCodeBlock
-              key={`${block.repositoryKey}:${block.path}:${String(position)}`}
-              code={block}
-              hasMargin={hasMargin}
-              tidiedAt={phase.tidiedAt}
-              unexplained={isUnexplained ? renderUnexplained() : null}
-              onOpenFile={onOpenFile}
-            />
-          );
-        }
-        return (
-          <ReportFigureBlock key={`figure-${String(block.entry)}`} scope={scope} figure={block} />
-        );
-      })}
+      </details>
       <ReportCommentCards comments={commenting.commentsOfEntry(target)} />
-    </section>
+    </>
   );
 }

@@ -2,6 +2,9 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import { ReportCommentCards } from '@/features/report/ReportCommentCards';
 import { ReportIcon } from '@/features/report/ReportIcon';
+import { ReportSeverity } from '@/features/report/ReportSeverity';
+import { splitNote } from '@/features/report/reportDigest';
+import { useSeverityOf } from '@/features/report/reportSeverityContext';
 import { layoutNotes, type NoteBox, type NoteLayout } from '@/features/report/layoutNotes';
 import { formatClock } from '@/features/report/reportTidy';
 import {
@@ -109,6 +112,8 @@ interface NoteViewProps {
 
 function NoteView({ note, isHot, onHot }: NoteViewProps): ReactElement {
   const label: string = noteLabel(note);
+  const severity = useSeverityOf(note.entry);
+  const { head, rest } = splitNote(note.headline, note.text);
   return (
     <div
       className={`report-code__note ${noteTone(note)}${isHot ? ' report-code__note--hot' : ''}`}
@@ -122,8 +127,12 @@ function NoteView({ note, isHot, onHot }: NoteViewProps): ReactElement {
     >
       <span className={`report-code__mark ${noteTone(note)}`}>{note.label}</span>
       <span className="report-code__note-text">
-        {label !== '' && <b className="report-code__note-who">{label}</b>}
-        {note.text}
+        <span className="report-code__note-kind">
+          {label}
+          {severity !== null && <ReportSeverity severity={severity} />}
+        </span>
+        <b className="report-code__note-head">{head}</b>
+        {rest !== '' && <span className="report-code__note-more">{rest}</span>}
       </span>
     </div>
   );

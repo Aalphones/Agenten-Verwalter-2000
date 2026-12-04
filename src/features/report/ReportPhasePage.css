@@ -38,6 +38,34 @@
     color: var(--color-diff-del-fg);
   }
 
+  /* Gruppe von Karten: „Zu prüfen“, „Stopps“. */
+  &__group {
+    max-width: 1120px;
+    margin: var(--space-4xl) 0 0;
+  }
+
+  &__group-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-md);
+    margin: 0 0 var(--space-md);
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+
+    small {
+      color: var(--color-fg-muted);
+      font-size: var(--font-size-xs);
+      font-weight: 400;
+    }
+  }
+
+  &__empty {
+    margin: 0 0 var(--space-md);
+    color: var(--color-fg-muted);
+    font-size: var(--font-size-sm);
+  }
+
   &__foot {
     display: grid;
     grid-template-columns: 1fr 1fr;

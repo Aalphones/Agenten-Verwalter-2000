@@ -1,13 +1,25 @@
 import type { ReactElement } from 'react';
 import { ReportFigureBlock } from '@/features/report/ReportFigure';
 import { ReportIcon } from '@/features/report/ReportIcon';
-import { REVIEW_TITLE } from '@/features/report/reportTexts';
+import { ReportSeverity } from '@/features/report/ReportSeverity';
+import { splitNote } from '@/features/report/reportDigest';
+import { FINDINGS_GROUP_TITLE, REVIEW_TITLE } from '@/features/report/reportTexts';
 import type { ReportFigure } from '@/lib/bindings/ReportFigure';
+import type { FindingSeverity } from '@/lib/bindings/FindingSeverity';
 import type { ReportFinding } from '@/lib/bindings/ReportFinding';
 import type { ReportReview } from '@/lib/bindings/ReportReview';
 import './ReportReviewSection.css';
 
 const NO_FINDINGS_TEXT = 'keine Befunde';
+const SEVERITY_ORDER: readonly (FindingSeverity | null)[] = ['must', 'should', 'minor', null];
+
+/** Die schwersten zuerst; gleich schwere bleiben in ihrer Reihenfolge. */
+function bySeverity(findings: readonly ReportFinding[]): ReportFinding[] {
+  return [...findings].sort(
+    (first: ReportFinding, second: ReportFinding) =>
+      SEVERITY_ORDER.indexOf(first.severity) - SEVERITY_ORDER.indexOf(second.severity),
+  );
+}
 
 interface ReportReviewSectionProps {
   /** Bereich der Phase (`scopeOf`). */
@@ -65,13 +77,20 @@ export function ReportReviewSection({
         </button>
       );
     }
+    const { head, rest } = splitNote(finding.headline, finding.text);
     return (
       <li
         key={finding.entry}
         className={`report-review__finding${isResolved ? ' report-review__finding--resolved' : ''}`}
       >
         <ReportIcon name={isResolved ? 'check' : 'flag'} />
-        <span>{finding.text}</span>
+        <span className="report-review__text">
+          <span className="report-review__head">
+            <b>{head}</b>
+            {finding.severity !== null && <ReportSeverity severity={finding.severity} />}
+          </span>
+          {rest !== '' && <span className="report-review__more">{rest}</span>}
+        </span>
         {renderTarget()}
       </li>
     );
@@ -80,12 +99,14 @@ export function ReportReviewSection({
   return (
     <section className="report-review">
       <h3 className="report-review__title">
-        {REVIEW_TITLE} {review.by}
-        <span className="report-review__summary">{summary}</span>
+        {FINDINGS_GROUP_TITLE}
+        <span className="report-review__summary">
+          {REVIEW_TITLE} {review.by} · {summary}
+        </span>
       </h3>
       {review.open.length > 0 && (
         <ul className="report-review__list">
-          {review.open.map((finding: ReportFinding) => renderFinding(finding, false))}
+          {bySeverity(review.open).map((finding: ReportFinding) => renderFinding(finding, false))}
         </ul>
       )}
       {review.figures.map((figure: ReportFigure) => (
@@ -95,7 +116,9 @@ export function ReportReviewSection({
         <details className="report-review__done">
           <summary>{review.resolved.length} behoben</summary>
           <ul className="report-review__list">
-            {review.resolved.map((finding: ReportFinding) => renderFinding(finding, true))}
+            {bySeverity(review.resolved).map((finding: ReportFinding) =>
+              renderFinding(finding, true),
+            )}
           </ul>
         </details>
       )}
