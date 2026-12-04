@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review-Bericht als Präsentation</title>
+<link rel="stylesheet" href="_bericht-praesentation/bestand.css">
+<link rel="stylesheet" href="_bericht-praesentation/entwurf.css">
+</head>
+<body>
+
+<div class="dbar" role="region" aria-label="Entwurfsleiste">
+  <span class="dbar__title">Entwurf · Review-Bericht als Präsentation</span>
+  <div class="dbar__group">
+    <span class="dbar__label">Fazit</span>
+    <div class="seg" id="seg-fazit">
+      <button data-v="done">fertig</button>
+      <button data-v="writing">wird geschrieben</button>
+      <button data-v="pending">Umsetzung läuft</button>
+      <button data-v="missing">älterer Bericht</button>
+    </div>
+  </div>
+  <div class="dbar__group">
+    <span class="dbar__label">Gesamtbild</span>
+    <div class="seg" id="seg-pic">
+      <button data-pic="flow">Ablauf</button>
+      <button data-pic="arch">Aufbau</button>
+    </div>
+  </div>
+  <span class="dbar__spacer"></span>
+  <span class="dbar__bp" id="bp"></span>
+  <button class="dbar__btn" id="btn-theme">Hell/Dunkel</button>
+  <button class="dbar__btn" id="btn-info">ⓘ Aufgabe</button>
+</div>
+
+<nav class="tabs" aria-label="Reiter der Umsetzung (Rahmen)">
+  <span>Stationen</span><span class="is-on">Review</span><span>Dateien</span>
+</nav>
+
+<div class="report-view">
+  <div class="report-view__grid">
+    <aside class="report-view__toc" aria-label="Inhalt des Berichts">
+      <p class="toc__head">Inhalt</p>
+      <ul class="toc" id="toc"></ul>
+    </aside>
+    <main class="report-view__page" id="page">
+      <div class="report-view__doc" id="doc"></div>
+    </main>
+  </div>
+</div>
+
+<dialog id="dlg-info">
+  <div class="dlg__head"><h2>Aufgabe</h2><button class="btn btn--quiet" data-close aria-label="Schließen">✕</button></div>
+  <div class="dlg__body">
+    <h3>Aufgabe</h3>
+    <ul>
+      <li>In zehn Sekunden wissen, was sich im System geändert hat.</li>
+      <li>Sehen, was du selbst prüfen oder entscheiden musst.</li>
+      <li>Bei Bedarf bis zur Codezeile mit Erklärung aufklappen.</li>
+    </ul>
+    <h3>Drei Ebenen</h3>
+    <ul>
+      <li>Überblick: TL;DR, Änderungen, Gesamtbild, Aufgaben, Entscheidungen, Phasen.</li>
+      <li>Phase: TL;DR, Schaubild der Station, Stopps „zu prüfen“ als Karten, Rest als „Routine“, Sichtabnahme und Arbeitsweg zugeklappt.</li>
+      <li>Stopp: Code mit Randnotiz; Schlagzeile fett, Rest darunter.</li>
+    </ul>
+    <h3>Wer schreibt was</h3>
+    <ul>
+      <li>Station: Schlagzeile und Text je Notiz, Schaubild nur bei geändertem Ablauf oder Aufbau, Schwere je Befund.</li>
+      <li>Haiku je Phase: TL;DR, Stopps mit Gewicht „zu prüfen“ oder „Routine“; Risiken und Befunde immer „zu prüfen“.</li>
+      <li>Sonnet einmal am Schluss: Fazit mit Gesamtbild nur aus den Schaubildern und Diffs.</li>
+    </ul>
+    <h3>Daten</h3>
+    <ul>
+      <li>Echt: Einträge, Stopp-Titel, „worauf achten“, Weg, Prüfwerte und Fotos der Umsetzung „Bibliothek ansehen und bearbeiten“.</li>
+      <li>Beispiel: Fazit, TL;DR je Phase, Gewichte, Schwere, Gesamtbild, Kennzahlen der Kopfzeile.</li>
+      <li>Schlagzeilen hier aus dem ersten Satz der Notiz — so auch die Anzeige älterer Berichte.</li>
+      <li>Codezeilen: Wortlaut beim Eintrag, im echten Bericht der Diff aus Git.</li>
+    </ul>
+  </div>
+</dialog>
+
+<dialog id="dlg-toc" class="sheet">
+  <div class="dlg__head"><h2>Inhalt des Berichts</h2><button class="btn btn--quiet" data-close aria-label="Schließen">✕</button></div>
+  <div class="dlg__body"><ul class="toc" id="toc-sheet"></ul></div>
+</dialog>
+
+<script src="_bericht-praesentation/daten.js"></script>
+<script src="_bericht-praesentation/beispiel.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+(() => {
+  const D = window.BERICHT;
+  const B = window.BEISPIEL;
+  const params = new URLSearchParams(location.search);
+  const S = { fazit: params.get('fazit') || 'done', picture: 'flow' };
+  if (params.get('thema')) document.documentElement.dataset.theme = params.get('thema');
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const md = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  const svg = (p, w = 1.5) => `<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="${w}" aria-hidden="true">${p}</svg>`;
+  const I = {
+    chev: '<svg class="icon chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg>',
+    ok: svg('<path d="M3 8.5l3 3 7-7"/>', 2),
+    change: svg('<path d="M3 8h10M9 4l4 4-4 4"/>'),
+    must: svg('<circle cx="8" cy="8" r="6"/><path d="M8 4.5v4M8 11v.5"/>'),
+    risk: svg('<path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3M8 11.5v.3"/>'),
+    note: svg('<circle cx="8" cy="8" r="6"/><path d="M8 7.5v4M8 5v.3"/>'),
+    decide: svg('<path d="M8 2v5M8 7l-4 5M8 7l4 5"/>'),
+    route: svg('<circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M6 4h4a2 2 0 010 4H6a2 2 0 000 4h4"/>'),
+    image: svg('<rect x="2" y="3" width="12" height="10" rx="1"/><path d="M2 11l4-4 3 3 2-2 3 3"/>'),
+    eye: svg('<path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
+    data: svg('<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>'),
+    sec: svg('<path d="M8 1.5l5 2v4c0 3.2-2.2 5.6-5 7-2.8-1.4-5-3.8-5-7v-4z"/>'),
+    flow: svg('<circle cx="3.5" cy="8" r="1.8"/><circle cx="12.5" cy="4" r="1.8"/><circle cx="12.5" cy="12" r="1.8"/><path d="M5.2 7.2l5.6-2.4M5.2 8.8l5.6 2.4"/>'),
+    ui: svg('<rect x="2" y="3" width="12" height="10" rx="1"/><path d="M2 6h12"/>'),
+    spark: svg('<path d="M8 2v4M8 10v4M2 8h4M10 8h4"/>'),
+  };
+  const KIND = { data: 'Daten', sec: 'Sicherheit', flow: 'Ablauf', ui: 'Oberfläche' };
+  const SEV = { must: 'muss', should: 'sollte', minor: 'Kleinkram' };
+
+  const fileName = (p) => (p || '').split('/').pop();
+  const dirName = (p) => (p || '').split('/').slice(0, -1).join('/');
+  const phaseOf = (key) => D.phases.find((p) => p.key === String(key));
+  const entry = (phase, id) => phase.entries.find((e) => 'n' + e.number === id);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+  // Schlagzeile: erster Satz, höchstens 90 Zeichen (Ersatzanzeige für Notizen ohne eigenes Feld).
+  function split(text) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    const m = t.match(/^(.+?[.!?])(\s|$)/);
+    const first = m ? m[1] : t;
+    if (first.length <= 90) return { head: first, rest: t.slice(first.length).trim() };
+    const cut = first.slice(0, 88).replace(/\s+\S*$/, '');
+    return { head: cut + ' …', rest: '… ' + t.slice(cut.length).trim() };
+  }
+
+  // Stopps einer Phase mit Gewicht; Schaubilder wandern als Bild der Phase nach oben.
+  function stopsOf(phase) {
+    const t = phase.tidy || { stops: [] };
+    const extra = B.phases[phase.key]?.extra || [];
+    const weights = B.phases[phase.key]?.weights || [];
+    return [...t.stops, ...extra].map((s, index) => {
+      const ids = s.ids.filter((id) => entry(phase, id)?.tool === 'note' && entry(phase, id)?.note_kind !== 'finding');
+      const kinds = ids.map((id) => entry(phase, id).note_kind);
+      let weight = s.weight || weights[index] || 'routine';
+      if (kinds.includes('risk')) weight = 'check'; // fest im Code, nicht von Haiku
+      return { ...s, index, ids, weight };
+    }).filter((s) => s.weight !== 'figure' && s.ids.length);
+  }
+  const figuresOf = (phase) => phase.entries.filter((e) => e.tool === 'figure' && e.mermaid);
+  const findingsOf = (phase) => phase.entries.filter((e) => e.note_kind === 'finding');
+  const screensOf = (phase) => phase.entries.filter((e) => e.tool === 'screen' && e.screen);
+  const linesOf = (phase) => stopsOf(phase).flatMap((s) => s.ids).map((id) => entry(phase, id));
+
+  // ---------- Mermaid ----------
+  function stationMermaid(src) {
+    const out = []; const add = new Set(); const chg = new Set();
+    for (const raw of src.split('\n')) {
+      const m = raw.match(/^([+~-]) (.*)$/);
+      const line = m ? '  ' + m[2] : raw;
+      if (m) {
+        const ids = [...m[2].matchAll(/([A-Za-z0-9_]+)\s*[\[\{\(]/g)].map((x) => x[1]);
+        ids.forEach((id) => (m[1] === '~' ? chg : add).add(id));
+      }
+      out.push(line);
+    }
+    if (add.size) out.push(`  class ${[...add].join(',')} add`);
+    if (chg.size) out.push(`  class ${[...chg].join(',')} chg`);
+    out.push('  classDef add stroke:#16803c,stroke-width:2px', '  classDef chg stroke:#a86a00,stroke-width:2px');
+    return out.join('\n');
+  }
+  const isDark = () => {
+    const t = document.documentElement.dataset.theme;
+    return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  };
+  let figSeq = 0;
+  async function drawFigures() {
+    if (!window.mermaid) {
+      document.querySelectorAll('.fig__body[data-src]').forEach((el) => { el.innerHTML = `<pre class="empty-note">${esc(el.dataset.src)}</pre>`; });
+      return;
+    }
+    mermaid.initialize({ startOnLoad: false, theme: isDark() ? 'dark' : 'neutral', securityLevel: 'strict', fontFamily: 'Segoe UI, system-ui, sans-serif' });
+    for (const el of document.querySelectorAll('.fig__body[data-src]')) {
+      try {
+        const { svg: out } = await mermaid.render('m' + (++figSeq), el.dataset.src);
+        el.innerHTML = out;
+      } catch (err) {
+        el.innerHTML = `<p class="empty-note">Schaubild nicht lesbar: ${esc(err.message || err)}</p>`;
+      }
+    }
+  }
+  function figure(title, sub, src, extraHead = '', cls = '') {
+    return `<figure class="fig ${cls}">
+      <figcaption class="fig__head">${I.image}<b>${esc(title)}</b><span>${sub}</span><span class="fig__spacer"></span>${extraHead}</figcaption>
+      <div class="fig__body" data-src="${esc(src)}"></div>
+      <div class="fig__legend"><span><i class="l-add"></i>neu</span><span><i class="l-chg"></i>geändert</span><span>ohne Rahmen: unverändert</span></div>
+    </figure>`;
+  }
+
+  // ---------- Überblick ----------
+  const tag = (t) => `<span class="tag tag--muted bsp">${t}</span>`;
+  function ilist(items, cls) {
+    return `<ul class="ilist">${items.map((it) => `<li><button class="ilink ilink--${cls || it.kind}" data-go="${it.phase}/${it.stop}">
+      ${I[cls || it.kind]}<span>${esc(it.text)}</span>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}
+      <span class="ilink__go">Phase ${esc(it.phase)} ›</span></button></li>`).join('')}</ul>`;
+  }
+  function overviewState() {
+    if (S.fazit === 'writing') {
+      return `<div class="state state--running" role="status" aria-live="polite"><span class="spin" aria-hidden="true"></span>
+        <p class="state__text"><b>Sonnet schreibt das Fazit.</b>seit 14 s<span class="state__sub">liest die TL;DR, Stopps und Schaubilder der 6 Phasen · du kannst die Phasen schon lesen</span></p>
+        <div class="state__actions"><button class="btn" data-act="cancel">Abbrechen</button></div>
+        <div class="state__bar" aria-hidden="true"><i></i></div></div>`;
+    }
+    if (S.fazit === 'pending') {
+      return `<div class="state state--running" role="status"><p class="state__text"><b>Fazit folgt nach der letzten Station.</b>
+        <span class="state__sub">Phase 6 läuft · die fertigen Phasen stehen unten mit ihrem TL;DR</span></p>
+        <div class="state__actions"><button class="btn" data-act="write">Fazit jetzt schreiben</button></div></div>`;
+    }
+    if (S.fazit === 'missing') {
+      return `<div class="state state--quiet" role="status"><p class="state__text"><b>Kein Fazit.</b>
+        <span class="state__sub">Dieser Bericht ist älter als das Fazit · Schlagzeilen stammen aus dem ersten Satz jeder Notiz</span></p>
+        <div class="state__actions"><button class="btn btn--primary" data-act="write">Fazit schreiben lassen</button></div></div>`;
+    }
+    return '';
+  }
+  function phaseRows() {
+    return `<ol class="plist">${D.phases.map((p) => {
+      const later = !p.tidy;
+      const pending = S.fazit === 'pending' && p.key >= '6';
+      if (later || pending) {
+        return `<li><div class="prow prow--later"><span class="prow__key">${p.key}</span><span class="prow__title">${esc(p.title)}</span>
+          <span class="prow__by">${pending && !later ? 'läuft' : 'folgt'}</span></div></li>`;
+      }
+      const stops = stopsOf(p);
+      const check = stops.filter((s) => s.weight === 'check').length;
+      const text = S.fazit === 'missing' ? p.tidy.result : B.phases[p.key].tldr;
+      const figs = figuresOf(p).length; const scr = screensOf(p).length;
+      return `<li><button class="prow" data-page="${p.key}"><span class="prow__key">${p.key}</span><span class="prow__title">${esc(p.title)}</span>
+        <p class="prow__text">${md(text)}</p>
+        <span class="prow__facts"><span class="is-check">${plural(check, 'Stopp', 'Stopps')} zu prüfen</span><span>${stops.length - check} Routine</span>
+          ${figs ? `<span>${plural(figs, 'Schaubild', 'Schaubilder')}</span>` : ''}${scr ? `<span>${plural(scr, 'Bildschirm', 'Bildschirme')}</span>` : ''}</span>
+        <span class="prow__by">${esc(p.checks?.by || '')}</span></button></li>`;
+    }).join('')}</ol>`;
+  }
+  function overview() {
+    const F = B.fazit; const f = B.facts;
+    const head = `<button class="btn report-view__tocbtn" data-act="toc" style="margin-bottom:var(--space-xl)">☰ Inhalt</button>
+      <p class="ov__kicker">Review-Bericht · Umsetzung ${esc(D.title)}</p>
+      <h2 class="ov__title">Überblick</h2>
+      <p class="facts"><span><b>6</b> Phasen</span><span><b>${f.commits}</b> Commits</span><span><b>${f.files}</b> Dateien <span class="add">+${f.added.toLocaleString('de')}</span> <span class="del">−${f.removed.toLocaleString('de')}</span></span>
+        <span>${I.ok} Prüfkette grün in 3 von 6 Phasen</span>${tag('Beispielzahlen')}</p>`;
+    if (S.fazit !== 'done') {
+      // Ohne Fazit verschwinden Risiken nie: alle Risiken und Befunde der Stationen, mechanisch gesammelt.
+      const risks = D.phases.filter((p) => p.tidy).flatMap((p) => p.entries
+        .filter((e) => e.note_kind === 'risk' || e.note_kind === 'finding')
+        .map((e) => ({ kind: e.note_kind === 'finding' ? 'must' : 'risk', text: split(e.text).head, sub: fileName(e.path), phase: p.key,
+          stop: stopsOf(p).find((s) => s.ids.includes('n' + e.number))?.index ?? 0 })));
+      return `${head}<div style="margin-top:var(--space-2xl)">${overviewState()}</div>
+        <h3 class="ov__heading">Risiken und Befunde <small>${risks.length} von den Stationen</small></h3>${ilist(risks)}
+        <h3 class="ov__heading">Phasen</h3>${phaseRows()}`;
+    }
+    const pic = F.picture[S.picture];
+    // Ein Bild; Sonnet wählt Ablauf oder Aufbau, je nachdem was sich geändert hat. Die Leiste oben schaltet nur zum Vergleich.
+    const switcher = `<span class="tag tag--muted">${S.picture === 'flow' ? 'Ablauf' : 'Aufbau'}</span>`;
+    return `${head}
+      <p class="tldr"><span class="tldr__label">TL;DR</span>${esc(F.tldr)}</p>
+      <p class="origin" style="margin-top:var(--space-sm)">${I.spark}<b>Sonnet</b> Fazit nach Phase 6 · ${tag('Beispieltext')}</p>
+      <h3 class="ov__heading">Was sich geändert hat <small>${F.changes.length} Änderungen</small></h3>
+      ${ilist(F.changes, 'change')}
+      <h3 class="ov__heading">Gesamtbild <small>aus den Schaubildern von Phase 1 und 2</small></h3>
+      ${figure(pic.caption, '', pic.mermaid, switcher)}
+      <div class="ov__grid">
+        <section><h3 class="ov__heading">Was du tun musst <small>${F.todo.length} Punkte</small></h3>${ilist(F.todo)}
+          <h3 class="ov__heading" style="margin-top:var(--space-3xl)">In der App ansehen <small>${F.check.length} Schritte</small></h3>
+          <ol class="steps">${F.check.map((c) => `<li>${esc(c.text)}<button class="btn btn--link" data-go="${c.phase}/${c.stop}">Phase ${c.phase} ›</button></li>`).join('')}</ol></section>
+        <section><h3 class="ov__heading">Entschieden <small>${F.decisions.length} Punkte</small></h3>${ilist(F.decisions, 'decide')}</section>
+      </div>
+      <h3 class="ov__heading">Phasen</h3>${phaseRows()}`;
+  }
+
+  // ---------- Phase ----------
+  function codeBlock(phase, e) {
+    const lines = String(e.anchor_text || '').split('\n').slice(0, 14);
+    const { head, rest } = split(e.text);
+    const kindWord = { why: 'Warum', risk: 'Risiko', finding: 'Befund' }[e.note_kind] || 'Warum';
+    const sev = e.note_kind === 'finding' ? B.phases[phase.key]?.severity?.[e.number] : null;
+    const rows = lines.map((l, i) => `<tr><td class="code__num">${e.line_from ? e.line_from + i : ''}</td><td class="code__sign"></td><td class="code__src">${esc(l)}</td></tr>`).join('');
+    return `<div class="code">
+      <div class="code__head"><span class="code__path">${esc(dirName(e.path))}/<b>${esc(fileName(e.path))}</b></span>
+        <span>Z. ${e.line_from}–${e.line_to}</span><span class="code__spacer"></span><button class="btn btn--quiet">Im Reiter Dateien</button></div>
+      <div class="code__body"><div class="code__grid">
+        <div class="code__scroll"><table class="code__lines">${rows || '<tr><td class="code__num"></td><td></td><td class="code__src">…</td></tr>'}</table></div>
+        <div class="code__aside"><div class="note note--${e.note_kind || 'why'}">
+          <span class="note__kind">${kindWord}${sev ? ` · <span class="sev sev--${sev}">${SEV[sev]}</span>` : ''}</span>
+          <span class="note__head">${md(head)}</span>${rest ? `<span class="note__more">${md(rest)}</span>` : ''}</div></div>
+      </div></div></div>`;
+  }
+  function stopMeta(phase, s) {
+    const es = s.ids.map((id) => entry(phase, id));
+    const files = [...new Set(es.map((e) => fileName(e.path)).filter(Boolean))];
+    return `<span>${esc(files.slice(0, 2).join(' · '))}${files.length > 2 ? ` +${files.length - 2}` : ''}</span>`;
+  }
+  function card(phase, s) {
+    return `<details class="card card--${s.weight}" data-stop="${s.index}">
+      <summary><span class="card__kind" title="${KIND[s.kind]}">${I[s.kind] || I.flow}</span>
+        <span class="card__title">${esc(s.title)}</span>
+        <span class="card__look">${esc(s.look || '')}</span>
+        <span class="card__meta">${stopMeta(phase, s)}</span>${I.chev}</summary>
+      <div class="card__body">${s.ids.map((id) => codeBlock(phase, entry(phase, id))).join('')}</div></details>`;
+  }
+  function routine(phase, stops) {
+    if (!stops.length) return '';
+    return `<details class="card card--routine rcard" data-routine>
+      <summary><span class="card__kind">${I.ok}</span><span class="card__title">${plural(stops.length, 'weitere Stelle', 'weitere Stellen')}</span>
+        <span class="card__look">${esc(stops.map((s) => s.title).join(' · '))}</span><span class="card__meta"></span>${I.chev}</summary>
+      <ul class="rlist">${stops.map((s) => `<li><details data-stop="${s.index}"><summary><span class="card__kind" title="${KIND[s.kind]}">${I[s.kind] || I.flow}</span>
+        <span>${esc(s.title)}</span><span class="card__meta">${stopMeta(phase, s)}</span>${I.chev}</summary>
+        <div class="card__body">${s.ids.map((id) => codeBlock(phase, entry(phase, id))).join('')}</div></details></li>`).join('')}</ul></details>`;
+  }
+  function findings(phase) {
+    const list = findingsOf(phase);
+    if (!list.length) return '';
+    return `<section class="group"><h3 class="group__head">Befunde <small>${plural(list.length, 'Befund', 'Befunde')}</small></h3>
+      ${list.map((e) => { const sev = B.phases[phase.key]?.severity?.[e.number] || 'should'; return `<details class="card card--check" data-finding="${e.number}">
+        <summary><span class="card__kind">${I.must}</span><span class="card__title">${md(split(e.text).head)}</span>
+          <span class="card__look">${esc(fileName(e.path))} · Zeile ${e.line_from}</span>
+          <span class="card__meta"><span class="sev sev--${sev}">${SEV[sev]}</span></span>${I.chev}</summary>
+        <div class="card__body">${codeBlock(phase, e)}</div></details>`; }).join('')}</section>`;
+  }
+  function screens(phase) {
+    const list = screensOf(phase);
+    if (!list.length) return '';
+    const dev = list.filter((e) => e.screen.deviation).length;
+    return `<details class="disc disc--wide"><summary>${I.image}<b>Sichtabnahme</b><small>${plural(list.length, 'Bildschirm', 'Bildschirme')}${dev ? `, ${dev} mit Abweichung` : ''}</small>${I.chev}</summary>
+      <div class="shots">${list.map((e) => `<figure class="shot"><img src="_bericht-praesentation/${esc(e.screen.image)}" alt="${esc(e.screen.name)}" loading="lazy">
+        <figcaption><b>${esc(e.screen.name)}</b>${e.screen.deviation ? `<span>Abweichung: ${esc(e.screen.deviation)}</span>` : ''}<small>${esc(e.screen.label)} · ${plural(e.screen.shots, 'Foto', 'Fotos')}</small></figcaption></figure>`).join('')}</div></details>`;
+  }
+  function way(phase) {
+    const w = phase.tidy?.way || [];
+    if (!w.length) return '';
+    return `<details class="disc disc--wide"><summary>${I.route}<b>Arbeitsweg</b><small>${plural(w.length, 'Etappe', 'Etappen')} der Station</small>${I.chev}</summary>
+      <ol class="way">${w.map((s) => `<li><span class="way__text"><span>${md(s.text)}</span>${s.detour ? '<span class="tag tag--warn">Umweg</span>' : ''}</span>
+        ${s.files?.length ? `<span class="way__files">${s.files.map((f) => `<code>${esc(fileName(f))}</code>`).join('')}</span>` : ''}</li>`).join('')}</ol></details>`;
+  }
+  function checks(phase) {
+    const c = phase.checks;
+    if (!c) return '';
+    return `<div class="checks phase__checks">${c.chain ? `<span class="chip chip--ok">${I.ok} Prüfkette grün <small>${esc(c.chain.command)}</small></span>` : '<span class="chip chip--none">Prüfkette nicht gemeldet</span>'}
+      <span class="chip chip--none">keine Tests für diese Phase</span></div>`;
+  }
+  function phasePage(key) {
+    const phase = phaseOf(key);
+    const idx = D.phases.indexOf(phase);
+    const stops = stopsOf(phase);
+    const check = stops.filter((s) => s.weight === 'check');
+    const rest = stops.filter((s) => s.weight !== 'check');
+    const figs = figuresOf(phase);
+    const prev = idx === 0 ? null : D.phases[idx - 1];
+    const next = D.phases[idx + 1]?.tidy ? D.phases[idx + 1] : null;
+    const tldr = S.fazit === 'missing' ? phase.tidy.result : B.phases[key].tldr;
+    return `<button class="btn report-view__tocbtn" data-act="toc" style="margin-bottom:var(--space-xl)">☰ Inhalt</button>
+      <p class="phase__kicker">Phase ${key} · ${esc(phase.checks?.by || '')}</p>
+      <h2 class="phase__title">${esc(phase.title)}</h2>
+      <p class="facts"><span>${plural(phase.entries.length, 'Eintrag', 'Einträge')} der Station</span><span>${plural(stops.length, 'Stopp', 'Stopps')}</span></p>
+      <p class="tldr tldr--phase"><span class="tldr__label">TL;DR</span>${md(tldr)}</p>
+      <p class="origin" style="margin-top:var(--space-sm)">${I.spark}<b>Haiku</b> ${S.fazit === 'missing' ? 'Ergebnis der älteren Ordnung' : `aus den Einträgen · ${tag('Beispieltext')}`}</p>
+      ${checks(phase)}
+      ${figs.map((e) => figure(e.caption || 'Schaubild', `von ${esc(phase.checks?.by || 'der Station')}`, stationMermaid(e.mermaid), '', 'fig--phase')).join('')}
+      <section class="group"><h3 class="group__head">Zu prüfen <small>${check.length ? plural(check.length, 'Stopp', 'Stopps') : 'nichts'}</small></h3>
+        ${check.map((s) => card(phase, s)).join('') || '<p class="empty-note">Nichts, das ein Risiko trägt oder eine Entscheidung braucht.</p>'}
+        ${routine(phase, rest)}</section>
+      ${findings(phase)}
+      <div style="margin-top:var(--space-4xl)">${screens(phase)}${way(phase)}</div>
+      <footer class="foot">${prev ? `<button data-page="${prev.key}"><small>← zurück</small><span>${prev.key} · ${esc(prev.title)}</span></button>` : '<button data-page=""><small>← zurück</small><span>Überblick</span></button>'}
+        ${next ? `<button class="next" data-page="${next.key}"><small>weiter →</small><span>${next.key} · ${esc(next.title)}</span></button>` : '<span></span>'}</footer>`;
+  }
+
+  // ---------- Inhalt und Navigation ----------
+  function tocItems(current) {
+    const row = (key, title, small, off) => `<li><button class="toc__link${current === key ? ' toc__link--current' : ''}${off ? ' toc__link--off' : ''}" ${off ? 'disabled' : `data-page="${key}"`} ${current === key ? 'aria-current="page"' : ''}>
+      <span class="toc__key">${key === '' ? '≡' : key}</span><span class="toc__name"><b>${esc(title)}</b>${small ? `<small>${small}</small>` : ''}</span><span class="toc__dot toc__dot--none"></span></button></li>`;
+    return row('', 'Überblick', S.fazit === 'done' ? '' : { writing: 'Fazit wird geschrieben', pending: 'Fazit folgt', missing: 'ohne Fazit' }[S.fazit])
+      + D.phases.map((p) => {
+        if (!p.tidy) return row(p.key, p.title, 'wartet auf dich', true);
+        const n = stopsOf(p).filter((s) => s.weight === 'check').length;
+        return row(p.key, p.title, `${n} zu prüfen`);
+      }).join('');
+  }
+  function route() {
+    const m = location.hash.match(/^#\/p\/(\d+)(?:\/s\/(\d+))?/);
+    return m ? { page: m[1], stop: m[2] ?? null } : { page: '', stop: null };
+  }
+  function render() {
+    document.querySelectorAll('#seg-fazit button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === S.fazit)));
+    document.querySelectorAll('#seg-pic button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pic === S.picture)));
+    const r = route();
+    document.getElementById('toc').innerHTML = tocItems(r.page);
+    document.getElementById('toc-sheet').innerHTML = tocItems(r.page);
+    document.getElementById('doc').innerHTML = r.page ? phasePage(r.page) : overview();
+    drawFigures();
+    const page = document.getElementById('page');
+    if (r.stop !== null) {
+      const el = document.querySelector(`[data-stop="${r.stop}"]`);
+      if (el) {
+        el.open = true;
+        const outer = el.closest('[data-routine]'); if (outer) outer.open = true;
+        const target = outer && !el.classList.contains('card') ? el : el;
+        requestAnimationFrame(() => { target.scrollIntoView({ block: 'start' }); target.classList.add('is-flash'); setTimeout(() => target.classList.remove('is-flash'), 1600); });
+        return;
+      }
+    }
+    page.scrollTop = 0;
+  }
+  const go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
+  addEventListener('hashchange', render);
+
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-page],[data-go],[data-act],[data-pic],[data-close]');
+    if (!b) return;
+    if (b.dataset.close !== undefined && b.hasAttribute('data-close')) { b.closest('dialog').close(); return; }
+    if (b.dataset.page !== undefined) { b.closest('dialog')?.close(); go(b.dataset.page ? `#/p/${b.dataset.page}` : '#/'); }
+    if (b.dataset.go) { const [p, s] = b.dataset.go.split('/'); go(`#/p/${p}/s/${s}`); }
+    if (b.dataset.pic) { S.picture = b.dataset.pic; render(); }
+    const act = b.dataset.act;
+    if (act === 'toc') document.getElementById('dlg-toc').showModal();
+    if (act === 'write') { S.fazit = 'writing'; render(); setTimeout(() => { if (S.fazit === 'writing') { S.fazit = 'done'; render(); } }, 2500); }
+    if (act === 'cancel') { S.fazit = 'missing'; render(); }
+  });
+  document.getElementById('seg-fazit').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (b) { S.fazit = b.dataset.v; render(); } });
+  document.getElementById('btn-theme').addEventListener('click', () => { document.documentElement.dataset.theme = isDark() ? 'light' : 'dark'; render(); });
+  document.getElementById('btn-info').addEventListener('click', () => document.getElementById('dlg-info').showModal());
+
+  function showBp() {
+    const w = document.querySelector('.report-view').clientWidth;
+    document.getElementById('bp').textContent = `${w}px · ${w <= 820 ? 'schmal (Inhalt als Blatt)' : 'breit'}`;
+  }
+  addEventListener('resize', showBp);
+  render();
+  showBp();
+  if (params.get('dialog') === 'info') document.getElementById('dlg-info').showModal();
+})();
+</script>
+</body>
+</html>
