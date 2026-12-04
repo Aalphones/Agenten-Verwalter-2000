@@ -20,12 +20,12 @@
 
 ## Checkliste
 
-- [ ] Migration `030_report_presentation.sql` anlegen und in der Migrationsliste registrieren.
-- [ ] `NewEntry`/`EntryRow` um `headline: Option<String>` und `severity: Option<FindingSeverity>` erweitern; `insert_entry` und `load_entries` lesen und schreiben beide Spalten.
-- [ ] `FindingSeverity` (`Must`, `Should`, `Minor`, serde `lowercase`, `TS`) in `report/model.rs`; `ReportNote.headline`, `ReportFinding.headline`, `ReportFinding.severity` ergänzen und in `assemble.rs` füllen.
-- [ ] `note_spec()`: `headline` (`minLength` 1, `maxLength` 80) in `properties` und `required`; `severity` mit `enum`; Prüfungen aus AK 1–2 in der Annahme des Aufrufs, Sätze als Konstanten oben in `tools.rs`.
-- [ ] `report_prompt()` auf den Wortlaut aus AK 5 setzen; Review-Skill Zeile 36 anpassen.
-- [ ] ADR `docs/decisions/089-bericht-praesentation.md` anlegen: Kontext (Zahlen aus der README), Optionen (Sonnet statt Haiku je Phase verworfen; Pflichtbild je Phase verworfen), Entscheidung (Schlagzeile und Schwere von der Station, Gewicht von Haiku, Fazit von Sonnet), Konsequenzen.
-- [ ] `pnpm bindings`; `scripts/check.ps1` grün.
+- [x] Migration `030_report_presentation.sql` anlegen und in der Migrationsliste registrieren.
+- [x] `NewEntry`/`EntryRow` um `headline: Option<String>` und `severity: Option<FindingSeverity>` erweitern; `insert_entry` und `load_entries` lesen und schreiben beide Spalten.
+- [x] `FindingSeverity` (`Must`, `Should`, `Minor`, serde `lowercase`, `TS`) in `report/model.rs`; `ReportNote.headline`, `ReportFinding.headline`, `ReportFinding.severity` ergänzen und in `assemble.rs` füllen.
+- [x] `note_spec()`: `headline` (`minLength` 1, `maxLength` 80) in `properties` und `required`; `severity` mit `enum`; Prüfungen aus AK 1–2 in der Annahme des Aufrufs, Sätze als Konstanten oben in `tools.rs`.
+- [x] `report_prompt()` auf den Wortlaut aus AK 5 setzen; Review-Skill Zeile 36 anpassen.
+- [x] ADR `docs/decisions/089-bericht-praesentation.md` anlegen: Kontext (Zahlen aus der README), Optionen (Sonnet statt Haiku je Phase verworfen; Pflichtbild je Phase verworfen), Entscheidung (Schlagzeile und Schwere von der Station, Gewicht von Haiku, Fazit von Sonnet), Konsequenzen.
+- [x] `pnpm bindings`; `scripts/check.ps1` grün.
 
 ## Report-Back

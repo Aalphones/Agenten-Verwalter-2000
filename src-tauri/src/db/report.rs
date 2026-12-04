@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::db::{enum_from_text, enum_to_text};
 use crate::error::CommandError;
 use crate::implementation::now_ms;
-use crate::report::model::{ReportMark, ReportNoteKind, ScreenRow};
+use crate::report::model::{FindingSeverity, ReportMark, ReportNoteKind, ScreenRow};
 
 /// Das Werkzeug, das den Eintrag angelegt hat.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +41,8 @@ pub struct NewEntry {
     pub line_from: Option<u32>,
     pub line_to: Option<u32>,
     pub anchor_text: Option<String>,
+    pub headline: Option<String>,
+    pub severity: Option<FindingSeverity>,
     pub created_at: f64,
 }
 
@@ -69,6 +71,8 @@ pub struct EntryRow {
     pub line_from: Option<u32>,
     pub line_to: Option<u32>,
     pub anchor_text: Option<String>,
+    pub headline: Option<String>,
+    pub severity: Option<FindingSeverity>,
     pub created_at: f64,
 }
 
@@ -94,6 +98,7 @@ pub fn insert_entry(
         Some(to_json(&entry.marks)?)
     };
     let screen: Option<String> = entry.screen.as_ref().map(to_json).transpose()?;
+    let severity: Option<String> = entry.severity.as_ref().map(enum_to_text).transpose()?;
     transaction.execute(
         "INSERT INTO report_entries (implementation_id, phase_id, station_id, session_id, number, \
          tool, note_kind, resolves, text, caption, mermaid, image_file, image_width, \
@@ -123,6 +128,8 @@ pub fn insert_entry(
             entry.line_to,
             entry.anchor_text,
             entry.created_at,
+            entry.headline,
+            severity,
         ],
     )?;
     transaction.commit()?;
@@ -138,7 +145,7 @@ pub fn load_entries(
         "SELECT e.id, e.implementation_id, e.phase_id, e.station_id, e.session_id, e.number, \
          e.tool, e.note_kind, e.resolves, e.text, e.caption, e.mermaid, e.image_file, \
          e.image_width, e.image_height, e.marks, e.screen, e.repository_key, e.path, \
-         e.line_from, e.line_to, e.anchor_text, e.created_at \
+         e.line_from, e.line_to, e.anchor_text, e.created_at, e.headline, e.severity \
          FROM report_entries e JOIN implementation_phases p ON p.id = e.phase_id \
          WHERE e.implementation_id = ?1 ORDER BY p.position, e.number",
     )?;
@@ -290,6 +297,7 @@ fn entry_of(row: &Row<'_>) -> Result<EntryRow, CommandError> {
     let note_kind: Option<String> = row.get(7)?;
     let marks: Option<String> = row.get(15)?;
     let screen: Option<String> = row.get(16)?;
+    let severity: Option<String> = row.get(24)?;
     Ok(EntryRow {
         id: row.get(0)?,
         implementation_id: row.get(1)?,
@@ -321,6 +329,11 @@ fn entry_of(row: &Row<'_>) -> Result<EntryRow, CommandError> {
         line_to: row.get(20)?,
         anchor_text: row.get(21)?,
         created_at: row.get(22)?,
+        headline: row.get(23)?,
+        severity: severity
+            .as_deref()
+            .map(enum_from_text::<FindingSeverity>)
+            .transpose()?,
     })
 }
 

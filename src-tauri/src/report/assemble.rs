@@ -757,6 +757,7 @@ fn haiku_note(text: &str, rows: &[ReportRow]) -> ReportNote {
     let last = added.next_back().or(first);
     ReportNote {
         entry: None,
+        headline: None,
         label: HAIKU_NOTE_LABEL.to_owned(),
         kind: ReportNoteKind::Why,
         from: first.unwrap_or(1),
@@ -1485,6 +1486,7 @@ fn note_of(
 ) -> ReportNote {
     ReportNote {
         entry: Some(entry.number),
+        headline: entry.headline.clone(),
         label: String::new(),
         kind,
         from: place.from,
@@ -1564,6 +1566,7 @@ fn mark_gaps(stops: &mut [ReportStop], checks: &PhaseChecks) {
             + 1;
         code.notes.push(ReportNote {
             entry: None,
+            headline: None,
             label: format!("M{number}"),
             kind: ReportNoteKind::Mutant,
             from: gap.from,
@@ -1648,6 +1651,8 @@ fn review_of_phase(
         }
         let item = ReportFinding {
             entry: finding.number,
+            headline: finding.headline.clone(),
+            severity: finding.severity,
             // Ohne Sprungziel nennt der Text den Ort, den der Befund trotzdem hat.
             text: if location.is_some() {
                 finding.text.clone()

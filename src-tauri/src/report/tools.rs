@@ -10,7 +10,9 @@ use tauri::{AppHandle, Manager};
 use super::anchor::{self, ResolvedPath};
 use super::images::{StagedImage, StagedImages};
 use super::mermaid_check;
-use super::model::{ImageRow, ReportMark, ReportNoteKind, ScreenRow, ShotRow, StepRow};
+use super::model::{
+    FindingSeverity, ImageRow, ReportMark, ReportNoteKind, ScreenRow, ShotRow, StepRow,
+};
 use super::{emit_changed, phase_dir};
 use crate::changes::model::ChangesReach;
 use crate::changes::sources;
@@ -32,8 +34,13 @@ const NOT_A_STATION: &str = "Diese Session ist keine Station.";
 const ONE_PICTURE: &str = "Gib genau eines von mermaid und image an.";
 const MARKS_NEED_IMAGE: &str = "marks: nur zusammen mit image";
 const MERMAID_REJECTED: &str = "mermaid: nicht angehängt, korrigieren und erneut einreichen.";
+const HEADLINE_MISSING: &str =
+    "headline fehlt: eine Zeile, höchstens 80 Zeichen, was die Änderung bewirkt.";
+const SEVERITY_MISSING: &str = "severity fehlt: must, should oder minor.";
+const SEVERITY_ONLY_FINDING: &str = "severity nur bei kind finding.";
 
 const MAX_TEXT_CHARS: usize = 1500;
+const MAX_HEADLINE_CHARS: usize = 80;
 const MAX_CAPTION_CHARS: usize = 120;
 const MAX_MERMAID_CHARS: usize = 6000;
 const MAX_MARKS: usize = 9;
@@ -89,16 +96,19 @@ fn note_spec() -> ToolSpec {
     ToolSpec {
         name: NOTE,
         description: "Hängt eine Erklärung, ein Risiko oder einen Befund an den Review-Bericht \
-                      dieser Phase; ohne at gilt der letzte Edit.",
+                      dieser Phase; ohne at gilt der letzte Edit. headline ist Pflicht, bei \
+                      kind finding auch severity.",
         input_schema: json!({
             "type": "object",
             "properties": {
+                "headline": { "type": "string", "minLength": 1, "maxLength": MAX_HEADLINE_CHARS, "description": "Schlagzeile in einer Zeile: was sich für Benutzer oder System ändert" },
                 "text": { "type": "string", "minLength": 1, "maxLength": MAX_TEXT_CHARS, "description": "Markdown" },
                 "at": at_schema(),
+                "severity": { "type": "string", "enum": ["must", "should", "minor"], "description": "Nur bei kind finding, dort Pflicht: must blockiert die Abnahme, should ist vor dem Merge zu beheben, minor ist Kleinkram" },
                 "kind": { "type": "string", "enum": ["why", "risk", "finding"], "description": "Vorgabe why" },
                 "resolves": { "type": "string", "pattern": "^n[0-9]+$", "description": "Behobener Befund dieser Phase, z. B. \"n3\"" },
             },
-            "required": ["text"],
+            "required": ["headline", "text"],
             "additionalProperties": false,
         }),
     }
@@ -263,6 +273,8 @@ fn station_of<'a>(call: &'a ToolCall<'a>) -> Result<Station<'a>, String> {
 #[serde(deny_unknown_fields)]
 struct NoteArguments {
     #[serde(default)]
+    headline: String,
+    #[serde(default)]
     text: String,
     #[serde(default)]
     at: Option<String>,
@@ -270,10 +282,13 @@ struct NoteArguments {
     kind: Option<String>,
     #[serde(default)]
     resolves: Option<String>,
+    #[serde(default)]
+    severity: Option<String>,
 }
 
 fn note(station: &Station<'_>) -> Result<u32, String> {
     let arguments: NoteArguments = parse(station.call.arguments)?;
+    let headline = checked_headline(&arguments.headline)?;
     let text = arguments.text.trim().to_owned();
     check_length("text", &text, 1, MAX_TEXT_CHARS)?;
     let kind = match arguments.kind.as_deref() {
@@ -282,6 +297,7 @@ fn note(station: &Station<'_>) -> Result<u32, String> {
         Some("finding") => ReportNoteKind::Finding,
         Some(other) => return Err(format!("kind: why, risk oder finding, nicht „{other}“")),
     };
+    let severity = checked_severity(kind, arguments.severity.as_deref())?;
     let resolves = arguments
         .resolves
         .as_deref()
@@ -294,9 +310,35 @@ fn note(station: &Station<'_>) -> Result<u32, String> {
     let mut entry = new_entry(station, EntryTool::Note);
     entry.note_kind = Some(kind);
     entry.resolves = resolves;
+    entry.headline = Some(headline);
+    entry.severity = severity;
     entry.text = text;
     anchor.apply(&mut entry);
     store(station, entry, |_, _| Ok(()))
+}
+
+/// Die Schlagzeile als eine Zeile; leer oder zu lang lehnt mit dem festen Satz ab.
+fn checked_headline(given: &str) -> Result<String, String> {
+    let line = given.split_whitespace().collect::<Vec<&str>>().join(" ");
+    if line.is_empty() || line.chars().count() > MAX_HEADLINE_CHARS {
+        return Err(HEADLINE_MISSING.to_owned());
+    }
+    Ok(line)
+}
+
+/// Pflicht bei einem Befund, bei jeder anderen Art verboten.
+fn checked_severity(
+    kind: ReportNoteKind,
+    given: Option<&str>,
+) -> Result<Option<FindingSeverity>, String> {
+    match (kind == ReportNoteKind::Finding, given) {
+        (true, Some("must")) => Ok(Some(FindingSeverity::Must)),
+        (true, Some("should")) => Ok(Some(FindingSeverity::Should)),
+        (true, Some("minor")) => Ok(Some(FindingSeverity::Minor)),
+        (true, _) => Err(SEVERITY_MISSING.to_owned()),
+        (false, Some(_)) => Err(SEVERITY_ONLY_FINDING.to_owned()),
+        (false, None) => Ok(None),
+    }
 }
 
 /// `"n<k>"` eines Befunds derselben Phase.
@@ -692,6 +734,8 @@ fn new_entry(station: &Station<'_>, tool: EntryTool) -> NewEntry {
         line_from: None,
         line_to: None,
         anchor_text: None,
+        headline: None,
+        severity: None,
         created_at: now_ms(),
     }
 }

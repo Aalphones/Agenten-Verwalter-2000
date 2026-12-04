@@ -3,6 +3,10 @@ import type { ReportNoteKind } from "./ReportNoteKind";
 
 export type ReportNote = { entry: number | null, 
 /**
+ * Schlagzeile der Station; `None` bei älteren Einträgen und Mutanten.
+ */
+headline: string | null, 
+/**
  * `"1"`, `"2"` … je Code-Block in Zeilenfolge, für Mutanten `"M1"`, `"M2"` …
  */
 label: string, kind: ReportNoteKind, from: number, to: number, text: string, by: string, open: boolean | null, moved: boolean, };

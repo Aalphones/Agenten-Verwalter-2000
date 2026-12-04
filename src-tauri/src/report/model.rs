@@ -165,6 +165,9 @@ pub struct ReportReview {
 #[serde(rename_all = "camelCase")]
 pub struct ReportFinding {
     pub entry: u32,
+    /// Schlagzeile der Station; `None` bei älteren Einträgen.
+    pub headline: Option<String>,
+    pub severity: Option<FindingSeverity>,
     pub text: String,
     pub location: Option<ReportLocation>,
     pub stop: Option<u32>,
@@ -251,10 +254,21 @@ pub enum ReportNoteKind {
     Mutant,
 }
 
+/// Schwere eines Befunds: `must` blockiert die Abnahme, `should` ist vor dem Merge zu beheben.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum FindingSeverity {
+    Must,
+    Should,
+    Minor,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportNote {
     pub entry: Option<u32>,
+    /// Schlagzeile der Station; `None` bei älteren Einträgen und Mutanten.
+    pub headline: Option<String>,
     /// `"1"`, `"2"` … je Code-Block in Zeilenfolge, für Mutanten `"M1"`, `"M2"` …
     pub label: String,
     pub kind: ReportNoteKind,
