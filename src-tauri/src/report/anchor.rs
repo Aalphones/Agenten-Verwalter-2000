@@ -1,5 +1,5 @@
 //! Der Ort eines Eintrags: aus `at` oder aus dem letzten Schreib-Aufruf der Session, aufgelöst
-//! gegen die Repository-Einträge der Changes.
+//! gegen die Repository-Einträge der Changes und den Plan-Ordner des Vorhabens.
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::ops::ControlFlow;
@@ -17,7 +17,10 @@ use crate::error::CommandError;
 use crate::filesystem::native_path;
 
 pub const AMBIGUOUS: &str = "Stelle nicht eindeutig: gib at an.";
-const OUTSIDE_REPOSITORIES: &str = "Datei liegt in keinem Repository dieser Session.";
+const OUTSIDE_REPOSITORIES: &str =
+    "Datei liegt weder in einem Repository dieser Session noch im Plan-Ordner des Vorhabens.";
+/// Relativ zum Arbeitsordner des Vorhabens.
+const PLAN_FOLDER: &str = "docs/planning";
 const AT_FORM: &str = "at: erwartet „<pfad>:<zeile>“ oder „<pfad>:<von>-<bis>“";
 const MAX_AT_LINES: u32 = 80;
 /// So viele Zeilen zeigt der Ort eines `Write`.
@@ -28,15 +31,17 @@ const MULTI_EDIT_TOOL: &str = "MultiEdit";
 /// Mit diesem Zeichen endet ein gekürztes `target`.
 const SHORTENED: char = '…';
 
-/// Eine Datei in einem Repository-Eintrag.
+/// Eine Datei in einem Repository-Eintrag oder im Plan-Ordner des Vorhabens.
 pub struct ResolvedPath {
-    pub repository_key: String,
-    /// Relativ zum Eintrag, mit `/`.
+    /// `None` im Plan-Ordner: er gehört zu keinem Repository.
+    pub repository_key: Option<String>,
+    /// Relativ zum Eintrag bzw. zum Arbeitsordner, mit `/`.
     pub path: String,
     pub absolute: PathBuf,
 }
 
-/// Zerlegt `at` in Pfad, erste und letzte Zeile.
+/// Zerlegt `at` in Pfad, erste und letzte Zeile; ein längerer Bereich endet nach
+/// `MAX_AT_LINES` Zeilen.
 pub fn parse_at(at: &str) -> Result<(String, u32, u32), String> {
     let (path, lines) = at
         .trim()
@@ -55,10 +60,49 @@ pub fn parse_at(at: &str) -> Result<(String, u32, u32), String> {
     if from > to {
         return Err(format!("at: Zeile {from} liegt hinter Zeile {to}"));
     }
-    if to - from >= MAX_AT_LINES {
-        return Err(format!("at: höchstens {MAX_AT_LINES} Zeilen"));
+    let last = from.saturating_add(MAX_AT_LINES - 1);
+    Ok((path.to_owned(), from, to.min(last)))
+}
+
+/// Wie `resolve_path`; was in keinem Repository liegt, darf noch im Plan-Ordner des Vorhabens
+/// liegen.
+pub fn resolve(
+    sources: &[Source],
+    workspace: &Path,
+    path: &str,
+    write_ranks: &[HashSet<String>],
+) -> Result<ResolvedPath, String> {
+    resolve_path(sources, path, write_ranks).or_else(|error: String| {
+        if error != OUTSIDE_REPOSITORIES {
+            return Err(error);
+        }
+        in_plan_folder(workspace, path).ok_or(error)
+    })
+}
+
+fn in_plan_folder(workspace: &Path, path: &str) -> Option<ResolvedPath> {
+    let given = native_path(path);
+    let climbs = given
+        .components()
+        .any(|component: Component<'_>| component == Component::ParentDir);
+    if workspace.as_os_str().is_empty() || climbs || (given.has_root() && !given.is_absolute()) {
+        return None;
     }
-    Ok((path.to_owned(), from, to))
+    // Ein absoluter Pfad ersetzt beim Anhängen den Arbeitsordner.
+    let file = workspace.join(&given);
+    let folder = format!(
+        "{}{}",
+        key_of(&workspace.join(native_path(PLAN_FOLDER))),
+        std::path::MAIN_SEPARATOR
+    );
+    if !key_of(&file).starts_with(&folder) || (given.is_relative() && !file.is_file()) {
+        return None;
+    }
+    Some(ResolvedPath {
+        repository_key: None,
+        path: relative_to(workspace, &file),
+        absolute: file,
+    })
 }
 
 /// Ein relativer Pfad, der in mehreren Einträgen eine Datei ist, wird über die Schreibzugriffe
@@ -169,17 +213,20 @@ fn owner_of<'a>(sources: &'a [Source], file_key: &str) -> Option<&'a Source> {
 
 fn attribute(sources: &[Source], file: &Path) -> Result<ResolvedPath, String> {
     let owner = owner_of(sources, &key_of(file)).ok_or_else(|| OUTSIDE_REPOSITORIES.to_owned())?;
-    // Aus dem Pfad selbst, nicht aus dem Vergleichsschlüssel: der ist unter Windows klein.
-    let relative = segments(file)
-        .into_iter()
-        .skip(segments(&owner.dir).len())
-        .collect::<Vec<String>>()
-        .join("/");
     Ok(ResolvedPath {
-        repository_key: owner.key.clone(),
-        path: relative,
+        repository_key: Some(owner.key.clone()),
+        path: relative_to(&owner.dir, file),
         absolute: file.to_path_buf(),
     })
+}
+
+/// Aus dem Pfad selbst, nicht aus dem Vergleichsschlüssel: der ist unter Windows klein.
+fn relative_to(dir: &Path, file: &Path) -> String {
+    segments(file)
+        .into_iter()
+        .skip(segments(dir).len())
+        .collect::<Vec<String>>()
+        .join("/")
 }
 
 fn key_of(path: &Path) -> String {

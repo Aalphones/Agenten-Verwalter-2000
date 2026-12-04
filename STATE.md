@@ -1,5 +1,7 @@
 # STATE
 
+**Zuletzt archiviert (Berichts-Notizen am Plan-Ordner):** `docs/archive/2026-12/2026-12-04_bericht-plan-ordner.md` (ADR 088, keine Migration), Release `v0.87.3` — Prüfkette grün, per `report-probe` gegen eine Datenbank-Kopie belegt; nicht in der laufenden App gelaufen. Follow-ups im Plan.
+
 **Zuletzt archiviert (mehrfach vorhandene Berichts-Pfade):** `docs/archive/2026-12/2026-12-03_bericht-relative-pfade.md` (ADR 086, keine Migration), Release `v0.87.1` — Prüfkette grün, per `report-probe` gegen eine Datenbank-Kopie belegt; nicht in der laufenden App gelaufen. Follow-ups im Plan.
 
 **Zuletzt archiviert (Codex-Lücken):** `docs/archive/2026-12/2026-12-03_codex-luecken/` (keine Migration), Release `v0.87.0` — alle drei Phasen complete; Datei-Hooks, Aufgabenliste und die Zeilen für Unteragent, Bild und Warten per Prüfkette und Proben belegt, Aufgabenliste und neue Zeilen nicht in der laufenden App angesehen. Follow-ups in der README.

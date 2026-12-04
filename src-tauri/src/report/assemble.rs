@@ -1246,6 +1246,15 @@ fn location_of(entry: &EntryRow) -> Option<(&str, &str)> {
     Some((entry.repository_key.as_deref()?, entry.path.as_deref()?))
 }
 
+/// `<pfad>:<von>-<bis> — <Text>`, ohne Ort nur der Text.
+fn text_with_place(entry: &EntryRow) -> String {
+    let (Some(path), Some(from)) = (&entry.path, entry.line_from) else {
+        return entry.text.clone();
+    };
+    let to = entry.line_to.unwrap_or(from);
+    format!("{path}:{from}-{to} — {}", entry.text)
+}
+
 /// Der Dateiname des ersten Eintrags mit Pfad, sonst die erste Bildunterschrift.
 fn raw_title(entries: &[&EntryRow]) -> String {
     entries
@@ -1360,10 +1369,24 @@ fn stop_of(plan: &StopPlan<'_>, writer: &Writer<'_>, files: &mut Files<'_>) -> R
         }
         let is_lead = position == 0;
         let Some((key, path)) = location_of(entry) else {
-            // Eine Notiz ohne Ort gibt es über die Werkzeuge nicht; ihr Text geht nicht verloren.
-            if let (false, Some(lead)) = (is_lead, lead.as_mut()) {
-                lead.text.push_str("\n\n");
-                lead.text.push_str(&entry.text);
+            // Ein Ort im Plan-Ordner hat keinen Repository-Eintrag und damit keinen Code-Block:
+            // die Notiz steht mit ihrem Ort im Text des Stopps.
+            if entry.text.is_empty() {
+                continue;
+            }
+            let text = text_with_place(entry);
+            match lead.as_mut() {
+                Some(lead) if is_lead => lead.text = text,
+                Some(lead) => {
+                    lead.text.push_str("\n\n");
+                    lead.text.push_str(&text);
+                }
+                None => {
+                    lead = Some(ReportLead {
+                        entry: entry.number,
+                        text,
+                    });
+                }
             }
             continue;
         };
@@ -1625,7 +1648,12 @@ fn review_of_phase(
         }
         let item = ReportFinding {
             entry: finding.number,
-            text: finding.text.clone(),
+            // Ohne Sprungziel nennt der Text den Ort, den der Befund trotzdem hat.
+            text: if location.is_some() {
+                finding.text.clone()
+            } else {
+                text_with_place(finding)
+            },
             location,
             stop,
             resolved_by,

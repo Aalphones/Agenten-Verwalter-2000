@@ -402,7 +402,7 @@ impl ReportNudges {
 }
 
 /// Ob eine Station der Spur Dateien geschrieben, aber keinen Eintrag im Bericht hat. `files` sind
-/// die Zeilen mindestens ihrer Session, `entries` die der Umsetzung.
+/// die erklärbaren Zeilen (`explainable`) mindestens ihrer Session, `entries` die der Umsetzung.
 pub fn is_unreported(
     view: &ImplementationView,
     station_id: &str,
@@ -430,6 +430,18 @@ pub fn is_unreported(
     is_in_spur && has_written && !has_entry
 }
 
+/// Die Zeilen, deren Datei ein `report_note` als Ort annähme; nur nach solchen fragt die
+/// Fertigmeldung.
+pub fn explainable(files: Vec<SessionFileRow>, input: &ChangesInput) -> Vec<SessionFileRow> {
+    let sources = sources::sources(input);
+    files
+        .into_iter()
+        .filter(|(_, path, _): &SessionFileRow| {
+            anchor::resolve(&sources, &input.workspace, path, &[]).is_ok()
+        })
+        .collect()
+}
+
 /// Der Satz, mit dem die erste Fertigmeldung einer Station ohne Bericht zurückgeht (ADR 075). Ein
 /// Lesefehler ergibt `None`: an ihm darf keine Fertigmeldung hängen.
 pub fn completion_gap(
@@ -443,7 +455,10 @@ pub fn completion_gap(
     let (_, station) = station_of(view, station_id)?;
     let session_id = station.session_id.clone()?;
     let registry = app.state::<SessionRegistry>();
-    let files = registry.report_files(&[session_id]).ok()?;
+    let input = registry
+        .changes_input(&session_id, ChangesReach::Project)
+        .ok()?;
+    let files = explainable(registry.report_files(&[session_id]).ok()?, &input);
     let entries = registry.report_entries(&view.id).ok()?;
     let is_first_hint = is_unreported(view, station_id, &files, &entries)
         && app.try_state::<ReportNudges>()?.is_first(station_id);

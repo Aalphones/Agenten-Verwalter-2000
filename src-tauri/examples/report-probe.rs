@@ -49,7 +49,7 @@ use verwalter_lib::report::model::{
 };
 use verwalter_lib::report::tidy::{self, ExplainStop, StationTrace, TidyAnswer, Unexplained};
 use verwalter_lib::report::{
-    NO_REPORT_HINT, add_repositories, anchor, is_unreported, raw, unordered_traces,
+    NO_REPORT_HINT, add_repositories, anchor, explainable, is_unreported, raw, unordered_traces,
 };
 use verwalter_lib::settings::{self, model::Settings};
 use verwalter_lib::worktrees;
@@ -322,7 +322,12 @@ fn anchor_of(database_path: &Path, session_id: &str) -> Result<String, String> {
         .with(|connection| anchor::load_last_write(connection, session_id))
         .map_err(text_of)?;
     let (file, from, to) = anchor::last_edit_anchor(&entries, &details, anchor::read_text)?;
-    let resolved = anchor::resolve_path(&sources::sources(&input), &file.to_string_lossy(), &[])?;
+    let resolved = anchor::resolve(
+        &sources::sources(&input),
+        &input.workspace,
+        &file.to_string_lossy(),
+        &[],
+    )?;
     Ok(anchor_report(&resolved, from, to))
 }
 
@@ -341,7 +346,12 @@ fn anchor_at_of(
         .map_err(text_of)?;
     let own = written_files(&loaded.context.files, Some(session_id));
     let all = written_files(&loaded.context.files, None);
-    let resolved = anchor::resolve_path(&sources::sources(&input), &path, &[own, all])?;
+    let resolved = anchor::resolve(
+        &sources::sources(&input),
+        &input.workspace,
+        &path,
+        &[own, all],
+    )?;
     Ok(anchor_report(&resolved, from, to))
 }
 
@@ -361,7 +371,7 @@ fn anchor_report(resolved: &ResolvedPath, from: u32, to: u32) -> String {
     let lines = anchor::lines_text(&content, from, to).unwrap_or_default();
     format!(
         "Repository {} · {}:{from}-{to}\n{}\n{lines}",
-        resolved.repository_key,
+        resolved.repository_key.as_deref().unwrap_or("Plan-Ordner"),
         resolved.path,
         resolved.absolute.display()
     )
@@ -534,24 +544,29 @@ fn gap_of(
 ) -> Result<String, String> {
     let database = Database::open(database_path).map_err(text_of)?;
     let loaded = load_report(&database, implementation_id)?;
-    let is_known = loaded
+    let station = loaded
         .view
         .phases
         .iter()
         .flat_map(|phase: &PhaseView| &phase.stations)
-        .any(|station: &StationView| station.id == station_id);
-    if !is_known {
-        return Err(format!("keine Station „{station_id}“ in der Umsetzung"));
-    }
+        .find(|station: &&StationView| station.id == station_id)
+        .ok_or_else(|| format!("keine Station „{station_id}“ in der Umsetzung"))?;
+    let files = match &station.session_id {
+        Some(session_id) => {
+            let input = database
+                .with(|connection| {
+                    let rows = sessions::load_for_project(connection, &loaded.view.project_id)?;
+                    project_input(connection, &rows, session_id)
+                })
+                .map_err(text_of)?;
+            explainable(loaded.context.files.clone(), &input)
+        }
+        None => Vec::new(),
+    };
     let is_switched_off =
         settings::load(&database).is_ok_and(|loaded: Settings| !loaded.report_enabled);
-    let has_gap = !is_switched_off
-        && is_unreported(
-            &loaded.view,
-            station_id,
-            &loaded.context.files,
-            &loaded.entries,
-        );
+    let has_gap =
+        !is_switched_off && is_unreported(&loaded.view, station_id, &files, &loaded.entries);
     Ok(if has_gap { NO_REPORT_HINT } else { NO_GAP }.to_owned())
 }
 

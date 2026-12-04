@@ -182,7 +182,7 @@ fn screen_spec() -> ToolSpec {
 fn at_schema() -> Value {
     json!({
         "type": "string",
-        "description": "\"<pfad>:<zeile>\" oder \"<pfad>:<von>-<bis>\", höchstens 80 Zeilen; Pfad relativ zur Wurzel eines Repositorys (mit /) oder absolut; relativ und mehrfach vorhanden gilt die von dieser Station, sonst die in der Umsetzung bearbeitete Fassung",
+        "description": "\"<pfad>:<zeile>\" oder \"<pfad>:<von>-<bis>\", längere Bereiche enden nach 80 Zeilen; Pfad relativ zur Wurzel eines Repositorys (mit /) oder absolut, auch im Plan-Ordner docs/planning des Vorhabens; relativ und mehrfach vorhanden gilt die von dieser Station, sonst die in der Umsetzung bearbeitete Fassung",
     })
 }
 
@@ -597,7 +597,7 @@ fn staged_images(station: &Station<'_>) -> Result<StagedImages, String> {
 
 /// Der Ort eines Eintrags, wie er in der Zeile steht.
 struct Anchor {
-    repository_key: String,
+    repository_key: Option<String>,
     path: String,
     line_from: u32,
     line_to: u32,
@@ -606,7 +606,7 @@ struct Anchor {
 
 impl Anchor {
     fn apply(self, entry: &mut NewEntry) {
-        entry.repository_key = Some(self.repository_key);
+        entry.repository_key = self.repository_key;
         entry.path = Some(self.path);
         entry.line_from = Some(self.line_from);
         entry.line_to = Some(self.line_to);
@@ -643,7 +643,12 @@ fn resolved(station: &Station<'_>, path: &str) -> Result<ResolvedPath, String> {
         .registry
         .report_write_ranks(&view, station.call.session_id)
         .map_err(text_of)?;
-    anchor::resolve_path(&sources::sources(&input), path, &write_ranks)
+    anchor::resolve(
+        &sources::sources(&input),
+        &input.workspace,
+        path,
+        &write_ranks,
+    )
 }
 
 fn anchored(resolved: ResolvedPath, from: u32, to: u32) -> Result<Anchor, String> {
