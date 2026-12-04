@@ -1,6 +1,8 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030). **Phase:** 4/6 complete (Überblick mit Fazit, Zustandsleiste und Risiken ohne Fazit; Prüfkette grün, in der laufenden App nicht angesehen). **Nächster Schritt:** Phase 5 — Oberfläche: Phase und Stopp.
+**Aktiver Plan:** keiner.
+
+**Zuletzt archiviert (Review-Bericht als Präsentation):** `docs/archive/2026-12/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030), Release `v0.88.0` — alle sechs Phasen complete, finale AK am Code abgeglichen, Prüfkette grün; in der laufenden App nicht angesehen, Anstoß des Fazits dort nicht erprobt. Follow-ups in der README.
 
 **Zuletzt archiviert (Berichts-Notizen am Plan-Ordner):** `docs/archive/2026-12/2026-12-04_bericht-plan-ordner.md` (ADR 088, keine Migration), Release `v0.87.3` — Prüfkette grün, per `report-probe` gegen eine Datenbank-Kopie belegt; nicht in der laufenden App gelaufen. Follow-ups im Plan.
 

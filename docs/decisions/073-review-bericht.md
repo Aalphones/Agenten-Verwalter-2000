@@ -35,3 +35,7 @@ Wer eine Umsetzung ([ADR 048](048-umsetzung.md)) abnimmt, liest bisher ein HTML-
 - Die Einstellung „Review-Bericht“ (Agent → Umsetzungen, `report_enabled`) stellt den Bericht als Ganzes ab: keine `report_*`-Werkzeuge im MCP-Zugang, keine Anweisung an die Stationen, keine Ordnung am Phasenende, kein Reiter „Review“ in Umsetzung und Station; die Skills schreiben den Bericht dann wieder nach ihren Vorgaben ohne Werkzeuge.
 - Standard an. Die Änderung wirkt ab dem nächsten Start einer Station; läuft eine Station weiter, scheitert ein Aufruf mit einem Satz, der sie auf den Bericht nach ihren Skills verweist. Nebenfragen lesen den Schalter beim Stellen der Frage.
 - Gespeicherte Berichte bleiben in der Datenbank und erscheinen nach dem Einschalten wieder; „Neu ordnen“ holt Ordnung und Prüfwerte einer Phase nach.
+
+## Nachtrag
+
+Seit [ADR 089](089-bericht-praesentation.md) steht die Ordnung ohne Schaubilder in Stopps, mit einem Satz als `result`, höchstens fünf Etappen im Weg und einem Gewicht je Stopp; dazu kommt ein Fazit der Umsetzung durch Sonnet.

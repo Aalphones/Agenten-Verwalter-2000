@@ -11,7 +11,7 @@ Der Review-Bericht einer Umsetzung ist zu lang: 93 Phasen mit Bericht tragen 524
 | 3 | Kern: Fazit der Umsetzung durch Sonnet | heikel | complete |
 | 4 | Oberfläche: Überblick | standard | complete |
 | 5 | Oberfläche: Phase und Stopp | heikel | complete |
-| 6 | Abschluss | mechanisch | pending |
+| 6 | Abschluss | mechanisch | complete |
 
 ## Kontrakt
 
@@ -57,10 +57,21 @@ Neue und geänderte Felder über die Tauri-Grenze (`src-tauri/src/report/model.r
 
 ## Summary
 
+Der Review-Bericht ist eine Präsentation: Stationen liefern je Notiz eine Schlagzeile und je Befund eine Schwere (Migration 030), Haiku gewichtet die Stopps in „zu prüfen“ und „Routine“ und setzt Schaubilder oben an die Phase, Sonnet schreibt nach der letzten Agenten-Station ein Fazit der Umsetzung (TL;DR, Änderungen, Aufgaben, Ansehen, Entscheidungen, Gesamtbild) mit geprüften Sprüngen auf Phase und Stopp. Überblick und Phasenseite zeigen das als Karten; ohne Fazit bleibt die Liste aller Risiken und Befunde. Finale AK 1–8 am Code abgeglichen; Prüfkette grün je Phase. Nicht in der laufenden App angesehen, der Anstoß des Fazits dort nicht erprobt.
+
 ## Files touched
+
+Core: `src-tauri/src/report/` (`model.rs`, `mod.rs`, `summary.rs` neu, `tidy.rs`, `tools.rs`, `assemble.rs`, `raw.rs`), `db/report.rs`, Migration `030_report_presentation.sql`, `commands/report.rs`, `sessions/registry/report.rs`, `agents/claude/process.rs` (`report_prompt`), Review-Skill, `examples/report-probe.rs`. Oberfläche: `src/features/report/` (Überblick, Phasenseite, Stopp-Karten, `ReportRoutine`, `ReportSeverity`, `ReportSummary*`, `ReportStateBar`, `reportDigest.ts`, `reportTexts.ts`), `src/lib/report.ts`, Bindings. Doku: ADR 089 und 073, Glossar, Code-Map, Probes.
 
 ## Commits
 
+84c99e7, 96ba270, 79331e8, 021ffb2, 3d052be; Abschluss: Archiv und Release v0.88.0.
+
 ## Deviations from plan
 
+Keine Abweichung an den finalen AK gefunden. Das Fazit läuft in demselben Thread wie die Ordnung (`report-summary` hinter der Ordnung der letzten Phase), nicht als eigener Auslöser.
+
 ## Follow-ups
+
+- In der laufenden App ansehen: Überblick mit Fazit, aufgeklappte Karte (Randnotizen stehen neben ihren Zeilen), Knopf „Fazit schreiben“.
+- Sonnet erfindet im Gesamtbild womöglich Verbindungen; die Probe in Phase 3 bestand, ein zweiter Blick an einer echten Umsetzung steht aus.

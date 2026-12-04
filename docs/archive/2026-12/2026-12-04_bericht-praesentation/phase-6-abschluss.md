@@ -13,9 +13,9 @@
 
 ## Checkliste
 
-- [ ] Finale AK einzeln abgleichen.
-- [ ] Offene Einträge in `FINDINGS.md` abarbeiten oder als Follow-up benennen.
-- [ ] Doku nach AK 2.
-- [ ] Archivieren, `STATE.md`, Release nach `docs/conventions/releases.md`.
+- [x] Finale AK einzeln abgleichen.
+- [x] Offene Einträge in `FINDINGS.md` abarbeiten oder als Follow-up benennen.
+- [x] Doku nach AK 2.
+- [x] Archivieren, `STATE.md`, Release nach `docs/conventions/releases.md`.
 
 ## Report-Back
