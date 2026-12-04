@@ -629,7 +629,7 @@ fn tidy_phase(
 ) -> Result<(), CommandError> {
     let registry = app.state::<SessionRegistry>();
     let phase = &view.phases[index];
-    let to_order = tidy::to_order(entries, &tidy::review_stations(phase));
+    let to_order = tidy::to_order(entries);
     let unexplained = unexplained_of(&registry, view, index, entries, &to_order)?;
     let (input, is_spur_empty) =
         haiku_input_of(&registry, view, phase, entries, &to_order, &unexplained)?;

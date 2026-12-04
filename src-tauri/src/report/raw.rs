@@ -55,6 +55,13 @@ fn section(entry: &EntryRow, label: &str) -> String {
         EntryTool::Screen => "screen",
     };
     let mut head: Vec<String> = vec![format!("## n{} · {tool} · {label}", entry.number)];
+    if let Some(headline) = entry
+        .headline
+        .as_deref()
+        .filter(|line: &&str| !line.is_empty())
+    {
+        head.push(format!("**{headline}**"));
+    }
     let mut blocks: Vec<String> = Vec::new();
     match entry.tool {
         EntryTool::Note => {

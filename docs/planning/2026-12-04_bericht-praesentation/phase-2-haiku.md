@@ -19,13 +19,13 @@
 
 ## Checkliste
 
-- [ ] `TidyStop.weight: Option<StopWeight>` (`#[serde(default)]`, damit gespeicherte Antworten lesbar bleiben); `StopWeight` mit `TS` in `model.rs`; `ReportStop.weight`.
-- [ ] Schema und Systemtext nach AK 1–2.
-- [ ] `raw_markdown` nach AK 3.
-- [ ] `to_order` und `assemble` nach AK 4–5; `ReportPhase.figures` ergänzen.
-- [ ] `tidy_markdown` nach AK 6.
-- [ ] `pnpm bindings`; `scripts/check.ps1` grün.
-- [ ] Probe gegen eine Datenbank-Kopie (`scripts/probe.ps1`, Zeile `report-probe` in `docs/probes.md`): `<Kopie> bc1ef815-4aa4-468d-ad0e-ba805943d505 tidy 4 --haiku` (Umsetzung „Bibliothek ansehen und bearbeiten“, Phase 4) — `result` ist ein Satz, jeder Stopp trägt `weight`, die Prüfung meldet keinen Fehler.
-- [ ] `docs/glossary.md`: Begriffe „Gewicht“ (zu prüfen, Routine) und „Schlagzeile“.
+- [x] `TidyStop.weight: Option<StopWeight>` (`#[serde(default)]`, damit gespeicherte Antworten lesbar bleiben); `StopWeight` mit `TS` in `model.rs`; `ReportStop.weight`.
+- [x] Schema und Systemtext nach AK 1–2.
+- [x] `raw_markdown` nach AK 3.
+- [x] `to_order` und `assemble` nach AK 4–5; `ReportPhase.figures` ergänzen.
+- [x] `tidy_markdown` nach AK 6.
+- [x] `pnpm bindings`; `scripts/check.ps1` grün.
+- [x] Probe gegen eine Datenbank-Kopie (`scripts/probe.ps1`, Zeile `report-probe` in `docs/probes.md`): `<Kopie> bc1ef815-4aa4-468d-ad0e-ba805943d505 tidy 4 --haiku` (Umsetzung „Bibliothek ansehen und bearbeiten“, Phase 4) — `result` ist ein Satz, jeder Stopp trägt `weight`, die Prüfung meldet keinen Fehler.
+- [x] `docs/glossary.md`: Begriffe „Gewicht“ (zu prüfen, Routine) und „Schlagzeile“.
 
 ## Report-Back

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::anchor;
-use super::model::ReportNoteKind;
+use super::model::{ReportNoteKind, StopWeight};
 use crate::agents::event::ChatEntry;
 use crate::changes::sources::Source;
 use crate::db::report::{EntryRow, EntryTool};
@@ -15,17 +15,17 @@ use crate::db::tool_details::ToolSummary;
 use crate::implementation::model::{PhaseView, StationView};
 use crate::retro::tools::cut_middle;
 
-pub const TIDY_SYSTEM: &str = "Du ordnest den Review-Bericht einer Phase. Eingabe: die Rohfassung (Einträge n1, n2 … mit Text, Ort und Schaubild) und die Spur der Umsetzung. Antworte nur nach Schema. result: was die Phase bewirkt, höchstens zwei Sätze, Klartext. way: höchstens acht Etappen in der Reihenfolge der Spur, je ein Satz; detour für einen Umweg, der wieder verworfen wurde; stop: Index des Stopps, zu dem die Etappe gehört. stops: fasse zusammengehörige Einträge zu Stopps; title höchstens sechs Wörter; kind data, sec, flow oder ui; look ein Satz, worauf der Prüfer achten soll. Jede ID aus „Zu ordnen“ steht in genau einem Stopp, keine andere. Schreibe keine Eintragstexte um. Ist „Zu ordnen“ leer, bleibt stops leer; result und way stützt du dann auf die Spur und „Ohne Erklärung“. explain: für jede ID aus „Ohne Erklärung“ höchstens zwei Sätze, was die Änderungen dieses Repositorys bewirken und warum, gestützt auf Patch und Spur; nichts erfinden, was dort nicht steht.";
+pub const TIDY_SYSTEM: &str = "Du ordnest den Review-Bericht einer Phase. Eingabe: die Rohfassung (Einträge n1, n2 … mit Text, Ort und Schaubild) und die Spur der Umsetzung. Antworte nur nach Schema. result: was die Phase für Benutzer oder System bewirkt, genau ein Satz, Klartext. way: höchstens fünf Etappen in der Reihenfolge der Spur, je ein Satz; detour für einen Umweg, der wieder verworfen wurde; stop: Index des Stopps, zu dem die Etappe gehört. stops: fasse zusammengehörige Einträge zu Stopps; title höchstens sechs Wörter; kind data, sec, flow oder ui; look ein Satz, worauf der Prüfer achten soll. weight check für alles, was der Prüfer ansehen muss (Risiko, Sicherheit, Datenverlust, ungeprüftes Verhalten, Entscheidung mit Folgen), sonst routine. Nimm die Schlagzeile eines Eintrags als Titel, wenn sie passt. Jede ID aus „Zu ordnen“ steht in genau einem Stopp, keine andere. Schreibe keine Eintragstexte um. Ist „Zu ordnen“ leer, bleibt stops leer; result und way stützt du dann auf die Spur und „Ohne Erklärung“. explain: für jede ID aus „Ohne Erklärung“ höchstens zwei Sätze, was die Änderungen dieses Repositorys bewirken und warum, gestützt auf Patch und Spur; nichts erfinden, was dort nicht steht.";
 
 /// Ohne Zeilenumbrüche: der Text geht als ein Argument an die Kommandozeile.
 pub const TIDY_SCHEMA: &str = concat!(
     r#"{"type":"object","additionalProperties":false,"required":["result","way","stops"],"#,
     r#""properties":{"#,
-    r#""result":{"type":"string","maxLength":400},"#,
-    r#""way":{"type":"array","maxItems":8,"items":{"type":"object","additionalProperties":false,"required":["text","files"],"#,
+    r#""result":{"type":"string","maxLength":160},"#,
+    r#""way":{"type":"array","maxItems":5,"items":{"type":"object","additionalProperties":false,"required":["text","files"],"#,
     r#""properties":{"text":{"type":"string","maxLength":200},"files":{"type":"array","maxItems":4,"items":{"type":"string"}},"detour":{"type":"boolean"},"stop":{"type":"integer","minimum":0}}}},"#,
-    r#""stops":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","kind","ids"],"#,
-    r#""properties":{"title":{"type":"string","maxLength":80},"kind":{"enum":["data","sec","flow","ui"]},"look":{"type":"string","maxLength":160},"ids":{"type":"array","items":{"type":"string","pattern":"^n[0-9]+$"}}}}},"#,
+    r#""stops":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","kind","weight","ids"],"#,
+    r#""properties":{"title":{"type":"string","maxLength":80},"kind":{"enum":["data","sec","flow","ui"]},"weight":{"enum":["check","routine"]},"look":{"type":"string","maxLength":160},"ids":{"type":"array","items":{"type":"string","pattern":"^n[0-9]+$"}}}}},"#,
     r#""explain":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","text"],"#,
     r#""properties":{"id":{"type":"string","pattern":"^d[0-9]+$"},"text":{"type":"string","maxLength":300}}}}}}"#,
 );
@@ -180,6 +180,9 @@ pub struct TidyWay {
 pub struct TidyStop {
     pub title: String,
     pub kind: StopKind,
+    /// Fehlt in Antworten, die vor dem Gewicht gespeichert wurden.
+    #[serde(default)]
+    pub weight: Option<StopWeight>,
     #[serde(default)]
     pub look: Option<String>,
     /// `"n<k>"` je Eintrag.
@@ -241,21 +244,16 @@ fn has_stage(station: &StationView, part: &str) -> bool {
     station.stage.to_lowercase().contains(part)
 }
 
-/// Die zu ordnenden Nummern einer Phase, aufsteigend. Befunde und ihre Behebungen stehen im
-/// Abschnitt „Review“, ebenso die Schaubilder der Review-Stationen; Bildschirme stehen in der
-/// Sichtabnahme.
-pub fn to_order(entries: &[EntryRow], review_stations: &HashSet<String>) -> Vec<u32> {
+/// Die zu ordnenden Nummern einer Phase, aufsteigend: nur Notizen. Befunde und ihre Behebungen
+/// stehen im Abschnitt „Review“, Schaubilder oben an der Phase (`ReportPhase.figures`) bzw. im
+/// Review, Bildschirme in der Sichtabnahme.
+pub fn to_order(entries: &[EntryRow]) -> Vec<u32> {
     let mut numbers: Vec<u32> = entries
         .iter()
         .filter(|entry: &&EntryRow| {
-            if entry.note_kind == Some(ReportNoteKind::Finding) || entry.resolves.is_some() {
-                return false;
-            }
-            match entry.tool {
-                EntryTool::Note => true,
-                EntryTool::Figure => !review_stations.contains(&entry.station_id),
-                EntryTool::Screen => false,
-            }
+            entry.note_kind != Some(ReportNoteKind::Finding)
+                && entry.resolves.is_none()
+                && entry.tool == EntryTool::Note
         })
         .map(|entry: &EntryRow| entry.number)
         .collect();
@@ -433,8 +431,13 @@ pub fn tidy_markdown(
         }
     }
     for stop in &answer.stops {
+        let weight = match stop.weight {
+            Some(StopWeight::Check) => " [check]",
+            Some(StopWeight::Routine) => " [routine]",
+            None => "",
+        };
         lines.push(format!(
-            "## {} {{{}}}",
+            "## {} {{{}}}{weight}",
             single_line(&stop.title),
             stop.kind.as_str()
         ));

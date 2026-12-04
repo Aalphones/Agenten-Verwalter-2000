@@ -189,7 +189,7 @@ fn tidy_of(
 ) -> Result<String, String> {
     let database = Database::open(database_path).map_err(text_of)?;
     let loaded = load_phase(&database, implementation_id, phase_key)?;
-    let to_order = tidy::to_order(&loaded.entries, &tidy::review_stations(loaded.phase()));
+    let to_order = tidy::to_order(&loaded.entries);
     let (traces, sources) = traces_of(&database, &loaded)?;
     let spur = tidy::spur(&traces, &sources);
     let unexplained = unexplained_of(&database, implementation_id, &loaded, &to_order)?;

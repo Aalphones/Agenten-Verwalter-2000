@@ -15,7 +15,7 @@ use crate::report::model::{
     ReportFigure, ReportFinding, ReportImage, ReportLead, ReportLocation, ReportNote,
     ReportNoteKind, ReportPhase, ReportPhaseState, ReportRepository, ReportReview, ReportRow,
     ReportRowKind, ReportScreen, ReportShot, ReportStep, ReportStop, ReportView, ReportWayStep,
-    ScreenRow, ShotRow, StepRow,
+    ScreenRow, ShotRow, StepRow, StopWeight,
 };
 use crate::report::range::{self, Checkout, CommitCatalog, FileStat, PhaseSpan, RepoRange};
 use crate::report::tidy::{
@@ -282,6 +282,7 @@ fn empty_phase(phase: &PhaseView, ctx: &AssembleContext<'_>) -> ReportPhase {
         ordered: false,
         tidy_error: None,
         review: None,
+        figures: Vec::new(),
         screens: Vec::new(),
         stops: Vec::new(),
         checks: None,
@@ -373,10 +374,11 @@ fn phase_of(
         .iter()
         .map(|entry: &&EntryRow| (*entry).clone())
         .collect();
-    let to_order = tidy::to_order(&owned, &tidy::review_stations(phase));
+    let to_order = tidy::to_order(&owned);
     let plans = stop_plans(entries, &to_order, answer.as_ref(), ordered_up_to);
     let mut stops = stops_of_phase(&plans, &writer, &mut files);
     report.review = review_of_phase(&writer, entries, &mut stops, &mut files);
+    report.figures = phase_figures(&writer, entries);
     label_notes(&mut stops);
     // Auch hinter den Stopps, die die Ordnung nennt und die entfallen sind: `way[].stop` darf auf
     // keinen Stopp aus dem Diff zeigen.
@@ -614,9 +616,7 @@ pub fn unexplained_of_phase(
     };
     let shown: HashSet<(String, String)> = entries
         .iter()
-        .filter(|entry: &&EntryRow| {
-            entry.tool != EntryTool::Figure && to_order.contains(&entry.number)
-        })
+        .filter(|entry: &&EntryRow| to_order.contains(&entry.number))
         .filter_map(location_of)
         .map(|(key, path): (&str, &str)| {
             let target = files.target(key, path);
@@ -716,6 +716,8 @@ fn derived_stops(
                 title: label_of_group(ctx, &unshown.group),
                 kind: StopKind::Flow.as_str().to_owned(),
                 look: None,
+                // Code ohne Erklärung der Station ist prüfwürdig.
+                weight: Some(StopWeight::Check),
                 by: String::new(),
                 lead: None,
                 blocks,
@@ -1154,6 +1156,7 @@ struct StopPlan<'a> {
     index: u32,
     title: String,
     kind: StopKind,
+    weight: Option<StopWeight>,
     look: Option<String>,
     entries: Vec<&'a EntryRow>,
 }
@@ -1199,6 +1202,7 @@ fn planned_stop<'a>(index: u32, stop: &TidyStop, entries: Vec<&'a EntryRow>) -> 
         index,
         title: stop.title.clone(),
         kind: stop.kind,
+        weight: stop.weight,
         look: stop.look.clone().filter(|look: &String| !look.is_empty()),
         entries,
     }
@@ -1236,6 +1240,7 @@ fn raw_groups(entries: Vec<&EntryRow>, first_index: u32) -> Vec<StopPlan<'_>> {
             index: first_index.saturating_add(count(offset)),
             title: raw_title(&entries),
             kind: StopKind::Flow,
+            weight: None,
             look: None,
             entries,
         })
@@ -1333,7 +1338,6 @@ fn text_of(entry: &EntryRow) -> Option<String> {
 
 /// Ein Block eines Stopps, bevor seine Datei gelesen ist.
 enum BlockPlan<'a> {
-    Figure(&'a EntryRow),
     Code {
         target: Target,
         /// Die Notizen der Datei in Reihenfolge des Stopps, mit `true` für den Warum-Text.
@@ -1364,10 +1368,6 @@ fn stop_of(plan: &StopPlan<'_>, writer: &Writer<'_>, files: &mut Files<'_>) -> R
         });
     let mut blocks: Vec<BlockPlan<'_>> = Vec::new();
     for (position, entry) in plan.entries.iter().copied().enumerate() {
-        if entry.tool == EntryTool::Figure {
-            blocks.push(BlockPlan::Figure(entry));
-            continue;
-        }
         let is_lead = position == 0;
         let Some((key, path)) = location_of(entry) else {
             // Ein Ort im Plan-Ordner hat keinen Repository-Eintrag und damit keinen Code-Block:
@@ -1412,16 +1412,26 @@ fn stop_of(plan: &StopPlan<'_>, writer: &Writer<'_>, files: &mut Files<'_>) -> R
     let blocks: Vec<ReportBlock> = blocks
         .into_iter()
         .map(|block: BlockPlan<'_>| match block {
-            BlockPlan::Figure(entry) => ReportBlock::Figure(writer.figure(entry)),
             BlockPlan::Code { target, notes } => {
                 ReportBlock::Code(code_block(&target, &notes, writer, files))
             }
         })
         .collect();
+    // Ein Risiko im Stopp macht ihn zu „zu prüfen“, gleich was Haiku gewichtet hat; ohne
+    // Gewicht (ältere Ordnung, später dazugekommen) bleibt es leer.
+    let has_risk = plan
+        .entries
+        .iter()
+        .any(|entry: &&EntryRow| entry.note_kind == Some(ReportNoteKind::Risk));
+    let weight = match plan.weight {
+        Some(_) if has_risk => Some(StopWeight::Check),
+        other => other,
+    };
     let mut stop = ReportStop {
         index: plan.index,
         title: plan.title.clone(),
         kind: plan.kind.as_str().to_owned(),
+        weight,
         look: plan.look.clone(),
         by: first.map_or_else(String::new, |entry: &EntryRow| writer.author(entry)),
         lead,
@@ -1580,6 +1590,19 @@ fn mark_gaps(stops: &mut [ReportStop], checks: &PhaseChecks) {
         code.notes
             .sort_by_key(|note: &ReportNote| (note.from, note.to));
     }
+}
+
+/// Die Schaubilder der Spur-Stationen in Nummernfolge; die der Review-Stationen stehen im Review.
+fn phase_figures(writer: &Writer<'_>, entries: &[&EntryRow]) -> Vec<ReportFigure> {
+    let review_stations = tidy::review_stations(writer.phase);
+    entries
+        .iter()
+        .copied()
+        .filter(|entry: &&EntryRow| {
+            entry.tool == EntryTool::Figure && !review_stations.contains(&entry.station_id)
+        })
+        .map(|entry: &EntryRow| writer.figure(entry))
+        .collect()
 }
 
 /// Befunde und Schaubilder der Review-Stationen; offene Befunde, deren Zeile in einem Code-Block

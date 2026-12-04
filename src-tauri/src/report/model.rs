@@ -50,6 +50,8 @@ pub struct ReportPhase {
     pub ordered: bool,
     pub tidy_error: Option<String>,
     pub review: Option<ReportReview>,
+    /// Schaubilder der Spur-Stationen in Nummernfolge; die der Review-Stationen stehen in `review`.
+    pub figures: Vec<ReportFigure>,
     pub screens: Vec<ReportScreen>,
     pub stops: Vec<ReportStop>,
     pub checks: Option<PhaseChecks>,
@@ -189,6 +191,8 @@ pub struct ReportStop {
     pub title: String,
     pub kind: String,
     pub look: Option<String>,
+    /// `None`: die Ordnung ist älter als das Gewicht oder der Stopp kam danach dazu.
+    pub weight: Option<StopWeight>,
     pub by: String,
     pub lead: Option<ReportLead>,
     pub blocks: Vec<ReportBlock>,
@@ -255,6 +259,14 @@ pub enum ReportNoteKind {
 }
 
 /// Schwere eines Befunds: `must` blockiert die Abnahme, `should` ist vor dem Merge zu beheben.
+/// Gewicht eines Stopps: `check` muss der Prüfer ansehen, `routine` ist nebensächlich.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum StopWeight {
+    Check,
+    Routine,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum FindingSeverity {
