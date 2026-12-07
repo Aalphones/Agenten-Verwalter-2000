@@ -102,7 +102,7 @@ impl StationTier {
     pub fn claude_model(self) -> ModelId {
         match self {
             Self::Mechanisch | Self::Standard => ModelId::Sonnet,
-            Self::Heikel => ModelId::Opusplan,
+            Self::Heikel => ModelId::Opus,
         }
     }
 
