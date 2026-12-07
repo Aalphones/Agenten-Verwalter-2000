@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { openCountText } from '@/features/vault/candidates/candidateTexts';
+import { CandidatesPane } from '@/features/vault/candidates/CandidatesPane';
 import { LibraryFileView } from '@/features/vault/LibraryFileView';
 import { LibraryMissingFile } from '@/features/vault/LibraryMissingFile';
 import { LibraryNewFileDialog } from '@/features/vault/LibraryNewFileDialog';
@@ -72,6 +74,11 @@ export function LibraryView(): ReactElement {
   const filter: string = useLibraryStore((state) => state.filter);
   const openLibraryFile = useLibraryStore((state) => state.openLibraryFile);
   const openLibrarySection = useLibraryStore((state) => state.openLibrarySection);
+  const candidatesOpen: boolean = useLibraryStore((state) => state.candidatesOpen);
+  const openCandidateCount: number = useLibraryStore(
+    (state) => state.candidates.filter((candidate) => candidate.status === 'offen').length,
+  );
+  const showCandidates = useLibraryStore((state) => state.showCandidates);
   const showOverview = useLibraryStore((state) => state.showOverview);
   const showTree = useLibraryStore((state) => state.showTree);
   const toggle = useLibraryStore((state) => state.toggle);
@@ -181,6 +188,13 @@ export function LibraryView(): ReactElement {
   }
 
   function renderDetail(loaded: VaultTree): ReactElement {
+    if (openPath === null && candidatesOpen) {
+      return (
+        <div className="library__scroll">
+          <CandidatesPane />
+        </div>
+      );
+    }
     if (openPath === null) {
       return (
         <div className="library__scroll">
@@ -274,7 +288,7 @@ export function LibraryView(): ReactElement {
           <div className="library__left">
             <button
               type="button"
-              className={`library__home${openPath === null ? ' library__home--on' : ''}`}
+              className={`library__home${openPath === null && !candidatesOpen ? ' library__home--on' : ''}`}
               onClick={showOverview}
             >
               Übersicht
@@ -283,6 +297,13 @@ export function LibraryView(): ReactElement {
                   {unsavedPaths.length} ungespeichert
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              className={`library__home${openPath === null && candidatesOpen ? ' library__home--on' : ''}`}
+              onClick={showCandidates}
+            >
+              {openCountText(openCandidateCount)}
             </button>
             <LibraryUndoBar placement="tree" />
             {renderTreeBody(tree)}

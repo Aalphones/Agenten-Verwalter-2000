@@ -19,7 +19,7 @@ Zeremonie: Vollplan (Marker: Verwalter, Bibliothek und facepass; Architektur-Ent
 | 7 | Werkzeugsatz `design_`: anlegen, abgleichen, prüfen | Verwalter | heikel | complete |
 | 8 | Design-Vorschläge: Speicher, Werkzeug, Übernahme | Verwalter | heikel | complete |
 | 8b | Lebende Beispiele, Bauteile und Ordner im Baum | Verwalter, Bibliothek | standard | complete |
-| 9 | Design-Vorschläge: Ansicht in der Bibliothek | Verwalter | standard | pending |
+| 9 | Design-Vorschläge: Ansicht in der Bibliothek | Verwalter | standard | complete |
 | 10 | Regeln umstellen: Nutzer-Ebene und facepass | Skills, facepass | standard | pending |
 | 11 | Probe-Entwurf mit Verbrauchsbeleg | facepass | standard | pending |
 

@@ -199,7 +199,8 @@
     height: 8px;
     border-radius: 50%;
 
-    &--update {
+    &--update,
+    &--candidates {
       background: var(--color-accent);
     }
 

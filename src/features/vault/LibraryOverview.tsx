@@ -1,12 +1,16 @@
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
+import { CandidateList } from '@/features/vault/candidates/CandidateList';
+import { CANDIDATES_TITLE, EMPTY_OPEN } from '@/features/vault/candidates/candidateTexts';
 import { LibraryKindMark } from '@/features/vault/LibraryKindMark';
 import { findLibraryFile, pathInArtifact } from '@/features/vault/libraryRows';
 import type { LibraryEntry } from '@/features/vault/libraryRows';
 import { changedText } from '@/features/vault/libraryTexts';
+import type { DesignCandidate } from '@/lib/bindings/DesignCandidate';
 import type { VaultTree } from '@/lib/bindings/VaultTree';
 import type { VaultTreeArtifact } from '@/lib/bindings/VaultTreeArtifact';
 import type { VaultTreeFile } from '@/lib/bindings/VaultTreeFile';
+import { useLibraryStore } from '@/stores/library';
 import './LibraryOverview.css';
 
 const RECENT_FILES = 8;
@@ -38,6 +42,13 @@ export function LibraryOverview({
   onOpenFile,
 }: LibraryOverviewProps): ReactElement {
   const recent: LibraryEntry[] = useMemo(() => recentEntries(tree), [tree]);
+  const candidates: DesignCandidate[] = useLibraryStore((state) => state.candidates);
+  const showCandidates = useLibraryStore((state) => state.showCandidates);
+  const selectCandidate = useLibraryStore((state) => state.selectCandidate);
+  const openCandidates: DesignCandidate[] = useMemo(
+    () => candidates.filter((candidate: DesignCandidate) => candidate.status === 'offen'),
+    [candidates],
+  );
   const now = new Date();
 
   function renderItem({ artifact, file }: LibraryEntry, description: string): ReactElement {
@@ -94,6 +105,19 @@ export function LibraryOverview({
 
   return (
     <div className="library__overview">
+      {openCandidates.length > 0 && (
+        <>
+          <h2 className="library__heading">{CANDIDATES_TITLE}</h2>
+          <CandidateList
+            candidates={openCandidates}
+            emptyText={EMPTY_OPEN}
+            onSelect={(id: number): void => {
+              showCandidates();
+              selectCandidate(id);
+            }}
+          />
+        </>
+      )}
       {unsavedPaths.length > 0 && (
         <>
           <h2 className="library__heading">Ungespeichert</h2>

@@ -26,6 +26,7 @@ import { useActionError } from '@/lib/useActionError';
 import { needsAttention } from '@/features/environment/environmentTexts';
 import { useAppUpdateStore } from '@/stores/appUpdate';
 import { useEnvironmentStore } from '@/stores/environment';
+import { useDesignCandidates } from '@/features/vault/candidates/useDesignCandidates';
 import { useLibraryStore } from '@/stores/library';
 import { useSessionsStore } from '@/stores/sessions';
 import type { RenameKind, RenameTarget } from '@/stores/sessions';
@@ -115,6 +116,10 @@ export function Sidebar({
   );
   // Die Anzahl, nicht die Entwürfe: sonst zeichnete jeder Tastendruck im Editor die Seitenleiste neu.
   const unsavedCount: number = useLibraryStore((state) => Object.keys(state.drafts).length);
+  const openCandidateCount: number = useLibraryStore(
+    (state) => state.candidates.filter((candidate) => candidate.status === 'offen').length,
+  );
+  useDesignCandidates();
   const openStation = useOpenStation();
   const { error: actionError, run } = useActionError('sidebar');
   const listRef = useRef<HTMLDivElement>(null);
@@ -545,6 +550,13 @@ export function Sidebar({
                   className="sidebar__settings-dot sidebar__settings-dot--unsaved"
                   role="img"
                   aria-label={`${String(unsavedCount)} ungespeichert`}
+                />
+              )}
+              {openCandidateCount > 0 && (
+                <span
+                  className="sidebar__settings-dot sidebar__settings-dot--candidates"
+                  role="img"
+                  aria-label={`${String(openCandidateCount)} offene Design-Vorschläge`}
                 />
               )}
             </button>

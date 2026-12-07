@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { fileNameOf } from '@/features/vault/libraryPaths';
 import type { PreviewMode } from '@/features/vault/libraryPaths';
+import { designCandidatePreviewUrl } from '@/lib/designCandidates';
 import { commandErrorText } from '@/lib/errors';
 import { vaultPreviewUrl } from '@/lib/vault';
 import './LibraryPreviewFrame.css';
@@ -15,6 +16,9 @@ interface LibraryPreviewFrameProps {
   stamp: number;
   /** Nur für `page`: ein neuer Wert lädt die Seite neu, auch ohne neuen `stamp`. */
   revision?: string;
+  /** Nur für Vorschläge: Kennung, deren Adresse der Rahmen statt der Adresse der Datei nimmt (der
+   *  Vorschlag nennt die Vorschau-Datei selbst; `path` dient dann nur dem Titel). */
+  candidate?: number;
 }
 
 interface Loaded {
@@ -30,13 +34,14 @@ export function LibraryPreviewFrame({
   mode,
   stamp,
   revision,
+  candidate,
 }: LibraryPreviewFrameProps): ReactElement {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   // Die Adresse gilt nur bis zum Ende der App, deshalb wird sie bei jedem Öffnen neu geholt.
   useEffect(() => {
     const controller = new AbortController();
-    vaultPreviewUrl(path)
+    (candidate === undefined ? vaultPreviewUrl(path) : designCandidatePreviewUrl(candidate))
       .then((url: string) => {
         if (!controller.signal.aborted) {
           setLoaded({ path, url, error: null });
@@ -51,7 +56,7 @@ export function LibraryPreviewFrame({
     return (): void => {
       controller.abort();
     };
-  }, [path]);
+  }, [path, candidate]);
 
   if (loaded === null || loaded.path !== path) {
     return <p className="library__frame-note">Ansicht wird geladen …</p>;

@@ -25,3 +25,7 @@
 - `pnpm check` grün; in `pnpm tauri dev` mit einem echten Vorschlag durchgeklickt.
 
 ## Report-Back
+
+- Umgesetzt: Wrapper, Store, Liste, Vorschlags-Ansicht, Baum-Eintrag, Übersichts-Abschnitt, Punkt am Knopf, code-map. `pnpm check` grün.
+- Offen: Durchklicken in `pnpm tauri dev` mit einem echten Vorschlag ist nicht erfolgt (Agent kann die Oberfläche nicht bedienen) — Sascha prüft.
+- Abweichung: der Baum-Eintrag „Vorschläge“ steht in `LibraryView` unter „Übersicht“ (dort liegt der Eintrag „Übersicht“), nicht in `LibraryTree`; der Punkt am Knopf kommt direkt in `Sidebar.tsx`, nicht über `useCategoryAttention` (das gilt den Einstellungs-Kategorien).

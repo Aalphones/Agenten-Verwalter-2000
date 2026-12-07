@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { DesignCandidate } from '@/lib/bindings/DesignCandidate';
 import type { VaultDeleted } from '@/lib/bindings/VaultDeleted';
 import type { VaultMirror } from '@/lib/bindings/VaultMirror';
 import type { VaultText } from '@/lib/bindings/VaultText';
@@ -14,6 +15,9 @@ const DRAFT_WRITE_DEBOUNCE_MS = 300;
 export type LibraryPane = 'tree' | 'detail';
 
 export type LibraryFileMode = 'edit' | 'preview';
+
+/** Welche Vorschläge die Ansicht „Vorschläge“ listet. */
+export type CandidateFilter = 'offen' | 'erledigt';
 
 /** Der Stand der offenen Datei auf der Platte, wie er zuletzt gelesen oder gespeichert wurde. */
 export type LibraryLoadedFile = Omit<VaultText, 'modifiedMs'>;
@@ -102,6 +106,21 @@ interface LibraryState {
   /** In diesem Lauf angelegt und noch nie gespeichert: im Baum „· neu“. */
   createdPaths: string[];
   removal: LibraryRemoval | null;
+  /** Alle Design-Vorschläge, neueste zuerst; offene mit ihrer Prüfung (`checks`). */
+  candidates: DesignCandidate[];
+  /** Satz zum letzten Fehlschlag beim Laden; `null`, solange der Stand stimmt. */
+  candidatesError: string | null;
+  /** Die Ansicht „Vorschläge“ ist rechts offen (nur ohne offene Datei). */
+  candidatesOpen: boolean;
+  candidateFilter: CandidateFilter;
+  selectedCandidate: number | null;
+  setCandidates: (candidates: DesignCandidate[]) => void;
+  setCandidatesError: (message: string | null) => void;
+  /** Ersetzt einen Vorschlag durch seinen neuen Stand. */
+  replaceCandidate: (candidate: DesignCandidate) => void;
+  showCandidates: () => void;
+  setCandidateFilter: (filter: CandidateFilter) => void;
+  selectCandidate: (id: number | null) => void;
   openLibraryFile: (path: string, line?: number) => void;
   clearOpenLine: () => void;
   /** Öffnet die Datei in der Vorschau und rollt zur Überschrift in `line`. */
@@ -199,9 +218,50 @@ export const useLibraryStore = create<LibraryState>((set) => ({
   pendingDeleted: [],
   createdPaths: [],
   removal: null,
+  candidates: [],
+  candidatesError: null,
+  candidatesOpen: false,
+  candidateFilter: 'offen',
+  selectedCandidate: null,
+  setCandidates: (candidates: DesignCandidate[]): void => {
+    set((state: LibraryState) => ({
+      candidates,
+      candidatesError: null,
+      // Ein Vorschlag, den es nicht mehr gibt, bleibt nicht ausgewählt.
+      selectedCandidate: candidates.some(
+        (candidate: DesignCandidate) => candidate.id === state.selectedCandidate,
+      )
+        ? state.selectedCandidate
+        : null,
+    }));
+  },
+  setCandidatesError: (message: string | null): void => {
+    set({ candidatesError: message });
+  },
+  replaceCandidate: (candidate: DesignCandidate): void => {
+    set((state: LibraryState) => ({
+      candidates: state.candidates.map((each: DesignCandidate) =>
+        each.id === candidate.id ? candidate : each,
+      ),
+    }));
+  },
+  showCandidates: (): void => {
+    set({ openPath: null, openLine: null, candidatesOpen: true, pane: 'detail' });
+  },
+  setCandidateFilter: (candidateFilter: CandidateFilter): void => {
+    set({ candidateFilter, selectedCandidate: null });
+  },
+  selectCandidate: (selectedCandidate: number | null): void => {
+    set({ selectedCandidate });
+  },
   openLibraryFile: (path: string, line?: number): void => {
     set((state: LibraryState) => {
-      const opened = { openPath: path, openLine: line ?? null, pane: 'detail' as const };
+      const opened = {
+        openPath: path,
+        openLine: line ?? null,
+        pane: 'detail' as const,
+        candidatesOpen: false,
+      };
       // Eine Fundstelle zeigt nur der Editor.
       const fileMode: LibraryFileMode = line === undefined ? state.fileMode : 'edit';
       if (state.openPath === path) {
@@ -229,6 +289,7 @@ export const useLibraryStore = create<LibraryState>((set) => ({
         previewLine: line,
         fileMode: 'preview' as const,
         pane: 'detail' as const,
+        candidatesOpen: false,
       };
       if (state.openPath === path) {
         return opened;
@@ -247,7 +308,7 @@ export const useLibraryStore = create<LibraryState>((set) => ({
     set({ previewLine: null });
   },
   showOverview: (): void => {
-    set({ openPath: null, openLine: null, pane: 'detail' });
+    set({ openPath: null, openLine: null, candidatesOpen: false, pane: 'detail' });
   },
   showTree: (): void => {
     set({ pane: 'tree' });
@@ -273,7 +334,7 @@ export const useLibraryStore = create<LibraryState>((set) => ({
     set({ isFilterFocusPending: false });
   },
   closeFile: (): void => {
-    set({ openPath: null, openLine: null, pane: 'tree' });
+    set({ openPath: null, openLine: null, candidatesOpen: false, pane: 'tree' });
   },
   setFileMode: (fileMode: LibraryFileMode): void => {
     set({ fileMode });
@@ -408,6 +469,7 @@ export const useLibraryStore = create<LibraryState>((set) => ({
         openPath: path,
         // Der Sprung in Zeile 1 gibt dem Editor einer neuen Datei den Fokus.
         openLine: isCreated ? 1 : null,
+        candidatesOpen: false,
         pane: 'detail',
         fileMode: 'edit',
         loadError: null,

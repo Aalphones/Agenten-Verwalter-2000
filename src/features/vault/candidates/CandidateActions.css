@@ -1,0 +1,36 @@
+.candidate-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+
+  &__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-sm);
+  }
+
+  &__hint {
+    display: inline-flex;
+    margin-right: var(--space-md);
+    color: var(--color-fg-muted);
+    cursor: help;
+  }
+
+  &__misfit,
+  &__error {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    color: var(--color-status-error);
+    overflow-wrap: anywhere;
+
+    p,
+    ul {
+      margin: 0;
+    }
+
+    ul {
+      padding-left: var(--space-3xl);
+    }
+  }
+}
