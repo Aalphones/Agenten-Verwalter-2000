@@ -64,7 +64,7 @@ Das Skript prüft die geladene Seite und legt `window.__uiPruefung = {regeln: <V
 
 | Werkzeug | Eingaben | Ergebnis |
 |---|---|---|
-| `design_create` | `ziel` (Ordner relativ zu einem Repository des Vorhabens, oder `artefakte/<name>`), `muster` (optional: Name unter `_vault/design/muster/` oder Repo-Pfad eines Musters), `theme` (optional: Repo-Pfad einer `theme.css`) | legt `<ziel>/<name>.html` (Muster bzw. `vorlage.html`) und `<ziel>/_baukasten/` (Kopiersatz + `theme.css`) an; lehnt ab, wenn `ziel` existiert und nicht leer ist; Liste der angelegten Dateien |
+| `design_create` | `ziel` (Ordner relativ zu einem Repository des Vorhabens, oder `artefakte/<name>`), `muster` (optional: Name unter `_vault/design/muster/` oder Repo-Pfad eines Musters), `theme` (optional: Repo-Pfad einer `theme.css`), `projekt` (optional: Repo-Pfad des Projekt-Bauteilordners, z. B. `docs/_design/gymid`) | legt `<ziel>/<name>.html` (Muster bzw. `vorlage.html`) und `<ziel>/_baukasten/` (Kopiersatz, bei `projekt` dessen `*.css` und `*.js` unter `_baukasten/projekt/`, dann `theme.css`) an; die Seite bindet Stile in der Reihenfolge `tokens.css`, `kit.css`, `projekt/*.css`, `theme.css` ein; lehnt ab, wenn `ziel` existiert und nicht leer ist; Liste der angelegten Dateien |
 | `design_sync` | `ziel` (Repo-Pfad eines Projekt-Designordners, z. B. `docs/_design`), `nur_vergleich` (bool) | kopiert den Kopiersatz nach `<ziel>/baukasten/` und jedes Muster der Bibliothek nach `<ziel>/muster/<name>/`, setzt unter die erste Kopfzeile jeder Textdatei „Projektkopie — Quelle: Design-Baukasten der Bibliothek <Version>; Änderungen dort, Abgleich mit design_sync“; `nur_vergleich` meldet je abweichender Datei eine Zeile (Stempelzeile ignoriert) oder „keine Abweichung“ |
 | `design_check` | `datei` (Repo-Pfad oder `artefakte/…`), `regeln` (optional: Repo-Pfad einer `pruefregeln.json`), `adresse` (optional, z. B. `?variante=leer`), `bilder` (bool) | je Befund eine Zeile `R<regel> <breite> <thema> <selektor> — <satz>`, höchstens 40 plus Anzahl der übrigen, dazu Menge CSS/Skript; mit `bilder` je Breite und Thema ein PNG im Scratchpad der Session, Pfade im Ergebnis |
 | `design_propose` | `art` (`bauteil`, `regel`, `muster`, `grundsatz`), `titel`, `begruendung`, `operationen: [{pfad, art: neu\|ersetzen\|anhaengen, alt?, text}]` (Pfade relativ zu `_vault/design/`), `vorschau` (optional: Pfad, der in der Vorschau geöffnet wird) | speichert den Vorschlag, prüft sofort jede Operation gegen den heutigen Stand; Kennung und Prüfergebnis |
@@ -92,6 +92,7 @@ Vorschau: Artefakt-Server, Weg `…/<token>/vorschlag/<id>/<pfad>` liefert die D
 | Bauteil fehlt oder taugt nicht, allgemein gültig | `design_propose` art `bauteil`: Stil in `kit/<gruppe>.css`, Abschnitt in `bauteile/<gruppe>.md`, Beispiel in `galerie/<gruppe>.html`, Zeile in `CHANGELOG.md` |
 | Rückmeldung, die sich mechanisch prüfen lässt | `design_propose` art `regel`: neue Regel in `kit/pruefung.js` + Zeile im Prüfbeispiel |
 | Rückmeldung, die nur mit Urteil prüfbar ist, allgemein | Do/Don't-Liste von `mode-design` (Nutzer-Ebene, direkt) |
+| Bauteil, das nur ein Projekt braucht | Projekt-Bauteilordner im Repository (bei facepass `docs/_design/gymid/`), normaler Commit, kein Vorschlag |
 | Rückmeldung zu einem Projekt (Optik, Plattform) | Regeln, Theme und Grundsätze des Projekts (bei facepass `docs/_design/`) |
 | freigegebener Entwurf eines neuen Bildschirmtyps | `design_propose` art `muster` |
 | Änderung an einer Projektkopie (Kolleginnen und Kollegen ohne Bibliothek) | `design_sync nur_vergleich` zu Beginn jeder Entwurfs-Session; Abweichung → Vorschlag |
@@ -109,6 +110,7 @@ Vorschau: Artefakt-Server, Weg `…/<token>/vorschlag/<id>/<pfad>` liefert die D
 ## Von mir gesetzt
 
 - facepass behält eine Projektkopie, weil Kolleginnen und Kollegen keine Bibliothek haben; Quelle ist die Bibliothek, Abgleich per `design_sync`.
+- facepass hat zwei Ebenen (Saschas Entscheidung 07.12.): `baukasten/` ist reine Kopie der Bibliothek, GymID-eigene Bauteile stehen in `docs/_design/gymid/` darüber (im Git, für alle im Team sichtbar). Heute ist `baukasten/` eine selbst gepflegte GymID-Fassung von 1.2.0 mit Zusätzen; Phase 10 löst die Zusätze vor dem ersten Abgleich heraus.
 - Muster Einstellungen, Liste mit Detail, Dashboard liegen allgemein in der Bibliothek; Kiosk-Ablauf nur bei facepass (`docs/_design/muster/kiosk-ablauf/`).
 - Bauteil nachschlagen baut nichts Neues: `vault_search` + `vault_get` mit `line` liefert einen Katalog-Abschnitt vollständig (geprüft 07.12. mit „Schalter“).
 - Prüfregeln stehen einmal, als Seitenskript; Verwalter und Terminal-Skript sind nur Läufer.
