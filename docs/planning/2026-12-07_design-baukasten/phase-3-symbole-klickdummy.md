@@ -25,3 +25,10 @@ Vorher Zip sichern.
 - `dummy.js` ≤ 250 Zeilen, `symbole.js` ≤ 40 KB.
 
 ## Report-Back
+
+Status: complete. Bibliothek 1.7.0: `baukasten/symbole.js` (60 Lucide-Symbole, 10,6 KB, Sprite am Anfang von `body`, `ui.sym`), `baukasten/kit/dummy.js` (179 Zeilen, `ui.dummy` nach Kontrakt, dazu optional `nach` bei `routen`, `id` bei `dialog`, `aktionen` bei `tabelle`), `vorlage.html` umgestellt (zwei Routen, Adress-Zustand, Varianten-Umschalter, fester und per Skript erzeugter Dialog), README der Bibliothek (Aufbau, Stand, Benutzen, Bauregeln), `galerie.html` mit Abschnitt „Symbole“, `CHANGELOG.md`, Versionsköpfe, `INDEX.md` neu. Sicherung vorher: `design-vor-phase3.zip` im Scratchpad.
+
+- Belegt mit Chrome headless `--dump-dom`: `?variante=b` → `data-variante="b"` am `body`; `?thema=dunkel&dichte=touch` → `data-theme="dark" data-density="touch"` an `html`; `?dialog=umbenennen` → `dialog[open]`; `#/liste` und `#/detail/1` zeichnen `main` neu; ohne Skript bleibt der Leer-Zustand lesbar; Chrome meldet keine Konsolenfehler (nur eigene Registry-Meldungen).
+- Symbolbreite: auf einer Testseite hat jedes der 64 `use` (60 Symbole plus die von Zeilen, Tabelle, Dialog erzeugten) `getBBox().width` größer 0 — gemessen in derselben Seite, nicht in einer Rahmenseite mit Kind im iframe (die Sprite-Verweise bleiben im Dokument des Kindes, daher kein anderes Ergebnis erwartet).
+- Abweichung: Das Attribut am `body` heißt `data-variante` (Kontrakt), vorher `data-variant`; Entwürfe, die es lesen, müssen umstellen. Skripte der Vorlage stehen am Ende des `body` ohne `defer`, weil das Entwurfsskript `ui.dummy` sofort braucht.
+- Offen: Die Klasse `beispiel` hat noch keinen Stil (nur Kennzeichnung). `ui.dummy.schritte` und die Sortierung von `tabelle` laufen in keiner Vorlage und sind nicht im Browser geklickt, nur Syntax und Aufbau geprüft. Kein Bildvergleich der Vorlage hell/dunkel.

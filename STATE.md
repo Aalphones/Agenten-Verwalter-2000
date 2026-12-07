@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-12-07_design-baukasten/`
-**Phase:** 2/12 — Fehlende Bauteile: Eingabe und Daten (complete, Bibliothek 1.6.0)
-**Nächster Schritt:** Phase 3 — Symbole und Klickdummy-Mechanik (vorher `_vault/design/` als Zip ins Scratchpad sichern).
+**Phase:** 3/12 — Symbole und Klickdummy-Mechanik (complete, Bibliothek 1.7.0)
+**Nächster Schritt:** Phase 4 — Mustervorlagen (vorher `_vault/design/` als Zip ins Scratchpad sichern); `ui.dummy` und `ui.sym` sind fertig, Vorlage bindet beide ein.
 
 **Zuletzt archiviert (Review-Bericht als Präsentation):** `docs/archive/2026-12/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030), Release `v0.88.0` — alle sechs Phasen complete, finale AK am Code abgeglichen, Prüfkette grün; in der laufenden App nicht angesehen, Anstoß des Fazits dort nicht erprobt. Follow-ups in der README.
 
