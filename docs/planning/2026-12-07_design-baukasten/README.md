@@ -70,6 +70,12 @@ Das Skript prüft die geladene Seite und legt `window.__uiPruefung = {regeln: <V
 
 Schreibgrenze aller Werkzeuge: nur in Repositories des Vorhabens der Session und in dessen Artefakte-Ordner; `design_propose` schreibt nichts in die Bibliothek.
 
+**Auslöser für Vorschläge — eine Quelle (P8):** Der MCP-Zugang liefert in der Antwort auf `initialize` ein Feld `instructions`, zusammengesetzt aus den angebotenen Werkzeugsätzen (neue Trait-Methode `ToolSet::instructions() -> Option<&'static str>`, Vorgabe `None`). Claude Code zeigt diesen Text jeder Session im Systemprompt, auch wenn die Werkzeuge selbst verzögert geladen werden. Text von `DesignTools` (wörtlich, höchstens 600 Zeichen):
+
+> Design-Baukasten: Schlage mit design_propose vor, statt lokal nachzubauen, wenn (1) beim Entwerfen oder Umsetzen einer Oberfläche ein allgemein brauchbares Bauteil fehlt oder nicht taugt, (2) eine Rückmeldung des Benutzers zu einer Oberfläche allgemein gilt — auch ein Kommentar an einem Entwurf im Reiter „Artefakte“ —, (3) ein freigegebener Entwurf einen neuen Bildschirmtyp zeigt, (4) design_sync eine Abweichung in einer Projektkopie meldet. Projektbezogenes gehört ins Projekt. Ablauf und Zielorte: vault_get _vault/design/README.md, Abschnitt „Rückfluss“.
+
+Dieselben vier Auslöser stehen in der Beschreibung von `design_propose`.
+
 ### Design-Vorschläge (P8, P9)
 
 Tabelle `design_candidates` (Migration 031): `id`, `project_id`, `session_id`, `created_at`, `kind`, `title`, `reason`, `operations_json`, `preview_path`, `status` (`offen`, `uebernommen`, `verworfen`, `zurueckgenommen`), `before_json` (Inhalt jeder berührten Datei vor der Übernahme), `result_text`, `decided_at`.
@@ -78,7 +84,7 @@ Tabelle `design_candidates` (Migration 031): `id`, `project_id`, `session_id`, `
 
 Vorschau: Artefakt-Server, Weg `…/<token>/vorschlag/<id>/<pfad>` liefert die Datei mit angewandten Operationen, sonst die Datei der Bibliothek.
 
-### Rückfluss-Tabelle (P10 schreibt sie in die Skills)
+### Rückfluss-Tabelle (P10 schreibt sie einmal als Abschnitt „Rückfluss“ in `_vault/design/README.md`; Skills verweisen nur darauf)
 
 | Was entsteht | Weg |
 |---|---|
@@ -107,6 +113,7 @@ Vorschau: Artefakt-Server, Weg `…/<token>/vorschlag/<id>/<pfad>` liefert die D
 - Terminal-Weg prüft mit Chrome headless (`--dump-dom`, Rahmenseite mit iframes; am 07.12. auf diesem Rechner belegt: 390 px Breite und Überbreite 608 px korrekt zurückgemeldet), Edge nur als Ersatz.
 - Rücknahme einer Übernahme statt Papierkorb, weil `write_text` ersetzt und nicht löscht.
 - facepass-Anteil ohne Ticket-Nummer (Saschas Entscheidung 07.12.).
+- Wann vorgeschlagen wird, steht einmal: in den Server-Anweisungen des MCP-Zugangs und in der Beschreibung von `design_propose`; die Rückfluss-Tabelle einmal in der Bibliotheks-README (Saschas Entscheidung 07.12.). Server-Anweisungen statt nur Werkzeugbeschreibung, weil Claude Code MCP-Werkzeuge verzögert lädt und die Beschreibung sonst erst nach einem ToolSearch sichtbar wäre. Damit greifen die Auslöser auch beim Umsetzen und bei Artefakt-Kommentaren, ohne dass Umsetzungs-Skills eine Zeile brauchen.
 - Draußen: alte Entwürfe auf den neuen Baukasten heben; Kiosk-Lücken (Wortmarke, Gesichts-Symbol, Partner-Logos); übriger Plan D (Wissenskandidaten aus Retros).
 
 ## Konfidenz
