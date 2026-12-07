@@ -21,7 +21,7 @@ Zeremonie: Vollplan (Marker: Verwalter, Bibliothek und facepass; Architektur-Ent
 | 8b | Lebende Beispiele, Bauteile und Ordner im Baum | Verwalter, Bibliothek | standard | complete |
 | 9 | Design-Vorschläge: Ansicht in der Bibliothek | Verwalter | standard | complete |
 | 10 | Regeln umstellen: Nutzer-Ebene und facepass | Skills, facepass | standard | complete |
-| 11 | Probe-Entwurf mit Verbrauchsbeleg | facepass | standard | pending |
+| 11 | Probe-Entwurf mit Verbrauchsbeleg | facepass | standard | complete |
 
 Alle Phasen laufen nacheinander: Die Bibliothek hat keine Versionsverwaltung und keine Arbeitsbäume; Phasen 1–5 schreiben dieselben Index- und Versionszeilen, 7–9 bauen aufeinander auf. Phasen 1–5 schreiben direkt in die Bibliothek — die Freigabe dieses Plans ist die Prüfung; jede dieser Phasen zippt vorher `_vault/design/` in ihr Scratchpad.
 
@@ -128,10 +128,34 @@ Vorschau: Artefakt-Server, Weg `…/<bibliothek-token>/vorschlag/<id>/<pfad>` li
 
 ## Summary
 
+Plan abgeschlossen (Phasen 1–11): Bibliothek 1.9.0 mit Bauteilen, `ui.dummy`, vier Mustern und 17 Prüfregeln; Verwalter mit `design_`-Werkzeugen, Design-Vorschlägen und Ansicht; Regeln und facepass umgestellt.
+
+**Verbrauchsbeleg Probe-Entwurf „Nachprüfung Bündel“ (Phase 11, Sonnet 5.5, Muster Liste mit Detail):**
+
+| | Ausgangszahlen (Plan-Anfang) | Probe |
+|---|---|---|
+| Regeltext vor dem ersten Bildschirm | rund 45 KB plus Galerie 90 KB | 18,1 KB Pflichtlektüre (project-design 7,2 · Grundsätze 4,9 · Verwaltung-Regeln 6,0); zusätzlich mode-design 5,9 KB (Vorrang von project-design nicht beachtet) und Bauteil-Abbildung 8,2 KB; Galerie und `kit/*.css` nicht gelesen |
+| Gelesen bis zum ersten Schreiben (Dateien und `vault_search`) | über 135 KB | rund 26 KB Regeln und Aufgabe, dazu Station-Skript 16,6 KB |
+| Entwurfsgröße | 104 KB (Einstellungen) bzw. 39,9 KB (altes Bündel) | 11,2 KB eigene Seite (`_baukasten/` 170 KB ist Kopie, nicht geschrieben) |
+| Eigenes CSS / Skript | 291 / 824 Zeilen | 31 / 66 Zeilen (Grenzen 60 / 150) |
+| `design_check`-Ersatz `pruefe.py` | — | 0 Befunde, 17 Regeln, 4 Breiten × 2 Themen |
+| Kosten der ganzen Session | — | rund 0,9 $ (Beleg: 0,81 $ bei 23 Aufrufen, Kontext Start 64k, Spitze 126k, davon Grundlast 44k) |
+
+Grenzen des Belegs: Die `design_*`-Werkzeuge fehlten in dieser Session; Ordner und Prüfung liefen von Hand (Kopie der Projektkopie, `pruefe.py`). Das Bildurteil des `entwurfspruefer` lautete „nicht bestanden“; behoben: Knöpfe unter 859 px untereinander mit 44 px Höhe, Ablehnen-Beschriftung mit Zahl. Offen: Aufnahmen nur als kleine Kacheln ohne Vergleichsansicht und ohne Zeit je Aufnahme, Warn- und Infokasten, 390-px-Foto zeigt Überlauf (🟡 möglich Artefakt von Chromes Mindestbreite im Kopflosmodus; `pruefe.py` meldet bei 390 px keine Überbreite).
+
 ## Files touched
+
+Verwalter-Repo: Plan-Ordner. facepass (nicht committet, Sascha entscheidet): `app/docs/design/nachpruefung-buendel-probe/`.
 
 ## Commits
 
+Siehe Git-Verlauf der Phasen 1–11 (letzter: Phase 11 und Archivierung).
+
 ## Deviations from plan
 
+- Phase 11 ohne `design_create`, `design_check`, `design_propose` (in der Session nicht angeboten); kein Bauteil fehlte, daher kein Vorschlag nötig. Abnahmekriterium „je höchstens 20 KB Pflichtlektüre“ gilt für project-design plus Grundsätze plus Regeln (18,1 KB); mode-design kam zusätzlich.
+
 ## Follow-ups
+
+- Prüfen, warum `design_*` in Stationen des Vorhabens nicht erscheinen (Bibliothek-Schalter oder alte App-Fassung) und die Probe damit wiederholen.
+- Probe-Ordner ansehen und löschen oder übernehmen (Sascha).

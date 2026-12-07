@@ -20,3 +20,5 @@
 - Verbrauchsbeleg und Vergleich stehen in Report-Back und Plan-README.
 
 ## Report-Back
+
+Status: complete. Zahlen und Vergleich: Summary in `README.md`. Abweichung: `design_*` nicht angeboten, Weg von Hand; Bildurteil teils offen (siehe README).

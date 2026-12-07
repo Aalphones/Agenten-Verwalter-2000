@@ -1,8 +1,9 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-07_design-baukasten/`
-**Phase:** 9/12 — Design-Vorschläge: Ansicht in der Bibliothek (complete)
-**Nächster Schritt:** Phase 10 — Regeln umstellen (Nutzer-Ebene und facepass). 🟡 Phase 9 nur per Prüfkette belegt, nicht in `pnpm tauri dev` durchgeklickt (Baum-Eintrag, Übersicht, Vorschau, Übernehmen/Verwerfen/Zurücknehmen, Punkt am Knopf, neue Beispiele aus `useCandidateExamples`). 🟡 Phase 8b nur per Prüfkette belegt: Kataloge nicht in `pnpm tauri dev` angesehen (Höhe, Hell/Dunkel, Abschnitts-Klick, Filter, Sandbox-Probe mit `window.parent.document`). 🟡 Phase 8 nur per Prüfkette belegt, nicht in der laufenden App: Index-Lauf nach Übernahme, Vorschau im Browser, Text der Server-Anweisungen in einer Session, `design_candidate_*`-Befehle ohne Oberfläche (kommt in Phase 9).
+**Aktiver Plan:** keiner
+**Nächster Schritt:** nächsten Plan aus `docs/planning/` wählen.
+
+**Zuletzt archiviert (Design-Baukasten):** `docs/archive/2026-12/2026-12-07_design-baukasten/` — Phasen 1–11 complete; Probe-Entwurf 11,2 KB mit 31 Zeilen CSS und 66 Zeilen Skript, 18 KB Pflichtlektüre; `design_*` waren in der Probe-Session nicht angeboten (Weg von Hand). 🟡 Phasen 8–9 nur per Prüfkette belegt, nicht in `pnpm tauri dev` durchgeklickt. Follow-ups in der README.
 
 **Zuletzt archiviert (Review-Bericht als Präsentation):** `docs/archive/2026-12/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030), Release `v0.88.0` — alle sechs Phasen complete, finale AK am Code abgeglichen, Prüfkette grün; in der laufenden App nicht angesehen, Anstoß des Fazits dort nicht erprobt. Follow-ups in der README.
 
