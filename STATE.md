@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-12-07_design-baukasten/`
-**Phase:** 4/12 — Mustervorlagen (complete, Bibliothek 1.8.0)
-**Nächster Schritt:** Phase 5 — Prüfregeln als Seitenskript, Prüfbeispiel, Terminal-Weg (vorher `_vault/design/` als Zip ins Scratchpad sichern); die drei Muster liegen unter `muster/`.
+**Phase:** 5/12 — Prüfregeln, Prüfbeispiel, Terminal-Weg (complete, Bibliothek 1.9.0)
+**Nächster Schritt:** Phase 6 — Probe: Prüf-Ansicht im Verwalter (WebView2 oder Chrome) + ADR 090; Läufer-Vertrag und Selbststart von `pruefung.js` stehen in FINDINGS.md.
 
 **Zuletzt archiviert (Review-Bericht als Präsentation):** `docs/archive/2026-12/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030), Release `v0.88.0` — alle sechs Phasen complete, finale AK am Code abgeglichen, Prüfkette grün; in der laufenden App nicht angesehen, Anstoß des Fazits dort nicht erprobt. Follow-ups in der README.
 

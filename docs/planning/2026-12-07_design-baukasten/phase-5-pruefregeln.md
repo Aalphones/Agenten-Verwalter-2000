@@ -23,3 +23,8 @@
 - Laufzeit je Seite unter 30 s.
 
 ## Report-Back
+
+- Bibliothek 1.9.0 (Zip vorher: Scratchpad `design-vor-phase5.zip`): `baukasten/kit/pruefung.js` (17 Regeln, rund 330 Zeilen), `werkzeuge/pruefe.py`, `werkzeuge/testfaelle/schlecht.html`, README-Abschnitt „Prüfregeln“ und Werkzeugzeile, `CHANGELOG.md`, Versionskopf von `tokens.css` und `kit.css`; `kit/pruefung.js` steht außerhalb des Kopiersatzes.
+- Belegt mit Chrome headless: `schlecht.html` meldet alle 17 Regeln, Exit 1, 1 s; die drei Muster (auch mit `?variante=leer|laedt|fehler`) und `facepass/docs/_design/verwaltung/beispiel-einstellungen.html` melden nichts, Exit 0, höchstens 3 s.
+- Abweichungen vom Auftrag: (a) `pruefe.py` liest ohne `--regeln` eine `pruefregeln.json` neben der Seite; (b) liegt kein `_baukasten/` neben der Seite (Mustervorlagen der Bibliothek), zeigt die Kopie auf `baukasten/` der Bibliothek; (c) Regel 1 nimmt Text im Inaktiv-Ton `--ui-text-disabled` aus (Einheit neben ausgeschaltetem Schalter ist absichtlich gedimmt, Kontrast 2,6:1 hell); (d) Ausgabe trägt den Messwert in Klammern hinter dem Satz.
+- facepass-Beispiel: Befunde R7 (pillenrunde Abzeichen), R11 (Rollbalken in der Seitenleiste bei 390 px) und R17 (376 Zeilen CSS) stammen aus der alten 1.2.0-Fassung und stehen als begründete Ausnahmen in der neuen Datei `facepass/docs/_design/verwaltung/pruefregeln.json` (nicht committet, siehe FINDINGS).
