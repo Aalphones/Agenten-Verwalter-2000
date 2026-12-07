@@ -14,7 +14,6 @@ pub mod codex_account;
 pub mod consumption;
 pub mod context;
 #[cfg(debug_assertions)]
-pub mod design;
 pub mod environment;
 pub mod file_links;
 pub mod files;

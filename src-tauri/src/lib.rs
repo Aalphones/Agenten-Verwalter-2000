@@ -363,7 +363,6 @@ pub fn run() {
             commands::vault::vault_restore_file,
             commands::vault::vault_preview_url,
             #[cfg(debug_assertions)]
-            commands::design::design_render_probe,
             commands::codex::codex_models,
             commands::codex_account::codex_account_load,
             commands::codex_account::codex_account_login,

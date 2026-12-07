@@ -1,6 +1,5 @@
 //! Probe der Prüf-Ansicht (ADR 090): Läufe über die versteckte WebView2 mit Zeit, Breite,
-//! Befunden und Bild je Lauf (die Chrome-Gegenmessung steht im ADR). Aufrufer: der Debug-Befehl `design_render_probe`
-//! und das Beispiel `design-probe`.
+//! Befunden und Bild je Lauf (die Chrome-Gegenmessung steht im ADR). Aufrufer: das Beispiel `design-probe`.
 use std::fs;
 use std::path::Path;
 
@@ -50,6 +49,7 @@ pub fn run(app: &AppHandle, design_dir: &Path, out_dir: &Path) -> Result<String,
                     theme,
                     rules_json: RULES,
                     script: &script,
+                    extra_query: "",
                 };
                 match render::check_webview(app, &input) {
                     Ok(outcome) => {

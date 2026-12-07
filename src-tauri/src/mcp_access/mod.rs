@@ -22,6 +22,7 @@ use tauri::AppHandle;
 
 use crate::artifacts::tools::ArtifactTools;
 use crate::consumption::tools::ConsumptionTools;
+use crate::design::tools::DesignTools;
 use crate::filesystem::workspace::data_dir;
 use crate::implementation::tools::ImplementationTools;
 use crate::report::tools::ReportTools;
@@ -52,6 +53,7 @@ pub fn tool_sets() -> Vec<Box<dyn ToolSet>> {
     vec![
         Box::new(ArtifactTools),
         Box::new(ConsumptionTools),
+        Box::new(DesignTools),
         Box::new(ImplementationTools),
         Box::new(ReportTools),
         Box::new(SkinTools),

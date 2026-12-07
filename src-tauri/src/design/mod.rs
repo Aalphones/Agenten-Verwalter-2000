@@ -6,8 +6,13 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+pub mod check;
+pub mod copy;
+pub mod create;
+pub mod paths;
 pub mod probe;
 pub mod render;
+pub mod tools;
 
 /// So viele Ordner bleiben erreichbar; danach fällt der älteste Handle weg.
 const MAX_FOLDERS: usize = 64;

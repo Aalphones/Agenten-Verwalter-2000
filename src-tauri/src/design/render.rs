@@ -26,6 +26,8 @@ pub struct CheckInput<'a> {
     pub rules_json: &'a str,
     /// Inhalt von `baukasten/kit/pruefung.js`.
     pub script: &'a str,
+    /// Weitere Teile der Adresse nach `thema=…`, ohne `?` (z. B. `variante=leer`); darf leer sein.
+    pub extra_query: &'a str,
 }
 
 /// Das Ergebnis eines Laufs.
@@ -129,7 +131,11 @@ mod webview {
             .try_state::<ArtifactServer>()
             .ok_or(crate::artifacts::server::SERVER_MISSING)?;
         let handle = folders.register(input.folder)?;
-        let query = format!("thema={}", input.theme);
+        let query = if input.extra_query.is_empty() {
+            format!("thema={}", input.theme)
+        } else {
+            format!("thema={}&{}", input.theme, input.extra_query)
+        };
         let url: tauri::Url = server
             .design_url(&handle, input.file, &query)
             .parse()

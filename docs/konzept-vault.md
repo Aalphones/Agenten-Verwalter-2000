@@ -135,6 +135,7 @@ Wenige, verständliche, aufgabenorientierte Werkzeuge; ein Aufruf erledigt eine 
 |---|---|---|
 | Umsetzung und Lagebericht abrufen | `implementation_get` | vorhanden (ADR 048) |
 | Station abschließen | `implementation_complete_station` | vorhanden |
+| Entwurf anlegen, Projektkopie abgleichen, Entwurf prüfen | `design_create`, `design_sync`, `design_check` | vorhanden (ADR 090) |
 | Nachricht senden / Inbox lesen | `session_message`, `session_inbox` | Plan C |
 | Frühere Sessions suchen / Verlauf laden | `session_search`, `session_context` | Plan C |
 | Vault durchsuchen / Inhalt laden | `vault_search`, `vault_get` | Plan A |
