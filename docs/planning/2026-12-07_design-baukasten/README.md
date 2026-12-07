@@ -18,6 +18,7 @@ Zeremonie: Vollplan (Marker: Verwalter, Bibliothek und facepass; Architektur-Ent
 | 6 | Probe: Prüf-Ansicht im Verwalter (WebView2 oder Chrome) + ADR 090 | Verwalter | heikel | pending |
 | 7 | Werkzeugsatz `design_`: anlegen, abgleichen, prüfen | Verwalter | heikel | pending |
 | 8 | Design-Vorschläge: Speicher, Werkzeug, Übernahme | Verwalter | heikel | pending |
+| 8b | Lebende Beispiele im Bibliothekskatalog | Verwalter, Bibliothek | standard | pending |
 | 9 | Design-Vorschläge: Ansicht in der Bibliothek | Verwalter | standard | pending |
 | 10 | Regeln umstellen: Nutzer-Ebene und facepass | Skills, facepass | standard | pending |
 | 11 | Probe-Entwurf mit Verbrauchsbeleg | facepass | standard | pending |
@@ -100,7 +101,8 @@ Vorschau: Artefakt-Server, Weg `…/<token>/vorschlag/<id>/<pfad>` liefert die D
 - Pflichtlektüre von `mode-design` und `project-design` vor dem ersten Bildschirm je höchstens 20 KB (`wc -c` der genannten Dateien); kein Skill verweist auf das Lesen einer Galerie oder von `kit/*.css`.
 - Ein neuer Entwurf aus einer Mustervorlage hat höchstens 60 Zeilen eigenes CSS und 150 Zeilen eigenes Skript (P11).
 - `design_check` meldet für `testfaelle/schlecht.html` jede Regel; für die vier Muster und die beiden facepass-Beispiele nichts.
-- Ein Design-Vorschlag lässt sich in der Bibliothek ansehen, übernehmen und zurücknehmen; nach der Übernahme ist der Index neu erzeugt.
+- Ein Design-Vorschlag lässt sich in der Bibliothek gerendert ansehen, übernehmen und zurücknehmen; nach der Übernahme ist der Index neu erzeugt.
+- Die Vorschau eines Bauteil-Katalogs zeigt jedes Bauteil lebend über seinem Code, hell und dunkel umschaltbar.
 - facepass `docs/_design/baukasten/` ist Projektkopie der aktuellen Bibliotheksversion, `design_sync nur_vergleich` meldet „keine Abweichung“.
 - P11 hält den Verbrauchsbeleg eines Probe-Entwurfs mit Lese- und Ausgabemengen fest.
 
