@@ -526,7 +526,7 @@ pub enum AgentEvent {
         tool_use_id: String,
         task_id: String,
     },
-    /// Ein Bash- oder PowerShell-Aufruf mit `git` im Befehl ist beendet — vom Hauptagenten oder
+    /// Ein Bash- oder PowerShell-Aufruf, der committen kann, ist beendet — vom Hauptagenten oder
     /// einem Subagenten, nicht im Hintergrund. Zeiten in Millisekunden seit 1970, gemessen beim
     /// Eingang.
     GitCommandEnded {

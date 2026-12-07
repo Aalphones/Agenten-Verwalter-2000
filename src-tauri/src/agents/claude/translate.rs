@@ -23,7 +23,9 @@ const TODO_TOOL: &str = "TodoWrite";
 const GREP_TOOL: &str = "Grep";
 const BASH_TOOL: &str = "Bash";
 const POWERSHELL_TOOL: &str = "PowerShell";
-const GIT_WORD: &str = "git";
+/// Woran ein Shell-Befehl zu erkennen ist, der committen kann: `git` selbst, ein Commit-Helfer oder
+/// ein Skript, dessen Inhalt der Befehl nicht verrät.
+const COMMIT_HINTS: [&str; 6] = ["git", "commit", ".sh", ".ps1", ".cmd", ".bat"];
 const ABORTED_REASON: &str = "aborted_streaming";
 const TASK_TYPE_BASH: &str = "local_bash";
 const TASK_TYPE_AGENT: &str = "local_agent";
@@ -62,7 +64,7 @@ pub struct Translator {
     /// Vorgänge von Vordergrund-Befehlen (`task_id` → `tool_use_id`), bis ihr Ende oder ihr Wechsel
     /// in den Hintergrund kommt. Sie werden kein eigener Hintergrund-Eintrag.
     foreground_tasks: HashMap<String, String>,
-    /// Laufende Bash-/PowerShell-Aufrufe mit `git` im Befehl (Hauptagent und Subagenten, nur
+    /// Laufende Bash-/PowerShell-Aufrufe, die committen können (Hauptagent und Subagenten, nur
     /// Vordergrund) nach `tool_use_id` → Eingang in ms; ihr Ergebnis schließt das Zeitfenster für
     /// die Commit-Suche (ADR 014).
     git_calls: HashMap<String, f64>,
@@ -268,7 +270,8 @@ impl Translator {
         events
     }
 
-    /// Merkt sich den Eingang eines Vordergrund-Befehls mit `git`, auch den eines Subagenten.
+    /// Merkt sich den Eingang eines Vordergrund-Befehls, der committen kann, auch den eines
+    /// Subagenten.
     fn remember_git_call(&mut self, block: &ContentBlock) {
         let ContentBlock::ToolUse { id, name, input } = block else {
             return;
@@ -281,7 +284,7 @@ impl Translator {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let is_background = input.get("run_in_background").and_then(Value::as_bool) == Some(true);
-        if command.contains(GIT_WORD) && !is_background {
+        if may_commit(command) && !is_background {
             self.git_calls.insert(id.clone(), now_ms());
         }
     }
@@ -567,6 +570,13 @@ fn translate_tool_use(id: String, name: String, input: &Value) -> Option<AgentEv
 
 fn is_shell_tool(name: &str) -> bool {
     name == BASH_TOOL || name == POWERSHELL_TOOL
+}
+
+fn may_commit(command: &str) -> bool {
+    let command = command.to_ascii_lowercase();
+    COMMIT_HINTS
+        .iter()
+        .any(|hint: &&str| command.contains(hint))
 }
 
 /// Was der Befehl bewirkt, in den Worten des Agenten (`description` der Eingabe); nur bei Bash und

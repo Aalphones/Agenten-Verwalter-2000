@@ -24,7 +24,7 @@ Uncommittete Änderungen zuordnen:
 
 **(c) und (e).**
 
-- **Eigene Commits am Zeitfenster.** Jeder Bash- oder PowerShell-Aufruf des Agenten oder eines Subagenten, dessen Befehl `git` enthält und der nicht im Hintergrund läuft, öffnet ein Fenster vom Eingang des Werkzeugaufrufs bis zum Eingang seines Ergebnisses. Dann liest die App in jedem Arbeitsordner der Session die Commits seit der Basis; jeder Commit, dessen Committer-Zeit im Fenster liegt (Anfang 2 s früher, Ende 1 s später), gehört der Session. Gemessen: der Befehl `git add -A && git commit` lief von Sekunde 1790847743 bis 1790847743, der Commit trägt dieselbe Committer-Zeit — er liegt im Fenster, aber auf der Sekunde genau am Rand. Daher die Toleranzen. Commit, Amend, Cherry-Pick, Rebase und Squash setzen die Committer-Zeit auf jetzt und werden erfasst; fremde Commits aus einem Rebase behalten ihre alte Zeit und fallen heraus.
+- **Eigene Commits am Zeitfenster.** Jeder Bash- oder PowerShell-Aufruf des Agenten oder eines Subagenten, dessen Befehl `git`, `commit` oder ein Skript (`.sh`, `.ps1`, `.cmd`, `.bat`) nennt und der nicht im Hintergrund läuft — ein Commit-Helfer wie `commit.sh` enthält kein `git`, seine Commits fehlten sonst —, öffnet ein Fenster vom Eingang des Werkzeugaufrufs bis zum Eingang seines Ergebnisses. Dann liest die App in jedem Arbeitsordner der Session die Commits seit der Basis; jeder Commit, dessen Committer-Zeit im Fenster liegt (Anfang 2 s früher, Ende 1 s später), gehört der Session. Gemessen: der Befehl `git add -A && git commit` lief von Sekunde 1790847743 bis 1790847743, der Commit trägt dieselbe Committer-Zeit — er liegt im Fenster, aber auf der Sekunde genau am Rand. Daher die Toleranzen. Commit, Amend, Cherry-Pick, Rebase und Squash setzen die Committer-Zeit auf jetzt und werden erfasst; fremde Commits aus einem Rebase behalten ihre alte Zeit und fallen heraus.
 - **Merge-Commits zählen nie** (`--no-merges`). Die Commits eines gemergten Branches erscheinen trotzdem, einzeln als eigene oder fremde Commits.
 - **Uncommittete Dateien gehören der Session**, wenn ihr Agent sie geschrieben hat und kein eigener Commit sie in derselben oder einer späteren Sekunde enthält. Pfade stehen normalisiert in `session_files`.
 - **Diff aus verstreuten Commits je Datei:** `from` = erster Elternteil des ersten eigenen Commits der Datei, `to` = letzter eigener Commit. Ändert ein fremder Commit oder fremder Schmutz dieselbe Datei dazwischen, trägt der Diff einen Hinweis (`LineStat.foreign`).
@@ -38,6 +38,7 @@ Löst ab: in ADR 011 den Satz „Die Changes gehören dem Vorhaben: …“, in A
 ## Konsequenzen
 
 - Es fehlen: Commits aus Hintergrund-Befehlen, was nur in der Konfliktlösung eines Merge-Commits steckt, per Shell erzeugte uncommittete Dateien (Formatierer, Code-Generator, `git mv`) bis zu ihrem Commit und Commits außerhalb von HEAD (Branch gewechselt).
-- Parallele Sessions im selben Fenster teilen sich einen Commit.
+- Parallele Sessions im selben Fenster teilen sich einen Commit; ein lang laufendes Skript hat ein entsprechend langes Fenster.
+- Es fehlen auch Commits aus Befehlen, die keines dieser Merkmale nennen (z. B. `pnpm release`).
 - Ein Commit, den Sascha selbst für die Session macht, gehört ihr nicht.
 - Die Commit-Suche braucht Git und läuft deshalb in einem eigenen Thread (`sessions/registry/commit_scan.rs`), nicht unter der Session-Sperre. Ein Commit erscheint daher kurz nach dem Ende des Befehls.
