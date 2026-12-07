@@ -5,7 +5,7 @@
 //! `AppHandle`, damit das Prüfprogramm `vault-probe` alles ohne App fahren kann.
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, OpenOptions};
-use std::io::{self, Write as _};
+use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -21,9 +21,10 @@ use crate::vault::index::{self, ArtifactRow, FileRow, VaultIndex};
 use crate::vault::library::{self, VaultLayout};
 use crate::vault::model::{
     LineEnding, MirrorCopy, VaultDeleted, VaultMirror, VaultRestoreOutcome, VaultText, VaultTree,
-    VaultTreeArtifact, VaultTreeFile, VaultWrite, VaultWriteOutcome,
+    VaultTreeArtifact, VaultTreeFile, VaultTreeSection, VaultWrite, VaultWriteOutcome,
 };
 use crate::vault::scan::{self, MAX_READ_BYTES};
+use crate::vault::{extract, meta};
 
 /// Endungen (klein, ohne Punkt), die der Verwalter als Text bearbeitet.
 pub const EDITABLE_EXTENSIONS: [&str; 25] = [
@@ -216,7 +217,7 @@ pub fn tree(root: &Path, index: &VaultIndex) -> Result<VaultTree, CommandError> 
         .into_iter()
         .map(|(path, files): (String, Vec<FileRow>)| {
             let row: Option<ArtifactRow> = described.remove(&path);
-            tree_artifact(layout, path, row, files)
+            tree_artifact(root, layout, path, row, files)
         })
         .collect();
     artifacts.sort_by_cached_key(|artifact: &VaultTreeArtifact| {
@@ -233,6 +234,7 @@ pub fn tree(root: &Path, index: &VaultIndex) -> Result<VaultTree, CommandError> 
 /// `row` fehlt bei einer einzelnen Datei, die der Abgleich nicht lesen konnte; sie steht trotzdem
 /// im Baum, mit ihrem Dateinamen als Titel.
 fn tree_artifact(
+    root: &Path,
     layout: VaultLayout,
     path: String,
     row: Option<ArtifactRow>,
@@ -260,14 +262,60 @@ fn tree_artifact(
         group: place.group.to_owned(),
         subgroup: place.subgroup,
         is_folder,
-        files: files.into_iter().map(tree_file).collect(),
+        files: files
+            .into_iter()
+            .map(|file: FileRow| tree_file(root, layout, file))
+            .collect(),
     }
 }
 
-fn tree_file(row: FileRow) -> VaultTreeFile {
+/// Bytes vom Anfang einer Markdown-Datei, in denen der Kopf mit `beispiel` stehen muss.
+const HEAD_BYTES: u64 = 2048;
+
+/// Die `## `-Überschriften einer Markdown-Datei mit `beispiel` im Kopf; leer bei jeder anderen
+/// Datei und wenn sie nicht lesbar ist.
+fn example_sections(root: &Path, layout: VaultLayout, row: &FileRow) -> Vec<VaultTreeSection> {
+    if row.error.is_some()
+        || !row.path.to_ascii_lowercase().ends_with(".md")
+        || u64::try_from(row.size).map_or(true, |size: u64| size > MAX_READ_BYTES)
+    {
+        return Vec::new();
+    }
+    let Ok(target) = path_allowed(root, layout, &row.path) else {
+        return Vec::new();
+    };
+    let mut head: Vec<u8> = Vec::new();
+    let read_head = fs::File::open(&target)
+        .and_then(|file: fs::File| file.take(HEAD_BYTES).read_to_end(&mut head));
+    if read_head.is_err() {
+        return Vec::new();
+    }
+    let head_text: String = String::from_utf8_lossy(&head).replace("\r\n", "\n");
+    let has_example: bool = meta::split_frontmatter(&head_text)
+        .0
+        .is_some_and(|yaml: &str| meta::parse_yaml(yaml).example.is_some());
+    if !has_example {
+        return Vec::new();
+    }
+    let Ok(bytes) = fs::read(&target) else {
+        return Vec::new();
+    };
+    let (_, body): (bool, &[u8]) = split_bom(&bytes);
+    let Ok(text) = std::str::from_utf8(body) else {
+        return Vec::new();
+    };
+    extract::level_two_headings(&text.replace("\r\n", "\n"))
+        .into_iter()
+        .map(|(line, title): (u32, String)| VaultTreeSection { line, title })
+        .collect()
+}
+
+fn tree_file(root: &Path, layout: VaultLayout, row: FileRow) -> VaultTreeFile {
     let fits: bool = u64::try_from(row.size).is_ok_and(|size: u64| size <= MAX_READ_BYTES);
     let editable: bool = row.error.is_none() && fits && is_editable(&row.path);
+    let sections: Vec<VaultTreeSection> = example_sections(root, layout, &row);
     VaultTreeFile {
+        sections,
         path: row.path,
         size: row.size,
         modified_ms: row.modified_ms,

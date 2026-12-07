@@ -1,7 +1,7 @@
 import { isValidElement, useContext, useMemo } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
-import type { Components, Options } from 'react-markdown';
+import type { Components, ExtraProps, Options } from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
 import { common } from 'lowlight';
@@ -10,6 +10,7 @@ import { CodeBlock } from '@/components/CodeBlock';
 import { ExternalLink } from '@/components/ExternalLink';
 import { FileLink } from '@/components/FileLink';
 import { FileLinkSessionContext } from '@/components/FileLinkSessionContext';
+import { rehypeSourcePosition } from '@/components/rehypeSourcePosition';
 import { remarkBreakTags } from '@/components/remarkBreakTags';
 import type { LinkSession } from '@/features/files/openFromLink';
 import { rehypeUnsourced } from '@/features/sourcing/rehypeUnsourced';
@@ -17,10 +18,16 @@ import { filePathOf } from '@/lib/fileLinks';
 import '@/features/sourcing/Unsourced.css';
 import './Markdown.css';
 
+/** Was vor einen Code-Block gesetzt wird: Sprache, Inhalt und Nummer unter den Blöcken derselben
+ *  Sprache (ab 0). `null`: nichts. Die Funktion sollte stabil sein (`useCallback`), sonst rendert
+ *  der ganze Text bei jedem Zeichnen neu. */
+export type RenderBlock = (language: string, code: string, index: number) => ReactElement | null;
+
 interface MarkdownProps {
   text: string;
   /** Angaben, die als „ohne Fundstelle“ markiert werden; leer = keine Markierung. */
   unsourced?: readonly string[];
+  renderBlock?: RenderBlock;
 }
 
 interface ScrollableTableProps {
@@ -45,6 +52,7 @@ const REMARK_PLUGINS: NonNullable<Options['remarkPlugins']> = [remarkGfm, remark
 
 // `common` kennt kein PowerShell; `detect: false`, damit nur Blöcke mit Sprachangabe gefärbt werden.
 const REHYPE_PLUGINS: NonNullable<Options['rehypePlugins']> = [
+  rehypeSourcePosition,
   [rehypeHighlight, { detect: false, languages: { ...common, powershell } }],
 ];
 
@@ -133,7 +141,42 @@ const COMPONENTS: Components = {
   table: ScrollableTable,
 };
 
-export function Markdown({ text, unsourced = NO_NEEDLES }: MarkdownProps): ReactElement {
+type HastChild = NonNullable<ExtraProps['node']>['children'][number];
+
+// Der Text eines Code-Blocks aus dem Baum: vor der Färbung ein Text, danach viele `span`.
+function textOfNode(node: HastChild): string {
+  if (node.type === 'text') {
+    return node.value;
+  }
+  return node.type === 'element' ? node.children.map(textOfNode).join('') : '';
+}
+
+/** Ein Code-Block mit dem, was `renderBlock` davor setzt; ohne Antwort nur der Block. */
+function codeBlockWith(renderBlock: RenderBlock): NonNullable<Components['pre']> {
+  return function CodeBlockWithBefore({
+    node,
+    children,
+  }: ComponentProps<'pre'> & ExtraProps): ReactElement {
+    const language: unknown = node?.properties['dataLanguage'];
+    const index: unknown = node?.properties['dataBlockIndex'];
+    const before: ReactElement | null =
+      node !== undefined && typeof language === 'string' && typeof index === 'number'
+        ? renderBlock(language, node.children.map(textOfNode).join(''), index)
+        : null;
+    return (
+      <>
+        {before}
+        <CodeBlock>{children}</CodeBlock>
+      </>
+    );
+  };
+}
+
+export function Markdown({
+  text,
+  unsourced = NO_NEEDLES,
+  renderBlock,
+}: MarkdownProps): ReactElement {
   const rehypePlugins: NonNullable<Options['rehypePlugins']> = useMemo(
     () =>
       unsourced.length === 0
@@ -141,12 +184,17 @@ export function Markdown({ text, unsourced = NO_NEEDLES }: MarkdownProps): React
         : [[rehypeUnsourced, { needles: unsourced }], ...REHYPE_PLUGINS],
     [unsourced],
   );
+  const components: Components = useMemo(
+    () =>
+      renderBlock === undefined ? COMPONENTS : { ...COMPONENTS, pre: codeBlockWith(renderBlock) },
+    [renderBlock],
+  );
   return (
     <div className="markdown">
       <ReactMarkdown
         remarkPlugins={REMARK_PLUGINS}
         rehypePlugins={rehypePlugins}
-        components={COMPONENTS}
+        components={components}
         urlTransform={transformUrl}
       >
         {text}

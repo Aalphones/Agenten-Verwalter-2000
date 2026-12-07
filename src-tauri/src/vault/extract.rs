@@ -236,6 +236,66 @@ fn next_fence_state(state: Option<char>, line: &str) -> Option<char> {
     }
 }
 
+/// Die Überschriften der Ebene 2 einer Markdown-Datei mit ihrer Zeile in der ganzen Datei (ab 1,
+/// der Kopf mitgezählt); Überschriften in Code-Zäunen zählen nicht.
+pub fn level_two_headings(text: &str) -> Vec<(u32, String)> {
+    let (_, body, skipped_lines) = meta::split_frontmatter(text);
+    let mut found: Vec<(u32, String)> = Vec::new();
+    let mut fence: Option<char> = None;
+    for (number, line) in numbered(body, skipped_lines as u32 + 1) {
+        fence = next_fence_state(fence, line);
+        if fence.is_some() {
+            continue;
+        }
+        if let Some((2, title)) = parse_heading(line) {
+            found.push((number, title));
+        }
+    }
+    found
+}
+
+/// Der Inhalt aller Code-Blöcke der Sprache `language` in Reihenfolge des Auftretens, ohne die
+/// Zäune. Ein Zaun schließt mit mindestens so vielen gleichen Zeichen, wie er geöffnet hat.
+pub fn fenced_blocks(text: &str, language: &str) -> Vec<String> {
+    let (_, body, _) = meta::split_frontmatter(text);
+    let mut blocks: Vec<String> = Vec::new();
+    // Zeichen, Länge und ob der Block gesammelt wird.
+    let mut open: Option<(char, usize, bool)> = None;
+    let mut current: Vec<&str> = Vec::new();
+    for line in body.lines() {
+        let trimmed: &str = line.trim_start();
+        let marker: Option<char> = trimmed
+            .chars()
+            .next()
+            .filter(|letter: &char| matches!(letter, '`' | '~'));
+        let run: usize = marker.map_or(0, |letter: char| {
+            trimmed
+                .chars()
+                .take_while(|each: &char| *each == letter)
+                .count()
+        });
+        match (open, marker) {
+            (None, Some(letter)) if run >= 3 => {
+                let info: &str = trimmed[run..].trim();
+                let first_word: &str = info.split_whitespace().next().unwrap_or("");
+                open = Some((letter, run, first_word == language));
+                current.clear();
+            }
+            (Some((letter, length, collect)), Some(each))
+                if each == letter && run >= length && trimmed[run..].trim().is_empty() =>
+            {
+                if collect {
+                    blocks.push(format!("{}\n", current.join("\n")));
+                }
+                open = None;
+            }
+            (Some((_, _, true)), _) => current.push(line),
+            _ => {}
+        }
+    }
+    blocks
+}
+
 /// Eine Überschrift `#` bis `###`: Ebene und Text.
 fn parse_heading(line: &str) -> Option<(usize, String)> {
     let level: usize = line

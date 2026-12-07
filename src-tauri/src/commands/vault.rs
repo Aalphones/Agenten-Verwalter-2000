@@ -190,6 +190,35 @@ pub async fn vault_preview_url(
     Ok(server.library_file_url(&path))
 }
 
+/// Die Adresse der Seite, die den `block`-ten `html`-Block (ab 0) einer Markdown-Datei der
+/// Bibliothek lebend zeigt; `theme` ist `hell` oder `dunkel`, `candidate` die Kennung eines
+/// Design-Vorschlags, dessen Operationen schon gelten sollen. Ob es Datei und Block gibt, prüft
+/// erst die Anfrage.
+#[tauri::command]
+pub async fn vault_example_url(
+    app: tauri::AppHandle,
+    path: String,
+    block: u32,
+    theme: String,
+    candidate: Option<i64>,
+) -> Result<String, CommandError> {
+    let dark = match theme.as_str() {
+        "dunkel" => true,
+        "hell" => false,
+        other => {
+            return Err(CommandError::Internal(format!(
+                "Unbekanntes Thema „{other}“ (hell oder dunkel)."
+            )));
+        }
+    };
+    let (root, layout) = library_folder(&app)?;
+    edit::path_allowed(&root, layout, &path).map_err(CommandError::Internal)?;
+    let server = app
+        .try_state::<ArtifactServer>()
+        .ok_or_else(|| CommandError::Internal(SERVER_MISSING.to_owned()))?;
+    Ok(server.example_url(&path, block as usize, dark, candidate))
+}
+
 /// Ordner der Bibliothek und sein Aufbau, wie er jetzt auf der Platte liegt. Bewusst nicht aus
 /// dem Index: vor dem ersten Abgleich gälte jeder Ordner als reiner Vault, und damit alles darin
 /// als beschreibbar.

@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-12-07_design-baukasten/`
-**Phase:** 8/12 — Design-Vorschläge: Speicher, Werkzeug, Übernahme (complete)
-**Nächster Schritt:** Phase 8b — Lebende Beispiele, Bauteile und Ordner im Baum. 🟡 Phase 8 nur per Prüfkette belegt, nicht in der laufenden App: Index-Lauf nach Übernahme, Vorschau im Browser, Text der Server-Anweisungen in einer Session, `design_candidate_*`-Befehle ohne Oberfläche (kommt in Phase 9).
+**Phase:** 8b/12 — Lebende Beispiele, Bauteile und Ordner im Baum (complete)
+**Nächster Schritt:** Phase 9 — Design-Vorschläge: Ansicht in der Bibliothek. 🟡 Phase 8b nur per Prüfkette belegt: Kataloge nicht in `pnpm tauri dev` angesehen (Höhe, Hell/Dunkel, Abschnitts-Klick, Filter, Sandbox-Probe mit `window.parent.document`). 🟡 Phase 8 nur per Prüfkette belegt, nicht in der laufenden App: Index-Lauf nach Übernahme, Vorschau im Browser, Text der Server-Anweisungen in einer Session, `design_candidate_*`-Befehle ohne Oberfläche (kommt in Phase 9).
 
 **Zuletzt archiviert (Review-Bericht als Präsentation):** `docs/archive/2026-12/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030), Release `v0.88.0` — alle sechs Phasen complete, finale AK am Code abgeglichen, Prüfkette grün; in der laufenden App nicht angesehen, Anstoß des Fazits dort nicht erprobt. Follow-ups in der README.
 

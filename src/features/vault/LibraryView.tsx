@@ -71,6 +71,7 @@ export function LibraryView(): ReactElement {
   const expanded: Record<string, boolean> = useLibraryStore((state) => state.expanded);
   const filter: string = useLibraryStore((state) => state.filter);
   const openLibraryFile = useLibraryStore((state) => state.openLibraryFile);
+  const openLibrarySection = useLibraryStore((state) => state.openLibrarySection);
   const showOverview = useLibraryStore((state) => state.showOverview);
   const showTree = useLibraryStore((state) => state.showTree);
   const toggle = useLibraryStore((state) => state.toggle);
@@ -103,6 +104,10 @@ export function LibraryView(): ReactElement {
       expand(revealKeys(tree, path));
     }
     openLibraryFile(path, line ?? undefined);
+  }
+
+  function openSection(path: string, line: number): void {
+    openLibrarySection(path, line);
   }
 
   function showNewFileDialog(folder: string): void {
@@ -168,6 +173,7 @@ export function LibraryView(): ReactElement {
         openPath={openPath}
         onToggle={toggle}
         onOpenFile={openFile}
+        onOpenSection={openSection}
         onNewFile={showNewFileDialog}
         onDeleteFile={deleteFile}
       />

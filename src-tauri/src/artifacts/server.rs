@@ -13,7 +13,8 @@
 //! (`DesignFolders`, ADR 090),
 //! `…/<bibliothek-token>/bibliothek/<pfad>` für eine Datei der Bibliothek,
 //! `…/<bibliothek-token>/vorschlag/<id>/<pfad>` für sie mit den Operationen eines offenen
-//! Design-Vorschlags (ADR 091). Der Zufalls-Token
+//! Design-Vorschlags (ADR 091), `…/<bibliothek-token>/beispiel/<md-pfad>?block=<n>&thema=…` für die
+//! erzeugte Seite eines lebenden Beispiels. Der Zufalls-Token
 //! hält andere Seiten (etwa im Browser) draußen, die Prüfung des `Host`-Kopfes DNS-Rebinding. Die
 //! CSP trennt die Bereiche; bei einer Umleitung prüft sie den Pfad aber nicht, dann schützt allein,
 //! was eine fremde Seite nicht kennt: Session-ID, Handle bzw. der eigene Token der Bibliothek —
@@ -46,6 +47,11 @@ const DESIGN_SEGMENT: &str = "~entwurf";
 const LIBRARY_SCOPE: &str = "bibliothek";
 /// Steht hinter dem Token der Bibliothek vor den Dateien mit den Operationen eines Vorschlags.
 const PROPOSAL_SCOPE: &str = "vorschlag";
+/// Steht hinter dem Token der Bibliothek vor den erzeugten Seiten der lebenden Beispiele.
+const EXAMPLE_SCOPE: &str = "beispiel";
+/// Skripte des Beispiel-Ordners in der Reihenfolge, in der die Seite sie lädt.
+const EXAMPLE_SCRIPTS: [&str; 3] = ["symbole.js", "kit/dummy.js", "kit.js"];
+const EXAMPLE_HEIGHT_SCRIPT: &str = include_str!("example-height.js");
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 const TEXT_PLAIN: &str = "text/plain; charset=utf-8";
@@ -121,6 +127,26 @@ impl ArtifactServer {
 }
 
 impl ArtifactServer {
+    /// Adresse der Seite, die den `block`-ten `html`-Block (ab 0) von `path` lebend zeigt; `path`
+    /// ist relativ zur Bibliothek. `candidate`: mit den Operationen dieses Vorschlags.
+    pub fn example_url(
+        &self,
+        path: &str,
+        block: usize,
+        dark: bool,
+        candidate: Option<i64>,
+    ) -> String {
+        let segments: Vec<String> = path.split('/').map(percent_encode).collect();
+        let theme = if dark { "dunkel" } else { "hell" };
+        let proposal = candidate.map_or_else(String::new, |id: i64| format!("&vorschlag={id}"));
+        format!(
+            "{}/{}/{EXAMPLE_SCOPE}/{}?block={block}&thema={theme}{proposal}",
+            self.origin,
+            self.library_token,
+            segments.join("/")
+        )
+    }
+
     /// Adresse einer Datei der Bibliothek mit den Operationen des Vorschlags `id`; `path` ist
     /// relativ zur Bibliothek. Relative Verweise der Seite bleiben unter dieser Adresse.
     pub fn proposal_file_url(&self, id: i64, path: &str) -> String {
@@ -200,6 +226,19 @@ struct Wanted<'a> {
     list: bool,
     /// Die Kopfzeile `Range`.
     range: Option<&'a str>,
+    /// Der Anfragetext hinter `?`, unzerlegt.
+    query: &'a str,
+}
+
+impl Wanted<'_> {
+    /// Der Wert des Parameters `name` im Anfragetext, wie er dasteht (nicht dekodiert).
+    fn param(&self, name: &str) -> Option<&str> {
+        self.query.split('&').find_map(|pair: &str| {
+            pair.split_once('=')
+                .filter(|(key, _): &(&str, &str)| *key == name)
+                .map(|(_, value): (&str, &str)| value)
+        })
+    }
 }
 
 impl Connection {
@@ -234,6 +273,7 @@ impl Connection {
             viewer: query.split('&').any(|pair: &str| pair == "view=1"),
             list: query.split('&').any(|pair: &str| pair == "list=1"),
             range: header_value(head, "range"),
+            query,
         };
         let mut reply = if token == self.token {
             if let Some(file_rest) = segment_rest(rest, FILE_SEGMENT) {
@@ -248,6 +288,8 @@ impl Connection {
                 self.answer_library(library_rest, &wanted)
             } else if let Some(proposal_rest) = segment_rest(rest, PROPOSAL_SCOPE) {
                 self.answer_proposal(proposal_rest, &wanted)
+            } else if let Some(example_rest) = segment_rest(rest, EXAMPLE_SCOPE) {
+                self.answer_example(example_rest, &wanted)
             } else {
                 not_found()
             }
@@ -423,6 +465,90 @@ impl Connection {
         }
     }
 
+    /// Die Seite eines lebenden Beispiels: `rest` ist der Pfad einer Markdown-Datei der Bibliothek
+    /// mit `beispiel` im Kopf, `?block=<n>` der n-te `html`-Block (ab 0), `&thema=hell|dunkel`,
+    /// `&vorschlag=<id>` die Fassung mit den Operationen eines offenen Vorschlags.
+    fn answer_example(&self, rest: &str, wanted: &Wanted) -> Reply {
+        let Some(relative) = percent_decode(rest) else {
+            return not_found();
+        };
+        let Some(block) = wanted.param("block").and_then(parse_digits) else {
+            return not_found();
+        };
+        let dark = match wanted.param("thema") {
+            Some("dunkel") => true,
+            Some("hell") | None => false,
+            Some(_) => return not_found(),
+        };
+        let candidate = match wanted.param("vorschlag") {
+            None => None,
+            Some(value) => match parse_digits(value) {
+                Some(id) => Some(i64::try_from(id).unwrap_or(i64::MAX)),
+                None => return not_found(),
+            },
+        };
+        if !relative.to_ascii_lowercase().ends_with(".md") {
+            return not_found();
+        }
+        let status: VaultStatus = vault::status(&self.app);
+        let (Some(dir), Some(layout)) = (status.dir, status.layout) else {
+            return not_found();
+        };
+        let text = candidate
+            .and_then(|id: i64| candidates::preview_text(&self.app, id, &relative))
+            .or_else(|| {
+                let target = edit::path_allowed(Path::new(&dir), layout, &relative).ok()?;
+                let bytes = fs::read(target).ok()?;
+                let (_, body) = edit::split_bom(&bytes);
+                String::from_utf8(body.to_vec()).ok()
+            });
+        let Some(text) = text.map(|text: String| text.replace("\r\n", "\n")) else {
+            return not_found();
+        };
+        let example = vault::meta::split_frontmatter(&text)
+            .0
+            .and_then(|yaml: &str| vault::meta::parse_yaml(yaml).example);
+        let Some(folder) = example.and_then(|folder: String| join_relative(&relative, &folder))
+        else {
+            return not_found();
+        };
+        let blocks = vault::extract::fenced_blocks(&text, "html");
+        let Some(code) = blocks.get(block) else {
+            return not_found();
+        };
+        let scope = library_scope(&self.origin, &self.library_token);
+        let in_folder = |name: &str| format!("{folder}/{name}");
+        let url_of = |path: &str| {
+            let segments: Vec<String> = path.split('/').map(percent_encode).collect();
+            format!("{scope}{}", segments.join("/"))
+        };
+        let mut head = format!(
+            "<link rel=\"stylesheet\" href=\"{}\"><link rel=\"stylesheet\" href=\"{}\">",
+            url_of(&in_folder("tokens.css")),
+            url_of(&in_folder("kit.css"))
+        );
+        head.push_str(
+            "<style>html,body{margin:0}body.ui{padding:16px;min-height:0!important;height:auto!important}</style>",
+        );
+        let mut scripts = String::new();
+        for name in EXAMPLE_SCRIPTS {
+            let present = edit::path_allowed(Path::new(&dir), layout, &in_folder(name))
+                .is_ok_and(|target| target.is_file());
+            if present {
+                scripts.push_str(&format!(
+                    "<script src=\"{}\"></script>",
+                    url_of(&in_folder(name))
+                ));
+            }
+        }
+        let page = format!(
+            "<!doctype html><html lang=\"de\" data-theme=\"{}\"><head><meta charset=\"utf-8\">{head}</head>\
+             <body class=\"ui\">{code}{scripts}<script>{EXAMPLE_HEIGHT_SCRIPT}</script></body></html>",
+            if dark { "dark" } else { "light" }
+        );
+        page_reply(HTML, page.into_bytes(), &scope)
+    }
+
     /// Die Datei `relative` der Bibliothek unter der CSP des Bereichs `scope`.
     fn library_file_reply(&self, relative: &str, wanted: &Wanted, scope: &str) -> Reply {
         if wanted.list || relative.is_empty() || relative.ends_with('/') {
@@ -442,6 +568,34 @@ impl Connection {
         }
         file_reply(&target, wanted, scope)
     }
+}
+
+/// Eine Zahl aus nur Ziffern: `parse` allein nähme auch ein `+`.
+fn parse_digits(text: &str) -> Option<usize> {
+    if text.is_empty() || !text.bytes().all(|byte: u8| byte.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
+}
+
+/// `folder` (mit `.` und `..`), von dem Ordner der Datei `file` aus gelesen, als Pfad der
+/// Bibliothek mit `/`; `None`, wenn er über die Wurzel hinausführt oder leer ist.
+fn join_relative(file: &str, folder: &str) -> Option<String> {
+    let mut parts: Vec<&str> = file.split('/').collect();
+    parts.pop();
+    for segment in folder.split(['/', '\\']) {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            other => parts.push(other),
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    Some(parts.join("/"))
 }
 
 /// Was hinter dem Segment `segment/` am Anfang von `path` steht.

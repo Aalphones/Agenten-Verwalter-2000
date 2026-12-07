@@ -38,6 +38,17 @@ pub struct VaultTreeFile {
     #[ts(type = "number")]
     pub modified_ms: i64,
     pub editable: bool,
+    /// Nur bei einer Markdown-Datei mit `beispiel` im Kopf: ihre `## `-Überschriften.
+    pub sections: Vec<VaultTreeSection>,
+}
+
+/// Eine `## `-Überschrift einer Datei im Baum.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct VaultTreeSection {
+    /// Zeile der Überschrift in der ganzen Datei, ab 1.
+    pub line: u32,
+    pub title: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

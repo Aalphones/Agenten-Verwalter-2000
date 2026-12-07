@@ -73,6 +73,8 @@ interface LibraryState {
   openPath: string | null;
   /** Zeile der Fundstelle, wenn die Datei über einen Inhaltstreffer geöffnet wurde. */
   openLine: number | null;
+  /** Zeile einer Überschrift, zu der die Vorschau der geöffneten Markdown-Datei rollen soll. */
+  previewLine: number | null;
   pane: LibraryPane;
   /** Zeilenschlüssel des Baums → aufgeklappt; fehlt ein Eintrag, gilt `isLibraryExpanded`. */
   expanded: Record<string, boolean>;
@@ -102,6 +104,9 @@ interface LibraryState {
   removal: LibraryRemoval | null;
   openLibraryFile: (path: string, line?: number) => void;
   clearOpenLine: () => void;
+  /** Öffnet die Datei in der Vorschau und rollt zur Überschrift in `line`. */
+  openLibrarySection: (path: string, line: number) => void;
+  clearPreviewLine: () => void;
   showOverview: () => void;
   showTree: () => void;
   toggle: (key: string, isOpen: boolean) => void;
@@ -174,6 +179,7 @@ function keptFor<Value extends { path: string }>(value: Value | null, path: stri
 export const useLibraryStore = create<LibraryState>((set) => ({
   openPath: null,
   openLine: null,
+  previewLine: null,
   pane: 'tree',
   expanded: {},
   filter: '',
@@ -214,6 +220,31 @@ export const useLibraryStore = create<LibraryState>((set) => ({
   },
   clearOpenLine: (): void => {
     set({ openLine: null });
+  },
+  openLibrarySection: (path: string, line: number): void => {
+    set((state: LibraryState) => {
+      const opened = {
+        openPath: path,
+        openLine: null,
+        previewLine: line,
+        fileMode: 'preview' as const,
+        pane: 'detail' as const,
+      };
+      if (state.openPath === path) {
+        return opened;
+      }
+      return {
+        ...opened,
+        loadError: null,
+        conflict: null,
+        saveError: keptFor(state.saveError, path),
+        lastSaved: keptFor(state.lastSaved, path),
+        lastDiscarded: keptFor(state.lastDiscarded, path),
+      };
+    });
+  },
+  clearPreviewLine: (): void => {
+    set({ previewLine: null });
   },
   showOverview: (): void => {
     set({ openPath: null, openLine: null, pane: 'detail' });

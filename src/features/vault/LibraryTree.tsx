@@ -4,6 +4,7 @@ import { useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { treeIndent } from '@/features/files/treeIndent';
 import { TreeToggle } from '@/features/files/TreeToggle';
 import { LibraryKindMark } from '@/features/vault/LibraryKindMark';
+import { expandStateOf, fileOpenKey } from '@/features/vault/libraryRows';
 import type { LibraryRow } from '@/features/vault/libraryRows';
 import { fileNameOf } from '@/features/vault/libraryPaths';
 import { GroupIcon, PlusIcon, TrashIcon } from '@/features/vault/VaultIcons';
@@ -24,6 +25,8 @@ interface LibraryTreeProps {
   /** `isOpen` ist der neue Zustand der Zeile. */
   onToggle: (key: string, isOpen: boolean) => void;
   onOpenFile: (path: string, line: number | null) => void;
+  /** Eine `## `-Überschrift einer Datei mit lebenden Beispielen. */
+  onOpenSection: (path: string, line: number) => void;
   /** „+“ an einem Ordner. */
   onNewFile: (folder: string) => void;
   onDeleteFile: (path: string) => void;
@@ -60,6 +63,7 @@ export function LibraryTree({
   openPath,
   onToggle,
   onOpenFile,
+  onOpenSection,
   onNewFile,
   onDeleteFile,
 }: LibraryTreeProps): ReactElement {
@@ -124,7 +128,20 @@ export function LibraryTree({
       onOpenFile(row.path, row.textHitLine);
       return;
     }
+    if (row.kind === 'section') {
+      onOpenSection(row.path, row.line);
+      return;
+    }
     onToggle(row.key, !row.isOpen);
+  }
+
+  /** Klappt eine Zeile mit etwas darunter auf oder zu; bei einer Datei den Schlüssel ihrer Abschnitte. */
+  function toggleRow(row: LibraryRow): void {
+    const state: boolean | null = expandStateOf(row);
+    if (state === null) {
+      return;
+    }
+    onToggle(row.kind === 'file' ? fileOpenKey(row.path) : row.key, !state);
   }
 
   function moveTo(index: number): void {
@@ -152,15 +169,15 @@ export function LibraryTree({
         moveTo(index - 1);
         return;
       case 'ArrowRight':
-        if (row.kind !== 'file' && !row.isOpen) {
+        if (expandStateOf(row) === false) {
           event.preventDefault();
-          activate(row);
+          toggleRow(row);
         }
         return;
       case 'ArrowLeft':
-        if (row.kind !== 'file' && row.isOpen) {
+        if (expandStateOf(row) === true) {
           event.preventDefault();
-          activate(row);
+          toggleRow(row);
         }
         return;
       case 'Enter':
@@ -220,7 +237,20 @@ export function LibraryTree({
         aria-selected={row.isSelected}
         {...itemProps(row, index)}
       >
-        <TreeToggle open={null} />
+        {row.sectionCount > 0 ? (
+          // Nur der Pfeil klappt auf und zu; ein Klick auf den Namen öffnet die Datei.
+          <span
+            role="presentation"
+            onClick={(event): void => {
+              event.stopPropagation();
+              toggleRow(row);
+            }}
+          >
+            <TreeToggle open={row.isOpen} />
+          </span>
+        ) : (
+          <TreeToggle open={null} />
+        )}
         <LibraryKindMark path={row.path} />
         <span className={`library__name${row.isNew ? ' library__name--new' : ''}`}>
           {row.label}
@@ -237,6 +267,19 @@ export function LibraryTree({
     }
     if (row.kind === 'file') {
       return renderFile(row, index);
+    }
+    if (row.kind === 'section') {
+      return (
+        <div
+          className="library__row library__row--section"
+          style={treeIndent(row.depth)}
+          title={`${row.label} (Zeile ${String(row.line)})`}
+          {...itemProps(row, index)}
+        >
+          <TreeToggle open={null} />
+          <span className="library__name">{row.label}</span>
+        </div>
+      );
     }
     if (row.kind === 'group') {
       return (
@@ -269,7 +312,13 @@ export function LibraryTree({
   /** Der Knopf rechts in der Zeile: Mülleimer an Dateien, „+“ an Ordnern. Er liegt neben der
    *  Zeile, damit Klick und Tasten nicht auch sie treffen. */
   function renderAction(row: LibraryRow | undefined, index: number): ReactElement | null {
-    if (row === undefined || row.kind === 'group' || row.kind === 'subgroup') {
+    if (
+      row === undefined ||
+      row.kind === 'group' ||
+      row.kind === 'subgroup' ||
+      row.kind === 'section' ||
+      (row.kind === 'folder' && !row.canCreate)
+    ) {
       return null;
     }
     const isDelete: boolean = row.kind === 'file';

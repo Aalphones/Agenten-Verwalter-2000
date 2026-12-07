@@ -11,6 +11,9 @@ pub struct Meta {
     pub status: Option<String>,
     pub preview: Option<String>,
     pub entrypoint: Option<String>,
+    /// Ordner mit den Stilen und Skripten, mit denen die `html`-Blöcke dieser Markdown-Datei
+    /// lebend gezeigt werden; relativ zur Datei.
+    pub example: Option<String>,
     /// Klein geschrieben, ohne Doppelte, in der Reihenfolge des ersten Auftretens.
     pub tags: Vec<String>,
 }
@@ -168,6 +171,7 @@ fn assign(meta: &mut Meta, key: &str, value: Value) {
         "status" => meta.status = Some(text),
         "preview" => meta.preview = Some(text),
         "entrypoint" => meta.entrypoint = Some(text),
+        "beispiel" => meta.example = Some(text),
         _ => {}
     }
 }

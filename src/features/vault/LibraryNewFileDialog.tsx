@@ -58,7 +58,13 @@ export function LibraryNewFileDialog({
     }
     const entry: LibraryEntry = {
       artifact,
-      file: { path, size: outcome.size, modifiedMs: outcome.modifiedMs, editable: true },
+      file: {
+        path,
+        size: outcome.size,
+        modifiedMs: outcome.modifiedMs,
+        editable: true,
+        sections: [],
+      },
     };
     onClose();
     const store = useLibraryStore.getState();

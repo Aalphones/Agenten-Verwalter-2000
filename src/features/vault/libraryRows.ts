@@ -3,6 +3,7 @@ import { LIBRARY_GROUPS, subgroupLabel, subgroupOrder } from '@/features/vault/v
 import type { VaultTree } from '@/lib/bindings/VaultTree';
 import type { VaultTreeArtifact } from '@/lib/bindings/VaultTreeArtifact';
 import type { VaultTreeFile } from '@/lib/bindings/VaultTreeFile';
+import type { VaultTreeSection } from '@/lib/bindings/VaultTreeSection';
 
 const GROUP_PREFIX = 'g:';
 /** Tiefe der Einträge unter ihrer Untergruppe. */
@@ -34,7 +35,15 @@ export type LibraryRow =
       /** Eine Datei darin hat ungespeicherte Änderungen. */
       isUnsaved: boolean;
     })
-  | (RowBase & { kind: 'folder'; path: string; label: string; count: number; isOpen: boolean })
+  | (RowBase & {
+      kind: 'folder';
+      path: string;
+      label: string;
+      count: number;
+      isOpen: boolean;
+      /** „+“ legt hier eine Datei an; ein Ordner nur zum Gruppieren von Einträgen kann das nicht. */
+      canCreate: boolean;
+    })
   | (RowBase & {
       kind: 'file';
       path: string;
@@ -47,7 +56,22 @@ export type LibraryRow =
       isUnsaved: boolean;
       /** Gerade angelegt und noch nie gespeichert. */
       isNew: boolean;
-    });
+      /** Zahl der `## `-Überschriften, die darunter als Zeilen stehen können (0: keine). */
+      sectionCount: number;
+      isOpen: boolean;
+    })
+  | (RowBase & { kind: 'section'; path: string; line: number; label: string });
+
+/** `true`/`false`: aufgeklappt oder zugeklappt; `null`: die Zeile hat nichts darunter. */
+export function expandStateOf(row: LibraryRow): boolean | null {
+  if (row.kind === 'section') {
+    return null;
+  }
+  if (row.kind === 'file') {
+    return row.sectionCount > 0 ? row.isOpen : null;
+  }
+  return row.isOpen;
+}
 
 /** Was einzelne Dateien im Baum kennzeichnet. */
 export interface LibraryMarks {
@@ -80,6 +104,22 @@ function folderKey(path: string): string {
   return `d:${path}`;
 }
 
+/** Die Zeile, die die Abschnitte einer Datei auf- und zuklappt. */
+export function fileOpenKey(path: string): string {
+  return `x:${path}`;
+}
+
+/** Der Ordner, in dem der Eintrag unterhalb seiner Untergruppe liegt (etwa `_vault/design/bauteile`);
+ *  `null` bei Einträgen direkt in der Untergruppe und bei Untergruppen, die kein Ordner sind. */
+function subgroupFolderOf(artifact: VaultTreeArtifact): string | null {
+  const parts: string[] = artifact.path.split('/');
+  const at: number = artifact.subgroup === '' ? -1 : parts.indexOf(artifact.subgroup);
+  if (at < 0 || at >= parts.length - 2) {
+    return null;
+  }
+  return parts.slice(0, at + 2).join('/');
+}
+
 export interface LibraryEntry {
   artifact: VaultTreeArtifact;
   file: VaultTreeFile;
@@ -110,6 +150,13 @@ export function revealKeys(tree: VaultTree, path: string): string[] {
 
 export function revealKeysOf({ artifact, file }: LibraryEntry): string[] {
   const keys: string[] = [groupKey(artifact.group), subgroupKey(artifact.group, artifact.subgroup)];
+  const subgroupFolder: string | null = subgroupFolderOf(artifact);
+  if (subgroupFolder !== null) {
+    keys.push(folderKey(subgroupFolder));
+  }
+  if (file.sections.length > 0) {
+    keys.push(fileOpenKey(file.path));
+  }
   if (!artifact.isFolder) {
     return keys;
   }
@@ -132,6 +179,8 @@ interface BuildContext {
   contentHits: ReadonlyMap<string, number>;
   openPath: string | null;
   marks: LibraryMarks;
+  /** Pfad → `## `-Überschriften der Dateien mit lebenden Beispielen. */
+  sections: ReadonlyMap<string, readonly VaultTreeSection[]>;
 }
 
 function isRowOpen(context: BuildContext, key: string): boolean {
@@ -148,9 +197,19 @@ function matching(context: BuildContext, artifact: VaultTreeArtifact): VaultTree
     return artifact;
   }
   const files: VaultTreeFile[] = artifact.files.filter(
-    (file: VaultTreeFile) => matchesName(context, file.path) || context.contentHits.has(file.path),
+    (file: VaultTreeFile) =>
+      matchesName(context, file.path) ||
+      context.contentHits.has(file.path) ||
+      matchingSections(context, file.path).length > 0,
   );
   return files.length === 0 ? null : { ...artifact, files };
+}
+
+/** Die Überschriften der Datei, deren Titel zur Suche passt. */
+function matchingSections(context: BuildContext, path: string): readonly VaultTreeSection[] {
+  return (context.sections.get(path) ?? []).filter((section: VaultTreeSection) =>
+    section.title.toLowerCase().includes(context.needle),
+  );
 }
 
 function pushFile(
@@ -162,6 +221,9 @@ function pushFile(
   isArtifact: boolean,
 ): void {
   const isTextOnly: boolean = context.isSearching && !matchesName(context, path);
+  const sections: readonly VaultTreeSection[] = context.sections.get(path) ?? [];
+  const openKey: string = fileOpenKey(path);
+  const isOpen: boolean = isRowOpen(context, openKey);
   context.rows.push({
     kind: 'file',
     key: fileRowKey(path),
@@ -174,7 +236,26 @@ function pushFile(
     isSelected: path === context.openPath,
     isUnsaved: context.marks.unsaved.has(path),
     isNew: context.marks.created.has(path),
+    sectionCount: sections.length,
+    isOpen,
   });
+  if (!isOpen) {
+    return;
+  }
+  // Beim Suchen nur die passenden, es sei denn, schon der Dateiname passt.
+  const shown: readonly VaultTreeSection[] =
+    context.isSearching && !matchesName(context, path) ? matchingSections(context, path) : sections;
+  for (const section of shown) {
+    context.rows.push({
+      kind: 'section',
+      key: `${openKey}:${String(section.line)}`,
+      group,
+      depth: depth + 1,
+      path,
+      line: section.line,
+      label: section.title,
+    });
+  }
 }
 
 /** Unterordner (alphabetisch) vor Dateien (alphabetisch). `paths` liegen alle unter `prefix`. */
@@ -216,6 +297,7 @@ function pushFolder(
       label: name,
       count: inside.length,
       isOpen,
+      canCreate: true,
     });
     if (isOpen) {
       pushFolder(context, group, depth + 1, folder, inside);
@@ -227,10 +309,10 @@ function pushFolder(
   }
 }
 
-function pushArtifact(context: BuildContext, artifact: VaultTreeArtifact): void {
+function pushArtifact(context: BuildContext, artifact: VaultTreeArtifact, depth: number): void {
   if (!artifact.isFolder) {
     for (const file of artifact.files) {
-      pushFile(context, artifact.group, ARTIFACT_DEPTH, file.path, artifact.title, true);
+      pushFile(context, artifact.group, depth, file.path, artifact.title, true);
     }
     return;
   }
@@ -240,7 +322,7 @@ function pushArtifact(context: BuildContext, artifact: VaultTreeArtifact): void 
     kind: 'artifact',
     key,
     group: artifact.group,
-    depth: ARTIFACT_DEPTH,
+    depth,
     path: artifact.path,
     label: artifact.title,
     title: artifact.description === '' ? artifact.path : artifact.description,
@@ -252,7 +334,7 @@ function pushArtifact(context: BuildContext, artifact: VaultTreeArtifact): void 
     pushFolder(
       context,
       artifact.group,
-      ARTIFACT_DEPTH + 1,
+      depth + 1,
       artifact.path,
       artifact.files.map((file: VaultTreeFile) => file.path),
     );
@@ -285,8 +367,48 @@ function pushSubgroups(
       isOpen,
     });
     if (isOpen) {
-      for (const artifact of entries) {
-        pushArtifact(context, artifact);
+      pushEntries(context, group, entries);
+    }
+  }
+}
+
+/** Die Einträge einer Untergruppe: erst die direkt darin, dann je Ordner unterhalb eine
+ *  aufklappbare Zeile mit ihren Einträgen. */
+function pushEntries(
+  context: BuildContext,
+  group: string,
+  entries: readonly VaultTreeArtifact[],
+): void {
+  const folders = new Map<string, VaultTreeArtifact[]>();
+  for (const artifact of entries) {
+    const folder: string | null = subgroupFolderOf(artifact);
+    if (folder === null) {
+      pushArtifact(context, artifact, ARTIFACT_DEPTH);
+      continue;
+    }
+    folders.set(folder, [...(folders.get(folder) ?? []), artifact]);
+  }
+  const paths: string[] = [...folders.keys()].sort((left: string, right: string) =>
+    left.localeCompare(right, 'de'),
+  );
+  for (const path of paths) {
+    const inside: VaultTreeArtifact[] = folders.get(path) ?? [];
+    const key: string = folderKey(path);
+    const isOpen: boolean = isRowOpen(context, key);
+    context.rows.push({
+      kind: 'folder',
+      key,
+      group,
+      depth: ARTIFACT_DEPTH,
+      path,
+      label: fileNameOf(path),
+      count: inside.length,
+      isOpen,
+      canCreate: false,
+    });
+    if (isOpen) {
+      for (const artifact of inside) {
+        pushArtifact(context, artifact, ARTIFACT_DEPTH + 1);
       }
     }
   }
@@ -310,6 +432,16 @@ export function buildLibraryRows(
     contentHits: filter.contentHits,
     openPath,
     marks,
+    sections: new Map(
+      tree.artifacts.flatMap((artifact: VaultTreeArtifact) =>
+        artifact.files
+          .filter((file: VaultTreeFile) => file.sections.length > 0)
+          .map((file: VaultTreeFile): [string, readonly VaultTreeSection[]] => [
+            file.path,
+            file.sections,
+          ]),
+      ),
+    ),
   };
   for (const definition of LIBRARY_GROUPS) {
     const artifacts: VaultTreeArtifact[] = tree.artifacts

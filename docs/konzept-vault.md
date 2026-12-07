@@ -72,6 +72,8 @@ Fundus guter visueller Beispiele: Dashboards, Desktop-Oberflächen, Websites, Fo
 
 **Sicherheit:** Code im Vault ist Referenzmaterial, nie automatisch ausgeführt; Vorschauen kontrolliert und lokal, aktive Inhalte und externe Ressourcen begrenzt; Designartefakte getrennt von registrierter Skriptausführung; Herkunft und Rechte übernommener Bilder, Icons, Schriften dokumentieren. Keine aufwendige Vorschau-Sandbox ohne konkreten Bedarf.
 
+**Lebende Beispiele:** Ein Katalog (Markdown) mit dem Kopf-Schlüssel `beispiel: <Ordner relativ zur Datei>` zeigt in der Vorschau der Bibliothek jeden ```` ```html ````-Block gerendert über seinem Code, hell oder dunkel umschaltbar. Der Ordner liefert `tokens.css`, `kit.css` und bei Bedarf `kit.js`, `symbole.js`, `kit/dummy.js`. Gerendert wird im Artefakt-Server (Weg `beispiel/`) in einem Rahmen ohne `allow-same-origin`; die Beispiele zeigen den gespeicherten Stand der Datei. Die Abschnitte (`##`) solcher Kataloge stehen als Zeilen im Baum und rollen die Vorschau zur Überschrift.
+
 **Visuelle Suche in Version 1:** keine Bild-Embeddings, keine multimodale Suche — Bilder über Metadaten finden, Vorschaubilder bereitstellen, ausgewählte Vorschauen dem Agenten zeigen, Quelldateien erst bei Bedarf laden.
 
 ## 7. Agenten-Leitfäden im Vault

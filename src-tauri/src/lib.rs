@@ -362,6 +362,7 @@ pub fn run() {
             commands::vault::vault_delete_file,
             commands::vault::vault_restore_file,
             commands::vault::vault_preview_url,
+            commands::vault::vault_example_url,
             commands::design::design_candidates_list,
             commands::design::design_candidate_get,
             commands::design::design_candidate_apply,

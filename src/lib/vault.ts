@@ -95,3 +95,17 @@ export function restoreVaultFile(trashId: string): Promise<VaultRestoreOutcome> 
 export function vaultPreviewUrl(path: string): Promise<string> {
   return invoke<string>('vault_preview_url', { path });
 }
+
+/** Adresse der Seite, die den `block`-ten `html`-Block (ab 0) einer Markdown-Datei der Bibliothek
+ *  lebend zeigt; `candidate`: mit den Operationen dieses Design-Vorschlags. Ob es Datei und Block
+ *  gibt, prüft erst die Anfrage.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `internal` mit einem Satz (Bibliothek
+ *    nicht bereit, außerhalb, nicht erlaubt, Server nicht gestartet) */
+export function vaultExampleUrl(
+  path: string,
+  block: number,
+  theme: 'hell' | 'dunkel',
+  candidate?: number,
+): Promise<string> {
+  return invoke<string>('vault_example_url', { path, block, theme, candidate: candidate ?? null });
+}

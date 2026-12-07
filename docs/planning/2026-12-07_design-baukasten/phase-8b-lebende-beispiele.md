@@ -30,3 +30,11 @@ Die Vorschau einer Markdown-Datei der Bibliothek zeigt heute `html`-Blöcke nur 
 - `pnpm check` grün; in `pnpm tauri dev` an allen sechs Katalogen angesehen.
 
 ## Report-Back
+
+Status: complete. `pnpm check` grün (Typen, Lint, Format, Build, `cargo fmt`, Clippy). Nicht in `pnpm tauri dev` angesehen: die Sichtprüfung der sechs Kataloge steht aus.
+
+- Backend: Kopf-Schlüssel `beispiel` (`meta.rs`), Abschnitte und Code-Blöcke (`extract.rs`), `VaultTreeFile.sections` (nur für Dateien mit `beispiel`), Weg `beispiel/` mit Höhen-Skript, Befehl `vault_example_url`.
+- Oberfläche: `renderBlock` in `Markdown`, `LibraryExampleFrame` (Hell/Dunkel, optional `candidate` für Phase 9), `LibraryMarkdownPreview` (Hinweis „gespeicherter Stand“, Rollen zur Überschrift), Ordner und Abschnitts-Zeilen im Baum, Filter über Abschnitts-Titel.
+- Bibliothek: die sechs Kataloge tragen `beispiel: ../baukasten`; Sicherung vorher als `design-vor-8b.zip` im Scratchpad.
+- Abweichung: Die Höhen-Nachricht wird nicht über die Herkunft geprüft (in der Sandbox ist sie `"null"`), sondern über `event.source === iframe.contentWindow`.
+- Abweichung: Der YAML-Kopf wird in der Vorschau durch gleich viele Leerzeilen ersetzt statt entfernt, damit Überschrifts-Zeilen denen der Datei entsprechen.

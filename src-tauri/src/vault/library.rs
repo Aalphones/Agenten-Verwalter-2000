@@ -288,6 +288,7 @@ mod tests {
             status: None,
             preview: None,
             entrypoint: None,
+            example: None,
             tags: vec!["tag".to_owned()],
         }
     }
