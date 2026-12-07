@@ -4,6 +4,7 @@
 //! Manifest.
 pub mod manifest;
 pub mod mcp_step;
+pub mod needs;
 pub mod placeholders;
 pub mod run;
 

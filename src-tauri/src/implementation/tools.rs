@@ -1,5 +1,8 @@
 //! Werkzeuge der Umsetzung im MCP-Zugang (ADR 048): der Agent legt eine Umsetzung an, liest ihren
 //! Lagebericht und beschreibt Phasen. Jeder Aufruf wirkt im Vorhaben der aufrufenden Session.
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager};
@@ -7,14 +10,16 @@ use tauri::{AppHandle, Emitter, Manager};
 use super::model::{
     ImplementationChangedEvent, ImplementationView, MAX_CANCEL_REASON_CHARS, MAX_DESCRIPTION_CHARS,
     MAX_MODEL_CHARS, MAX_NAME_CHARS, MAX_SOURCE_CHARS, MAX_TITLE_CHARS, MAX_VAR_VALUE_CHARS,
-    MAX_VARS, PhaseInput, StationCheckContext, StationInput, check_length, check_vars, validate,
-    vars_of,
+    MAX_VARS, PhaseInput, PhaseView, StationCheckContext, StationInput, check_length, check_vars,
+    validate, vars_of,
 };
 use super::{IMPLEMENTATION_CHANGED_EVENT, changes};
 use crate::agents::availability::AvailabilityService;
+use crate::changes::model::ChangesReach;
 use crate::codex::models::{CodexModel, CodexModels, CodexService};
 use crate::mcp_access::tools::{ToolCall, ToolResult, ToolSet, ToolSpec};
 use crate::sessions::registry::SessionRegistry;
+use crate::station_hooks::needs;
 
 const CREATE: &str = "implementation_create";
 const GET: &str = "implementation_get";
@@ -278,11 +283,79 @@ fn context_in_app(app: &AppHandle, phases: &[PhaseInput]) -> StationCheckContext
 fn set_phases(call: &ToolCall) -> Result<ToolResult, String> {
     let arguments: SetPhasesArguments = parse(call.arguments)?;
     let context: StationCheckContext = context_in_app(call.app, &arguments.phases);
-    let text = changes::propose(call.app, call.session_id, &arguments.phases, &context)?;
+    let mut text = changes::propose(call.app, call.session_id, &arguments.phases, &context)?;
+    if let Some(registry) = call.app.try_state::<SessionRegistry>()
+        && let Ok(view) = registry.require_implementation_of_session(call.session_id)
+        && let Some(warning) = vars_warning(&registry, call.session_id, &view, &arguments.phases)
+    {
+        text.push_str("\n\n");
+        text.push_str(&warning);
+    }
     Ok(ToolResult::Ok {
         text,
         structured: None,
     })
+}
+
+/// Warnt, wenn eine genannte Phase einen `{vars.…}`-Wert nicht setzt, den die Stations-Skripte des
+/// Projekts für eine ihrer Stufen brauchen: diese Schritte würden beim Lauf übersprungen. Wirksam
+/// sind die Vars der Umsetzung, darüber die bisherigen der Phase, darüber die genannten.
+fn vars_warning(
+    registry: &SessionRegistry,
+    session_id: &str,
+    view: &ImplementationView,
+    phases: &[PhaseInput],
+) -> Option<String> {
+    let input = registry
+        .changes_input(session_id, ChangesReach::Project)
+        .ok()?;
+    let repos: Vec<PathBuf> = input
+        .repositories
+        .iter()
+        .map(|repository| repository.repository_path.clone())
+        .collect();
+    let manifests = needs::manifests_of(&repos);
+    if manifests.is_empty() {
+        return None;
+    }
+    let lines: Vec<String> = phases
+        .iter()
+        .filter_map(|phase: &PhaseInput| {
+            let mut vars: BTreeMap<String, String> = view.vars.clone();
+            if let Some(existing) = view
+                .phases
+                .iter()
+                .find(|known: &&PhaseView| known.key == phase.key)
+            {
+                vars.extend(existing.vars.clone());
+            }
+            vars.extend(vars_of(phase.vars.as_ref()));
+            let missing: BTreeSet<String> = phase
+                .stations
+                .iter()
+                .flat_map(|station: &StationInput| {
+                    needs::missing_vars(&manifests, &station.stage, &vars)
+                })
+                .collect();
+            (!missing.is_empty()).then(|| {
+                let names: Vec<String> = missing
+                    .iter()
+                    .map(|key: &String| format!("{{vars.{key}}}"))
+                    .collect();
+                format!("- Phase {}: {}", phase.key, names.join(", "))
+            })
+        })
+        .collect();
+    if lines.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "Achtung: Diese Phasen setzen Werte nicht, die die Stations-Skripte des Projekts \
+         (.verwalter/stationen.json) brauchen. Die Schritte damit werden beim Lauf übersprungen, \
+         z. B. das Abschließen des Tickets. Werte über vars der Phase nachtragen \
+         (implementation_set_phases mit derselben Phase):\n{}",
+        lines.join("\n")
+    ))
 }
 
 #[derive(Deserialize)]
@@ -320,7 +393,14 @@ fn create(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolResult, Str
     announce(call, &view);
     // Die erste Station steht bereit (▶): wann die Umsetzung beginnt, entscheidet der Benutzer. Die
     // Automatik, die danach die Folgestationen startet, ist an.
-    Ok(answer(registry, &view, false))
+    let mut result = answer(registry, &view, false);
+    if let ToolResult::Ok { text, .. } = &mut result
+        && let Some(warning) = vars_warning(registry, call.session_id, &view, &arguments.phases)
+    {
+        text.push_str("\n\n");
+        text.push_str(&warning);
+    }
+    Ok(result)
 }
 
 #[derive(Deserialize)]

@@ -36,7 +36,7 @@ In jedem String von `run` und `mcp.arguments` (rekursiv):
 - nur in `abschluss`: `{result}` und `{bericht}`
 - `{{` und `}}` stehen für wörtliche Klammern.
 
-Fehlt ein Wert (Var nicht gesetzt, leerer `bericht`), wird der Schritt übersprungen und als übersprungen gemeldet. So kann der Agent per leerem `bericht` die Abschluss-Schritte selbst übernehmen.
+Fehlt ein Wert (Var nicht gesetzt, leerer `bericht`), wird der Schritt übersprungen und als übersprungen gemeldet. So kann der Agent per leerem `bericht` die Abschluss-Schritte selbst übernehmen. Damit eine fehlende Var nicht erst beim Lauf auffällt, hängen `implementation_create` und `implementation_set_phases` eine Warnung an ihre Antwort, sobald eine genannte Phase für eine ihrer Stufen eine `{vars.…}` nicht setzt, die ein passender Schritt braucht (Umsetzung, darüber bisherige und genannte Vars der Phase).
 
 ## Umgebung der `run`-Schritte
 
