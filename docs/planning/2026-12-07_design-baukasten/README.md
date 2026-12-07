@@ -13,7 +13,7 @@ Zeremonie: Vollplan (Marker: Verwalter, Bibliothek und facepass; Architektur-Ent
 | 1 | Fehlende Bauteile: Navigation und Struktur | Bibliothek | standard | complete |
 | 2 | Fehlende Bauteile: Eingabe und Daten | Bibliothek | standard | complete |
 | 3 | Symbole und Klickdummy-Mechanik | Bibliothek | standard | complete |
-| 4 | Mustervorlagen | Bibliothek | standard | pending |
+| 4 | Mustervorlagen | Bibliothek | standard | complete |
 | 5 | Prüfregeln als Seitenskript, Prüfbeispiel, Terminal-Weg | Bibliothek | standard | pending |
 | 6 | Probe: Prüf-Ansicht im Verwalter (WebView2 oder Chrome) + ADR 090 | Verwalter | heikel | pending |
 | 7 | Werkzeugsatz `design_`: anlegen, abgleichen, prüfen | Verwalter | heikel | pending |

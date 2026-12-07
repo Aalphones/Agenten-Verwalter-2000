@@ -25,3 +25,11 @@ Zum Ansehen je Muster im Scratchpad einen Ordner mit `_baukasten/` (Kopiersatz +
 - Jedes Muster hat ein `manifest.yaml`; `vault_search` mit „Muster Einstellungen“ findet `muster/einstellungen` (nach dem nächsten Abgleich der Bibliothek).
 
 ## Report-Back
+
+Status: complete. Bibliothek 1.8.0: `muster/einstellungen`, `muster/liste-detail`, `muster/dashboard` (je `<name>.html` + `manifest.yaml`) und `muster/README.md`; Versionskopf aller Baukasten-Dateien 1.8.0, CHANGELOG und Bibliotheks-README nachgezogen. Zip vorher: `design-vor-phase4.zip` im Scratchpad.
+
+- Bilder (Chrome über puppeteer-core): je Muster 390/860/1366/1440, hell und dunkel, dazu die Zustände leer/lädt/Fehler und Seitenblatt bzw. Detail — 52 Aufnahmen, angesehen; Überbreite überall 0, keine Konsolenfehler.
+- Grenzen (Zeilen des `<style>`- und des Haupt-`<script>`-Blocks, Entwurfsleiste nicht mitgezählt): Einstellungen 5 CSS / 59 Skript, Liste-Detail 14 / 55, Dashboard 9 / 50.
+- Per Klick belegt: Suche und „Keine Treffer“, Experten-Blatt, Route `#/detail/<id>`, Filter-Chips, Esc schließt das Detail; Detail ab 1408 px `sticky` angedockt, darunter `fixed` als Blatt, bei 390 px volle Breite.
+- Funde beim Ansehen behoben: leerer Treffer-Block sichtbar, Segment sprengte die Karte, Experten-Blatt per `?blatt=` leer, Tabelle bei 1366 px schmal, Diagramme zu groß, Abzeichen abgeschnitten.
+- Offen: `vault_search` findet die Muster erst nach dem nächsten Abgleich der Bibliothek (nicht ausgelöst). `ui.dummy.schritte` läuft weiter in keinem Muster. Bei 390 px scrollt die Tabelle von Liste-Detail im eigenen Rahmen waagerecht (Zahlenspalte angeschnitten).
