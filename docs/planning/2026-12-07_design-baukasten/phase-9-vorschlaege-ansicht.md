@@ -1,0 +1,26 @@
+# Phase 9 — Design-Vorschläge: Ansicht in der Bibliothek
+
+## Kontext
+
+- README dieses Plans → Kontrakt „Design-Vorschläge“; Befehle aus Phase 8 (`src/lib/bindings` nach `pnpm bindings`)
+- `docs/code-map.md` → Zeile „Bibliothek“: `src/features/vault/` (`LibraryView`, `LibraryOverview`, `LibraryPreviewFrame`, `libraryTexts.ts`), Store `src/stores/library.ts`, `useCategoryAttention` und `src/app/Sidebar.tsx` (Punkt am Knopf)
+- `docs/conventions/react.md`, `typescript.md`, `tailwind.md`
+- Fehlerklasse TypeScript: `fetch` wirft nicht bei Fehlerstatus — wo die Ansicht eine Vorschau-Adresse prüft, `response.ok` auswerten
+- `~/.claude/skills/mode-web-frontend` → „Idiotensicherheit“
+
+## Auftrag
+
+1. Wrapper `src/lib/designCandidates.ts` (Befehle + Abo auf `design://candidates`), Store-Erweiterung in `src/stores/library.ts` (`candidates`, `selectedCandidate`).
+2. `src/features/vault/candidates/`: `CandidateList.tsx` (Abschnitt „Vorschläge“ oben in `LibraryOverview`, nur sichtbar mit offenen Vorschlägen; Zeile = Art, Titel, Session, Alter, Prüfstand „passt“/„passt nicht mehr“), `CandidateView.tsx` (Titel, Begründung, je Operation Pfad + Art + Text bzw. alt/neu untereinander, Vorschau-Rahmen über `LibraryPreviewFrame` mit der Vorschlags-Adresse, Knöpfe „Übernehmen“ (primär), „Verwerfen“, nach Übernahme „Zurücknehmen“), `candidateTexts.ts` (alle Texte).
+3. Erklärung je Knopf als Tooltip (i-Symbol): Übernehmen = „schreibt die Dateien in die Bibliothek; Zurücknehmen geht, solange niemand sie seitdem geändert hat“; Verwerfen = „löscht den Vorschlag, die Bibliothek bleibt unverändert“.
+4. Punkt am Bibliotheks-Knopf der Seitenleiste, solange offene Vorschläge existieren (über `useCategoryAttention`).
+5. `docs/code-map.md` Zeile „Bibliothek“ ergänzen.
+
+## AK
+
+- Ein offener Vorschlag erscheint ohne Neustart (Ereignis) in der Übersicht und als Punkt am Knopf.
+- Vorschau zeigt die Galerie mit dem vorgeschlagenen Bauteil; Übernehmen, Verwerfen und Zurücknehmen wirken und ändern die Liste sofort; ein Fehler steht als Satz in der Ansicht.
+- Ein Vorschlag, der nicht mehr passt, hat den Übernehmen-Knopf gesperrt und nennt die betroffene Datei.
+- `pnpm check` grün; in `pnpm tauri dev` mit einem echten Vorschlag durchgeklickt.
+
+## Report-Back

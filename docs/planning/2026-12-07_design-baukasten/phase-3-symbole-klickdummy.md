@@ -1,0 +1,27 @@
+# Phase 3 — Symbole und Klickdummy-Mechanik (Bibliothek 1.7.0)
+
+## Kontext
+
+- README dieses Plans → „Seitenschnittstelle ui.dummy“ (verbindlich)
+- `_vault/design/README.md` → „Bauregeln“ (JavaScript-Grenzen); `baukasten/kit.js` (Muster, `ui`-Namensraum); `baukasten/vorlage.html`
+- Vorbild: `facepass/app/docs/design/einstellungen-entschlacken/einstellungen-entschlacken.html` Zeilen 375–427 (Symbolobjekt `I`, Helfer, Zeilen-Fabriken), 822–1000 (Zeilen, Karten, Router), 1111–1165 (Dialog, Suche)
+- Katalog-Aufbau einzeln per `vault_search` + `vault_get line`: Einstellungszeile, Schalter, Schalter mit Zahl, Zahl mit +/−, Segment, Auswahl, Tabelle, Dialog
+
+## Auftrag
+
+Vorher Zip sichern.
+
+1. `baukasten/symbole.js`: Lizenzkopf (Lucide, ISC); Objekt Name → Pfade (24er-Raster; `fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"` am `symbol`); beim Laden ein `<svg hidden aria-hidden="true">` mit je `<symbol id="ui-s-<name>" viewBox="0 0 24 24">` an den Anfang von `body`; `ui.sym(name, groesse = 16)`. Inhalt: alle Schlüssel des Objekts `I` der Vorlage (Pfade übernehmen) plus check, x, plus, minus, trash-2, pencil, search, filter, chevron-left, chevron-right, chevron-down, chevron-up, arrow-left, info, triangle-alert, circle-check, user, users, settings, calendar, clock, download, upload, copy, ellipsis, eye, eye-off, lock. Höchstens 40 KB.
+2. `baukasten/kit/dummy.js` nach Kontrakt, höchstens 250 Zeilen, ohne Abhängigkeit; `ui.dummy.zeilen` erzeugt exakt den Katalog-Aufbau.
+3. `vorlage.html`: bindet `symbole.js` und `kit/dummy.js` nach `kit.js` ein; Beispiel mit zwei Routen (`#/liste`, `#/detail/1`), `ui.dummy.zustand()`, `ui.dummy.varianten`, einem Dialog.
+4. Bibliotheks-README: Bauregeln um die Ausnahmen `kit/dummy.js` (250 Zeilen, nur für Entwürfe) und `symbole.js` ergänzen; „Benutzen“ Schritt 1 auf `vault_search` + `vault_get line` umstellen (`INDEX.md` nur ohne Verwalter); „Aufbau“ und Kopiersatz nachziehen.
+5. `galerie.html`: Abschnitt „Symbole“ mit allen Namen. `CHANGELOG.md` 1.7.0, Versionskopf, `index.py`.
+
+## AK
+
+- Vorlage öffnet `#/liste` und `#/detail/1`; `?variante=b`, `?dialog=<id>` und `?thema=dunkel` wirken — belegt per Chrome headless `--dump-dom` mit `--allow-file-access-from-files` (Attribut an `body`/`html`, `dialog[open]`).
+- Jedes `use` hat unter `file://` eine Breite größer 0 (Rahmenseite, Kind schreibt `getBBox().width` ins Elternfenster).
+- Ohne Skript zeigt die Vorlage ihren Inhalt lesbar; keine Konsolenfehler.
+- `dummy.js` ≤ 250 Zeilen, `symbole.js` ≤ 40 KB.
+
+## Report-Back
