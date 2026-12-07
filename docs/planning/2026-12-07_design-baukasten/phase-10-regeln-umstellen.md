@@ -35,3 +35,11 @@
 - facepass-Commit ohne Ticket-Nummer auf dem Default-Branch, Decision-Log-Eintrag vorhanden.
 
 ## Report-Back
+
+- Umgesetzt (Nutzer-Ebene): `mode-design` auf den neuen Ablauf (7 Schritte), Do/Don't geteilt in Kern (6345 B) und Themen, `entwurf.md` auf `design_check`/`pruefe.py`, Agent `entwurfspruefer` (sonnet, nur Read), Zeile in `unteragenten.md`, „Rückfluss“ einmal in `_vault/design/README.md`, Decision-Log-Eintrag.
+- Umgesetzt (facepass, Commit e068eb2 auf master, ohne Ticket-Nummer): Baukasten auf Bibliothek 1.9.0 (`design_sync nur_vergleich`: „keine Abweichung“), Ebene `gymid/`, Kiosk-Muster `muster/kiosk-ablauf/`, zwei `pruefregeln.json`, `project-design`, README, `pruefen.md`, `grundsaetze.md` (Kern, 26 Zeilen) plus `grundsaetze-themen.md`.
+- Pflichtlektüre: `mode-design` 5941 + 6345 + 5249 = 17 535 B; `project-design` 7219 + 4927 (`grundsaetze.md`) + 7434 (`kiosk/regeln.md`, größere der beiden `regeln.md`) = 19 580 B.
+- Zusätze der GymID-Fassung: Einstellungszeile, Kartenraster, Karten-Warnung, Seitenblatt, Entwurfsleiste → (a) in Bibliothek 1.9.0 vorhanden; Bereichsfarben → (c) nur GymID, jetzt `gymid/gymid.css`; (b) keiner, daher kein `design_propose`.
+- Prüfung: `pruefe.py` (Chrome) auf beide Beispiele und das Kiosk-Muster: 0 Befunde. Ausnahmen in `kiosk/pruefregeln.json` (Regel 4 und 12 für Lichtpunkte, Wellen, Glühen) mit Begründung; Verwaltung ohne Ausnahmen, Grenze 400 Zeilen CSS.
+- Abweichung in den Bildern: Kiosk-Beispiele und `verwaltung/galerie.html` gleich; `beispiel-einstellungen.html` zeigt die Sprungleiste mit Trennlinie und mehr Abstand (Bibliotheks-Fassung) und hat zwei Zeilen eigenes CSS für die einzeilige Geräteliste — Saschas Abnahme steht aus.
+- Offen: `design_*`-Werkzeuge waren in dieser Session nicht angeboten; Abgleich per Nachbau von `copy.rs` (`dsync.py`), Prüfung per `pruefe.py`. `design_check` selbst lief nicht. Kiosk-Muster nicht in der Prüf-Ansicht des Verwalters angesehen.

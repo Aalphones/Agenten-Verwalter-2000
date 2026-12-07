@@ -20,7 +20,7 @@ Zeremonie: Vollplan (Marker: Verwalter, Bibliothek und facepass; Architektur-Ent
 | 8 | Design-Vorschläge: Speicher, Werkzeug, Übernahme | Verwalter | heikel | complete |
 | 8b | Lebende Beispiele, Bauteile und Ordner im Baum | Verwalter, Bibliothek | standard | complete |
 | 9 | Design-Vorschläge: Ansicht in der Bibliothek | Verwalter | standard | complete |
-| 10 | Regeln umstellen: Nutzer-Ebene und facepass | Skills, facepass | standard | pending |
+| 10 | Regeln umstellen: Nutzer-Ebene und facepass | Skills, facepass | standard | complete |
 | 11 | Probe-Entwurf mit Verbrauchsbeleg | facepass | standard | pending |
 
 Alle Phasen laufen nacheinander: Die Bibliothek hat keine Versionsverwaltung und keine Arbeitsbäume; Phasen 1–5 schreiben dieselben Index- und Versionszeilen, 7–9 bauen aufeinander auf. Phasen 1–5 schreiben direkt in die Bibliothek — die Freigabe dieses Plans ist die Prüfung; jede dieser Phasen zippt vorher `_vault/design/` in ihr Scratchpad.
