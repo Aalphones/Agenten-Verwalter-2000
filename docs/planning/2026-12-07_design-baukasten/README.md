@@ -18,7 +18,7 @@ Zeremonie: Vollplan (Marker: Verwalter, Bibliothek und facepass; Architektur-Ent
 | 6 | Probe: Prüf-Ansicht im Verwalter (WebView2 oder Chrome) + ADR 090 | Verwalter | heikel | pending |
 | 7 | Werkzeugsatz `design_`: anlegen, abgleichen, prüfen | Verwalter | heikel | pending |
 | 8 | Design-Vorschläge: Speicher, Werkzeug, Übernahme | Verwalter | heikel | pending |
-| 8b | Lebende Beispiele im Bibliothekskatalog | Verwalter, Bibliothek | standard | pending |
+| 8b | Lebende Beispiele, Bauteile und Ordner im Baum | Verwalter, Bibliothek | standard | pending |
 | 9 | Design-Vorschläge: Ansicht in der Bibliothek | Verwalter | standard | pending |
 | 10 | Regeln umstellen: Nutzer-Ebene und facepass | Skills, facepass | standard | pending |
 | 11 | Probe-Entwurf mit Verbrauchsbeleg | facepass | standard | pending |

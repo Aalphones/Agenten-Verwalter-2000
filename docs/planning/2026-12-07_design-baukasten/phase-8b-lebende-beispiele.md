@@ -1,4 +1,4 @@
-# Phase 8b — Lebende Beispiele im Bibliothekskatalog
+# Phase 8b — Lebende Beispiele, Bauteile und Ordner im Baum
 
 Die Vorschau einer Markdown-Datei der Bibliothek zeigt heute `html`-Blöcke nur als Code (Bild von Sascha 07.12.: `bauteile/eingabe.md`). Künftig steht über jedem `html`-Block das gerenderte Bauteil mit den Stilen des Baukastens.
 
@@ -16,12 +16,16 @@ Die Vorschau einer Markdown-Datei der Bibliothek zeigt heute `html`-Blöcke nur 
 3. **Befehl** `vault_example_url(path, block, theme, candidate?) -> String` in `src-tauri/src/commands/vault.rs`, Wrapper in `src/lib/vault.ts`; `pnpm bindings`.
 4. **Oberfläche:** `src/components/Markdown` bekommt eine optionale Eigenschaft `renderBlock?: (sprache: string, code: string, index: number) => ReactElement | null`, die vor dem Code-Block eingefügt wird (Index zählt nur Blöcke dieser Sprache). `LibraryMarkdownPreview` liest `beispiel` aus dem Kopf; ist er gesetzt, rendert es für `html`-Blöcke `LibraryExampleFrame` (neu, `src/features/vault/LibraryExampleFrame.tsx` + `.css`): Rahmen mit `sandbox="allow-scripts"`, Höhe aus der Nachricht (nur von der eigenen Server-Herkunft angenommen, höchstens 1200 px, Startwert 120 px), Umschalter „Hell | Dunkel“ je Beispiel (Vorgabe: Thema der App), Linie zum Code darunter. Weicht der ungespeicherte Text vom gespeicherten ab, steht über dem Beispiel „zeigt den gespeicherten Stand“.
 5. Für Phase 9: `LibraryExampleFrame` nimmt optional `candidate`, damit die Vorschlags-Ansicht Katalog-Abschnitte eines Vorschlags lebend zeigt.
-6. `docs/code-map.md` (Zeile „Bibliothek“), `docs/konzept-vault.md` §6 (Satz: Kataloge mit `beispiel` zeigen ihre Bauteile lebend).
+6. **Ordner im Baum:** `pushSubgroups` in `src/features/vault/libraryRows.ts` (Zeile 262) hängt heute alle Einträge einer Untergruppe flach nach Titel ein; dadurch stehen `werkzeuge/*.py` und `wissen/*.md` zwischen den Katalogen. Künftig bilden Einträge, deren Pfad unterhalb der Untergruppe in einem Ordner liegt, eine Ordner-Zeile (`kind: 'folder'`, Schlüssel über `folderKey`, aufklappbar, Zahl der Einträge); Einträge direkt in der Untergruppe bleiben oben. `revealKeysOf` öffnet diese Ordner mit. Gilt für alle Untergruppen, nicht nur `design`.
+7. **Bauteile als Einträge im Baum:** Eine Markdown-Datei mit `beispiel` im Kopf bekommt im Baum einen Aufklapp-Pfeil; darunter steht je `## `-Überschrift eine Zeile (neue Zeilenart `kind: 'section'` mit Pfad, Zeile, Titel). Die Abschnitte liefert das Backend aus `vault/extract.rs` (`markdown_sections`): `VaultTreeFile` bekommt `sections: Vec<{ line, title }>`, nur für Dateien mit `beispiel`, nur Ebene 2. Ein Klick öffnet die Datei in der Vorschau und rollt zum Abschnitt; der Filter im Baum findet auch Abschnitts-Titel. `pnpm bindings`.
+8. `docs/code-map.md` (Zeile „Bibliothek“), `docs/konzept-vault.md` §6 (Satz: Kataloge mit `beispiel` zeigen ihre Bauteile lebend und je Bauteil als Eintrag im Baum).
 
 ## AK
 
 - `bauteile/eingabe.md` in der Vorschau: über jedem `html`-Block steht das gerenderte Bauteil (Textfeld mit Fehlerzustand, Schalter mit Zustandssatz …), Höhe passt ohne inneren Rollbalken, Umschalter wechselt hell/dunkel.
 - Eine Markdown-Datei ohne `beispiel` sieht unverändert aus.
+- Unter „design“ stehen im Baum die Ordner `bauteile`, `werkzeuge`, `wissen` und der UI-Baukasten; keine `.py`-Datei steht mehr zwischen den Katalogen.
+- „Bauteile: Eingabe“ klappt auf und zeigt „Schalter“ als eigene Zeile; Klick rollt die Vorschau zum Schalter mit lebendem Beispiel; Filter „Schalter“ zeigt die Zeile.
 - Ein Skript im Beispiel kann weder Befehle der App aufrufen noch die Oberfläche verlassen (Sandbox ohne `allow-same-origin`; geprüft mit einem Block, der `window.parent.document` liest → Fehler in der Konsole des Rahmens).
 - `pnpm check` grün; in `pnpm tauri dev` an allen sechs Katalogen angesehen.
 
