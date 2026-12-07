@@ -40,6 +40,7 @@ html2text = "0.17.1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 portable-pty = "0.9.0"
 zip = { version = "9.6.1", default-features = false, features = ["deflate"] }
+png = "0.17"
 
 [dev-dependencies]
 hound = "3"
@@ -53,6 +54,10 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Performance",
     "Win32_System_JobObjects",
 ] }
+
+# Prüf-Ansicht (ADR 090): Bild und Skript-Ergebnis aus der versteckten WebView2; dieselben Versionen wie in `wry`.
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"

@@ -9,6 +9,8 @@
 //!
 //! Adressen: `http://127.0.0.1:<port>/<token>/<session-id>/<pfad>` für die Artefakte,
 //! `…/<token>/~datei/<handle>/<name>` für eine einzelne Datei (`ViewHandles`),
+//! `…/<token>/~entwurf/<handle>/<pfad>` für Dateien unterhalb eines Entwurfsordners
+//! (`DesignFolders`, ADR 090),
 //! `…/<bibliothek-token>/bibliothek/<pfad>` für eine Datei der Bibliothek. Der Zufalls-Token
 //! hält andere Seiten (etwa im Browser) draußen, die Prüfung des `Host`-Kopfes DNS-Rebinding. Die
 //! CSP trennt die Bereiche; bei einer Umleitung prüft sie den Pfad aber nicht, dann schützt allein,
@@ -26,6 +28,7 @@ use tauri::{AppHandle, Manager};
 use super::folder::{list_folder, resolve_folder};
 use super::model::ArtifactKind;
 use super::{kind_of, resolve, viewers};
+use crate::design::DesignFolders;
 use crate::error::CommandError;
 use crate::filesystem::native_path;
 use crate::session_files::handles::ViewHandles;
@@ -35,6 +38,8 @@ use crate::vault::{self, edit, model::VaultStatus};
 pub const SERVER_MISSING: &str = "Der Server für Artefakte ist nicht gestartet";
 /// Steht hinter dem Token vor den einzelnen Dateien; eine Session-ID heißt nie so.
 const FILE_SEGMENT: &str = "~datei";
+/// Steht hinter dem Token vor den Dateien eines Entwurfsordners.
+const DESIGN_SEGMENT: &str = "~entwurf";
 /// Steht hinter dem Token der Bibliothek vor ihren Dateien.
 const LIBRARY_SCOPE: &str = "bibliothek";
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
@@ -78,6 +83,23 @@ impl ArtifactServer {
             self.origin,
             self.token,
             percent_encode(name)
+        )
+    }
+
+    /// Adresse einer Datei unterhalb des Entwurfsordners hinter `handle`; `path` ist relativ zu
+    /// ihm, Trenner `/`; `query` ohne `?` (leer: keine). Prüft nichts: das tut jede Anfrage.
+    pub fn design_url(&self, handle: &str, path: &str, query: &str) -> String {
+        let segments: Vec<String> = path.split('/').map(percent_encode).collect();
+        let query = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{query}")
+        };
+        format!(
+            "{}/{}/{DESIGN_SEGMENT}/{handle}/{}{query}",
+            self.origin,
+            self.token,
+            segments.join("/")
         )
     }
 
@@ -196,9 +218,12 @@ impl Connection {
             range: header_value(head, "range"),
         };
         let mut reply = if token == self.token {
-            match segment_rest(rest, FILE_SEGMENT) {
-                Some(file_rest) => self.answer_file(file_rest, &wanted),
-                None => self.answer_artifact(rest, &wanted),
+            if let Some(file_rest) = segment_rest(rest, FILE_SEGMENT) {
+                self.answer_file(file_rest, &wanted)
+            } else if let Some(design_rest) = segment_rest(rest, DESIGN_SEGMENT) {
+                self.answer_design(design_rest)
+            } else {
+                self.answer_artifact(rest, &wanted)
             }
         } else if token == self.library_token {
             match segment_rest(rest, LIBRARY_SCOPE) {
@@ -241,6 +266,30 @@ impl Connection {
         // CSP.
         let scope = format!("{}/{}/{FILE_SEGMENT}/{handle}/", self.origin, self.token);
         file_reply(&path, wanted, &scope)
+    }
+
+    /// Eine Datei unterhalb eines registrierten Entwurfsordners (ADR 090): `rest` ist
+    /// `<handle>/<pfad>`. Die Seite kommt ohne Brücke und Speicher-Ersatz, damit `pruefung.js` genau
+    /// die Seite misst; `..` und Pfade nach draußen lösen nicht auf.
+    fn answer_design(&self, rest: &str) -> Reply {
+        let Some((handle, path_part)) = rest.split_once('/') else {
+            return not_found();
+        };
+        let Some(relative) = percent_decode(path_part) else {
+            return not_found();
+        };
+        let Some(folders) = self.app.try_state::<DesignFolders>() else {
+            return not_found();
+        };
+        let Some(target) = folders.resolve(handle, &relative) else {
+            return not_found();
+        };
+        let Ok(body) = fs::read(&target) else {
+            return not_found();
+        };
+        // `handle` hat einen ausgegebenen Handle buchstabengleich getroffen, darum darf er in die CSP.
+        let scope = format!("{}/{}/{DESIGN_SEGMENT}/{handle}/", self.origin, self.token);
+        page_reply(content_type(&target), body, &scope)
     }
 
     /// Datei, Liste oder Ordner-Betrachter aus `.artefakte`: `rest` ist `<session-id>/<pfad>`.

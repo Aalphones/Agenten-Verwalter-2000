@@ -13,6 +13,7 @@ pub mod commands;
 pub mod consumption;
 pub mod context;
 pub mod db;
+pub mod design;
 pub mod environment;
 pub mod error;
 pub mod file_links;
@@ -152,6 +153,7 @@ pub fn run() {
             SessionRegistry::start_reaper(app.handle().clone());
             retention::start(app.handle().clone());
             app.manage(ViewHandles::default());
+            app.manage(design::DesignFolders::default());
             app.manage(report::TidyRuns::default());
             app.manage(report::SummaryRuns::default());
             app.manage(report::ReportNudges::default());
@@ -360,6 +362,8 @@ pub fn run() {
             commands::vault::vault_delete_file,
             commands::vault::vault_restore_file,
             commands::vault::vault_preview_url,
+            #[cfg(debug_assertions)]
+            commands::design::design_render_probe,
             commands::codex::codex_models,
             commands::codex_account::codex_account_load,
             commands::codex_account::codex_account_login,

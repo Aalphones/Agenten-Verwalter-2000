@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-12-07_design-baukasten/`
-**Phase:** 5/12 — Prüfregeln, Prüfbeispiel, Terminal-Weg (complete, Bibliothek 1.9.0)
-**Nächster Schritt:** Phase 6 — Probe: Prüf-Ansicht im Verwalter (WebView2 oder Chrome) + ADR 090; Läufer-Vertrag und Selbststart von `pruefung.js` stehen in FINDINGS.md.
+**Phase:** 6/12 — Probe Prüf-Ansicht + ADR 090 (complete; Entscheidung: versteckte WebView2)
+**Nächster Schritt:** Phase 7 — Werkzeugsatz `design_` (anlegen, abgleichen, prüfen); `design_check` baut auf `design::render::check_webview`, Vertrag in FINDINGS.md. Debug-Befehl `design_render_probe` dort entfernen.
 
 **Zuletzt archiviert (Review-Bericht als Präsentation):** `docs/archive/2026-12/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030), Release `v0.88.0` — alle sechs Phasen complete, finale AK am Code abgeglichen, Prüfkette grün; in der laufenden App nicht angesehen, Anstoß des Fazits dort nicht erprobt. Follow-ups in der README.
 
