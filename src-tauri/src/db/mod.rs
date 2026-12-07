@@ -6,6 +6,7 @@
 pub mod background;
 pub mod chat_entries;
 pub mod consumption;
+pub mod design_candidates;
 pub mod implementations;
 pub mod migrations;
 pub mod own_runs;

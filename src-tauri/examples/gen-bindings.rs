@@ -33,6 +33,8 @@ use verwalter_lib::{
     context::model::{
         ContextBreakdown, ContextCategory, ContextChangedEvent, ContextFile, SessionContext,
     },
+    db::design_candidates::{CandidateKind, CandidateStatus},
+    design::candidates::{DesignCandidate, Operation, OperationCheck, OperationKind},
     environment::model::{
         BrokenLink, EnvironmentStatus, LinkCheck, MirrorDiff, MirrorKind, MirrorRun, MirrorState,
     },
@@ -319,6 +321,12 @@ fn main() -> Result<(), ts_rs::ExportError> {
     MirrorRun::export_all(&cfg)?;
     EnvironmentStatus::export_all(&cfg)?;
     VaultLayout::export_all(&cfg)?;
+    CandidateKind::export_all(&cfg)?;
+    CandidateStatus::export_all(&cfg)?;
+    OperationKind::export_all(&cfg)?;
+    Operation::export_all(&cfg)?;
+    OperationCheck::export_all(&cfg)?;
+    DesignCandidate::export_all(&cfg)?;
     VaultState::export_all(&cfg)?;
     VaultStatus::export_all(&cfg)?;
     VaultTreeFile::export_all(&cfg)?;

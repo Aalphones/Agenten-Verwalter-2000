@@ -11,7 +11,9 @@
 //! `…/<token>/~datei/<handle>/<name>` für eine einzelne Datei (`ViewHandles`),
 //! `…/<token>/~entwurf/<handle>/<pfad>` für Dateien unterhalb eines Entwurfsordners
 //! (`DesignFolders`, ADR 090),
-//! `…/<bibliothek-token>/bibliothek/<pfad>` für eine Datei der Bibliothek. Der Zufalls-Token
+//! `…/<bibliothek-token>/bibliothek/<pfad>` für eine Datei der Bibliothek,
+//! `…/<bibliothek-token>/vorschlag/<id>/<pfad>` für sie mit den Operationen eines offenen
+//! Design-Vorschlags (ADR 091). Der Zufalls-Token
 //! hält andere Seiten (etwa im Browser) draußen, die Prüfung des `Host`-Kopfes DNS-Rebinding. Die
 //! CSP trennt die Bereiche; bei einer Umleitung prüft sie den Pfad aber nicht, dann schützt allein,
 //! was eine fremde Seite nicht kennt: Session-ID, Handle bzw. der eigene Token der Bibliothek —
@@ -28,7 +30,7 @@ use tauri::{AppHandle, Manager};
 use super::folder::{list_folder, resolve_folder};
 use super::model::ArtifactKind;
 use super::{kind_of, resolve, viewers};
-use crate::design::DesignFolders;
+use crate::design::{DesignFolders, candidates};
 use crate::error::CommandError;
 use crate::filesystem::native_path;
 use crate::session_files::handles::ViewHandles;
@@ -42,6 +44,8 @@ const FILE_SEGMENT: &str = "~datei";
 const DESIGN_SEGMENT: &str = "~entwurf";
 /// Steht hinter dem Token der Bibliothek vor ihren Dateien.
 const LIBRARY_SCOPE: &str = "bibliothek";
+/// Steht hinter dem Token der Bibliothek vor den Dateien mit den Operationen eines Vorschlags.
+const PROPOSAL_SCOPE: &str = "vorschlag";
 const MAX_REQUEST_BYTES: usize = 16 * 1024;
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 const TEXT_PLAIN: &str = "text/plain; charset=utf-8";
@@ -113,6 +117,20 @@ impl ArtifactServer {
     pub fn library_file_url(&self, path: &str) -> String {
         let segments: Vec<String> = path.split('/').map(percent_encode).collect();
         format!("{}{}", self.library_base_url(), segments.join("/"))
+    }
+}
+
+impl ArtifactServer {
+    /// Adresse einer Datei der Bibliothek mit den Operationen des Vorschlags `id`; `path` ist
+    /// relativ zur Bibliothek. Relative Verweise der Seite bleiben unter dieser Adresse.
+    pub fn proposal_file_url(&self, id: i64, path: &str) -> String {
+        let segments: Vec<String> = path.split('/').map(percent_encode).collect();
+        format!(
+            "{}/{}/{PROPOSAL_SCOPE}/{id}/{}",
+            self.origin,
+            self.library_token,
+            segments.join("/")
+        )
     }
 }
 
@@ -226,9 +244,12 @@ impl Connection {
                 self.answer_artifact(rest, &wanted)
             }
         } else if token == self.library_token {
-            match segment_rest(rest, LIBRARY_SCOPE) {
-                Some(library_rest) => self.answer_library(library_rest, &wanted),
-                None => not_found(),
+            if let Some(library_rest) = segment_rest(rest, LIBRARY_SCOPE) {
+                self.answer_library(library_rest, &wanted)
+            } else if let Some(proposal_rest) = segment_rest(rest, PROPOSAL_SCOPE) {
+                self.answer_proposal(proposal_rest, &wanted)
+            } else {
+                not_found()
             }
         } else {
             return not_found();
@@ -360,6 +381,50 @@ impl Connection {
         let Some(relative) = percent_decode(rest) else {
             return not_found();
         };
+        // Ohne Anfragetext, darf also in die CSP. Der ganze Bereich statt des Ordners der Datei:
+        // eine Seite lädt auch, was ein Verzeichnis höher liegt.
+        let scope = library_scope(&self.origin, &self.library_token);
+        self.library_file_reply(&relative, wanted, &scope)
+    }
+
+    /// Eine Datei der Bibliothek mit den Operationen eines offenen Design-Vorschlags (ADR 091):
+    /// `rest` ist `<id>/<pfad>`. Berührt der Vorschlag die Datei nicht oder ist er nicht offen,
+    /// kommt die Datei der Bibliothek.
+    fn answer_proposal(&self, rest: &str, wanted: &Wanted) -> Reply {
+        let Some((id_part, path_part)) = rest.split_once('/') else {
+            return not_found();
+        };
+        // Nur Ziffern: `parse` allein nähme auch ein `+`, und die Zahl landet in der CSP.
+        if id_part.is_empty() || !id_part.bytes().all(|byte: u8| byte.is_ascii_digit()) {
+            return not_found();
+        }
+        let Ok(id) = id_part.parse::<i64>() else {
+            return not_found();
+        };
+        let Some(relative) = percent_decode(path_part) else {
+            return not_found();
+        };
+        let scope = format!(
+            "{}/{}/{PROPOSAL_SCOPE}/{id}/",
+            self.origin, self.library_token
+        );
+        if wanted.list || relative.is_empty() || relative.ends_with('/') {
+            return not_found();
+        }
+        let Some(text) = candidates::preview_text(&self.app, id, &relative) else {
+            return self.library_file_reply(&relative, wanted, &scope);
+        };
+        let content_type = content_type(Path::new(&relative));
+        let body = text.into_bytes();
+        if content_type == HTML {
+            page_reply(content_type, with_bridge(body), &scope)
+        } else {
+            raw_reply(content_type, body, wanted.range, &scope)
+        }
+    }
+
+    /// Die Datei `relative` der Bibliothek unter der CSP des Bereichs `scope`.
+    fn library_file_reply(&self, relative: &str, wanted: &Wanted, scope: &str) -> Reply {
         if wanted.list || relative.is_empty() || relative.ends_with('/') {
             return not_found();
         }
@@ -369,16 +434,13 @@ impl Connection {
         let (Some(dir), Some(layout)) = (status.dir, status.layout) else {
             return not_found();
         };
-        let Ok(target) = edit::path_allowed(Path::new(&dir), layout, &relative) else {
+        let Ok(target) = edit::path_allowed(Path::new(&dir), layout, relative) else {
             return text_reply(403, "Forbidden", "Nicht erlaubt");
         };
         if !target.is_file() {
             return not_found();
         }
-        // Ohne Anfragetext, darf also in die CSP. Der ganze Bereich statt des Ordners der Datei:
-        // eine Seite lädt auch, was ein Verzeichnis höher liegt.
-        let scope = library_scope(&self.origin, &self.library_token);
-        file_reply(&target, wanted, &scope)
+        file_reply(&target, wanted, scope)
     }
 }
 

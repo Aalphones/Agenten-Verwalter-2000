@@ -17,7 +17,7 @@ Zeremonie: Vollplan (Marker: Verwalter, Bibliothek und facepass; Architektur-Ent
 | 5 | Prüfregeln als Seitenskript, Prüfbeispiel, Terminal-Weg | Bibliothek | standard | complete |
 | 6 | Probe: Prüf-Ansicht im Verwalter (WebView2 oder Chrome) + ADR 090 | Verwalter | heikel | complete |
 | 7 | Werkzeugsatz `design_`: anlegen, abgleichen, prüfen | Verwalter | heikel | complete |
-| 8 | Design-Vorschläge: Speicher, Werkzeug, Übernahme | Verwalter | heikel | pending |
+| 8 | Design-Vorschläge: Speicher, Werkzeug, Übernahme | Verwalter | heikel | complete |
 | 8b | Lebende Beispiele, Bauteile und Ordner im Baum | Verwalter, Bibliothek | standard | pending |
 | 9 | Design-Vorschläge: Ansicht in der Bibliothek | Verwalter | standard | pending |
 | 10 | Regeln umstellen: Nutzer-Ebene und facepass | Skills, facepass | standard | pending |
@@ -83,7 +83,7 @@ Tabelle `design_candidates` (Migration 031): `id`, `project_id`, `session_id`, `
 
 Übernahme: alle Operationen prüfen (`neu`: Datei fehlt; `ersetzen`: `alt` steht genau einmal in der Datei; `anhaengen`: Datei existiert), erst dann schreiben, je Datei über `vault::edit::write_text`. Berührt sie `baukasten/kit/` oder `baukasten/galerie/`, läuft danach `python _vault/design/werkzeuge/index.py` (60 s Zeitlimit); Ergebnis als `result_text`. Rücknahme stellt `before_json` wieder her, solange keine berührte Datei seitdem geändert wurde.
 
-Vorschau: Artefakt-Server, Weg `…/<token>/vorschlag/<id>/<pfad>` liefert die Datei mit angewandten Operationen, sonst die Datei der Bibliothek.
+Vorschau: Artefakt-Server, Weg `…/<bibliothek-token>/vorschlag/<id>/<pfad>` liefert die Datei mit angewandten Operationen (simuliert im Speicher), sonst die Datei der Bibliothek; `<pfad>` ist der volle bibliotheksrelative Pfad (z. B. `_vault/design/baukasten/galerie/eingabe.html`), damit relative Links der Seite im Weg bleiben. `vorschau` in `design_propose` ist ebenfalls ein Pfad relativ zu `_vault/design/`. Die Adresse liefert der Tauri-Befehl `design_candidate_preview_url(id)` (sechster Befehl neben list, get, apply, reject, revert).
 
 ### Rückfluss-Tabelle (P10 schreibt sie einmal als Abschnitt „Rückfluss“ in `_vault/design/README.md`; Skills verweisen nur darauf)
 

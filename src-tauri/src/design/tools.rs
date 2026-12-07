@@ -8,11 +8,13 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use tauri::AppHandle;
 
+use super::candidates::{self, Operation, OperationCheck, Proposal};
 use super::check::{self, Rules};
 use super::copy;
 use super::create::{self, CreateInput, Page};
 use super::paths::{self, Roots};
 use crate::background::scratchpad;
+use crate::db::design_candidates::CandidateKind;
 use crate::mcp_access::tools::{ToolCall, ToolResult, ToolSet, ToolSpec};
 use crate::vault::tools::VaultTools;
 
@@ -23,6 +25,11 @@ const CHECK: &str = "design_check";
 const CREATE_DESCRIPTION: &str = "Legt einen Oberflächen-Entwurf aus dem Design-Baukasten der Bibliothek an: die Seite aus einer Mustervorlage (oder vorlage.html) und daneben _baukasten/ mit Stilen und Skripten. Der Zielordner muss neu oder leer sein. Ziel: artefakte/<name> (erscheint im Reiter „Artefakte“) oder <Repository>/<Ordner>.";
 const SYNC_DESCRIPTION: &str = "Gleicht die Projektkopie des Design-Baukastens (<ziel>/baukasten/ und <ziel>/muster/<name>/) mit der Bibliothek ab. Mit nur_vergleich=true wird nichts geschrieben; es kommt je abweichender Datei eine Zeile oder „keine Abweichung“.";
 const CHECK_DESCRIPTION: &str = "Prüft einen Entwurf in der Prüf-Ansicht des Verwalters: 17 Regeln je Breite und Thema (Vorgabe 390, 860, 1366, 1440 px; hell, dunkel). Ergebnis: je Befund eine Zeile „R<regel> <breiten> <themen> <selektor> — <satz>“, höchstens 40, dazu die Menge CSS und Skript. Mit bilder=true liegt je Breite und Thema ein PNG im Scratchpad der Session.";
+const PROPOSE: &str = "design_propose";
+const PROPOSE_DESCRIPTION: &str = "Legt einen Vorschlag für den Design-Baukasten der Bibliothek ab (schreibt nichts in die Bibliothek; der Benutzer übernimmt oder verwirft ihn dort). Schlage vor, statt lokal nachzubauen, wenn (1) beim Entwerfen oder Umsetzen einer Oberfläche ein allgemein brauchbares Bauteil fehlt oder nicht taugt, (2) eine Rückmeldung des Benutzers zu einer Oberfläche allgemein gilt — auch ein Kommentar an einem Entwurf im Reiter „Artefakte“ —, (3) ein freigegebener Entwurf einen neuen Bildschirmtyp zeigt, (4) design_sync eine Abweichung in einer Projektkopie meldet. Projektbezogenes gehört ins Projekt. Jede Operation ändert eine Datei unter _vault/design/ (neu, ersetzen mit genau einmal vorkommendem alt-Text, anhaengen); das Ergebnis nennt je Operation, ob sie zum heutigen Stand passt. Ablauf und Zielorte: vault_get _vault/design/README.md, Abschnitt „Rückfluss“.";
+/// Steht in den Server-Anweisungen des MCP-Zugangs (`initialize`); dieselben vier Auslöser wie in
+/// `PROPOSE_DESCRIPTION`.
+const INSTRUCTIONS: &str = "Design-Baukasten: Schlage mit design_propose vor, statt lokal nachzubauen, wenn (1) beim Entwerfen oder Umsetzen einer Oberfläche ein allgemein brauchbares Bauteil fehlt oder nicht taugt, (2) eine Rückmeldung des Benutzers zu einer Oberfläche allgemein gilt — auch ein Kommentar an einem Entwurf im Reiter „Artefakte“ —, (3) ein freigegebener Entwurf einen neuen Bildschirmtyp zeigt, (4) design_sync eine Abweichung in einer Projektkopie meldet. Projektbezogenes gehört ins Projekt. Ablauf und Zielorte: vault_get _vault/design/README.md, Abschnitt „Rückfluss“.";
 const NO_DIFFERENCE: &str = "keine Abweichung";
 
 pub struct DesignTools;
@@ -77,6 +84,36 @@ impl ToolSet for DesignTools {
                     "additionalProperties": false
                 }),
             },
+            ToolSpec {
+                name: PROPOSE,
+                description: PROPOSE_DESCRIPTION,
+                input_schema: json!({
+                    "type": "object",
+                    "properties": {
+                        "art": { "type": "string", "enum": ["bauteil", "regel", "muster", "grundsatz"], "description": "Was der Vorschlag ändert." },
+                        "titel": { "type": "string", "description": "Ein Satz, was sich ändert (höchstens 200 Zeichen)." },
+                        "begruendung": { "type": "string", "description": "Warum; was gefehlt hat oder welche Rückmeldung dahintersteht." },
+                        "operationen": {
+                            "type": "array",
+                            "description": "1 bis 30 Änderungen, zusammen höchstens 200 KB.",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "pfad": { "type": "string", "description": "Datei relativ zu _vault/design/, z. B. baukasten/kit/eingabe.css." },
+                                    "art": { "type": "string", "enum": ["neu", "ersetzen", "anhaengen"] },
+                                    "alt": { "type": "string", "description": "Nur bei ersetzen: Text, der genau einmal in der Datei steht." },
+                                    "text": { "type": "string", "description": "Neuer Inhalt (neu), Ersatz für alt (ersetzen) oder Anhang." }
+                                },
+                                "required": ["pfad", "art", "text"],
+                                "additionalProperties": false
+                            }
+                        },
+                        "vorschau": { "type": "string", "description": "Seite relativ zu _vault/design/, die in der Vorschau geöffnet wird; Pflicht bei bauteil (Galerie-Seite der Gruppe) und muster (die Muster-Seite)." }
+                    },
+                    "required": ["art", "titel", "begruendung", "operationen"],
+                    "additionalProperties": false
+                }),
+            },
         ]
     }
 
@@ -85,6 +122,7 @@ impl ToolSet for DesignTools {
             CREATE => run_create(call),
             SYNC => run_sync(call),
             CHECK => run_check(call),
+            PROPOSE => run_propose(call),
             other => Err(format!("Unbekanntes Werkzeug: {other}")),
         };
         match outcome {
@@ -98,6 +136,10 @@ impl ToolSet for DesignTools {
 
     fn offered(&self, app: &AppHandle) -> bool {
         VaultTools.offered(app)
+    }
+
+    fn instructions(&self) -> Option<&'static str> {
+        Some(INSTRUCTIONS)
     }
 
     fn unavailable_message(&self) -> &'static str {
@@ -360,6 +402,51 @@ fn run_check(call: &ToolCall) -> Result<String, String> {
         );
     }
     Ok(out.join("\n"))
+}
+
+// ----------------------------------------------------------- design_propose
+
+fn run_propose(call: &ToolCall) -> Result<String, String> {
+    let kind_text = required_text(call.arguments, "art")?;
+    let kind: CandidateKind =
+        serde_json::from_value(Value::String(kind_text.clone())).map_err(|_| {
+            format!("art „{kind_text}“ unbekannt; erlaubt: bauteil, regel, muster, grundsatz.")
+        })?;
+    let operations: Vec<Operation> = serde_json::from_value(
+        call.arguments
+            .get("operationen")
+            .cloned()
+            .ok_or("operationen fehlt.")?,
+    )
+    .map_err(|error: serde_json::Error| format!("operationen ungültig: {error}"))?;
+    let proposal = Proposal {
+        kind,
+        title: required_text(call.arguments, "titel")?,
+        reason: required_text(call.arguments, "begruendung")?,
+        operations,
+        preview: text_arg(call.arguments, "vorschau")?,
+    };
+    let count = proposal.operations.len();
+    let proposed = candidates::propose(call.app, call.session_id, proposal)?;
+    let fitting = proposed
+        .checks
+        .iter()
+        .filter(|check: &&OperationCheck| check.ok)
+        .count();
+    let mut lines: Vec<String> = vec![format!(
+        "Vorschlag {} gespeichert (offen); {fitting} von {count} Operationen passen zum heutigen Stand der Bibliothek.",
+        proposed.id
+    )];
+    lines.extend(proposed.checks.iter().enumerate().map(
+        |(index, check): (usize, &OperationCheck)| format!("{}. {}", index + 1, check.message),
+    ));
+    if fitting < count {
+        lines.push(
+            "Unpassende Operationen stehen so im Vorschlag; der Benutzer sieht sie und die Übernahme schreibt dann nichts. Mit einem neuen Vorschlag berichtigen."
+                .to_owned(),
+        );
+    }
+    Ok(lines.join("\n"))
 }
 
 /// Erlaubt Buchstaben, Ziffern und `_ - . = & %` im Anhang der Adresse; ein führendes `?` fällt weg.

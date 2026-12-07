@@ -46,7 +46,7 @@ pub fn handle(
     let params = message.get("params").unwrap_or(&empty);
     match method {
         "initialize" => Outcome::Reply {
-            body: result(id, initialize(app, params)),
+            body: result(id, initialize(app, params, tool_sets)),
             is_initialize: true,
         },
         "ping" => success(id, json!({})),
@@ -60,19 +60,34 @@ pub fn handle(
     }
 }
 
-fn initialize(app: &AppHandle, params: &Value) -> Value {
+fn initialize(app: &AppHandle, params: &Value, tool_sets: &[Box<dyn ToolSet>]) -> Value {
     let version = params
         .get("protocolVersion")
         .and_then(Value::as_str)
         .unwrap_or(PROTOCOL_VERSION);
-    json!({
+    let mut reply = json!({
         "protocolVersion": version,
         "capabilities": { "tools": {} },
         "serverInfo": {
             "name": SERVER_NAME,
             "version": app.package_info().version.to_string(),
         },
-    })
+    });
+    if let Some(instructions) = instructions(app, tool_sets) {
+        reply["instructions"] = Value::String(instructions);
+    }
+    reply
+}
+
+/// Die Texte der angebotenen Sätze, durch eine Leerzeile getrennt; `None`, wenn keiner einen hat.
+fn instructions(app: &AppHandle, tool_sets: &[Box<dyn ToolSet>]) -> Option<String> {
+    let texts: Vec<&str> = tool_sets
+        .iter()
+        .map(Box::as_ref)
+        .filter(|set: &&dyn ToolSet| set.offered(app))
+        .filter_map(|set: &dyn ToolSet| set.instructions())
+        .collect();
+    (!texts.is_empty()).then(|| texts.join("\n\n"))
 }
 
 fn list(app: &AppHandle, tool_sets: &[Box<dyn ToolSet>]) -> Value {

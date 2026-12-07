@@ -16,6 +16,13 @@ pub trait ToolSet: Send + Sync {
         true
     }
 
+    /// Text für die Server-Anweisungen (`instructions` in der Antwort auf `initialize`): Claude Code
+    /// zeigt ihn jeder Session im Systemprompt, auch wenn die Werkzeuge verzögert laden. Nur
+    /// angebotene Sätze tragen bei. Voreinstellung: keiner.
+    fn instructions(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Der Satz für den Agenten, wenn `offered` gerade `false` ist.
     fn unavailable_message(&self) -> &'static str {
         "Diese Werkzeuge sind ausgeschaltet."

@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+pub mod candidates;
 pub mod check;
 pub mod copy;
 pub mod create;
