@@ -1,6 +1,8 @@
 # STATE
 
-**Aktiver Plan:** keiner.
+**Aktiver Plan:** `docs/planning/2026-12-07_design-baukasten/`
+**Phase:** 1/12 — Fehlende Bauteile: Navigation und Struktur (complete, Bibliothek 1.5.0)
+**Nächster Schritt:** Phase 2 — Fehlende Bauteile: Eingabe und Daten (vorher `_vault/design/` als Zip ins Scratchpad sichern).
 
 **Zuletzt archiviert (Review-Bericht als Präsentation):** `docs/archive/2026-12/2026-12-04_bericht-praesentation/` (ADR 089, Migration 030), Release `v0.88.0` — alle sechs Phasen complete, finale AK am Code abgeglichen, Prüfkette grün; in der laufenden App nicht angesehen, Anstoß des Fazits dort nicht erprobt. Follow-ups in der README.
 

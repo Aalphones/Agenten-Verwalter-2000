@@ -10,7 +10,7 @@ Zeremonie: Vollplan (Marker: Verwalter, Bibliothek und facepass; Architektur-Ent
 
 | # | Phase | Ort | Rating | Status |
 |---|---|---|---|---|
-| 1 | Fehlende Bauteile: Navigation und Struktur | Bibliothek | standard | pending |
+| 1 | Fehlende Bauteile: Navigation und Struktur | Bibliothek | standard | complete |
 | 2 | Fehlende Bauteile: Eingabe und Daten | Bibliothek | standard | pending |
 | 3 | Symbole und Klickdummy-Mechanik | Bibliothek | standard | pending |
 | 4 | Mustervorlagen | Bibliothek | standard | pending |

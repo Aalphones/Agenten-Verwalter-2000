@@ -30,3 +30,10 @@ Danach: Versionskopf in `tokens.css` und `kit.css` auf 1.5.0; `CHANGELOG.md` anl
 - Keine Pille, kein Schatten auf ruhender Fläche, alle Regeln innerhalb `:where(.ui …)`.
 
 ## Report-Back
+
+Status: complete. Bibliothek 1.5.0: fünf Bauteile in `kit/navigation.css` und `kit/struktur.css`, `kit/sprungleiste.js` (rund 70 Zeilen), Katalog-Abschnitte in `bauteile/navigation.md` und `bauteile/struktur.md`, Beispiele auf beiden Galerie-Seiten, `CHANGELOG.md` neu, `INDEX.md` neu erzeugt, Versionsköpfe angehoben. Sicherung vorher: `design-vor-1-5-0.zip` im Scratchpad. In facepass `docs/_design/README.md` die fünf Lücken-Zeilen gestrichen, nicht committet.
+
+- Kontrast: `kontrast.py` für Primärfläche/`--ui-on-primary`, Text-Muted, Zustandsfarben als Punkt und Rand, `--ui-line-strong` hell und dunkel bestanden (Chip-Rand in Zustandsfarbe vor der 10-%-Tönung gerechnet).
+- Bilder bei 390 und 1366, hell und dunkel, angesehen (Navigation und Struktur).
+- Nicht gezeigt, weil nicht statisch: Überfahren-Zustände; Markierung beim Scrollen der Sprungleiste (Skript in der Galerie eingebunden, im Bild nur der Startzustand).
+- Nebenbefund (bestehend, nicht Teil dieser Phase): `.rows > .row` (Einstellungszeile, `kit/eingabe.css`) lässt der Beschriftung bei 390 px in einer Karte keine Breite, sie bricht Buchstabe für Buchstabe — auch im bestehenden Beispiel „Kartenraster gleich hoch“. Gehört in Phase 2 oder einen Patch.
