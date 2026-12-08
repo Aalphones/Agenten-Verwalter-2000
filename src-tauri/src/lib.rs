@@ -369,7 +369,6 @@ pub fn run() {
             commands::design::design_candidate_reject,
             commands::design::design_candidate_revert,
             commands::design::design_candidate_preview_url,
-            #[cfg(debug_assertions)]
             commands::codex::codex_models,
             commands::codex_account::codex_account_load,
             commands::codex_account::codex_account_login,
