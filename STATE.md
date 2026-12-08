@@ -1,7 +1,7 @@
 # STATE
 
 **Aktiver Plan:** keiner
-**Nächster Schritt:** nächsten Plan aus `docs/planning/` wählen.
+**Nächster Schritt:** nächsten Plan aus `docs/planning/` wählen. Geparkt: `docs/planning/2026-12-08_notizen-in-fertigmeldung.md` (2 Phasen, ADR 092 reserviert, keine Migration).
 
 **Zuletzt archiviert (Design-Baukasten):** `docs/archive/2026-12/2026-12-07_design-baukasten/` — Phasen 1–11 complete; Probe-Entwurf 11,2 KB mit 31 Zeilen CSS und 66 Zeilen Skript, 18 KB Pflichtlektüre; `design_*` waren in der Probe-Session nicht angeboten (Weg von Hand). 🟡 Phasen 8–9 nur per Prüfkette belegt, nicht in `pnpm tauri dev` durchgeklickt. Follow-ups in der README.
 
