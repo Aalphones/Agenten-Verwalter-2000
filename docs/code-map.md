@@ -113,3 +113,4 @@ Die Stufe einer Station liegt in `src-tauri/src/implementation/model.rs`. `src-t
 - Ein Typ, den UI und Core beide kennen? → im Core definieren, nach `src/lib/bindings/` generieren.
 - Neuer Typ über die Tauri-Grenze? → `derive(TS)` im Core, in `gen-bindings.rs` eintragen, `pnpm bindings`.
 - Git-Aufruf? → ausschließlich über `src-tauri/src/git/`, nie verstreut `Command::new("git")`.
+Unteragenten-Schritte verwenden `ToolIoDetail` aus `src/features/chat/ToolDetail.tsx` für gespeicherte Ein- und Ausgaben. `src-tauri/src/codex/session.rs` ordnet die Elemente eines Kind-Threads dem Agent-Aufruf zu. Siehe [ADR 093](decisions/093-unteragenten-details.md).

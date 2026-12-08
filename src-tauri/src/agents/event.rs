@@ -562,6 +562,9 @@ pub enum AgentEvent {
     /// Werkzeugaufruf eines Subagenten; `parent_tool_use_id` ist sein `Agent`-Aufruf.
     SubagentStep {
         parent_tool_use_id: String,
+        tool_use_id: String,
+        input: String,
+        input_truncated: bool,
         tool: String,
         target: String,
         /// Ungekürzte Werte von `file_path`, `notebook_path`, `path` und `command` aus der Eingabe
@@ -571,6 +574,12 @@ pub enum AgentEvent {
     SubagentText {
         parent_tool_use_id: String,
         text: String,
+    },
+    SubagentToolOutput {
+        parent_tool_use_id: String,
+        tool_use_id: String,
+        detail: String,
+        truncated: bool,
     },
     SubagentModel {
         tool_use_id: String,

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ToolState } from '@/lib/bindings/ToolState';
 import type { ToolDetail } from '@/lib/bindings/ToolDetail';
 import { commandErrorText } from '@/lib/errors';
 import { loadToolDetail } from '@/lib/toolDetails';
@@ -25,7 +24,7 @@ const NO_DETAIL: ToolDetailResult = { detail: null, error: null };
 export function useToolDetail(
   sessionId: string,
   toolUseId: string,
-  state: ToolState,
+  state: string,
 ): ToolDetailResult {
   const [loaded, setLoaded] = useState<LoadedDetail | null>(null);
   const requestRef = useRef<number>(0);

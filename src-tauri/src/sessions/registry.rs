@@ -3685,6 +3685,9 @@ impl SessionState {
             } => outbox.commit_windows.push((started_at, ended_at)),
             AgentEvent::SubagentStep {
                 parent_tool_use_id,
+                tool_use_id,
+                input,
+                input_truncated,
                 tool,
                 target,
                 used_paths,
@@ -3693,13 +3696,35 @@ impl SessionState {
                 self.note_touched_files(outbox, &tool, &used_paths);
                 if let Some(index) = self.subagent_index(&parent_tool_use_id) {
                     let step = SubagentStep {
+                        tool_use_id: Some(tool_use_id.clone()),
+                        finished: false,
                         tool,
                         target,
                         text: None,
                     };
                     push_subagent_step(&mut self.background[index].steps, step);
+                    outbox
+                        .tool_inputs
+                        .push((tool_use_id, input, input_truncated));
                     self.touch_background(outbox, index);
                 }
+            }
+            AgentEvent::SubagentToolOutput {
+                parent_tool_use_id,
+                tool_use_id,
+                detail,
+                truncated,
+            } => {
+                if let Some(index) = self.subagent_index(&parent_tool_use_id)
+                    && let Some(step) = self.background[index]
+                        .steps
+                        .iter_mut()
+                        .find(|step| step.tool_use_id.as_deref() == Some(&tool_use_id))
+                {
+                    step.finished = true;
+                    self.touch_background(outbox, index);
+                }
+                outbox.tool_outputs.push((tool_use_id, detail, truncated));
             }
             AgentEvent::SubagentText {
                 parent_tool_use_id,
@@ -3708,7 +3733,9 @@ impl SessionState {
                 if let Some(index) = self.subagent_index(&parent_tool_use_id) {
                     let step = SubagentStep {
                         tool: String::new(),
+                        tool_use_id: None,
                         target: String::new(),
+                        finished: true,
                         text: Some(clip_step_text(&text)),
                     };
                     push_subagent_step(&mut self.background[index].steps, step);

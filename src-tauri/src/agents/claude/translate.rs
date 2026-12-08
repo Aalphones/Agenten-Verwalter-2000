@@ -265,7 +265,7 @@ impl Translator {
         }
         // Die `usage` eines Subagenten gilt seinem eigenen Kontext, nicht dem Balken der Session.
         if let Some(parent) = line.parent_tool_use_id {
-            return subagent_events(&parent, line.message.content);
+            return subagent_events(&parent, line.message.content, &mut self.shell_calls);
         }
         let mut events: Vec<AgentEvent> = Vec::new();
         if let Some(usage) = line.message.usage {
@@ -371,7 +371,28 @@ impl Translator {
         let mut events = self.ended_git_calls(&blocks);
         // Von einem Subagenten zählt nur das Ende eines Git-Befehls; seine Ergebnisse zeigt nur
         // seine Schrittliste.
-        if line.parent_tool_use_id.is_some() {
+        if let Some(parent) = line.parent_tool_use_id {
+            for block in blocks {
+                if let ContentBlock::ToolResult {
+                    tool_use_id,
+                    content,
+                    ..
+                } = block
+                {
+                    let text = result_text(content.as_ref());
+                    let (detail, truncated) = if self.shell_calls.remove(&tool_use_id) {
+                        tail_text(&text, MAX_TOOL_OUTPUT_BYTES)
+                    } else {
+                        head_text(&text, MAX_TOOL_OUTPUT_BYTES)
+                    };
+                    events.push(AgentEvent::SubagentToolOutput {
+                        parent_tool_use_id: parent.clone(),
+                        tool_use_id,
+                        detail,
+                        truncated,
+                    });
+                }
+            }
             return events;
         }
         for block in blocks {
@@ -639,16 +660,30 @@ fn todo_state(status: Option<&str>) -> TodoState {
 }
 
 /// Werkzeugaufrufe und Text eines Subagenten, zugeordnet über seinen `Agent`-Aufruf.
-fn subagent_events(parent: &str, content: Vec<ContentBlock>) -> Vec<AgentEvent> {
+fn subagent_events(
+    parent: &str,
+    content: Vec<ContentBlock>,
+    shell_calls: &mut HashSet<String>,
+) -> Vec<AgentEvent> {
     content
         .into_iter()
         .filter_map(|block: ContentBlock| match block {
-            ContentBlock::ToolUse { name, input, .. } => Some(AgentEvent::SubagentStep {
-                parent_tool_use_id: parent.to_owned(),
-                target: target_of(&name, &input),
-                used_paths: used_paths(&input),
-                tool: name,
-            }),
+            ContentBlock::ToolUse { id, name, input } => {
+                if is_shell_tool(&name) {
+                    shell_calls.insert(id.clone());
+                }
+                let (detail, input_truncated) =
+                    head_text(&input_text(&name, &input), MAX_TOOL_INPUT_BYTES);
+                Some(AgentEvent::SubagentStep {
+                    tool_use_id: id,
+                    input: detail,
+                    input_truncated,
+                    parent_tool_use_id: parent.to_owned(),
+                    target: target_of(&name, &input),
+                    used_paths: used_paths(&input),
+                    tool: name,
+                })
+            }
             ContentBlock::Text { text } if !text.trim().is_empty() => {
                 Some(AgentEvent::SubagentText {
                     parent_tool_use_id: parent.to_owned(),

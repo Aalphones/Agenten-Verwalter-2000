@@ -99,7 +99,7 @@ export function BackgroundDetail({ sessionId, item }: BackgroundDetailProps): Re
 
   function renderOutput(): ReactElement {
     if (isSubagent) {
-      return <SubagentTrail item={item} />;
+      return <SubagentTrail item={item} sessionId={sessionId} />;
     }
     return (
       <OutputPane

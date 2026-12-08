@@ -64,7 +64,6 @@ export function DetailBlock({ label, text, notice }: DetailBlockProps): ReactEle
 /** Eingabe und Ausgabe eines aufgeklappten Werkzeug-Aufrufs. Wird nur gerendert, solange der Aufruf offen ist;
  *  erst dann lädt `useToolDetail`. */
 export function ToolDetail({ sessionId, tool, backgroundItems }: ToolDetailProps): ReactElement {
-  const { detail, error }: ToolDetailResult = useToolDetail(sessionId, tool.toolUseId, tool.state);
   const isShell: boolean = SHELL_TOOLS.includes(tool.tool);
   const liveItem: BackgroundItem | null =
     isShell && tool.state === 'running'
@@ -77,22 +76,52 @@ export function ToolDetail({ sessionId, tool, backgroundItems }: ToolDetailProps
         ) ?? null)
       : null;
   const { preview, error: outputError } = useItemOutput(sessionId, liveItem);
+  const liveOutput =
+    preview !== null && !preview.missing ? (
+      <section className="tool-detail__block">
+        <h4 className="tool-detail__label">Ausgabe</h4>
+        <OutputPane
+          text={preview.text}
+          notice={outputError ?? outputNotice(preview, 'running')}
+          followsEnd
+        />
+      </section>
+    ) : null;
+  return (
+    <ToolIoDetail
+      sessionId={sessionId}
+      toolUseId={tool.toolUseId}
+      toolName={tool.tool}
+      isRunning={tool.state === 'running'}
+      reloadKey={tool.state}
+      liveOutput={liveOutput}
+    />
+  );
+}
+
+interface ToolIoDetailProps {
+  sessionId: string;
+  toolUseId: string;
+  toolName: string;
+  reloadKey: string;
+  isRunning: boolean;
+  liveOutput?: ReactElement | null;
+}
+
+export function ToolIoDetail({
+  sessionId,
+  toolUseId,
+  toolName,
+  reloadKey,
+  isRunning,
+  liveOutput,
+}: ToolIoDetailProps): ReactElement {
+  const { detail, error }: ToolDetailResult = useToolDetail(sessionId, toolUseId, reloadKey);
+  const isShell = SHELL_TOOLS.includes(toolName);
 
   function renderOutput(loadedDetail: ToolDetailType): ReactElement {
-    if (tool.state === 'running') {
-      if (preview !== null && !preview.missing) {
-        return (
-          <section className="tool-detail__block">
-            <h4 className="tool-detail__label">Ausgabe</h4>
-            <OutputPane
-              text={preview.text}
-              notice={outputError ?? outputNotice(preview, 'running')}
-              followsEnd
-            />
-          </section>
-        );
-      }
-      return <p className="tool-detail__note">{STILL_RUNNING}</p>;
+    if (isRunning && loadedDetail.output === '') {
+      return liveOutput ?? <p className="tool-detail__note">{STILL_RUNNING}</p>;
     }
     if (loadedDetail.output === '') {
       return <p className="tool-detail__note">{NO_OUTPUT}</p>;

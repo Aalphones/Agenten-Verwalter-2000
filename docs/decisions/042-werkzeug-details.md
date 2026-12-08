@@ -22,5 +22,7 @@ Der Chat zeigt einen Werkzeug-Aufruf nur als Kurzzeile (`Grep "x" in …`). Aufg
 
 ## Konsequenzen
 
+Schritte von Subagenten bekommen Details mit [ADR 093](093-unteragenten-details.md).
+
 - Die Datenbank wächst um höchstens 160 KiB je Aufruf; ADR 036 (c) gilt damit nur noch für den Abgleich, nicht mehr für die Anzeige.
 - Aufrufe von vor dieser Änderung haben keine Zeile und liefern `missing`.

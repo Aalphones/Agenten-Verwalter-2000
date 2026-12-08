@@ -6,7 +6,7 @@ Ziel: Zu jedem Schritt des Agenten lässt sich im Chat aufklappen, was genau auf
 |---|---|---|---|
 | 1 | Hintergrundbefehle: Befehl zeigen, Live-Ausgabe reparieren, PowerShell wie Bash | standard | complete |
 | 2 | Laufende Befehle live im aufgeklappten Aufruf | standard | complete |
-| 3 | Unteragenten-Schritte mit Eingabe und Ausgabe | heikel | pending |
+| 3 | Unteragenten-Schritte mit Eingabe und Ausgabe | heikel | complete |
 
 ## Befund (Stand 2026-12-08, gelesen im Code)
 
@@ -15,7 +15,7 @@ Ziel: Zu jedem Schritt des Agenten lässt sich im Chat aufklappen, was genau auf
 - `remember_bash` (`translate.rs:310`) kennt nur `Bash`. PowerShell-Aufrufe bekommen deshalb keinen Befehls-Eintrag, keine Live-Datei, und im Hintergrund wird ihr Titel die Beschreibung statt des Befehls.
 - `ToolDetail.tsx` zeigt bei laufendem Aufruf nur „Läuft noch“; `useItemOutput` fragt nur Prozesse alle 2 s ab, keine laufenden Vordergrundbefehle.
 - Unteragenten: `handle_user` (`translate.rs:362`) verwirft ihre Werkzeug-Ergebnisse, `subagent_events` (`translate.rs:630`) behält von einem Aufruf nur Werkzeugname und Kurzziel. Gespeichert wird nichts (ADR 042: „Schritte von Subagenten haben keine Details“).
-- Codex kennt keine Unteragenten (kein Treffer `Subagent` in `src-tauri/src/codex/`); „Autark“ schreibt dasselbe Zeilenformat wie Claude Code (`standalone/output.rs`) und läuft durch denselben Übersetzer — Phase 3 deckt beide ab.
+- Codex meldet Unteragenten über `subAgentActivity` und ordnet ihre Schritte über die Thread-ID zu. Autark schreibt dasselbe Zeilenformat wie Claude Code und verwendet dessen Übersetzer.
 
 ## Kontrakt (Rust ↔ TypeScript, nach `pnpm bindings`)
 
@@ -49,10 +49,20 @@ Ziel: Zu jedem Schritt des Agenten lässt sich im Chat aufklappen, was genau auf
 
 ## Summary
 
+Hintergrund- und Vordergrundbefehle zeigen Befehl und verfügbare Live-Ausgabe. Unteragenten-Schritte laden ihre gespeicherte Eingabe und Ausgabe beim Aufklappen.
+
 ## Files touched
+
+Claude-Übersetzer, Codex-Adapter, Sitzungsverwaltung, Hintergrundmodell, generierte Bindings und Chat-Komponenten. Die Speicherung verwendet die bestehende Detailtabelle.
 
 ## Commits
 
+Hintergrundbefehle in `c7ec0f6`, Vordergrundbefehle in `291554e`, Unteragenten-Details im Archivierungscommit dieses Plans.
+
 ## Deviations from plan
 
+Der Nutzer hat den Abschluss ohne weitere Laufzeitprobe freigegeben. Codex wurde als eigener Datenweg ergänzt. Jeder Schritt trägt seinen Abschlusszustand, damit auch parallele und leere Ergebnisse korrekt angezeigt werden können.
+
 ## Follow-ups
+
+Die Darstellung in der laufenden App und die vollständige Lieferung der Kindereignisse durch die jeweiligen Laufzeiten bleiben ungeprüft.

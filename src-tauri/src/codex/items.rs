@@ -235,6 +235,76 @@ fn command_result(item_id: &str, item: &Value) -> Value {
     }
 }
 
+/// Behält für Kindaufrufe die Originaldaten bis zur gemeinsamen Größenbegrenzung.
+pub fn child_lines(session_id: &str, cwd: &Path, method: &str, item: &Value) -> Option<Vec<Value>> {
+    let id = text_of(item, "id");
+    let kind = type_of(item);
+    let (name, input, result) = match kind {
+        "commandExecution" => (
+            BASH_TOOL,
+            json!({"command": item["command"]}),
+            &item["aggregatedOutput"],
+        ),
+        "dynamicToolCall" => (
+            text_of(item, "tool"),
+            item["arguments"].clone(),
+            &item["contentItems"],
+        ),
+        "mcpToolCall" => {
+            let name = mcp_tool_name(item);
+            let result = if item["error"].is_null() {
+                &item["result"]
+            } else {
+                &item["error"]
+            };
+            return child_io(session_id, method, id, &name, mcp_arguments(item), result);
+        }
+        "fileChange" => (EDIT_TOOL, item["changes"].clone(), &item["status"]),
+        "collabAgentToolCall" => (
+            text_of(item, "tool"),
+            item["prompt"].clone(),
+            &item["agentsStates"],
+        ),
+        "webSearch" => (WEB_SEARCH_TOOL, item["action"].clone(), &item["results"]),
+        "imageGeneration" => (
+            "ImageGeneration",
+            item["revisedPrompt"].clone(),
+            &item["savedPath"],
+        ),
+        _ => {
+            return match method {
+                "item/started" => started(session_id, cwd, item),
+                "item/completed" => completed(session_id, cwd, item),
+                _ => None,
+            };
+        }
+    };
+    child_io(session_id, method, id, name, input, result)
+}
+
+fn child_io(
+    session: &str,
+    method: &str,
+    id: &str,
+    name: &str,
+    input: Value,
+    result: &Value,
+) -> Option<Vec<Value>> {
+    let line = match method {
+        "item/started" => tool_calls(session, vec![tool_use(id, name, input)]),
+        "item/completed" => {
+            let text = match result {
+                Value::String(value) => value.clone(),
+                Value::Null => String::new(),
+                value => value.to_string(),
+            };
+            tool_result_line(session, vec![tool_result(id, &text, false)])
+        }
+        _ => return None,
+    };
+    Some(vec![line])
+}
+
 fn mcp_tool_name(item: &Value) -> String {
     format!(
         "{MCP_PREFIX}{}__{}",

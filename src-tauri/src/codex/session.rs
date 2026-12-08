@@ -99,7 +99,13 @@ impl ActiveTurn {
     }
 }
 
+struct ChildTrail {
+    parent: String,
+    seen: HashSet<(String, String)>,
+}
+
 struct Session {
+    children: HashMap<String, ChildTrail>,
     output: Output,
     rpc: RpcClient,
     session_id: String,
@@ -224,6 +230,7 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
         changed_files: HashMap::new(),
         plan_updates: 0,
         reported_methods: HashSet::new(),
+        children: HashMap::new(),
     };
     let exit_code = session.run_loop(&receiver);
     session.rpc.shutdown();
@@ -695,6 +702,11 @@ impl Session {
             return;
         }
         if thread_id != Some(self.thread_id.as_str()) {
+            if let Some(id) = thread_id
+                && self.children.contains_key(id)
+            {
+                self.child_item(id, method, &params["item"]);
+            }
             return;
         }
         match method {
@@ -805,6 +817,10 @@ impl Session {
             return;
         }
         let item_type = item.get("type").and_then(Value::as_str);
+        if item_type == Some("subAgentActivity") {
+            self.child_activity(item);
+            return;
+        }
         if item_type == Some(CONTEXT_COMPACTION) {
             // Die Zählung nach dem Zusammenfassen kommt erst danach.
             let before = self.used_tokens();
@@ -821,6 +837,100 @@ impl Session {
         match items::started(&self.session_id, &self.cwd, item) {
             Some(lines) => self.write_lines(&lines),
             None => self.report_unknown_item(item),
+        }
+    }
+
+    fn child_activity(&mut self, item: &Value) {
+        let Some(thread) = item["agentThreadId"].as_str() else {
+            self.write_lines(
+                &items::started(&self.session_id, &self.cwd, item).unwrap_or_default(),
+            );
+            return;
+        };
+        match item["kind"].as_str() {
+            Some("started" | "interacted") if !self.children.contains_key(thread) => {
+                let Some(parent) = item["id"].as_str() else {
+                    return;
+                };
+                self.write_lines(
+                    &items::started(&self.session_id, &self.cwd, item).unwrap_or_default(),
+                );
+                self.write_line(json!({"type":"system","subtype":"task_started","session_id":self.session_id,"task_id":parent,"tool_use_id":parent,"task_type":"local_agent","description":item["agentPath"]}));
+                self.children.insert(
+                    thread.to_owned(),
+                    ChildTrail {
+                        parent: parent.to_owned(),
+                        seen: HashSet::new(),
+                    },
+                );
+            }
+            Some("completed" | "interrupted") if self.children.contains_key(thread) => {
+                // Manche Server liefern die Kind-Elemente erst im gespeicherten Thread.
+                match self.rpc.call(
+                    "thread/read",
+                    json!({"threadId":thread,"includeTurns":true}),
+                    CALL_TIMEOUT,
+                ) {
+                    Ok(response) => {
+                        for turn in response
+                            .pointer("/thread/turns")
+                            .and_then(Value::as_array)
+                            .into_iter()
+                            .flatten()
+                        {
+                            for child in turn["items"].as_array().into_iter().flatten() {
+                                self.child_item(thread, "item/started", child);
+                                self.child_item(thread, "item/completed", child);
+                            }
+                        }
+                    }
+                    Err(error) => eprintln!("Unteragenten-Verlauf nicht lesbar: {error}"),
+                }
+                if let Some(trail) = self.children.remove(thread) {
+                    let status = if item["kind"] == "completed" {
+                        "completed"
+                    } else {
+                        "stopped"
+                    };
+                    self.write_line(json!({"type":"system","subtype":"task_notification","session_id":self.session_id,"task_id":trail.parent,"status":status}));
+                }
+            }
+            _ => self.write_lines(
+                &items::started(&self.session_id, &self.cwd, item).unwrap_or_default(),
+            ),
+        }
+    }
+
+    fn child_item(&mut self, thread: &str, method: &str, item: &Value) {
+        let Some(id) = item["id"].as_str() else {
+            return;
+        };
+        let lines = items::child_lines(&self.session_id, &self.cwd, method, item);
+        let Some(lines) = lines.filter(|lines| !lines.is_empty()) else {
+            return;
+        };
+        let Some(trail) = self.children.get_mut(thread) else {
+            return;
+        };
+        if !trail.seen.insert((method.to_owned(), id.to_owned())) {
+            return;
+        }
+        let parent = trail.parent.clone();
+        for mut line in lines {
+            line["parent_tool_use_id"] = json!(parent);
+            for block in line
+                .pointer_mut("/message/content")
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+            {
+                for field in ["id", "tool_use_id"] {
+                    if let Some(local) = block[field].as_str() {
+                        block[field] = json!(format!("{thread}/{local}"));
+                    }
+                }
+            }
+            self.write_line(line);
         }
     }
 

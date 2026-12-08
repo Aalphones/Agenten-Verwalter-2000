@@ -31,6 +31,10 @@ pub enum BackgroundState {
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SubagentStep {
+    #[serde(default)]
+    pub finished: bool,
+    #[serde(default)]
+    pub tool_use_id: Option<String>,
     pub tool: String,
     pub target: String,
     /// Zwischentext des Subagenten; ein Textschritt hat leeres `tool` und `target`.
