@@ -68,6 +68,7 @@ const HANDOFF_HIDDEN_STATUSES: readonly SessionStatus[] = ['starting', 'running'
 interface ChatTimelineProps {
   session: SessionSummary;
   entries: readonly ChatEntry[];
+  backgroundItems: readonly BackgroundItem[];
   /** Subagenten und Hintergrundprozesse nach `toolUseId`; ihre Werkzeug-Zeilen werden zu eigenen Zeilen. */
   backgroundByToolUseId: ReadonlyMap<string, BackgroundItem>;
   /** Dauer beendeter Befehle (ms) nach `toolUseId`. */
@@ -103,6 +104,7 @@ interface LayoutMark {
 export function ChatTimeline({
   session,
   entries,
+  backgroundItems,
   backgroundByToolUseId,
   durationByToolUseId,
   artifacts,
@@ -476,6 +478,7 @@ export function ChatTimeline({
         <ToolGroup
           sessionId={session.id}
           tools={block.tools}
+          backgroundItems={backgroundItems}
           purpose={block.purpose}
           figures={activeFigures}
           customSlots={customSlots}

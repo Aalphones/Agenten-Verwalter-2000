@@ -16,9 +16,13 @@
 
 ## Checkliste
 
-- [ ] `useItemOutput`: `isPolling = (kind === 'process' || kind === 'command') && state === 'running'`.
-- [ ] `BackgroundDetail.tsx`: Bedingung für „Ausgabe live“ auf `isRunning && !isSubagent`.
-- [ ] `ToolDetail.tsx`: bei `tool.state === 'running'` und Shell-Werkzeug den Hintergrund-Eintrag mit `toolUseId === tool.toolUseId` suchen; gefunden → `useItemOutput(sessionId, item)` und `<OutputPane text notice followsEnd />` wie in `BackgroundDetail.renderOutput` (Hinweistext über `outputNotice`). Hook-Regel beachten: `useItemOutput` immer aufrufen, mit `null`, wenn nichts passt.
-- [ ] `pnpm check` grün.
+- [x] `useItemOutput`: `isPolling = (kind === 'process' || kind === 'command') && state === 'running'`.
+- [x] `BackgroundDetail.tsx`: Bedingung für „Ausgabe live“ auf `isRunning && !isSubagent`.
+- [x] `ToolDetail.tsx`: bei `tool.state === 'running'` und Shell-Werkzeug den Hintergrund-Eintrag mit `toolUseId === tool.toolUseId` suchen; gefunden → `useItemOutput(sessionId, item)` und `<OutputPane text notice followsEnd />` wie in `BackgroundDetail.renderOutput` (Hinweistext über `outputNotice`). Hook-Regel beachten: `useItemOutput` immer aufrufen, mit `null`, wenn nichts passt.
+- [x] `pnpm check` grün.
+
+## Laufzeitbeleg
+
+Claude Code 2.1.334 meldete bei den Vordergrundproben für Bash und PowerShell einen laufenden Task mit Ausgabedatei. Die Anzeige und das Mitscrollen wurden in der Desktop-App nicht erprobt.
 
 ## Report-Back

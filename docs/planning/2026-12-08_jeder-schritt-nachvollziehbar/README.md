@@ -5,7 +5,7 @@ Ziel: Zu jedem Schritt des Agenten lässt sich im Chat aufklappen, was genau auf
 | Phase | Titel | Rating | Status |
 |---|---|---|---|
 | 1 | Hintergrundbefehle: Befehl zeigen, Live-Ausgabe reparieren, PowerShell wie Bash | standard | complete |
-| 2 | Laufende Befehle live im aufgeklappten Aufruf | standard | pending |
+| 2 | Laufende Befehle live im aufgeklappten Aufruf | standard | complete |
 | 3 | Unteragenten-Schritte mit Eingabe und Ausgabe | heikel | pending |
 
 ## Befund (Stand 2026-12-08, gelesen im Code)

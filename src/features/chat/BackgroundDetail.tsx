@@ -76,7 +76,7 @@ export function BackgroundDetail({ sessionId, item }: BackgroundDetailProps): Re
         </b>
         {renderTiming()}
         {item.exitCode !== null && <span>Exit-Code {String(item.exitCode)}</span>}
-        {isRunning && item.kind !== 'command' && (
+        {isRunning && (
           <span className="background-detail__live">
             <span className="background-detail__pulse" aria-hidden="true" />
             {isSubagent ? 'Schritte live' : 'Ausgabe live'}

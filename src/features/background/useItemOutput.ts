@@ -23,7 +23,7 @@ interface LoadedOutput {
 
 const NO_OUTPUT: ItemOutput = { preview: null, error: null };
 
-/** Ausgabe des gewählten Befehls oder Prozesses. Ein laufender Prozess lädt alle 2 s nach; ein Subagent hat keine
+/** Ausgabe des gewählten Befehls oder Prozesses. Laufende Ausgabe lädt alle 2 s nach; ein Subagent hat keine
  *  Ausgabe. Der Aufrufer rendert den Reiter nur, solange er sichtbar ist — damit endet der Takt mit dem Reiter. */
 export function useItemOutput(sessionId: string, item: BackgroundItem | null): ItemOutput {
   const [loaded, setLoaded] = useState<LoadedOutput | null>(null);
@@ -33,7 +33,7 @@ export function useItemOutput(sessionId: string, item: BackgroundItem | null): I
   const kind: BackgroundKind | null = item === null ? null : item.kind;
   const state: BackgroundState | null = item === null ? null : item.state;
   const hasOutput: boolean = kind === 'command' || kind === 'process';
-  const isPolling: boolean = kind === 'process' && state === 'running';
+  const isPolling: boolean = hasOutput && state === 'running';
 
   // `state` ist Abhängigkeit, damit die Ausgabe nach dem Ende des Prozesses ein letztes Mal geladen wird.
   useEffect(() => {

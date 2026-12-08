@@ -26,6 +26,7 @@ const INTERRUPTIBLE_STATUSES: readonly SessionStatus[] = ['starting', 'running',
 interface ChatViewProps {
   session: SessionSummary;
   projectName: string;
+  backgroundItems: readonly BackgroundItem[];
   backgroundByToolUseId: ReadonlyMap<string, BackgroundItem>;
   /** Dauer beendeter Befehle (ms) nach `toolUseId`; die Befehlszeile zeigt sie rechts. */
   durationByToolUseId: ReadonlyMap<string, number>;
@@ -49,6 +50,7 @@ function entryCount(entries: readonly ChatEntry[]): number {
 export function ChatView({
   session,
   projectName,
+  backgroundItems,
   backgroundByToolUseId,
   durationByToolUseId,
   artifacts,
@@ -150,6 +152,7 @@ export function ChatView({
       <ChatTimeline
         session={session}
         entries={entries}
+        backgroundItems={backgroundItems}
         backgroundByToolUseId={backgroundByToolUseId}
         durationByToolUseId={durationByToolUseId}
         artifacts={artifacts}

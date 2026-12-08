@@ -1,5 +1,9 @@
 import type { ReactElement } from 'react';
+import { OutputPane } from '@/features/background/OutputPane';
+import { outputNotice } from '@/features/background/outputNotice';
+import { useItemOutput } from '@/features/background/useItemOutput';
 import type { ToolEntry } from '@/features/chat/buildBlocks';
+import type { BackgroundItem } from '@/lib/bindings/BackgroundItem';
 import type { ToolDetail as ToolDetailType } from '@/lib/bindings/ToolDetail';
 import { useToolDetail } from '@/features/chat/useToolDetail';
 import type { ToolDetailResult } from '@/features/chat/useToolDetail';
@@ -23,6 +27,7 @@ const COPY_LABEL: Record<CopyState, string> = {
 interface ToolDetailProps {
   sessionId: string;
   tool: ToolEntry;
+  backgroundItems: readonly BackgroundItem[];
 }
 
 interface DetailBlockProps {
@@ -58,12 +63,35 @@ export function DetailBlock({ label, text, notice }: DetailBlockProps): ReactEle
 
 /** Eingabe und Ausgabe eines aufgeklappten Werkzeug-Aufrufs. Wird nur gerendert, solange der Aufruf offen ist;
  *  erst dann lädt `useToolDetail`. */
-export function ToolDetail({ sessionId, tool }: ToolDetailProps): ReactElement {
+export function ToolDetail({ sessionId, tool, backgroundItems }: ToolDetailProps): ReactElement {
   const { detail, error }: ToolDetailResult = useToolDetail(sessionId, tool.toolUseId, tool.state);
   const isShell: boolean = SHELL_TOOLS.includes(tool.tool);
+  const liveItem: BackgroundItem | null =
+    isShell && tool.state === 'running'
+      ? (backgroundItems.find(
+          (item: BackgroundItem) =>
+            item.toolUseId === tool.toolUseId &&
+            item.kind === 'command' &&
+            item.state === 'running' &&
+            item.outputFile !== null,
+        ) ?? null)
+      : null;
+  const { preview, error: outputError } = useItemOutput(sessionId, liveItem);
 
   function renderOutput(loadedDetail: ToolDetailType): ReactElement {
     if (tool.state === 'running') {
+      if (preview !== null && !preview.missing) {
+        return (
+          <section className="tool-detail__block">
+            <h4 className="tool-detail__label">Ausgabe</h4>
+            <OutputPane
+              text={preview.text}
+              notice={outputError ?? outputNotice(preview, 'running')}
+              followsEnd
+            />
+          </section>
+        );
+      }
       return <p className="tool-detail__note">{STILL_RUNNING}</p>;
     }
     if (loadedDetail.output === '') {

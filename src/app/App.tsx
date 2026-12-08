@@ -881,6 +881,7 @@ export function App(): ReactElement {
       <ChatView
         session={session}
         projectName={projectNameOf(session)}
+        backgroundItems={backgroundItems}
         backgroundByToolUseId={backgroundByToolUseId}
         durationByToolUseId={durationByToolUseId}
         artifacts={artifacts}

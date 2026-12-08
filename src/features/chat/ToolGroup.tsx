@@ -16,6 +16,7 @@ import {
 import { formatCommandDuration } from '@/features/runs/runTexts';
 import { slotFor, type CustomSlotMatch } from '@/features/skins/matchSlot';
 import { SlotThumb } from '@/features/skins/SlotThumb';
+import type { BackgroundItem } from '@/lib/bindings/BackgroundItem';
 import type { SkinPack } from '@/lib/bindings/SkinPack';
 import './ToolGroup.css';
 
@@ -24,6 +25,7 @@ const TOOL_TOGGLE_HINT = 'Eingabe und Ausgabe dieses Aufrufs ein-/ausblenden';
 interface ToolGroupProps {
   sessionId: string;
   tools: readonly ToolEntry[];
+  backgroundItems: readonly BackgroundItem[];
   /** Die kurze Zeile des Agenten direkt vor dem Block; `null` = keine. */
   purpose: TextEntry | null;
   figures: SkinPack | null;
@@ -153,6 +155,7 @@ function ToolLine({
 export function ToolGroup({
   sessionId,
   tools,
+  backgroundItems,
   purpose,
   figures,
   customSlots,
@@ -184,7 +187,9 @@ export function ToolGroup({
           isSingle={isSingle}
           hasDot={!hasPurpose}
         />
-        {isOpen && <ToolDetail sessionId={sessionId} tool={tool} />}
+        {isOpen && (
+          <ToolDetail sessionId={sessionId} tool={tool} backgroundItems={backgroundItems} />
+        )}
       </div>
     );
   }

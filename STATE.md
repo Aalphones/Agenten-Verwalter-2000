@@ -1,8 +1,10 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-12-08_jeder-schritt-nachvollziehbar/`
-**Phase:** 2/3 — Laufende Befehle live im aufgeklappten Aufruf (ausstehend)
-**Nächster Schritt:** Live-Ausgabe für laufende Vordergrundbefehle umsetzen. Geparkt: `docs/planning/2026-12-08_notizen-in-fertigmeldung.md` (2 Phasen, ADR 092 reserviert, keine Migration).
+**Phase:** 3/3 — Unteragenten-Schritte mit Eingabe und Ausgabe (ausstehend)
+**Nächster Schritt:** Prüfen, ob Claude Code die Werkzeug-Ergebnisse von Unteragenten liefert, dann die aufklappbaren Details umsetzen. Geparkt: `docs/planning/2026-12-08_notizen-in-fertigmeldung.md` (2 Phasen, ADR 092 reserviert, keine Migration).
+
+**Phase 2:** Prüfkette grün. Bash und PowerShell lieferten in Vordergrundproben eine Ausgabedatei. 🟡 Anzeige und Mitscrollen in der Desktop-App nicht erprobt.
 
 **Zuletzt archiviert (Design-Baukasten):** `docs/archive/2026-12/2026-12-07_design-baukasten/` — Phasen 1–11 complete; Probe-Entwurf 11,2 KB mit 31 Zeilen CSS und 66 Zeilen Skript, 18 KB Pflichtlektüre; `design_*` waren in der Probe-Session nicht angeboten (Weg von Hand). 🟡 Phasen 8–9 nur per Prüfkette belegt, nicht in `pnpm tauri dev` durchgeklickt. Follow-ups in der README.
 
