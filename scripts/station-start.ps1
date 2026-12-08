@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Gibt beim Start einer Station die Plan-README und die Datei der Phase aus (.verwalter/stationen.json).
+  Gibt beim Start einer Station den Kopf der STATE.md, die Plan-README und die Datei der Phase aus (.verwalter/stationen.json).
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/station-start.ps1 -PlanDir docs/planning/<plan> -Phase 2
 #>
@@ -24,6 +24,13 @@ $Phase = $Phase -replace '^phase-', ''
 function Write-PlanFile([string]$Path) {
   Write-Output "===== $Path"
   Write-Output ([System.IO.File]::ReadAllText($Path, $utf8))
+}
+
+# Kopf der STATE.md (Stand der Umsetzung), damit die Station sie nicht selbst einsammelt.
+$state = Join-Path $repoRoot 'STATE.md'
+if (Test-Path -LiteralPath $state) {
+  Write-Output "===== $state (erste 80 Zeilen)"
+  Write-Output ((Get-Content -LiteralPath $state -TotalCount 80 -Encoding UTF8) -join "`n")
 }
 
 # Die Quelle ist nicht immer ein Plan in diesem Repo; dann startet die Station ohne diesen Block.
