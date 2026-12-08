@@ -509,6 +509,7 @@ pub enum AgentEvent {
     CommandStarted {
         tool_use_id: String,
         command: String,
+        tool: Option<String>,
         description: Option<String>,
     },
     CommandFinished {
@@ -538,6 +539,7 @@ pub enum AgentEvent {
         tool_use_id: String,
         kind: TaskKind,
         title: String,
+        tool: Option<String>,
         subagent_type: Option<String>,
         /// Beschreibung eines Prozesses, wenn sie neben dem Befehl als Titel steht.
         description: Option<String>,

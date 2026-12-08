@@ -4,7 +4,7 @@ Ziel: Zu jedem Schritt des Agenten lässt sich im Chat aufklappen, was genau auf
 
 | Phase | Titel | Rating | Status |
 |---|---|---|---|
-| 1 | Hintergrundbefehle: Befehl zeigen, Live-Ausgabe reparieren, PowerShell wie Bash | standard | pending |
+| 1 | Hintergrundbefehle: Befehl zeigen, Live-Ausgabe reparieren, PowerShell wie Bash | standard | complete |
 | 2 | Laufende Befehle live im aufgeklappten Aufruf | standard | pending |
 | 3 | Unteragenten-Schritte mit Eingabe und Ausgabe | heikel | pending |
 
@@ -43,7 +43,7 @@ Ziel: Zu jedem Schritt des Agenten lässt sich im Chat aufklappen, was genau auf
 
 ## Konfidenz
 
-- 🟡 Ob Claude Code für PowerShell im Hintergrund `task_type: "local_bash"` meldet und für PowerShell im Vordergrund ein `task_started` mit `is_backgrounded: false` schickt, ist nicht belegt. Check in Phase 1: in einer Dev-Session einen PowerShell-Aufruf mit `run_in_background` auslösen und die Rohzeilen im Agenten-Log (`docs/probes.md` → Aufzeichnung) nach `task_started` durchsuchen. Fehlt es, gilt Phase 1 für PowerShell nur für den Befehlstext, und das steht als Abweichung im Report-Back.
+- Claude Code 2.1.334 meldet für PowerShell im Hintergrund `task_type: "local_bash"`. Die Übersetzer-Probe mit der Aufzeichnung übernahm Befehl und Werkzeugname und trennte den Pfad vom Folgesatz. 🟡 Für einen kurzen Vordergrundaufruf erschien kein `task_started`. Länger laufende Vordergrundaufrufe gehören zur Prüfung in Phase 2.
 - 🟡 Ob Unteragenten-`tool_result`-Blöcke in `user`-Zeilen mit gesetztem `parent_tool_use_id` vollständig ankommen, ist nur aus dem Code (`handle_user` filtert sie heute aktiv weg) abgeleitet. Check zu Beginn von Phase 3: in einer Aufzeichnung einer Session mit Unteragent nach `"parent_tool_use_id":"toolu_` in `"type":"user"`-Zeilen suchen.
 - Fehlerklassen aus dem Vault: Abschnitte `## Fehlerklassen` für Rust/React/TypeScript/Tauri waren in dieser Umgebung nicht auffindbar (kein Treffer unter `~/.claude/knowledge/`); nicht geprüft.
 

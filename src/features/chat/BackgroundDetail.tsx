@@ -9,12 +9,14 @@ import type { CopyState } from '@/features/background/useCopyFeedback';
 import { useItemOutput } from '@/features/background/useItemOutput';
 import { useNow } from '@/features/background/useNow';
 import { SubagentTrail } from '@/features/chat/SubagentTrail';
+import { DetailBlock } from '@/features/chat/ToolDetail';
 import { trailText } from '@/features/chat/subagentTrailContent';
 import type { BackgroundItem } from '@/lib/bindings/BackgroundItem';
 import { stopBackgroundItem } from '@/lib/background';
 import { commandErrorText } from '@/lib/errors';
 import { useSessionErrorsStore } from '@/stores/sessionErrors';
 import './BackgroundDetail.css';
+import './ToolDetail.css';
 
 const LOADING = 'Lädt …';
 const NO_OUTPUT_YET = 'Noch keine Ausgabe.';
@@ -110,6 +112,7 @@ export function BackgroundDetail({ sessionId, item }: BackgroundDetailProps): Re
 
   return (
     <div className="background-detail">
+      {!isSubagent && <DetailBlock label="Befehl" text={item.title} notice={null} />}
       {renderState()}
       {renderOutput()}
       <div className="background-detail__actions">

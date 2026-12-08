@@ -75,8 +75,10 @@ pub struct Translator {
     awaiting_compact_summary: bool,
 }
 
+/// Shell-Aufruf für Bash und PowerShell.
 #[derive(Debug)]
 struct BashCall {
+    tool: String,
     command: String,
     background: bool,
 }
@@ -173,6 +175,13 @@ impl Translator {
             }];
         }
         let description = system.description.unwrap_or_default();
+        let tool = match kind {
+            TaskKind::Process => self
+                .bash_calls
+                .get(&tool_use_id)
+                .map(|call| call.tool.clone()),
+            TaskKind::Subagent => Some("Agent".to_owned()),
+        };
         let title = match kind {
             TaskKind::Process => self.process_title(&tool_use_id, description.clone()),
             TaskKind::Subagent => description.clone(),
@@ -189,6 +198,7 @@ impl Translator {
             tool_use_id: tool_use_id.clone(),
             kind,
             title,
+            tool,
             subagent_type: system.subagent_type,
             description,
         }];
@@ -231,7 +241,7 @@ impl Translator {
         }]
     }
 
-    /// Der Befehl des Bash-Aufrufs, sonst die `description` der Kommandozeile. Ein Aufruf aus dem
+    /// Der Befehl des Shell-Aufrufs, sonst die `description` der Kommandozeile. Ein Aufruf aus dem
     /// Vordergrund bleibt gemerkt: sein Ergebnis beendet noch den ausgeführten Befehl, auch wenn
     /// die Kommandozeile ihn inzwischen in den Hintergrund geschoben hat.
     fn process_title(&mut self, tool_use_id: &str, description: String) -> String {
@@ -263,7 +273,7 @@ impl Translator {
             events.extend(cache_used(line.message.id, &usage));
         }
         for block in line.message.content {
-            let command_started = self.remember_bash(&block);
+            let command_started = self.remember_shell(&block);
             events.extend(self.translate_block(block));
             events.extend(command_started);
         }
@@ -306,12 +316,12 @@ impl Translator {
             .collect()
     }
 
-    /// Merkt sich einen Bash-Aufruf; im Vordergrund beginnt damit ein ausgeführter Befehl.
-    fn remember_bash(&mut self, block: &ContentBlock) -> Option<AgentEvent> {
+    /// Merkt sich einen Shell-Aufruf; im Vordergrund beginnt damit ein ausgeführter Befehl.
+    fn remember_shell(&mut self, block: &ContentBlock) -> Option<AgentEvent> {
         let ContentBlock::ToolUse { id, name, input } = block else {
             return None;
         };
-        if name != BASH_TOOL {
+        if !is_shell_tool(name) {
             return None;
         }
         let command = input
@@ -323,6 +333,7 @@ impl Translator {
         self.bash_calls.insert(
             id.clone(),
             BashCall {
+                tool: name.clone(),
                 command: command.clone(),
                 background,
             },
@@ -333,6 +344,7 @@ impl Translator {
         Some(AgentEvent::CommandStarted {
             tool_use_id: id.clone(),
             command,
+            tool: Some(name.clone()),
             description: description_of(name, input),
         })
     }
@@ -377,7 +389,7 @@ impl Translator {
                 failed,
             });
             let text = result_text(content.as_ref());
-            let is_background_bash = match self.bash_calls.get(&tool_use_id) {
+            let is_background_shell = match self.bash_calls.get(&tool_use_id) {
                 Some(call) if !call.background => {
                     self.bash_calls.remove(&tool_use_id);
                     events.push(command_finished(tool_use_id.clone(), &text, failed));
@@ -386,7 +398,7 @@ impl Translator {
                 Some(_) => true,
                 None => false,
             };
-            let is_task = is_background_bash || self.started_tasks.contains(&tool_use_id);
+            let is_task = is_background_shell || self.started_tasks.contains(&tool_use_id);
             if is_task && let Some(path) = output_file_of(&text) {
                 let event = AgentEvent::TaskOutputFile {
                     tool_use_id: tool_use_id.clone(),
@@ -718,6 +730,10 @@ fn command_finished(tool_use_id: String, text: &str, failed: bool) -> AgentEvent
 fn output_file_of(text: &str) -> Option<String> {
     let start = text.find(OUTPUT_FILE_MARKER)? + OUTPUT_FILE_MARKER.len();
     let path = text[start..].lines().next().unwrap_or_default().trim();
+    let path = match path.rfind(".output") {
+        Some(index) => &path[..index + ".output".len()],
+        None => path.trim_end_matches('.'),
+    };
     if path.is_empty() {
         return None;
     }

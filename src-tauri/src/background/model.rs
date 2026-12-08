@@ -45,6 +45,9 @@ pub struct BackgroundItem {
     pub id: String,
     /// Verbindet den Eintrag mit der Werkzeug-Zeile im Chat.
     pub tool_use_id: String,
+    /// Werkzeug des Aufrufs, sofern im Verlauf gespeichert.
+    #[serde(default)]
+    pub tool: Option<String>,
     pub kind: BackgroundKind,
     pub state: BackgroundState,
     /// Der Befehl (Befehl, Prozess) bzw. die Aufgabe (Subagent).

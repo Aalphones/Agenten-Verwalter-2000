@@ -18,15 +18,17 @@
 
 ## Checkliste
 
-- [ ] `output_file_of`: Pfad endet hinter dem letzten Vorkommen von `.output` in der Zeile (`rfind(".output")`, Ende = Fund + 7); ohne `.output` wie bisher die Zeile, abschließender `.` entfernt. Bestehende Rust-Tests in `translate.rs` anpassen, falls einer den alten Wortlaut prüft.
-- [ ] `remember_bash`: statt `name != BASH_TOOL` → `!is_shell_tool(name)`; Funktion in `remember_shell` umbenennen, `BashCall` bleibt (Kommentar: gilt für Bash und PowerShell).
-- [ ] `BackgroundItem.tool: Option<String>` mit `#[serde(default)]`; `NewBackground` bekommt `tool`; `AgentEvent::CommandStarted` und `TaskStarted` tragen `tool: Option<String>` — `CommandStarted` aus dem Werkzeugnamen, `TaskStarted` für Prozesse aus `bash_calls` (neues Feld `BashCall.tool`), für Subagenten `Some("Agent")`. Alle Stellen, die `AgentEvent::CommandStarted`/`TaskStarted` bauen (auch `standalone/` und `codex/`, per Grep), setzen das Feld.
-- [ ] `pnpm bindings`.
-- [ ] `ToolDetail.tsx`: `DetailBlock` exportieren (unverändert), damit `BackgroundDetail` ihn nutzt.
-- [ ] `BackgroundDetail.tsx`: für `kind !== 'subagent'` vor `renderOutput()` `<DetailBlock label="Befehl" text={item.title} notice={null} />`. `ToolDetail.css` dort importieren.
-- [ ] `BackgroundLine.tsx`: `Bash` → `{item.tool ?? 'Bash'}`.
-- [ ] 🟡-Check aus der README (PowerShell-`task_started`) fahren, Ergebnis ins Report-Back.
-- [ ] `docs/glossary.md`/`docs/code-map.md` nur, falls ein neuer Begriff entsteht (sonst nichts).
-- [ ] `pnpm check` grün (`scripts/check.ps1`).
+- [x] `output_file_of`: Pfad endet hinter dem letzten Vorkommen von `.output` in der Zeile (`rfind(".output")`, Ende = Fund + 7); ohne `.output` wie bisher die Zeile, abschließender `.` entfernt. Bestehende Rust-Tests in `translate.rs` anpassen, falls einer den alten Wortlaut prüft.
+- [x] `remember_bash`: statt `name != BASH_TOOL` → `!is_shell_tool(name)`; Funktion in `remember_shell` umbenennen, `BashCall` bleibt (Kommentar: gilt für Bash und PowerShell).
+- [x] `BackgroundItem.tool: Option<String>` mit `#[serde(default)]`; `NewBackground` bekommt `tool`; `AgentEvent::CommandStarted` und `TaskStarted` tragen `tool: Option<String>` — `CommandStarted` aus dem Werkzeugnamen, `TaskStarted` für Prozesse aus `bash_calls` (neues Feld `BashCall.tool`), für Subagenten `Some("Agent")`. Alle Stellen, die `AgentEvent::CommandStarted`/`TaskStarted` bauen (auch `standalone/` und `codex/`, per Grep), setzen das Feld.
+- [x] `pnpm bindings`.
+- [x] `ToolDetail.tsx`: `DetailBlock` exportieren (unverändert), damit `BackgroundDetail` ihn nutzt.
+- [x] `BackgroundDetail.tsx`: für `kind !== 'subagent'` vor `renderOutput()` `<DetailBlock label="Befehl" text={item.title} notice={null} />`. `ToolDetail.css` dort importieren.
+- [x] `BackgroundLine.tsx`: `Bash` → `{item.tool ?? 'Bash'}`.
+- [x] 🟡-Check aus der README (PowerShell-`task_started`) fahren, Ergebnis ins Report-Back.
+- [x] `docs/glossary.md`/`docs/code-map.md` nur, falls ein neuer Begriff entsteht (sonst nichts).
+- [x] `pnpm check` grün (`scripts/check.ps1`).
 
 ## Report-Back
+
+Claude Code 2.1.334 meldete für einen PowerShell-Aufruf mit `run_in_background: true` ein `task_started` mit `task_type: "local_bash"` und `is_backgrounded: true`. Der Pfad stand im Werkzeug-Ergebnis und endete vor dem Folgesatz „You will be notified …“. Geprüft mit der lokalen Claude-Kommandozeile, die aufgeklappte Zeile wurde in der Desktop-App nicht angesehen.

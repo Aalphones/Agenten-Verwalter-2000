@@ -36,7 +36,7 @@ export function BackgroundLine({
     }
     return (
       <>
-        <span className="background-line__name">Bash</span>
+        <span className="background-line__name">{item.tool ?? 'Bash'}</span>
         <span className="background-line__note">im Hintergrund</span>
         {item.description === null ? (
           <span className="background-line__command">{item.title}</span>

@@ -32,7 +32,7 @@ interface DetailBlockProps {
   notice: string | null;
 }
 
-function DetailBlock({ label, text, notice }: DetailBlockProps): ReactElement {
+export function DetailBlock({ label, text, notice }: DetailBlockProps): ReactElement {
   const copyFeedback = useCopyFeedback();
 
   return (

@@ -428,6 +428,7 @@ struct NewBackground {
     id: String,
     tool_use_id: String,
     kind: BackgroundKind,
+    tool: Option<String>,
     title: String,
     subagent_type: Option<String>,
     description: Option<String>,
@@ -3597,6 +3598,7 @@ impl SessionState {
             AgentEvent::CommandStarted {
                 tool_use_id,
                 command,
+                tool,
                 description,
             } => self.start_background(
                 outbox,
@@ -3604,6 +3606,7 @@ impl SessionState {
                     id: tool_use_id.clone(),
                     tool_use_id,
                     kind: BackgroundKind::Command,
+                    tool,
                     title: command,
                     subagent_type: None,
                     description,
@@ -3627,6 +3630,7 @@ impl SessionState {
                 tool_use_id,
                 kind,
                 title,
+                tool,
                 subagent_type,
                 description,
             } => {
@@ -3644,6 +3648,7 @@ impl SessionState {
                             id: task_id,
                             tool_use_id,
                             kind,
+                            tool,
                             title,
                             subagent_type,
                             description,
@@ -3795,6 +3800,7 @@ impl SessionState {
         self.background.push(BackgroundItem {
             id: new.id,
             tool_use_id: new.tool_use_id,
+            tool: new.tool,
             kind: new.kind,
             state: BackgroundState::Running,
             title: new.title,

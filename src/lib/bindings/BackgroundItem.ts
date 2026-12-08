@@ -12,7 +12,11 @@ id: string,
 /**
  * Verbindet den Eintrag mit der Werkzeug-Zeile im Chat.
  */
-toolUseId: string, kind: BackgroundKind, state: BackgroundState, 
+toolUseId: string, 
+/**
+ * Werkzeug des Aufrufs, sofern im Verlauf gespeichert.
+ */
+tool: string | null, kind: BackgroundKind, state: BackgroundState, 
 /**
  * Der Befehl (Befehl, Prozess) bzw. die Aufgabe (Subagent).
  */
