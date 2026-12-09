@@ -477,6 +477,13 @@ fn complete_station(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolR
     else {
         return Err(NOT_A_STATION.to_owned());
     };
+    // Liefen die Abschluss-Schritte bei der Fertigmeldung noch, holt dieser Aufruf ihr Ergebnis ab.
+    if let Some(text) = super::pending_closing(call.app, &implementation_id, &station_id) {
+        return Ok(ToolResult::Ok {
+            text,
+            structured: None,
+        });
+    }
     // Ist der Bericht aus, geht die Meldung durch und die Notizen entfallen.
     let mut discarded: Option<&str> = None;
     let mut notes = Vec::new();

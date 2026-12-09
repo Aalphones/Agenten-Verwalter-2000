@@ -17,7 +17,7 @@ const STDERR_TAIL_LINES: usize = 20;
 const READER_GRACE: Duration = Duration::from_secs(2);
 const BASH_NAME: &str = "bash";
 
-/// Stdout bei Exit 0, sonst der Fehlschlag mit den letzten Zeilen stderr.
+/// Stdout bei Exit 0, sonst der Fehlschlag mit stdout und den letzten Zeilen stderr.
 pub fn run_program(
     argv: &[String],
     folder: &Path,
@@ -50,11 +50,11 @@ pub fn run_program(
         Waited::Exited(0) => Ok(normalized(&stdout)),
         Waited::Exited(code) => Err(Failure {
             reason: format!("Exit {code}"),
-            detail: tail_lines(&normalized(&stderr), STDERR_TAIL_LINES),
+            detail: failure_detail(&stdout, &stderr),
         }),
         Waited::TimedOut => Err(Failure {
             reason: format!("Zeitlimit {} s", timeout.as_secs()),
-            detail: tail_lines(&normalized(&stderr), STDERR_TAIL_LINES),
+            detail: failure_detail(&stdout, &stderr),
         }),
         Waited::Cancelled => Err(Failure {
             reason: "abgebrochen".to_owned(),
@@ -94,6 +94,21 @@ fn collect(reader: Receiver<String>) -> String {
     reader.recv_timeout(READER_GRACE).unwrap_or_default()
 }
 
+/// Gate-Skripte nennen den Grund ihrer Ablehnung auf stdout; ohne ihn liest der Agent nur „Exit 1“.
+fn failure_detail(stdout: &str, stderr: &str) -> String {
+    let parts: Vec<String> = [
+        normalized(stdout).trim_end().to_owned(),
+        tail_lines(&normalized(stderr), STDERR_TAIL_LINES),
+    ]
+    .into_iter()
+    .filter(|part: &String| !part.is_empty())
+    .collect();
+    parts.join(
+        "
+",
+    )
+}
+
 fn normalized(text: &str) -> String {
     text.replace("\r\n", "\n")
 }
@@ -102,4 +117,43 @@ fn tail_lines(text: &str, count: usize) -> String {
     let lines: Vec<&str> = text.trim_end().lines().collect();
     let start = lines.len().saturating_sub(count);
     lines[start..].join("\n")
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_program_keeps_its_stdout_next_to_stderr() {
+        let argv: Vec<String> = [
+            "cmd",
+            "/C",
+            "echo Grund der Sperre& echo Fehlertext 1>&2& exit /b 1",
+        ]
+        .iter()
+        .map(|part: &&str| (*part).to_owned())
+        .collect();
+        let folder = std::env::temp_dir();
+        let outcome = run_program(
+            &argv,
+            &folder,
+            &[],
+            Duration::from_secs(30),
+            &AtomicBool::new(false),
+        );
+        let Err(failure) = outcome else {
+            panic!("Exit 1 muss scheitern");
+        };
+        assert_eq!(failure.reason, "Exit 1");
+        assert!(
+            failure.detail.contains("Grund der Sperre"),
+            "stdout fehlt: {}",
+            failure.detail
+        );
+        assert!(
+            failure.detail.contains("Fehlertext"),
+            "stderr fehlt: {}",
+            failure.detail
+        );
+    }
 }

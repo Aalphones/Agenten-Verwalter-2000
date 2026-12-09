@@ -45,8 +45,8 @@ Arbeitsordner = Haupt-Checkout. Umgebungsvariablen `VERWALTER_HOOK`, `VERWALTER_
 ## Verhalten
 
 - **start:** Die Ausgabe steht als Block „Stations-Skripte (start):“ in der ersten Nachricht. Ein gescheiterter Schritt verhindert den Start nicht. Verwenden Abschluss-Schritte `{bericht}`, nennt die erste Nachricht sie und bittet den Agenten, sie nicht selbst auszuführen.
-- **gate:** Läuft vor dem Speichern der Fertigmeldung. Exit ≠ 0 oder ein MCP-Fehler lehnt sie ab, jedes Mal; der Ausgabe-Block ist der Grund, gespeichert wird nichts.
-- **abschluss:** Läuft nach dem Speichern. Der Ausgabe-Block hängt an der Antwort der Fertigmeldung; Fehler lassen die Station trotzdem fertig.
+- **gate:** Läuft vor dem Speichern der Fertigmeldung, im Hintergrund ([ADR 094](decisions/094-gate-im-hintergrund.md)). Exit ≠ 0 oder ein MCP-Fehler lehnt sie ab, jedes Mal; der Ausgabe-Block ist der Grund, gespeichert wird nichts. Ist das Gate 40 s nach Beginn der Meldung nicht fertig, lehnt die Meldung mit „läuft noch“ ab; die nächste Meldung wartet auf denselben Lauf oder holt sein Ergebnis ab.
+- **abschluss:** Läuft nach dem Speichern, im Hintergrund. Der Ausgabe-Block hängt an der Antwort der Fertigmeldung; Fehler lassen die Station trotzdem fertig. Läuft er bei der Antwort noch, liefert ein weiterer Aufruf von `implementation_complete_station` sein Ergebnis.
 - Gate und Abschluss laufen im MCP-Thread der Fertigmeldung; der Agent wartet. Die Gesamtlänge des Blocks ist je Hook-Punkt auf 30000 Zeichen begrenzt.
 
 ## `vars` und `bericht`
