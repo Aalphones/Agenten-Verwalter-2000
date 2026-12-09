@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { ReactElement } from 'react';
 import { ReportFigureFrame } from '@/features/report/ReportFigureFrame';
-import { hasDiff, mermaidView } from '@/features/report/mermaidDiff';
+import { hasDiff, mermaidView, readableClasses } from '@/features/report/mermaidDiff';
 import { stripWrappers, type RepairedMermaid } from '@/features/report/mermaidRepair';
 import {
   DIAGRAM_FAILED_TITLE,
@@ -31,7 +31,8 @@ export function ReportSummaryPicture({ picture }: ReportSummaryPictureProps): Re
   useColorSchemeVersion();
   const isVisible: boolean = useVisibleOnce(canvasRef);
   const cleaned: RepairedMermaid = stripWrappers(picture.mermaid);
-  const view: string = hasDiff(cleaned.code) ? mermaidView(cleaned.code, 'diff') : cleaned.code;
+  const code: string = readableClasses(cleaned.code);
+  const view: string = hasDiff(code) ? mermaidView(code, 'diff') : code;
   const drawing: MermaidDrawing = useMermaid(view, isVisible);
 
   function renderCanvas(): ReactElement {
