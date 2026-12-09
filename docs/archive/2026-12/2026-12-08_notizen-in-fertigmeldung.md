@@ -2,8 +2,8 @@
 
 | Phase | Inhalt | Rating | Status |
 |---|---|---|---|
-| 1 | Kern: `notes` in `implementation_complete_station`, nachsichtiger Ort für alle Notizen | standard | pending |
-| 2 | Texte an die Stationen, Skills, ADR und Doku | mechanisch | pending |
+| 1 | Kern: `notes` in `implementation_complete_station`, nachsichtiger Ort für alle Notizen | standard | complete |
+| 2 | Texte an die Stationen, Skills, ADR und Doku | mechanisch | complete |
 
 ## Anlass
 
@@ -99,10 +99,22 @@ Vorhaben-Retro „Token-Einsparung bei Design-Sessions“ (14 Sessions): Station
 
 ## Summary
 
+`implementation_complete_station` nimmt `notes` (1 bis 10 Einträge wie `report_note`) an; ein ungültiger Eintrag lässt den ganzen Aufruf scheitern, sonst landen die Notizen nach dem Gate im Review-Bericht der Phase und die Antwort nennt die Nummern. Der Ort ist für `notes` und `report_note` nachsichtig (fremde Datei, unlesbar, hinter dem Dateiende: Notiz ohne Code-Ort, `at` im Text). Mit `notes` entfällt die Abweisung ohne Erklärung. Texte der Stationen, Skills `implement` und `review`, ADR 092 und Doku nachgezogen. `tidy.rs` liest keinen Pfad der Einträge; Einträge ohne Ort sind dort schon heute der Normalfall (Schaubilder ohne `at`).
+
+Prüfkette grün; Rust-Tests grün. Nicht in der laufenden App gelaufen; ob Agenten `notes` ohne erneutes Laden des verzögert geladenen Schemas nutzen, zeigt erst der Betrieb.
+
 ## Files touched
+
+`src-tauri/src/report/{tools,mod}.rs`, `src-tauri/src/implementation/{mod,tools,start}.rs`, `src-tauri/src/commands/implementation.rs`, `src-tauri/src/agents/claude/process.rs`, `src-tauri/src/skills/bundled/{implement,review}/SKILL.md`, `docs/decisions/{092,088}`, `docs/{probes,stations-skripte,code-map,PROJECT}.md`, `STATE.md`.
 
 ## Commits
 
+`feat(report): Notizen direkt in der Fertigmeldung einer Station`
+
 ## Deviations from plan
 
+Keine.
+
 ## Follow-ups
+
+- Die neue Prüfung von `notes` hat keinen eigenen Test; sie ist nur durch die Prüfkette und vorhandene Tests abgedeckt.

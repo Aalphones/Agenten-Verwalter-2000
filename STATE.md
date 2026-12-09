@@ -1,9 +1,9 @@
 # STATE
 
 **Aktiver Plan:** kein aktiver Plan.
-**Nächster Plan:** `docs/planning/2026-12-08_notizen-in-fertigmeldung.md` (2 Phasen, ADR 092 reserviert).
+**Zuletzt archiviert (Notizen in der Fertigmeldung):** [docs/archive/2026-12/2026-12-08_notizen-in-fertigmeldung.md](docs/archive/2026-12/2026-12-08_notizen-in-fertigmeldung.md) (ADR 092, keine Migration), Release `v0.92.0` — beide Phasen complete, Prüfkette und Rust-Tests grün. 🟡 Nicht in der laufenden App gelaufen; ob Agenten `notes` ohne erneutes Laden des Schemas nutzen, zeigt erst der Betrieb.
 
-**Zuletzt archiviert:** [Jeder Schritt nachvollziehbar](docs/archive/2026-12/2026-12-08_jeder-schritt-nachvollziehbar/README.md), ADR 093. Hintergrund- und Vordergrundbefehle zeigen verfügbare Live-Ausgaben, Unteragenten-Schritte ihre gespeicherte Eingabe und Ausgabe. 🟡 Abschluss auf Wunsch ohne weitere Laufzeitprobe. Die Darstellung in der Desktop-App und die Lieferung aller Kindereignisse sind ungeprüft.
+**Davor archiviert:** [Jeder Schritt nachvollziehbar](docs/archive/2026-12/2026-12-08_jeder-schritt-nachvollziehbar/README.md), ADR 093. Hintergrund- und Vordergrundbefehle zeigen verfügbare Live-Ausgaben, Unteragenten-Schritte ihre gespeicherte Eingabe und Ausgabe. 🟡 Abschluss auf Wunsch ohne weitere Laufzeitprobe. Die Darstellung in der Desktop-App und die Lieferung aller Kindereignisse sind ungeprüft.
 
 **Zuletzt archiviert (Design-Baukasten):** `docs/archive/2026-12/2026-12-07_design-baukasten/` — Phasen 1–11 complete; Probe-Entwurf 11,2 KB mit 31 Zeilen CSS und 66 Zeilen Skript, 18 KB Pflichtlektüre; `design_*` waren in der Probe-Session nicht angeboten (Weg von Hand). 🟡 Phasen 8–9 nur per Prüfkette belegt, nicht in `pnpm tauri dev` durchgeklickt. Follow-ups in der README.
 
