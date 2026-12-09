@@ -7,7 +7,7 @@ Ziel: ein optionales Feld `fix_model` je Phase in `implementation_create` und `i
 | Phase | Inhalt | Stufe | Status |
 |---|---|---|---|
 | 1 | Feld `fix_model` im Verwalter (Datenbank, Werkzeuge, Fix-Runde, Doku) | standard | pending |
-| 2 | Planungs- und Umsetzungs-Skill im facepass-Repository setzen das Feld | mechanisch | pending |
+| 2 | Planungs- und Umsetzungs-Skill im facepass-Repository setzen das Feld; Release v0.93.0 des Verwalters | mechanisch | pending |
 
 ## Finale Abnahmekriterien
 
@@ -84,6 +84,8 @@ Repository `C:\Users\smick\develop\easyfitness\facepass`, Commit über `project-
 - [ ] `verwalter.md` angepasst
 - [ ] `stationen.md` angepasst
 - [ ] Commit im facepass-Repository
+- [ ] Plan abschließen und archivieren (`mode-implementing`)
+- [ ] Release v0.93.0 des Verwalters: `scripts/release.ps1 -Version 0.93.0 -DryRun`, dann ohne `-DryRun` (setzt Version, Commit, Tag `v0.93.0`, pusht nach `main`; `docs/conventions/releases.md`)
 
 ## Konfidenz-Ausweis
 
