@@ -168,7 +168,13 @@ impl SessionRegistry {
         let title = title.map_or(phase.title.as_str(), str::trim);
         let description = description.map_or(phase.description.as_str(), str::trim);
         self.database.with(|connection| {
-            implementation_rows::update_phase_text(connection, &phase.id, title, description)
+            implementation_rows::update_phase_head(
+                connection,
+                &phase.id,
+                title,
+                description,
+                phase.fix_model.as_ref(),
+            )
         })?;
         self.implementation_view(&view.id)
     }

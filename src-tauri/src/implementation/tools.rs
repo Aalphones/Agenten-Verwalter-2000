@@ -207,6 +207,7 @@ fn phases_schema(min_stations: u32) -> Value {
                 "description": { "type": "string", "maxLength": 500 },
                 "wave": { "type": "integer", "minimum": 1, "description": "Aufeinanderfolgende Phasen derselben Welle laufen parallel" },
                 "vars": vars_schema(),
+                "fix_model": { "type": "string", "enum": ["fable", "opusplan", "opus", "sonnet", "haiku"], "description": "Claude-Modell der Fix-Runde dieser Phase; ohne Angabe das Modell der Umsetzung" },
                 "stations": {
                     "type": "array",
                     "minItems": min_stations,

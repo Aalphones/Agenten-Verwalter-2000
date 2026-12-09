@@ -2,6 +2,7 @@
 //! Review von der meldenden Station behält (ADR 048).
 use super::*;
 use crate::agents::event::ModelId;
+use crate::implementation::model::{StationCheckContext, validate};
 
 fn station(stage: &str, model: ModelId, skill: &str) -> StationView {
     StationView {
@@ -47,6 +48,7 @@ fn phase_with(mut stations: Vec<StationView>, reporting: usize) -> PhaseView {
         wave: None,
         mark: None,
         vars: Default::default(),
+        fix_model: None,
         stations,
     }
 }
@@ -85,12 +87,35 @@ fn follow_ups(stations: Vec<StationView>, reporting: usize) -> (Vec<StationRow>,
     outcome
 }
 
+/// Wie `follow_ups`, für eine Phase mit `fix_model`.
+fn follow_ups_with_fix_model(
+    stations: Vec<StationView>,
+    reporting: usize,
+    fix_model: Option<ModelId>,
+) -> (Vec<StationRow>, Option<String>) {
+    let reporting_id = format!("station-{reporting}");
+    let mut phase = phase_with(stations, reporting);
+    phase.fix_model = fix_model;
+    let Ok(outcome) = plan_completion(&view_of(phase), &reporting_id, true) else {
+        panic!("Die Fertigmeldung mit fix_needed wurde abgelehnt");
+    };
+    outcome
+}
+
 /// Fix-Runde und zweites Review, die der Verwalter nach der Meldung anhängt.
 fn fix_round_and_second_review(
     stations: Vec<StationView>,
     reporting: usize,
 ) -> (StationRow, StationRow) {
-    let (rows, hint) = follow_ups(stations, reporting);
+    fix_round_and_second_review_with(stations, reporting, None)
+}
+
+fn fix_round_and_second_review_with(
+    stations: Vec<StationView>,
+    reporting: usize,
+    fix_model: Option<ModelId>,
+) -> (StationRow, StationRow) {
+    let (rows, hint) = follow_ups_with_fix_model(stations, reporting, fix_model);
     assert_eq!(hint, None, "Hinweis trotz freier Fix-Runde");
     let Ok([fix_round, second_review]) = <[StationRow; 2]>::try_from(rows) else {
         panic!("Erwartet: genau Fix-Runde und zweites Review");
@@ -237,4 +262,56 @@ fn third_fix_request_of_the_closing_phase_appends_nothing_and_warns() {
     let (rows, hint) = follow_ups(stations, 5);
     assert!(rows.is_empty());
     assert_eq!(hint.as_deref(), Some(FIX_LIMIT_HINT));
+}
+
+#[test]
+fn fix_model_of_the_phase_replaces_the_model_of_the_build_station() {
+    let mut build = station("Umsetzung", ModelId::Opus, "build");
+    build.tier = Some(StationTier::Heikel);
+    build.operating_mode = Some(OperatingMode::Codex);
+    build.codex_model = Some("gpt-codex".to_owned());
+    let stations = vec![build, station("Review", ModelId::Fable, "review")];
+    let (fix_round, second_review) =
+        fix_round_and_second_review_with(stations, 1, Some(ModelId::Sonnet));
+    assert_runs_as(&fix_round, ModelId::Sonnet, "build", "fix_model gesetzt");
+    assert_eq!(fix_round.operating_mode, Some(OperatingMode::Claude));
+    assert_eq!(fix_round.codex_model, None);
+    assert_eq!(fix_round.tier, Some(StationTier::Heikel));
+    assert_eq!(second_review.model, Some(ModelId::Fable));
+}
+
+#[test]
+fn without_fix_model_the_fix_round_keeps_the_model_of_the_build_station() {
+    let stations = vec![
+        station("Umsetzung", ModelId::Opus, "build"),
+        station("Review", ModelId::Fable, "review"),
+    ];
+    let (fix_round, _) = fix_round_and_second_review_with(stations, 1, None);
+    assert_runs_as(&fix_round, ModelId::Opus, "build", "ohne fix_model");
+}
+
+#[test]
+fn fix_model_replaces_sonnet_in_the_fallback_without_build_station() {
+    let stations = vec![station("Review", ModelId::Opus, "review")];
+    let (fix_round, _) = fix_round_and_second_review_with(stations, 0, Some(ModelId::Haiku));
+    assert_runs_as(&fix_round, ModelId::Haiku, "implement", "Notfall");
+    assert_eq!(fix_round.operating_mode, Some(OperatingMode::Claude));
+}
+
+#[test]
+fn validate_rejects_an_unknown_fix_model_by_field_name() {
+    let phase: PhaseInput = serde_json::from_value(serde_json::json!({
+        "key": "1",
+        "title": "Phase",
+        "fix_model": "gpt",
+        "stations": [{ "stage": "Umsetzung" }],
+    }))
+    .expect("Eingabe lesbar");
+    let Err(message) = validate(&[phase], &[], &StationCheckContext::default()) else {
+        panic!("Ein unbekanntes fix_model wurde angenommen");
+    };
+    assert!(
+        message.starts_with("phases[0].fix_model: unbekanntes Modell „gpt“"),
+        "{message}"
+    );
 }

@@ -295,6 +295,7 @@ pub fn plan_change(
                     .unwrap_or_default()
                     .trim()
                     .to_owned(),
+                fix_model: input.fix_model_id(),
                 removed_station_ids: upcoming_stations(phase)
                     .map(|station: &StationView| station.id.clone())
                     .collect(),

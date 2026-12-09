@@ -435,7 +435,8 @@ fn fix_rounds(phase: &PhaseView) -> usize {
 
 /// Fix-Runde (Betriebsart, Modell, Aufwand und Skill der letzten Umsetzungs-Station der Phase,
 /// sonst der letzten Abschluss-Station, sonst `implement` auf Sonnet) und danach noch einmal die
-/// Stufe der meldenden Station.
+/// Stufe der meldenden Station. Trägt die Phase `fix_model`, läuft die Fix-Runde mit diesem Modell
+/// und der Betriebsart Claude (ADR 094); Aufwand, Stufe und Skill bleiben die der Vorlage.
 fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
     let last_of = |stage: &str| {
         phase
@@ -445,7 +446,7 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
             .find(|station: &&StationView| station.stage == stage)
     };
     // Ohne Vorbild bleibt die Betriebsart offen: die Fix-Runde erbt sie beim Start.
-    let (fix_plan, fix_skill, fix_tier) =
+    let (mut fix_plan, fix_skill, fix_tier) =
         match last_of(BUILD_STAGE).or_else(|| last_of(CLOSING_STAGE)) {
             Some(source) => (source.plan(), source.skill.clone(), source.tier),
             None => (
@@ -457,6 +458,13 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
                 None,
             ),
         };
+    if let Some(model) = phase.fix_model {
+        // Ein geerbtes Codex-Modell machte das Claude-Modell wirkungslos: Betriebsart erzwingen.
+        fix_plan.model = Some(model);
+        fix_plan.operating_mode = Some(OperatingMode::Claude);
+        fix_plan.codex_model = None;
+        fix_plan.local_model = None;
+    }
     let row = |stage: String,
                plan: StationPlan,
                tier: Option<StationTier>,
@@ -537,6 +545,7 @@ pub fn build_view(
             wave: phase.wave,
             mark: phase.mark,
             vars: phase.vars.clone(),
+            fix_model: phase.fix_model,
             stations: stored
                 .stations
                 .iter()
@@ -807,6 +816,7 @@ pub fn phase_rows(
             wave: input.wave,
             mark: None,
             vars: vars_of(input.vars.as_ref()),
+            fix_model: input.fix_model_id(),
         });
     }
     (phases, stations)

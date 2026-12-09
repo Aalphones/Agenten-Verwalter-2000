@@ -10,4 +10,9 @@ export type PhaseInput = { key: string, title: string, description?: string, wav
  * Werte für die Stations-Skripte des Projekts; als Text gelesen, damit `check_vars` einen
  * Wert, der kein String ist, beim Namen nennt.
  */
-vars?: { [key: string]: string }, };
+vars?: { [key: string]: string }, 
+/**
+ * Claude-Modell der Fix-Runde dieser Phase; als Text gelesen, damit `validate` einen
+ * unbekannten Namen beim Feld nennt.
+ */
+fix_model?: 'fable' | 'opusplan' | 'opus' | 'sonnet' | 'haiku', };

@@ -197,6 +197,8 @@ pub struct PhaseView {
     pub mark: Option<PhaseMark>,
     /// Werte für die Stations-Skripte; gelten vor denen der Umsetzung.
     pub vars: BTreeMap<String, String>,
+    /// Claude-Modell der Fix-Runde dieser Phase; ohne Angabe gilt das Modell der Umsetzung.
+    pub fix_model: Option<ModelId>,
     pub stations: Vec<StationView>,
 }
 
@@ -312,6 +314,20 @@ pub struct PhaseInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "{ [key: string]: string }")]
     pub vars: Option<serde_json::Map<String, serde_json::Value>>,
+    /// Claude-Modell der Fix-Runde dieser Phase; als Text gelesen, damit `validate` einen
+    /// unbekannten Namen beim Feld nennt.
+    #[serde(default, rename = "fix_model", skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "'fable' | 'opusplan' | 'opus' | 'sonnet' | 'haiku'")]
+    pub fix_model: Option<String>,
+}
+
+impl PhaseInput {
+    /// Nur nach `validate` aufrufen: dann ist ein gesetzter Name bekannt.
+    pub fn fix_model_id(&self) -> Option<ModelId> {
+        self.fix_model
+            .as_deref()
+            .and_then(|name: &str| enum_from_text::<ModelId>(name).ok())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -483,6 +499,14 @@ pub fn validate(
         }
         if let Some(vars) = &phase.vars {
             check_vars(&format!("{field}.vars"), vars)?;
+        }
+        if let Some(model) = &phase.fix_model {
+            check_model(
+                &format!("{field}.fix_model"),
+                model,
+                Some(OperatingMode::Claude),
+                context,
+            )?;
         }
         if phase.stations.is_empty() && !begun_keys.contains(&key) {
             return Err(format!("{field}.stations: mindestens eine Station"));

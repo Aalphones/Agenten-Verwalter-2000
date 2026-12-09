@@ -44,6 +44,8 @@ pub struct PhaseRow {
     pub wave: Option<u32>,
     pub mark: Option<PhaseMark>,
     pub vars: BTreeMap<String, String>,
+    /// Claude-Modell der Fix-Runde dieser Phase; ohne Angabe gilt das Modell der Umsetzung.
+    pub fix_model: Option<ModelId>,
 }
 
 /// Die Spalte `vars` als JSON-Text; die Karte ist schon geprüft, ein Fehler ist also unmöglich.
@@ -103,7 +105,7 @@ const IMPLEMENTATION_COLUMNS: &str = "id, project_id, name, source, created_by_s
      created_at, finished_at, auto_start, stop_after_current, pending_change, cancelled_at, \
      pending_cancel, vars";
 const PHASE_COLUMNS: &str =
-    "id, implementation_id, position, key, title, description, wave, mark, vars";
+    "id, implementation_id, position, key, title, description, wave, mark, vars, fix_model";
 const STATION_COLUMNS: &str = "s.id, s.phase_id, s.position, s.stage, s.model, s.by_user, \
      s.skill, s.brief, s.session_id, s.started_at, s.completed_at, s.result, s.effort, \
      s.operating_mode, s.codex_model, s.local_model, s.tier";
@@ -151,7 +153,7 @@ fn insert_phases(
         connection.execute(
             &format!(
                 "INSERT INTO implementation_phases ({PHASE_COLUMNS}) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
             ),
             params![
                 phase.id,
@@ -163,6 +165,7 @@ fn insert_phases(
                 phase.wave,
                 phase.mark.as_ref().map(enum_to_text).transpose()?,
                 vars_to_text(&phase.vars),
+                phase.fix_model.as_ref().map(enum_to_text).transpose()?,
             ],
         )?;
     }
@@ -335,6 +338,7 @@ fn read_implementation(row: &Row<'_>) -> rusqlite::Result<ImplementationRow> {
 struct StoredPhase {
     row: PhaseRow,
     mark: Option<String>,
+    fix_model: Option<String>,
 }
 
 impl StoredPhase {
@@ -350,14 +354,17 @@ impl StoredPhase {
                 wave: row.get(6)?,
                 mark: None,
                 vars: vars_from_text(&row.get::<_, String>(8)?),
+                fix_model: None,
             },
             mark: row.get(7)?,
+            fix_model: row.get(9)?,
         })
     }
 
     fn into_row(self) -> Result<PhaseRow, CommandError> {
         Ok(PhaseRow {
             mark: self.mark.as_deref().map(enum_from_text).transpose()?,
+            fix_model: self.fix_model.as_deref().map(enum_from_text).transpose()?,
             ..self.row
         })
     }
@@ -416,15 +423,23 @@ impl StoredStation {
     }
 }
 
-pub fn update_phase_text(
+/// Titel, Beschreibung und Fix-Modell einer Phase.
+pub fn update_phase_head(
     connection: &Connection,
     phase_id: &str,
     title: &str,
     description: &str,
+    fix_model: Option<&ModelId>,
 ) -> Result<(), CommandError> {
     connection.execute(
-        "UPDATE implementation_phases SET title = ?2, description = ?3 WHERE id = ?1",
-        params![phase_id, title, description],
+        "UPDATE implementation_phases SET title = ?2, description = ?3, fix_model = ?4 \
+         WHERE id = ?1",
+        params![
+            phase_id,
+            title,
+            description,
+            fix_model.map(enum_to_text).transpose()?
+        ],
     )?;
     Ok(())
 }
@@ -636,6 +651,7 @@ pub struct BegunPhaseChange {
     pub phase_id: String,
     pub title: String,
     pub description: String,
+    pub fix_model: Option<ModelId>,
     pub removed_station_ids: Vec<String>,
     /// Positionen ab 0; `replace_upcoming_phases` setzt sie hinter die verbleibenden Stationen.
     pub stations: Vec<StationRow>,
@@ -704,11 +720,12 @@ fn replace_upcoming_stations(
             ));
         }
     }
-    update_phase_text(
+    update_phase_head(
         connection,
         &phase.phase_id,
         &phase.title,
         &phase.description,
+        phase.fix_model.as_ref(),
     )?;
     let first_position: u32 = connection.query_row(
         "SELECT COALESCE(MAX(position) + 1, 0) FROM implementation_stations WHERE phase_id = ?1",

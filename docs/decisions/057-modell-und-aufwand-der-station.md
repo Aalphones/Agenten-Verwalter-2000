@@ -1,6 +1,6 @@
 # 057 — Modell und Denkaufwand der Station auf der Karte
 
-**Status:** angenommen · **Datum:** 2026-11-06 · erweitert durch [ADR 079](079-betriebsart-je-session.md#stationen) (Betriebsart und Modell je Betriebsart)
+**Status:** angenommen · **Datum:** 2026-11-06 · erweitert durch [ADR 079](079-betriebsart-je-session.md#stationen) (Betriebsart und Modell je Betriebsart) · eingeschränkt durch [ADR 095](095-modell-der-fix-runde.md) (Modell der Fix-Runde je Phase)
 
 ## Kontext
 
