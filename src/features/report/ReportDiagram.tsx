@@ -9,7 +9,7 @@ import {
   type ReportCommenting,
 } from '@/features/report/reportCommentsContext';
 import { entryKey } from '@/features/report/reportDigest';
-import { hasDiff, mermaidView } from '@/features/report/mermaidDiff';
+import { hasDiff, mermaidView, readableClasses } from '@/features/report/mermaidDiff';
 import {
   stripWrappers,
   type MermaidRepair,
@@ -55,8 +55,9 @@ export function ReportDiagram({ scope, figure, mermaid }: ReportDiagramProps): R
   const isVisible: boolean = useVisibleOnce(canvasRef);
   // Zaun und `init`-Kopf weg, bevor die Ansichten die erste Zeile als Diagrammart lesen.
   const cleaned: RepairedMermaid = stripWrappers(mermaid);
-  const isDiff: boolean = hasDiff(cleaned.code);
-  const view: string = isDiff ? mermaidView(cleaned.code, mode) : cleaned.code;
+  const code: string = readableClasses(cleaned.code);
+  const isDiff: boolean = hasDiff(code);
+  const view: string = isDiff ? mermaidView(code, mode) : code;
   const drawing: MermaidDrawing = useMermaid(view, isVisible);
   const repairs: readonly MermaidRepair[] =
     drawing.kind === 'ready' ? [...cleaned.repairs, ...drawing.repairs] : [];

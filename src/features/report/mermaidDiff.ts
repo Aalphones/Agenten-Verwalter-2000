@@ -124,15 +124,74 @@ function nodesOfLine(bare: string, isEdge: boolean): string[] {
   return id === undefined ? [] : [id];
 }
 
+/** Die Klasse einer Art in den Farben der App; dieselbe Zeile für eigene Marker und für Klassen, die ein Agent selbst
+ *  `add`, `del` oder `chg` nennt. */
+function classDefLine(kind: DiffKind, colors: DiffColors): string {
+  const fill: string = withAlpha(colors[kind], FILL_ALPHA[kind], 'hex8');
+  return `  classDef ${kind} fill:${fill},stroke:${colors[kind]},stroke-width:2px${kind === 'del' ? `,${DASHED}` : ''}`;
+}
+
+const CLASS_DEF_LINE = /^\s*classDef\s+(\S+)\s+(.*)$/;
+const FILL_VALUE = /(?:^|,)\s*fill\s*:\s*(#[0-9a-f]{3,8})\b/i;
+const HAS_TEXT_COLOR = /(?:^|,)\s*color\s*:/i;
+const DARK_TEXT = '#1f1f1f';
+const LIGHT_TEXT = '#f5f5f5';
+/** Ab dieser Helligkeit (0 bis 1) ist eine Füllung hell genug für dunkle Schrift. */
+const LIGHT_FILL = 0.55;
+/** Unter dieser Deckkraft scheint der Hintergrund durch, die Schrift des Themas passt dann. */
+const OPAQUE_ENOUGH = 0.5;
+
+/** Relative Helligkeit und Deckkraft einer Hex-Farbe (`#rgb`, `#rrggbb`, `#rrggbbaa`); null, wenn nicht lesbar. */
+function fillOf(hex: string): { light: number; alpha: number } | null {
+  let digits: string = hex.slice(1);
+  if (digits.length === 3 || digits.length === 4) {
+    digits = digits.replace(/./g, (digit: string) => digit + digit);
+  }
+  if (digits.length !== 6 && digits.length !== 8) {
+    return null;
+  }
+  const [red, green, blue] = [0, 2, 4].map(
+    (start: number) => parseInt(digits.slice(start, start + HEX_CHANNELS), 16) / 255,
+  );
+  const alpha: number = digits.length === 8 ? parseInt(digits.slice(6), 16) / 255 : 1;
+  return { light: 0.2126 * (red ?? 0) + 0.7152 * (green ?? 0) + 0.0722 * (blue ?? 0), alpha };
+}
+
+/** Macht Klassen, die der Agent selbst schreibt, im Thema lesbar: `add`, `del` und `chg` bekommen die Farben der App;
+ *  jede andere Klasse mit deckender Füllung, aber ohne Schriftfarbe, bekommt eine Schrift, die sich von der Füllung
+ *  abhebt. Ohne das steht die helle Schrift des dunklen Themas auf einer hellen Füllung. */
+export function readableClasses(code: string, colors: DiffColors = readDiffColors()): string {
+  return code
+    .split('\n')
+    .map((line: string): string => {
+      const match: RegExpExecArray | null = CLASS_DEF_LINE.exec(line);
+      const name: string | undefined = match?.[1];
+      const style: string | undefined = match?.[2];
+      if (name === undefined || style === undefined) {
+        return line;
+      }
+      if (name === 'add' || name === 'del' || name === 'chg') {
+        return classDefLine(name, colors);
+      }
+      const fill: string | undefined = FILL_VALUE.exec(style)?.[1];
+      const parsed = fill === undefined ? null : fillOf(fill);
+      if (parsed === null || parsed.alpha < OPAQUE_ENOUGH || HAS_TEXT_COLOR.test(style)) {
+        return line;
+      }
+      return `${line.trimEnd()},color:${parsed.light >= LIGHT_FILL ? DARK_TEXT : LIGHT_TEXT}`;
+    })
+    .join('\n');
+}
+
 function styleLines(
   nodes: Readonly<Record<DiffKind, ReadonlySet<string>>>,
   edges: readonly (readonly [number, DiffKind])[],
   colors: DiffColors,
 ): string[] {
   const out: string[] = [
-    `  classDef add fill:${withAlpha(colors.add, FILL_ALPHA.add, 'hex8')},stroke:${colors.add},stroke-width:2px`,
-    `  classDef del fill:${withAlpha(colors.del, FILL_ALPHA.del, 'hex8')},stroke:${colors.del},stroke-width:2px,${DASHED}`,
-    `  classDef chg fill:${withAlpha(colors.chg, FILL_ALPHA.chg, 'hex8')},stroke:${colors.chg},stroke-width:2px`,
+    classDefLine('add', colors),
+    classDefLine('del', colors),
+    classDefLine('chg', colors),
   ];
   for (const kind of ['add', 'del', 'chg'] as const) {
     if (nodes[kind].size > 0) {
