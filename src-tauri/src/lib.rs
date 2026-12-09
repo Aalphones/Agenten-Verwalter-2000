@@ -157,7 +157,8 @@ pub fn run() {
             app.manage(report::TidyRuns::default());
             app.manage(report::SummaryRuns::default());
             app.manage(report::ReportNudges::default());
-            app.manage(implementation::gate::StationGates::default());
+            app.manage(implementation::background::StationGates::default());
+            app.manage(implementation::background::StationClosings::default());
             // Ohne Server fehlen nur Artefakte und Betrachter; `artifacts_list`, `file_view_url` und
             // `vault_preview_url` melden das.
             match artifacts::server::start(app.handle().clone()) {
