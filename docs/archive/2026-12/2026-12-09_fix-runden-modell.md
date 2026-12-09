@@ -6,8 +6,8 @@ Ziel: ein optionales Feld `fix_model` je Phase in `implementation_create` und `i
 
 | Phase | Inhalt | Stufe | Status |
 |---|---|---|---|
-| 1 | Feld `fix_model` im Verwalter (Datenbank, Werkzeuge, Fix-Runde, Doku) | standard | pending |
-| 2 | Planungs- und Umsetzungs-Skill im facepass-Repository setzen das Feld; Release v0.93.0 des Verwalters | mechanisch | pending |
+| 1 | Feld `fix_model` im Verwalter (Datenbank, Werkzeuge, Fix-Runde, Doku) | standard | complete |
+| 2 | Planungs- und Umsetzungs-Skill im facepass-Repository setzen das Feld; Release v0.93.0 des Verwalters | mechanisch | complete |
 
 ## Finale Abnahmekriterien
 
@@ -54,15 +54,15 @@ Ziel: ein optionales Feld `fix_model` je Phase in `implementation_create` und `i
 
 ### Checkliste
 
-- [ ] Migration und `migrations.rs`
-- [ ] `PhaseRow`, Insert, Lesen, `BegunPhaseChange`, `update_phase_head`
-- [ ] `PhaseInput`, `PhaseView`, `validate`, `phase_rows`, `build_view`
-- [ ] `phases_schema` in `tools.rs`
-- [ ] `fix_stations` und Doc-Kommentar darüber (`mod.rs:358`)
-- [ ] Tests (a)–(d)
-- [ ] `pnpm bindings`, Probe kompiliert
-- [ ] ADR `docs/decisions/094-modell-der-fix-runde.md` (Kontext, Optionen „fest Sonnet" / „Feld je Phase" / „lassen", Entscheidung, Konsequenzen); in ADR 057 Kopfzeile „eingeschränkt durch ADR 094"
-- [ ] `docs/glossary.md` Eintrag Fix-Runde um das Feld ergänzen
+- [x] Migration und `migrations.rs`
+- [x] `PhaseRow`, Insert, Lesen, `BegunPhaseChange`, `update_phase_head`
+- [x] `PhaseInput`, `PhaseView`, `validate`, `phase_rows`, `build_view`
+- [x] `phases_schema` in `tools.rs`
+- [x] `fix_stations` und Doc-Kommentar darüber (`mod.rs:358`)
+- [x] Tests (a)–(d)
+- [x] `pnpm bindings`, Probe kompiliert
+- [x] ADR `docs/decisions/094-modell-der-fix-runde.md` (Kontext, Optionen „fest Sonnet" / „Feld je Phase" / „lassen", Entscheidung, Konsequenzen); in ADR 057 Kopfzeile „eingeschränkt durch ADR 094"
+- [x] `docs/glossary.md` Eintrag Fix-Runde um das Feld ergänzen
 
 ## Phase 2 — facepass-Skills setzen das Feld (mechanisch)
 
@@ -81,11 +81,11 @@ Repository `C:\Users\smick\develop\easyfitness\facepass`, Commit über `project-
 
 ### Checkliste
 
-- [ ] `verwalter.md` angepasst
-- [ ] `stationen.md` angepasst
-- [ ] Commit im facepass-Repository
-- [ ] Plan abschließen und archivieren (`mode-implementing`)
-- [ ] Release v0.93.0 des Verwalters: `scripts/release.ps1 -Version 0.93.0 -DryRun`, dann ohne `-DryRun` (setzt Version, Commit, Tag `v0.93.0`, pusht nach `main`; `docs/conventions/releases.md`)
+- [x] `verwalter.md` angepasst
+- [x] `stationen.md` angepasst
+- [x] Commit im facepass-Repository
+- [x] Plan abschließen und archivieren (`mode-implementing`)
+- [x] Release v0.93.0 des Verwalters: `scripts/release.ps1 -Version 0.93.0 -DryRun`, dann ohne `-DryRun` (setzt Version, Commit, Tag `v0.93.0`, pusht nach `main`; `docs/conventions/releases.md`)
 
 ## Konfidenz-Ausweis
 
@@ -95,10 +95,20 @@ Repository `C:\Users\smick\develop\easyfitness\facepass`, Commit über `project-
 
 ## Summary
 
+Jede Phase kann `fix_model` tragen (Claude-Modellname). Die Fix-Runde startet dann mit Betriebsart Claude auf diesem Modell, Aufwand, Stufe und Skill kommen weiter von der Vorbild-Station. Ohne Feld bleibt alles wie bisher. Die facepass-Skills setzen `fix_model: "sonnet"` bei Prüftiefe `heikel`. ADR 095 (Migration 032). Release `v0.93.0`.
+
 ## Files touched
+
+Verwalter: `src-tauri/src/implementation/{mod,model,tools,start,tests}.rs`, `src-tauri/src/db/{implementations,migrations}.rs`, `src-tauri/src/db/migrations/032_*.sql`, `src/lib/bindings/`, `docs/decisions/095`, `docs/glossary.md`. facepass: `.claude/skills/project-planning/references/verwalter.md`, `.claude/skills/project-implementing/references/stationen.md`.
 
 ## Commits
 
+Verwalter `b31a281a` (feat(implementation): Modell der Fix-Runde je Phase über fix_model); facepass `08a7946` (docs(skills): Planer setzt fix_model sonnet je heikler Phase).
+
 ## Deviations from plan
 
+ADR trägt die Nummer 095 statt 094 (094 war inzwischen für „Gate im Hintergrund“ vergeben).
+
 ## Follow-ups
+
+- Nach den ersten heiklen Umsetzungen mit `fix_model` den Verbrauch der Fix-Runden mit `consumption_compare` prüfen: ob Sonnet heikle Befunde ausreichend fixt.

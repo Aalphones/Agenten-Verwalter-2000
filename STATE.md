@@ -1,6 +1,8 @@
 # STATE
 
 **Aktiver Plan:** kein aktiver Plan.
+**Zuletzt archiviert (Modell der Fix-Runde je Phase):** [docs/archive/2026-12/2026-12-09_fix-runden-modell.md](docs/archive/2026-12/2026-12-09_fix-runden-modell.md) (ADR 095, Migration 032), Release `v0.93.0` — beide Phasen complete, Prüfkette und 18 Tests grün. 🟡 Nicht in der laufenden App gelaufen; ob Sonnet heikle Befunde ausreichend fixt, zeigt erst der Betrieb (Verbrauch der Fix-Runden mit `consumption_compare` prüfen).
+
 **Zuletzt archiviert (Notizen in der Fertigmeldung):** [docs/archive/2026-12/2026-12-08_notizen-in-fertigmeldung.md](docs/archive/2026-12/2026-12-08_notizen-in-fertigmeldung.md) (ADR 092, keine Migration), Release `v0.92.0` — beide Phasen complete, Prüfkette und Rust-Tests grün. 🟡 Nicht in der laufenden App gelaufen; ob Agenten `notes` ohne erneutes Laden des Schemas nutzen, zeigt erst der Betrieb.
 
 **Davor archiviert:** [Jeder Schritt nachvollziehbar](docs/archive/2026-12/2026-12-08_jeder-schritt-nachvollziehbar/README.md), ADR 093. Hintergrund- und Vordergrundbefehle zeigen verfügbare Live-Ausgaben, Unteragenten-Schritte ihre gespeicherte Eingabe und Ausgabe. 🟡 Abschluss auf Wunsch ohne weitere Laufzeitprobe. Die Darstellung in der Desktop-App und die Lieferung aller Kindereignisse sind ungeprüft.
