@@ -252,6 +252,6 @@ pub async fn implementation_complete_station(
             "Diese Station meldet der Agent selbst.".to_owned(),
         ));
     }
-    implementation::complete_station(&app, &id, &station_id, &result, false, None)?;
+    implementation::complete_station(&app, &id, &station_id, &result, false, None, Vec::new())?;
     Ok(())
 }

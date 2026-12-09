@@ -36,7 +36,8 @@ const NO_LOCAL_MODEL: &str =
 const MAX_GIT_COMMITS: usize = 3;
 
 const FIRST_MESSAGE_FOOTER: &str = "Melde diese Station mit dem Werkzeug \
-    implementation_complete_station fertig, mit einer Zeile Ergebnis. Endet deine Antwort ohne \
+    implementation_complete_station fertig, mit einer Zeile Ergebnis. Erklärungen für den \
+    Review-Bericht gibst du dort als notes mit. Endet deine Antwort ohne \
     diese Meldung, wartet die Umsetzung auf den Benutzer. Gib keine Einstiegszeile aus.";
 
 /// Die erste Nachricht der Session einer Station. `/<skill>` steht allein in der ersten Zeile,

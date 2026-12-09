@@ -52,7 +52,7 @@ Arbeitsordner = Haupt-Checkout. Umgebungsvariablen `VERWALTER_HOOK`, `VERWALTER_
 ## `vars` und `bericht`
 
 - `implementation_create`: optional `vars` (Objekt) oben und je Phase; `implementation_set_phases`: optional `vars` je Phase. Schlüssel `^[a-z][a-z0-9_]{0,31}$`, Werte Strings bis 200 Zeichen, höchstens 20.
-- `implementation_complete_station`: optional `bericht` (bis 20000 Zeichen); wird nicht gespeichert, nur an die Abschluss-Schritte gereicht.
+- `implementation_complete_station`: optional `bericht` (bis 20000 Zeichen); wird nicht gespeichert, nur an die Abschluss-Schritte gereicht. Optional `notes` (1 bis 10 Einträge, je wie `report_note`); sie landen im Review-Bericht der Phase.
 
 ## Laufprotokoll
 

@@ -360,17 +360,18 @@ fn artifacts_prompt(dir: &Path, can_publish: bool, has_tools: bool) -> String {
 /// HTML-Bericht (ADR 073).
 fn report_prompt() -> String {
     "Review-Bericht dieser Umsetzung: Erkläre jede Wirkung deiner Änderungen einmal, dort, wo sie \
-     steht — nicht jeden Arbeitsschritt. Je Wirkung ein Aufruf mcp__verwalter__report_note mit \
-     headline (eine Zeile, höchstens 80 Zeichen, was sich für Benutzer oder System ändert) und \
-     text (das Warum in zwei, drei Sätzen); ohne at gilt dein letzter Edit; Risiken mit kind \
-     risk. Ändert deine Phase einen Ablauf oder die Grenzen zwischen Modulen, zeichne genau das \
+     steht — nicht jeden Arbeitsschritt. Je Wirkung ein Eintrag in notes von \
+     implementation_complete_station mit headline (eine Zeile, höchstens 80 Zeichen, was sich \
+     für Benutzer oder System ändert), text (das Warum in zwei, drei Sätzen) und at auf die \
+     Stelle; Risiken mit kind risk. mcp__verwalter__report_note nur für Notizen unterwegs. \
+     Ändert deine Phase einen Ablauf oder die Grenzen zwischen Modulen, zeichne genau das \
      mit mcp__verwalter__report_figure (Mermaid); „+ “, „- “ oder „~ “ vor einer Zeile markieren \
      neu, entfällt, geändert. Sonst kein Schaubild. Bei Oberflächen je Bildschirm ein Aufruf \
      mcp__verwalter__report_screen mit deinen Fotos je Breite und Thema, dem Entwurfsbild \
      daneben, der Abweichung in einer Zeile und dem Klickpfad öffnen → tun → erwartet mit \
-     Vorher- und Nachher-Bild. Im Review nur echte Befunde, je Befund report_note mit kind \
-     finding, severity (must: blockiert die Abnahme, should: vor dem Merge beheben, minor: \
-     Kleinkram) und at. Im Fix report_note mit resolves auf den Befund. Schreibe keinen \
+     Vorher- und Nachher-Bild. Im Review nur echte Befunde, je Befund ein Eintrag in notes \
+     mit kind finding, severity (must: blockiert die Abnahme, should: vor dem Merge beheben, \
+     minor: Kleinkram) und at. Im Fix notes mit resolves auf den Befund. Schreibe keinen \
      HTML-Bericht und kein Abnahme-Artefakt; Tests, Abdeckung und Mutation liest der Verwalter \
      selbst."
         .to_owned()

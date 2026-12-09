@@ -35,6 +35,6 @@ Regeln des Projekts (`AGENTS.md`, `CLAUDE.md`) gehen allem vor, was hier steht.
 
 ## Station
 
-- Zum Schluss `implementation_complete_station` aufrufen (ist das Schema noch nicht geladen, zuerst laden), mit `result` als einer Zeile von höchstens 200 Zeichen.
+- Zum Schluss `implementation_complete_station` aufrufen (ist das Schema noch nicht geladen, zuerst laden), mit `result` als einer Zeile von höchstens 200 Zeichen. Erklärungen für den Review-Bericht als `notes` im selben Aufruf mitgeben (je Eintrag `headline`, `text`, `at`).
 - Nennt die erste Nachricht Abschluss-Skripte, den vollen Stationskommentar als `bericht` mitgeben und deren Schritte nicht selbst ausführen.
 - Bei offener Frage, roten Prüfbefehlen oder unerfüllten Kriterien nicht melden, sondern fragen. Die Umsetzung wartet dann auf den Benutzer.

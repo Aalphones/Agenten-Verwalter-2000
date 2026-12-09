@@ -33,7 +33,7 @@ Regeln des Projekts (`AGENTS.md`, `CLAUDE.md`) gehen allem vor, was hier steht. 
 
 ## Station
 
-- Gibt es die Werkzeuge `report_*` (ist das Schema noch nicht geladen, zuerst laden), je Befund ein `report_note` mit `kind: "finding"`, `headline` (eine Zeile, höchstens 80 Zeichen), `severity` (`must`: blockiert die Abnahme, `should`: vor dem Merge beheben, `minor`: Kleinkram) und `at: "<pfad>:<zeile>"`.
+- Gibt es die Werkzeuge `report_*` (ist das Schema noch nicht geladen, zuerst laden), je Befund ein Eintrag in `notes` der Fertigmeldung (`implementation_complete_station`; `report_note` nur, wenn ein Befund unterwegs festgehalten werden soll) mit `kind: "finding"`, `headline` (eine Zeile, höchstens 80 Zeichen), `severity` (`must`: blockiert die Abnahme, `should`: vor dem Merge beheben, `minor`: Kleinkram) und `at: "<pfad>:<zeile>"`.
 - Zum Schluss `implementation_complete_station` aufrufen, mit `result` als einer Zeile von höchstens 200 Zeichen; gibt es Befunde, die behoben werden müssen, zusätzlich `fix_needed: true`.
 - Nennt die erste Nachricht Abschluss-Skripte, den vollen Stationskommentar als `bericht` mitgeben und deren Schritte nicht selbst ausführen.
 - Lässt sich das Review nicht abschließen, nicht melden, sondern fragen.

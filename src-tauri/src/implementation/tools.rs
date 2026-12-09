@@ -18,6 +18,7 @@ use crate::agents::availability::AvailabilityService;
 use crate::changes::model::ChangesReach;
 use crate::codex::models::{CodexModel, CodexModels, CodexService};
 use crate::mcp_access::tools::{ToolCall, ToolResult, ToolSet, ToolSpec};
+use crate::report;
 use crate::sessions::registry::SessionRegistry;
 use crate::station_hooks::needs;
 
@@ -29,6 +30,7 @@ const COMPLETE_STATION: &str = "implementation_complete_station";
 const CANCEL: &str = "implementation_cancel";
 const NO_REGISTRY: &str = "Der Verwalter startet noch";
 const NOT_A_STATION: &str = "Diese Session ist keine Station.";
+const NOTES_DISCARDED: &str = "Review-Bericht ist ausgeschaltet; notes verworfen.";
 const MAX_RESULT_CHARS: usize = 200;
 /// Länge des Berichts, den die Abschluss-Schritte des Projekts weiterreichen (Phase 3).
 const MAX_BERICHT_CHARS: usize = 20000;
@@ -137,12 +139,20 @@ impl ToolSet for ImplementationTools {
             ToolSpec {
                 name: COMPLETE_STATION,
                 description: "Meldet die Station dieser Session fertig, mit einer Zeile Ergebnis; \
-                              `fix_needed` bei einem Review, das eine Fix-Runde braucht.",
+                              `fix_needed` bei einem Review, das eine Fix-Runde braucht; \
+                              `notes` hängt Erklärungen an den Review-Bericht.",
                 input_schema: json!({
                     "type": "object",
                     "properties": {
                         "result": { "type": "string", "minLength": 1, "maxLength": MAX_RESULT_CHARS },
                         "fix_needed": { "type": "boolean" },
+                        "notes": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 10,
+                            "items": report::tools::note_item_schema(),
+                            "description": "Erklärungen, Risiken, Befunde für den Review-Bericht, je Eintrag wie report_note; statt einzelner report_note-Aufrufe zum Schluss",
+                        },
                         "bericht": {
                             "type": "string",
                             "maxLength": MAX_BERICHT_CHARS,
@@ -450,6 +460,8 @@ struct CompleteArguments {
     fix_needed: bool,
     #[serde(default)]
     bericht: Option<String>,
+    #[serde(default)]
+    notes: Option<Vec<Value>>,
 }
 
 /// Die Station wird über die aufrufende Session gefunden, nie über eine Angabe des Agenten.
@@ -465,6 +477,16 @@ fn complete_station(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolR
     else {
         return Err(NOT_A_STATION.to_owned());
     };
+    // Ist der Bericht aus, geht die Meldung durch und die Notizen entfallen.
+    let mut discarded: Option<&str> = None;
+    let mut notes = Vec::new();
+    if let Some(given) = &arguments.notes {
+        if report::is_switched_off(call.app) {
+            discarded = Some(NOTES_DISCARDED);
+        } else {
+            notes = report::tools::prepare_completion_notes(call, given)?;
+        }
+    }
     let outcome = super::complete_station(
         call.app,
         &implementation_id,
@@ -472,10 +494,16 @@ fn complete_station(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolR
         &arguments.result,
         arguments.fix_needed,
         arguments.bericht.as_deref(),
+        notes,
     )
     .map_err(|error| error.to_string())?;
+    let mut text = outcome.text();
+    if let Some(sentence) = discarded {
+        text.push(' ');
+        text.push_str(sentence);
+    }
     Ok(ToolResult::Ok {
-        text: outcome.text(),
+        text,
         structured: None,
     })
 }

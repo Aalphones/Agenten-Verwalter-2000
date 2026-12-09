@@ -39,6 +39,9 @@ const HEADLINE_MISSING: &str =
 const SEVERITY_MISSING: &str = "severity fehlt: must, should oder minor.";
 const SEVERITY_ONLY_FINDING: &str = "severity nur bei kind finding.";
 
+/// Beginn jedes Satzes, mit dem `anchor::resolve` eine nicht eindeutige Stelle ablehnt.
+const AMBIGUOUS_PREFIX: &str = "Stelle nicht eindeutig";
+const MAX_COMPLETION_NOTES: usize = 10;
 const MAX_TEXT_CHARS: usize = 1500;
 const MAX_HEADLINE_CHARS: usize = 80;
 const MAX_CAPTION_CHARS: usize = 120;
@@ -98,20 +101,29 @@ fn note_spec() -> ToolSpec {
         description: "Hängt eine Erklärung, ein Risiko oder einen Befund an den Review-Bericht \
                       dieser Phase; ohne at gilt der letzte Edit. headline ist Pflicht, bei \
                       kind finding auch severity.",
-        input_schema: json!({
-            "type": "object",
-            "properties": {
-                "headline": { "type": "string", "minLength": 1, "maxLength": MAX_HEADLINE_CHARS, "description": "Schlagzeile in einer Zeile: was sich für Benutzer oder System ändert" },
-                "text": { "type": "string", "minLength": 1, "maxLength": MAX_TEXT_CHARS, "description": "Markdown" },
-                "at": at_schema(),
-                "severity": { "type": "string", "enum": ["must", "should", "minor"], "description": "Nur bei kind finding, dort Pflicht: must blockiert die Abnahme, should ist vor dem Merge zu beheben, minor ist Kleinkram" },
-                "kind": { "type": "string", "enum": ["why", "risk", "finding"], "description": "Vorgabe why" },
-                "resolves": { "type": "string", "pattern": "^n[0-9]+$", "description": "Behobener Befund dieser Phase, z. B. \"n3\"" },
-            },
-            "required": ["headline", "text"],
-            "additionalProperties": false,
-        }),
+        input_schema: note_item_schema(),
     }
+}
+
+fn note_properties() -> Value {
+    json!({
+        "headline": { "type": "string", "minLength": 1, "maxLength": MAX_HEADLINE_CHARS, "description": "Schlagzeile in einer Zeile: was sich für Benutzer oder System ändert" },
+        "text": { "type": "string", "minLength": 1, "maxLength": MAX_TEXT_CHARS, "description": "Markdown" },
+        "at": at_schema(),
+        "severity": { "type": "string", "enum": ["must", "should", "minor"], "description": "Nur bei kind finding, dort Pflicht: must blockiert die Abnahme, should ist vor dem Merge zu beheben, minor ist Kleinkram" },
+        "kind": { "type": "string", "enum": ["why", "risk", "finding"], "description": "Vorgabe why" },
+        "resolves": { "type": "string", "pattern": "^n[0-9]+$", "description": "Behobener Befund dieser Phase, z. B. \"n3\"" },
+    })
+}
+
+/// Ein Eintrag wie bei `report_note`; auch ein Element von `notes` der Fertigmeldung.
+pub fn note_item_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": note_properties(),
+        "required": ["headline", "text"],
+        "additionalProperties": false,
+    })
 }
 
 fn figure_spec() -> ToolSpec {
@@ -288,6 +300,52 @@ struct NoteArguments {
 
 fn note(station: &Station<'_>) -> Result<u32, String> {
     let arguments: NoteArguments = parse(station.call.arguments)?;
+    let entry = note_entry(station, arguments)?;
+    store(station, entry, |_, _| Ok(()))
+}
+
+/// Die Notizen der Fertigmeldung, alle geprüft, noch nichts gespeichert. Jeder fehlerhafte
+/// Eintrag steht als `notes[<i>]: <Satz>` in der Meldung.
+pub fn prepare_completion_notes(
+    call: &ToolCall<'_>,
+    notes: &[Value],
+) -> Result<Vec<NewEntry>, String> {
+    if notes.is_empty() || notes.len() > MAX_COMPLETION_NOTES {
+        return Err(format!("notes: 1 bis {MAX_COMPLETION_NOTES} Einträge"));
+    }
+    let station = station_of(call)?;
+    let mut entries: Vec<NewEntry> = Vec::with_capacity(notes.len());
+    let mut problems: Vec<String> = Vec::new();
+    for (index, note) in notes.iter().enumerate() {
+        match parse::<NoteArguments>(note).and_then(|arguments| note_entry(&station, arguments)) {
+            Ok(entry) => entries.push(entry),
+            Err(message) => problems.push(format!("notes[{index}]: {message}")),
+        }
+    }
+    if problems.is_empty() {
+        Ok(entries)
+    } else {
+        Err(problems.join("\n"))
+    }
+}
+
+/// Hängt die vorbereiteten Notizen an den Bericht und meldet der Oberfläche den neuen Stand; die
+/// vergebenen Nummern in Reihenfolge der Einträge.
+pub fn store_completion_notes(
+    app: &AppHandle,
+    implementation_id: &str,
+    entries: Vec<NewEntry>,
+) -> Result<Vec<u32>, CommandError> {
+    let registry = app.state::<SessionRegistry>();
+    let stored: Result<Vec<u32>, CommandError> = entries
+        .into_iter()
+        .map(|entry: NewEntry| registry.append_report_entry(entry, |_, _| Ok(())))
+        .collect();
+    emit_changed(app, implementation_id);
+    stored
+}
+
+fn note_entry(station: &Station<'_>, arguments: NoteArguments) -> Result<NewEntry, String> {
     let headline = checked_headline(&arguments.headline)?;
     let text = arguments.text.trim().to_owned();
     check_length("text", &text, 1, MAX_TEXT_CHARS)?;
@@ -303,18 +361,59 @@ fn note(station: &Station<'_>) -> Result<u32, String> {
         .as_deref()
         .map(|given: &str| resolved_finding(station, given))
         .transpose()?;
-    let anchor = match arguments.at.as_deref() {
-        Some(at) => anchor_at(station, at)?,
-        None => anchor_of_last_edit(station)?,
-    };
+    let place = place_of(station, arguments.at.as_deref())?;
     let mut entry = new_entry(station, EntryTool::Note);
     entry.note_kind = Some(kind);
     entry.resolves = resolves;
     entry.headline = Some(headline);
     entry.severity = severity;
     entry.text = text;
-    anchor.apply(&mut entry);
-    store(station, entry, |_, _| Ok(()))
+    match place {
+        Place::Anchored(anchor) => anchor.apply(&mut entry),
+        Place::Text(at) => entry.text = format!("{at} — {}", entry.text),
+        Place::None => {}
+    }
+    Ok(entry)
+}
+
+/// Wo eine Notiz steht. Ohne Code-Ort steht `at` im Text (ADR 092), damit kein Pfad gespeichert
+/// wird, den der Bericht als Datei suchen würde.
+enum Place {
+    Anchored(Anchor),
+    Text(String),
+    None,
+}
+
+/// Nachsichtig: nur ein Formatfehler in `at` und eine nicht eindeutige Stelle lehnen ab.
+fn place_of(station: &Station<'_>, at: Option<&str>) -> Result<Place, String> {
+    let Some(at) = at else {
+        return Ok(anchor_of_last_edit(station).map_or(Place::None, Place::Anchored));
+    };
+    let (path, from, to) = anchor::parse_at(at)?;
+    let as_text = || Place::Text(at.trim().to_owned());
+    let resolved = match resolved(station, &path) {
+        Ok(resolved) => resolved,
+        Err(error) if error.starts_with(AMBIGUOUS_PREFIX) => return Err(error),
+        Err(_) => return Ok(as_text()),
+    };
+    let Some(content) = anchor::read_text(&resolved.absolute) else {
+        return Ok(as_text());
+    };
+    let count = u32::try_from(content.lines().count()).unwrap_or(u32::MAX);
+    if from > count {
+        return Ok(as_text());
+    }
+    let to = to.min(count);
+    let Some(anchor_text) = anchor::lines_text(&content, from, to) else {
+        return Ok(as_text());
+    };
+    Ok(Place::Anchored(Anchor {
+        repository_key: resolved.repository_key,
+        path: resolved.path,
+        line_from: from,
+        line_to: to,
+        anchor_text,
+    }))
 }
 
 /// Die Schlagzeile als eine Zeile; leer oder zu lang lehnt mit dem festen Satz ab.

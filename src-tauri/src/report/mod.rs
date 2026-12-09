@@ -63,7 +63,7 @@ const SONNET_FAILED: &str = "Sonnet nicht erreichbar:";
 const NOTHING_TO_SUMMARIZE: &str = "noch keine Phase begonnen";
 const NO_SESSION_TO_ORDER: &str = "keine Session des Vorhabens geladen";
 /// Der Fehlertext, mit dem die erste Fertigmeldung ohne Bericht zurückgeht (`completion_gap`).
-pub const NO_REPORT_HINT: &str = "Du hast Dateien geändert, aber nichts im Review-Bericht erklärt. Erkläre deine Änderungen jetzt mit mcp__verwalter__report_note (das Warum in zwei, drei Sätzen, at auf die Stelle) und melde dann erneut fertig. Eine zweite Meldung ohne Erklärung geht durch.";
+pub const NO_REPORT_HINT: &str = "Du hast Dateien geändert, aber nichts im Review-Bericht erklärt. Melde erneut fertig und gib die Erklärungen als notes mit (je Eintrag headline, text und at auf die Stelle). Eine zweite Meldung ohne Erklärung geht durch.";
 
 /// `<data_dir>\reports\<implementation_id>`; die Bilder liegen je Phase in einem Unterordner mit
 /// deren ID (`phase_dir`), weil die Nummern der Einträge je Phase von vorn zählen.
@@ -582,7 +582,7 @@ pub fn on_station_completed(app: &AppHandle, implementation_id: &str, station_id
 }
 
 /// Ob der Schalter „Review-Bericht“ aus ist; ohne Datenbank gilt er nicht als aus.
-fn is_switched_off(app: &AppHandle) -> bool {
+pub(crate) fn is_switched_off(app: &AppHandle) -> bool {
     let Some(database) = app.try_state::<Arc<Database>>() else {
         return false;
     };

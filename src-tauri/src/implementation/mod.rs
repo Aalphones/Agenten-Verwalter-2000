@@ -19,6 +19,7 @@ use crate::agents::event::ModelId;
 use crate::db::implementations::{
     ChangeRow, ImplementationRow, PhaseRow, StationRow, StoredImplementation,
 };
+use crate::db::report::NewEntry;
 use crate::error::CommandError;
 use crate::sessions::model::SessionStatus;
 use crate::sessions::registry::SessionRegistry;
@@ -186,13 +187,17 @@ pub fn complete_station(
     result: &str,
     fix_needed: bool,
     bericht: Option<&str>,
+    notes: Vec<NewEntry>,
 ) -> Result<CompleteOutcome, CommandError> {
     let registry = app.state::<SessionRegistry>();
     let view = registry.implementation_view(implementation_id)?;
     let (followups, hint) =
         plan_completion(&view, station_id, fix_needed).map_err(CommandError::Implementation)?;
     // Der Agent liest den Satz als Fehler seines Werkzeug-Aufrufs; gespeichert ist noch nichts.
-    if let Some(hint) = crate::report::completion_gap(app, &view, station_id) {
+    // Mit Notizen ist die Lücke geschlossen.
+    if notes.is_empty()
+        && let Some(hint) = crate::report::completion_gap(app, &view, station_id)
+    {
         return Err(CommandError::Implementation(hint.to_owned()));
     }
     // Jedes Gate lehnt ab, solange es scheitert (anders als die einmalige Berichtslücke).
@@ -209,6 +214,22 @@ pub fn complete_station(
         return Err(CommandError::Implementation(gate.text));
     }
     registry.store_station_completion(station_id, result.trim(), &followups)?;
+    let notes_hint =
+        (!notes.is_empty()).then(|| {
+            match crate::report::tools::store_completion_notes(app, implementation_id, notes) {
+                Ok(numbers) => {
+                    let names: Vec<String> = numbers
+                        .iter()
+                        .map(|number: &u32| format!("n{number}"))
+                        .collect();
+                    format!("Notizen angehängt: {}.", names.join(", "))
+                }
+                Err(error) => {
+                    eprintln!("Notizen der Station {station_id} nicht gespeichert: {error}");
+                    format!("Notizen nicht gespeichert: {error}")
+                }
+            }
+        });
     let closing_texts = HookTexts {
         result: Some(result.trim()),
         bericht: bericht.filter(|text: &&str| !text.trim().is_empty()),
@@ -222,7 +243,10 @@ pub fn complete_station(
     );
     crate::report::on_station_completed(app, implementation_id, station_id);
     let mut outcome = after_completion(app, &registry, implementation_id)?;
-    outcome.hint = join_hints(hint, closing.map(|report: HookReport| report.text));
+    outcome.hint = join_hints(
+        join_hints(hint, notes_hint),
+        closing.map(|report: HookReport| report.text),
+    );
     Ok(outcome)
 }
 

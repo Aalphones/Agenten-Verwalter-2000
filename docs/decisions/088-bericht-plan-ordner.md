@@ -6,4 +6,4 @@
 
 **Entscheidung:** Beides. `docs/planning` im Arbeitsordner des Vorhabens ist ein gültiger Ort ohne `repository_key`. Die Fertigmeldung fragt nur nach, wenn eine geschriebene Datei als Ort annehmbar ist. Ein längerer Bereich in `at` endet nach 80 Zeilen.
 
-**Konsequenzen:** Eine Notiz am Plan-Ordner hat keinen Code-Block und kein Sprungziel; Pfad und Zeilen stehen vorn im Text, eine Notiz der Art Risiko verliert dort ihre Kennzeichnung. Wer nur in andere Ordner oder in ein nicht eingetragenes Repository schreibt, wird nicht mehr nach einer Erklärung gefragt. Mehrfach vorhandene relative Pfade regelt weiter ADR 086.
+**Konsequenzen:** Eine Notiz am Plan-Ordner hat keinen Code-Block und kein Sprungziel; Pfad und Zeilen stehen vorn im Text, eine Notiz der Art Risiko verliert dort ihre Kennzeichnung. Wer nur in andere Ordner oder in ein nicht eingetragenes Repository schreibt, wird nicht mehr nach einer Erklärung gefragt. Mehrfach vorhandene relative Pfade regelt weiter ADR 086. Die Ablehnung von Dateien außerhalb entfällt mit ADR 092.
