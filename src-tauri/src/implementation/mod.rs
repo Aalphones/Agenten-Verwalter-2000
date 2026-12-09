@@ -1,5 +1,6 @@
 //! Umsetzung eines Plans: Phasen, Stationen, Werkzeuge für den Agenten (ADR 048).
 pub mod changes;
+pub mod gate;
 pub mod hooks;
 pub mod model;
 pub mod report;
@@ -25,6 +26,7 @@ use crate::sessions::model::SessionStatus;
 use crate::sessions::registry::SessionRegistry;
 use crate::settings::model::OperatingMode;
 use crate::station_hooks::{HookPoint, HookReport};
+use gate::{GateState, StationGates};
 use hooks::HookTexts;
 use model::{
     ChangeSummary, ChangeView, ImplementationChangedEvent, ImplementationRemovedEvent,
@@ -201,13 +203,15 @@ pub fn complete_station(
         return Err(CommandError::Implementation(hint.to_owned()));
     }
     // Jedes Gate lehnt ab, solange es scheitert (anders als die einmalige Berichtslücke).
-    let gate = run_station_hook(
-        &registry,
-        &view,
-        station_id,
-        HookPoint::Gate,
-        HookTexts::default(),
-    );
+    let gate = match collect_gate(app, &view, station_id) {
+        GateState::Finished(gate) => gate,
+        GateState::Running { elapsed } => {
+            return Err(CommandError::Implementation(gate::running_text(elapsed)));
+        }
+        GateState::Gone => {
+            return Err(CommandError::Implementation(gate::GONE_TEXT.to_owned()));
+        }
+    };
     if let Some(gate) = gate
         && gate.failed
     {
@@ -248,6 +252,22 @@ pub fn complete_station(
         closing.map(|report: HookReport| report.text),
     );
     Ok(outcome)
+}
+
+/// Gate-Schritte der Station im Hintergrund (ADR 094): ein Ergebnis abholen oder kurz warten.
+fn collect_gate(
+    app: &AppHandle,
+    view: &ImplementationView,
+    station_id: &str,
+) -> GateState<Option<HookReport>> {
+    let gates = app.state::<StationGates>();
+    let app = app.clone();
+    let view = view.clone();
+    let id = station_id.to_owned();
+    gates.collect_or_start(station_id, gate::WAIT, move || {
+        let registry = app.state::<SessionRegistry>();
+        run_station_hook(&registry, &view, &id, HookPoint::Gate, HookTexts::default())
+    })
 }
 
 /// Stations-Skripte nur für Stationen des Agenten mit Session; die des Benutzers (Merge) lösen

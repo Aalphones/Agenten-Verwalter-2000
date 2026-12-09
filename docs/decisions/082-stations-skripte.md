@@ -24,5 +24,5 @@ Die Retro „MI Settings aufräumen“ zählte je Station rund sechs gleiche Auf
 ## Konsequenzen
 
 - Code aus dem Repo läuft unbeaufsichtigt mit den Rechten des Benutzers.
-- Die Fertigmeldung kann warten, solange Gate-Schritte laufen (Zeitlimit des MCP-Aufrufs der Kommandozeile ungemessen).
+- Die Fertigmeldung kann warten, solange Gate-Schritte laufen. Gemessen: Claude Code bricht nach 60 s ab; seitdem läuft das Gate im Hintergrund ([ADR 094](094-gate-im-hintergrund.md)).
 - Das Laufprotokoll wird nicht aufgeräumt: rund 26 000 Zeilen im Jahr bei 10 Schritten × 50 Stationen je Woche.
