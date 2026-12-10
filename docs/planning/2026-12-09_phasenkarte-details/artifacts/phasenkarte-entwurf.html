@@ -1,0 +1,364 @@
+<title>Phasenkarte Entwurf</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: Kartei-Ausschnitt, eine Spalte; große Karte je Zustand (fertig, läuft, offen), kleine Karten als Nachbarn. Nebeninfos einzeilig, Langtexte aufklappbar. */
+  :root {
+    --bg: #1b2120;
+    --surface: #232b29;
+    --surface-2: #2a3331;
+    --border: #3a4542;
+    --border-subtle: #2f3a37;
+    --fg: #e7ecea;
+    --fg-2: #b6c1bd;
+    --fg-muted: #859490;
+    --accent: #fb923c;
+    --accent-fg: #1b1208;
+    --run: #6ea8fe;
+    --done: #5fd08c;
+    --wait: #f2b54a;
+    --warn-bg: rgba(242, 181, 74, 0.12);
+    --run-bg: rgba(110, 168, 254, 0.12);
+    --done-bg: rgba(95, 208, 140, 0.12);
+    --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f3f5f4; --surface: #ffffff; --surface-2: #eef1f0; --border: #cfd7d4; --border-subtle: #e1e7e5;
+      --fg: #1d2523; --fg-2: #46524f; --fg-muted: #6b7975; --accent: #c2570c; --accent-fg: #ffffff;
+      --run: #1d6fd6; --done: #17804a; --wait: #9a6208;
+      --warn-bg: rgba(154, 98, 8, 0.1); --run-bg: rgba(29, 111, 214, 0.08); --done-bg: rgba(23, 128, 74, 0.09);
+      color-scheme: light;
+    }
+  }
+  :root[data-theme="light"] {
+    --bg: #f3f5f4; --surface: #ffffff; --surface-2: #eef1f0; --border: #cfd7d4; --border-subtle: #e1e7e5;
+    --fg: #1d2523; --fg-2: #46524f; --fg-muted: #6b7975; --accent: #c2570c; --accent-fg: #ffffff;
+    --run: #1d6fd6; --done: #17804a; --wait: #9a6208;
+    --warn-bg: rgba(154, 98, 8, 0.1); --run-bg: rgba(29, 111, 214, 0.08); --done-bg: rgba(23, 128, 74, 0.09);
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px; line-height: 1.5;
+    padding-block: 24px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 820px; margin: 0 auto; display: grid; gap: 14px; }
+  .mono { font-family: var(--font-mono); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .intro { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+  .intro h1 { margin: 0; font-size: 18px; font-weight: 650; }
+  .intro p { margin: 2px 0 0; color: var(--fg-muted); font-size: 12px; }
+  .toggle { display: inline-flex; gap: 8px; align-items: center; font-size: 12px; color: var(--fg-2); cursor: pointer; }
+  .toggle input { accent-color: var(--accent); width: 15px; height: 15px; }
+
+  .total {
+    display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 9px 14px; border: 1px solid var(--border-subtle);
+    border-radius: 8px; background: var(--surface); font-size: 12px; color: var(--fg-2);
+  }
+  .total b { color: var(--fg); font-weight: 600; }
+  .total .lbl { color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; align-self: center; }
+
+  .label { margin: 10px 0 0; color: var(--fg-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; }
+
+  .small {
+    display: flex; gap: 10px; align-items: center; padding: 7px 14px; border-radius: 8px; background: var(--surface);
+    border: 1px solid var(--border-subtle); color: var(--fg-2); font-size: 13px;
+  }
+  .small .t { font-weight: 600; color: var(--fg); }
+  .small .m { margin-left: auto; color: var(--fg-muted); font-size: 12px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--fg-muted); flex: none; }
+  .dot.done { background: var(--done); border-color: var(--done); }
+
+  .card {
+    display: grid; gap: 12px; padding: 16px 20px; border: 1px solid var(--border-subtle); border-left: 3px solid var(--border);
+    border-radius: 12px; background: var(--surface); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+  }
+  .card.run { border-left-color: var(--run); }
+  .card.done { border-left-color: var(--done); }
+  .head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; }
+  .head h2 { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 15px; font-weight: 650; }
+  .chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; background: var(--done-bg); color: var(--fg); white-space: nowrap; }
+  .nr { color: var(--fg-muted); font-size: 11px; }
+  .sub { margin: -6px 0 0; color: var(--fg-muted); font-size: 12px; }
+  .rec { margin: -4px 0 0; color: var(--fg-2); font-size: 12px; }
+  .state { margin: 0; color: var(--fg-2); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+  .state .tag { font-size: 11px; padding: 1px 8px; border-radius: 999px; }
+  .tag.run { background: var(--run-bg); color: var(--run); }
+  .tag.done { background: var(--done-bg); color: var(--done); }
+  .tag.wait { background: var(--warn-bg); color: var(--wait); }
+
+  .block { display: grid; gap: 7px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+  .bh { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+  .bh h3 { margin: 0; color: var(--fg-muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  .src {
+    display: none; font-family: var(--font-mono); font-size: 10.5px; padding: 1px 7px; border-radius: 4px;
+    border: 1px dashed var(--border); color: var(--fg-muted); text-align: right;
+  }
+  .src.new { color: var(--accent); border-color: var(--accent); }
+  body.show-src .src { display: inline-block; }
+  .block p { margin: 0; color: var(--fg-2); }
+  .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--fg); }
+  .meta-line { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--fg-muted); font-size: 12px; }
+  .meta-line b { color: var(--fg-2); font-weight: 500; }
+
+  /* Verbrauch: eine Zeile */
+  .costline {
+    display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding-top: 12px;
+    border-top: 1px solid var(--border-subtle); font-size: 12.5px; color: var(--fg-2); font-variant-numeric: tabular-nums;
+  }
+  .costline .k { color: var(--fg-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .costline .usd { color: var(--fg); font-size: 14px; font-weight: 650; }
+  .costline .sep { color: var(--border); }
+  .costline .meter { position: relative; width: 72px; height: 6px; border-radius: 3px; background: var(--surface-2); flex: none; }
+  .costline .fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--run); }
+  .costline .fill.hi { background: var(--wait); }
+  .costline .fill.ok { background: var(--done); }
+  .costline .med { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--fg); opacity: 0.75; }
+  .costline .hi-t { color: var(--wait); }
+  .costline .ok-t { color: var(--done); }
+  .costline .grow { margin-left: auto; }
+
+  details { border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--surface-2); }
+  summary { cursor: pointer; padding: 7px 12px; color: var(--fg-2); font-size: 12.5px; list-style: none; display: flex; gap: 8px; align-items: center; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸"; color: var(--fg-muted); font-size: 11px; transition: transform 0.12s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  summary small { margin-left: auto; color: var(--fg-muted); font-size: 11.5px; }
+  summary:focus-visible, .btn:focus-visible, .tabbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .long { padding: 2px 14px 14px; display: grid; gap: 8px; max-height: 340px; overflow: auto; }
+  .long h4 { margin: 8px 0 0; font-size: 12px; color: var(--fg); }
+  .long p { color: var(--fg-2); font-size: 13px; margin: 0; }
+  .long ul { margin: 0; padding-left: 18px; color: var(--fg-2); font-size: 13px; display: grid; gap: 2px; }
+  .long code, pre { font-family: var(--font-mono); font-size: 12px; }
+  .long code { color: var(--accent); }
+  pre { margin: 0; color: var(--fg-2); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre b { color: var(--accent); font-weight: 600; }
+  .tabs { display: flex; gap: 4px; padding: 0 12px 8px; }
+  .tabbtn { height: 24px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--fg-muted); font: inherit; font-size: 12px; cursor: pointer; }
+  .tabbtn[aria-selected="true"] { background: var(--surface); color: var(--fg); border-color: var(--fg-muted); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn {
+    height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: 6px; background: transparent;
+    color: var(--fg-2); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-2); color: var(--fg); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+  .btn.primary:hover { opacity: 0.9; background: var(--accent); color: var(--accent-fg); }
+
+  .note { margin: 6px 0 0; color: var(--fg-muted); font-size: 12px; max-width: 70ch; }
+</style>
+
+<div class="wrap">
+  <div class="intro">
+    <div>
+      <h1>Phasenkarte mit Auftrag, Abschluss und Verbrauch</h1>
+      <p>Entwurf der Kartei, Stand 2. Alle Werte sind Beispieldaten.</p>
+    </div>
+    <label class="toggle" for="src-toggle"><input type="checkbox" id="src-toggle"> Datenquellen anzeigen</label>
+  </div>
+
+  <div class="total">
+    <span class="lbl">Umsetzung gesamt</span>
+    <span><b class="num">$ 9,41</b> bisher</span>
+    <span><b class="num">127</b> Aufrufe</span>
+    <span>Opus-Anteil <b class="num">78 %</b></span>
+    <span class="src new">ImplementationConsumption</span>
+  </div>
+
+  <p class="label">Fertig</p>
+  <div class="small"><span class="dot done"></span><span class="t">1 · Umsetzung</span><span class="m">fertig · 38 min · $ 2,31</span></div>
+
+  <!-- Karte: fertig -->
+  <article class="card done" aria-label="Phase 2 fertig">
+    <div class="head">
+      <h2>Phase 2 · Umsetzung</h2>
+      <span class="chip">Claude · Sonnet 5.5 · hoch</span>
+      <span class="nr mono">#3</span>
+    </div>
+    <p class="sub">Normalisierungsschicht</p>
+    <p class="state"><span class="tag done">fertig</span><span class="num">Dienstag 14:41 bis 15:36 · 55 min Laufzeit</span></p>
+
+    <div class="block">
+      <div class="bh"><h3>Abschluss</h3><span class="src">station.result, bericht (neu)</span></div>
+      <p>Normalisierung für Preise, Zustände und Sprachcodes umgesetzt, 14 Tests grün. Offen: Rundung bei Währungen ohne Nachkommastellen, steht als Hinweis im Bericht.</p>
+      <details>
+        <summary>Ganzen Bericht lesen <small>2 Absätze · 3 Notizen</small></summary>
+        <div class="long">
+          <h4>Umgesetzt</h4>
+          <p>Neue Schicht <code>normalize/</code> mit je einer Funktion für Preise, Zustände und Sprachcodes. Eingaben der Quelle laufen nur noch hier durch, alle Aufrufer wurden umgestellt.</p>
+          <h4>Notizen</h4>
+          <ul>
+            <li>Währungen ohne Nachkommastellen (JPY) werden aktuell auf zwei Stellen gerundet.</li>
+            <li>Zustand „gebraucht, ohne Zubehör“ hat keine Entsprechung und fällt auf „gebraucht“.</li>
+            <li>14 neue Tests, die alten 31 laufen unverändert.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+
+    <div class="costline" title="Kontext Start 18k · Spitze 142k · 1 Verdichtung · 4 Umschreibungen · Hauptthema Tests schreiben, 41 %">
+      <span class="k">Verbrauch</span>
+      <span class="usd">$ 4,92</span>
+      <span class="meter" role="img" aria-label="4,92 Dollar bei einem Median von 2,14 Dollar"><span class="fill hi" style="width: 82%"></span><span class="med" style="left: 36%"></span></span>
+      <span class="hi-t">2,3 × Median</span>
+      <span class="sep">·</span><span>58 Aufrufe</span>
+      <span class="sep">·</span><span>Kontext-Spitze 142k</span>
+      <span class="sep">·</span><span>1 Verdichtung</span>
+      <span class="src new grow">StationConsumption</span>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" type="button">Chat öffnen</button>
+      <button class="btn" type="button">Changes · 6 Dateien</button>
+    </div>
+  </article>
+
+  <p class="label">Läuft</p>
+  <!-- Karte: läuft -->
+  <article class="card run" aria-label="Phase 3 läuft">
+    <div class="head">
+      <h2>Phase 3 · Umsetzung</h2>
+      <span class="chip">Claude · Opus 5.5 · hoch</span>
+      <span class="nr mono">#4</span>
+    </div>
+    <p class="sub">Angebotsnormalisierung und Matching</p>
+    <p class="rec">heikel · empfohlen: Opus 5.5 · GPT-6.2-Astra</p>
+    <p class="state"><span class="tag run">läuft</span><span class="num">seit 12 min · gestartet 16:02</span></p>
+
+    <div class="block">
+      <div class="bh"><h3>Auftrag</h3><span class="src">Kurzfassung aus station.brief</span></div>
+      <p class="clamp">Aus den rohen Angeboten der Quelle ein einheitliches Format ableiten und mit dem Bestand abgleichen. Matching über Seriennummer, dann über Titel und Jahr. Unsichere Treffer in die Prüfqueue legen, nie automatisch zusammenführen.</p>
+      <div class="meta-line"><span>Skill <b class="mono">mode-implementing</b></span><span>Welle <b>2</b></span><span>Vorgänger <b>Phase 2, fertig</b></span></div>
+      <details>
+        <summary>Ganzen Auftrag und Startprompt lesen <small>2.310 Zeichen</small></summary>
+        <div class="tabs" role="tablist">
+          <button class="tabbtn" role="tab" type="button" aria-selected="true" data-pane="a">Auftrag</button>
+          <button class="tabbtn" role="tab" type="button" aria-selected="false" data-pane="s">Startprompt</button>
+        </div>
+        <div class="long" data-pane="a">
+          <h4>Ziel</h4>
+          <p>Rohangebote der Quelle in ein einheitliches Format überführen und je Angebot den passenden Katalogeintrag finden. Ergebnis ist eine Zuordnung mit Sicherheitswert, keine Zusammenführung.</p>
+          <h4>Vorgehen</h4>
+          <ul>
+            <li>Zuerst Treffer über die Seriennummer, falls die Quelle eine liefert.</li>
+            <li>Danach über Titel und Erscheinungsjahr, Titel vorher mit der Schicht aus Phase 2 normalisieren.</li>
+            <li>Sicherheitswert unter 0,9 wandert in die Prüfqueue, nie automatisch zusammenführen.</li>
+            <li>Jedes Angebot behält das Abrufdatum der Quelle.</li>
+          </ul>
+          <h4>Nicht anfassen</h4>
+          <p>Das Datenmodell des Bestands, die Bewertung und die Oberfläche. Beides folgt in den Phasen 4 und 5.</p>
+          <h4>Fertig, wenn</h4>
+          <ul>
+            <li>Die Zuordnung läuft für alle Angebote der Testdaten durch.</li>
+            <li>Mindestens ein Test je Matching-Stufe, einer für die Prüfqueue.</li>
+            <li>Ergebnis nennt Trefferquote und Anzahl offener Zweifelsfälle.</li>
+          </ul>
+        </div>
+        <div class="long" data-pane="s" hidden>
+<pre><b>Auftrag:</b> Rohangebote in ein einheitliches Format überführen und je Angebot den Katalogeintrag finden … (siehe Reiter „Auftrag“)
+<b>Phase:</b> 3 · Angebotsnormalisierung und Matching
+<b>Beschreibung:</b> Aus den rohen Angeboten der Quelle ein einheitliches Format ableiten und mit dem Bestand abgleichen.
+<b>Plan:</b> docs/planning/phase-3.md
+<b>task:</b> Tresor-Preisquellen
+Schließe mit implementation_complete_station ab.</pre>
+        </div>
+      </details>
+    </div>
+
+    <div class="costline" title="Kontext jetzt 74k · Spitze 74k · 0 Verdichtungen">
+      <span class="k">Verbrauch</span>
+      <span class="usd">$ 1,64</span>
+      <span class="meter" role="img" aria-label="1,64 Dollar bei einem Median von 2,14 Dollar"><span class="fill" style="width: 27%"></span><span class="med" style="left: 36%"></span></span>
+      <span class="ok-t">0,8 × Median</span>
+      <span class="sep">·</span><span>19 Aufrufe</span>
+      <span class="sep">·</span><span>Kontext 74k</span>
+      <span class="src new grow">StationConsumption, live</span>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" type="button">Chat öffnen</button>
+      <button class="btn" type="button">Changes · 3 Dateien</button>
+    </div>
+  </article>
+
+  <p class="label">Noch offen</p>
+  <!-- Karte: wartet -->
+  <article class="card" aria-label="Phase 4 wartet">
+    <div class="head">
+      <h2>Phase 4 · Umsetzung</h2>
+      <span class="chip">Claude · Sonnet 5.5 · hoch</span>
+    </div>
+    <p class="sub">Gemeinsamer Bestand und Rückgabe</p>
+    <p class="rec">normal · empfohlen: Sonnet 5.5</p>
+    <p class="state"><span class="tag wait">wartet auf Phase 3</span><span class="num">startet danach automatisch</span></p>
+
+    <div class="block">
+      <div class="bh"><h3>Auftrag</h3><span class="src">Kurzfassung aus station.brief</span></div>
+      <p class="clamp">Bestand der Sammlungen und Rückgabe der Vergleichsangebote in einer gemeinsamen Schnittstelle bereitstellen. Kein neues Datenmodell anlegen, bestehende Positionen erweitern und die Rückgabe mit dem Datum der Angebote versehen.</p>
+      <div class="meta-line"><span>Skill <b class="mono">mode-implementing</b></span><span>Welle <b>3</b></span><span>Hängt ab von <b>Phase 3</b></span></div>
+      <details>
+        <summary>Ganzen Auftrag und Startprompt lesen <small>1.780 Zeichen</small></summary>
+        <div class="tabs" role="tablist">
+          <button class="tabbtn" role="tab" type="button" aria-selected="true" data-pane="a">Auftrag</button>
+          <button class="tabbtn" role="tab" type="button" aria-selected="false" data-pane="s">Startprompt</button>
+        </div>
+        <div class="long" data-pane="a">
+          <h4>Ziel</h4>
+          <p>Eine gemeinsame Schnittstelle für Bestand und Rückgabe, die Sammlungen und Vergleichsangebote aus einer Quelle liefert.</p>
+          <h4>Vorgehen</h4>
+          <ul>
+            <li>Bestehende Positionen um die Zuordnung aus Phase 3 erweitern.</li>
+            <li>Rückgabe immer mit Datum der Angebote, nie ohne.</li>
+            <li>Kein neues Datenmodell.</li>
+          </ul>
+        </div>
+        <div class="long" data-pane="s" hidden>
+<pre><b>Auftrag:</b> Bestand und Rückgabe in einer gemeinsamen Schnittstelle … (siehe Reiter „Auftrag“)
+<b>Phase:</b> 4 · Gemeinsamer Bestand und Rückgabe
+<b>Plan:</b> docs/planning/phase-4.md
+<b>task:</b> Tresor-Preisquellen
+Schließe mit implementation_complete_station ab.</pre>
+        </div>
+      </details>
+    </div>
+
+    <div class="costline" title="Median und Spanne der bisherigen Läufe dieser Stufe">
+      <span class="k">Erwartung</span>
+      <span class="usd">≈ $ 2,14</span>
+      <span>Median der Stufe Umsetzung</span>
+      <span class="sep">·</span><span>Spanne $ 1,20 bis $ 4,92</span>
+      <span class="sep">·</span><span>5 Läufe</span>
+      <span class="src new grow">vsStageMedianUsd</span>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" type="button">Jetzt starten</button>
+    </div>
+  </article>
+
+  <div class="small"><span class="dot"></span><span class="t">4a · Umsetzung</span><span class="m">wartet</span></div>
+
+  <p class="note">Im Modell fehlen Token-Summen. Es gibt Dollar, Aufrufe und Kontextgrößen je Station.</p>
+</div>
+
+<script>
+  var toggle = document.getElementById("src-toggle");
+  toggle.addEventListener("change", function () {
+    document.body.classList.toggle("show-src", toggle.checked);
+  });
+  document.querySelectorAll("details").forEach(function (d) {
+    d.querySelectorAll(".tabbtn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        d.querySelectorAll(".tabbtn").forEach(function (b) { b.setAttribute("aria-selected", String(b === btn)); });
+        d.querySelectorAll(".long").forEach(function (p) { p.hidden = p.getAttribute("data-pane") !== btn.getAttribute("data-pane"); });
+      });
+    });
+  });
+</script>
