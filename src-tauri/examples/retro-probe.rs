@@ -21,7 +21,7 @@ use verwalter_lib::consumption::cache::ConsumptionCache;
 use verwalter_lib::consumption::retro::{self, RetroConsumptionTarget};
 use verwalter_lib::db::sessions::SessionRow;
 use verwalter_lib::db::{Database, chat_entries, projects, sessions, tool_details};
-use verwalter_lib::retro::model::ToolFindings;
+use verwalter_lib::retro::model::{ToolFindings, session_model_label};
 use verwalter_lib::retro::prompt::{RETRO_TIMEOUT, TOOLS_SCHEMA, TOOLS_SYSTEM_PROMPT};
 use verwalter_lib::retro::tools::{self, SessionTrace, TOOLS_FILE};
 use verwalter_lib::retro::tools_report;
@@ -141,7 +141,12 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
             row.number,
             &row.name,
             row.status,
-            row.model,
+            &session_model_label(
+                row.operating_mode,
+                row.model,
+                row.codex_model.as_deref(),
+                row.local_model.as_deref()
+            ),
             &entries,
             &rule_traces
         )
@@ -180,7 +185,12 @@ fn write_consumption_files(
             label,
             session_id: member.id.clone(),
             name: member.name.clone(),
-            model: member.model.cli_id().to_owned(),
+            model: session_model_label(
+                member.operating_mode,
+                member.model,
+                member.codex_model.as_deref(),
+                member.local_model.as_deref(),
+            ),
         });
     }
     fs::create_dir_all(folder)?;

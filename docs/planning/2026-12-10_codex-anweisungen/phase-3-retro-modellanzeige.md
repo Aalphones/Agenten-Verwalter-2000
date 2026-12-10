@@ -33,12 +33,12 @@ Regel: `Claude` → `claude.cli_id()`; `Codex` → die Kennung aus `codex`, sons
 
 ## Checkliste
 
-- [ ] `session_model_label` in `retro/model.rs` angelegt, mit Unit-Test in derselben Datei (vier Fälle: Claude, Codex mit Kennung, Codex ohne Kennung, lokal ohne Kennung).
-- [ ] `prepare_session` liest zusätzlich `state.operating_mode`, `state.codex_model`, `state.local_model` in derselben Sperre und baut den Text; alle drei `PreparedSession`-Zweige setzen ihn.
-- [ ] `SessionResult.model`, `findings.rs` und `session_file` auf den Text umgestellt; Verbrauchsziel (`RetroConsumptionTarget.model`) bekommt denselben Text.
-- [ ] `cargo test --manifest-path src-tauri/Cargo.toml retro` grün; `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1` grün.
-- [ ] `docs/code-map.md`/`docs/glossary.md`: nur nachziehen, wenn dort die Retro-Kopfzeile beschrieben ist.
-- [ ] Commit nach `docs/conventions/commits.md`.
+- [x] `session_model_label` in `retro/model.rs` angelegt, mit Unit-Test in derselben Datei (vier Fälle: Claude, Codex mit Kennung, Codex ohne Kennung, lokal ohne Kennung).
+- [x] `prepare_session` liest zusätzlich `state.operating_mode`, `state.codex_model`, `state.local_model` in derselben Sperre und baut den Text; alle drei `PreparedSession`-Zweige setzen ihn.
+- [x] `SessionResult.model`, `findings.rs` und `session_file` auf den Text umgestellt; Verbrauchsziel (`RetroConsumptionTarget.model`) bekommt denselben Text.
+- [x] `cargo test --manifest-path src-tauri/Cargo.toml retro` grün; `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1` grün.
+- [x] `docs/code-map.md`/`docs/glossary.md`: nur nachziehen, wenn dort die Retro-Kopfzeile beschrieben ist.
+- [x] Commit nach `docs/conventions/commits.md`.
 
 ## AK
 
@@ -47,3 +47,8 @@ Regel: `Claude` → `claude.cli_id()`; `Codex` → die Kennung aus `codex`, sons
 - Keine Stelle im Retro-Pfad ruft für Codex- oder lokale Sessions noch `ModelId::cli_id()` der Session auf.
 
 ## Report-Back
+
+- `session_model_label` in `retro/model.rs` mit Test; `PreparedSession.model`, `SessionResult.model` und das Verbrauchsziel sind `String`, `session_file` nimmt `&str`. `prepare_session` baut den Text einmal unter der ersten Sperre und nutzt ihn in allen drei Zweigen.
+- Zusätzlich `examples/retro-probe.rs` umgestellt (rief `session_file` und das Verbrauchsziel noch mit `ModelId` auf; sonst brach `clippy --all-targets`).
+- `scripts/check.ps1` grün, `cargo test` 85 Tests grün. `code-map.md`/`glossary.md` beschreiben die Kopfzeile nicht, nichts nachzuziehen.
+- 🟡 Nur per Test und Prüfkette belegt, nicht in einer echten Codex-Retro gesehen (Phase 5 deckt die Probe ab).

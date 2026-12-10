@@ -1,5 +1,4 @@
 //! Die Datei `befunde.md`: die Mini-Retros aller Sessions eines Laufs, je Session ein Abschnitt.
-use crate::agents::event::ModelId;
 use crate::retro::model::{Claim, Correction, Effect, Fact, Failure, SessionFindings, TokenLever};
 use crate::retro::traces::HookBlock;
 use crate::sessions::model::SessionStatus;
@@ -14,7 +13,8 @@ pub struct SessionResult {
     pub label: String,
     pub name: String,
     pub status: SessionStatus,
-    pub model: ModelId,
+    /// Das Modell, das die Session nutzt (`model::session_model_label`).
+    pub model: String,
     /// Alle Werkzeug-Aufrufe, davon fehlgeschlagen, davon abgebrochen.
     pub counts: (u32, u32, u32),
     pub truncated: bool,
@@ -54,7 +54,7 @@ fn push_session(lines: &mut Vec<String>, session: &SessionResult) {
     lines.push(format!(
         "Status: {} · Modell: {} · Werkzeug-Aufrufe: {tools}, fehlgeschlagen: {failed}, abgebrochen: {interrupted} · Hook-Sperren: {} · Gekürzt: {} · Verlauf: session-{}.md",
         status_label(session.status),
-        session.model.cli_id(),
+        session.model,
         session.hook_blocks.len(),
         if session.truncated { "ja" } else { "nein" },
         session.label,

@@ -18,7 +18,9 @@ use crate::agents::event::ModelId;
 use crate::db::tool_details;
 use crate::error::CommandError;
 use crate::retro::findings::{self, SessionResult};
-use crate::retro::model::{RetroExport, RetroProgress, SessionFindings, ToolFindings};
+use crate::retro::model::{
+    RetroExport, RetroProgress, SessionFindings, ToolFindings, session_model_label,
+};
 use crate::retro::prompt::{
     RETRO_PARALLEL, RETRO_TIMEOUT, SESSION_SCHEMA, SESSION_SYSTEM_PROMPT, TOOLS_SCHEMA,
     TOOLS_SYSTEM_PROMPT,
@@ -48,7 +50,8 @@ struct PreparedSession {
     label: String,
     name: String,
     status: SessionStatus,
-    model: ModelId,
+    /// Das Modell, das die Session nutzt (`session_model_label`), nicht der Claude-Name.
+    model: String,
     counts: (u32, u32, u32),
     truncated: bool,
     skills: String,
@@ -159,7 +162,7 @@ impl SessionRegistry {
                     label: session.label.clone(),
                     session_id: session.id.clone(),
                     name: session.name.clone(),
-                    model: session.model.cli_id().to_owned(),
+                    model: session.model.clone(),
                 },
             )
             .collect();
@@ -241,7 +244,13 @@ fn prepare_session(
         if state.status == SessionStatus::New {
             return None;
         }
-        (state.name.clone(), state.status, state.model)
+        let model = session_model_label(
+            state.operating_mode,
+            state.model,
+            state.codex_model.as_deref(),
+            state.local_model.as_deref(),
+        );
+        (state.name.clone(), state.status, model)
     };
     let state = match session.lock_loaded() {
         Ok(state) => state,
@@ -319,7 +328,7 @@ fn prepare_session(
         session.number,
         &state.name,
         state.status,
-        state.model,
+        &model,
         &state.entries,
         &traces,
     );
@@ -329,7 +338,7 @@ fn prepare_session(
         label: session.number.to_string(),
         name: state.name.clone(),
         status: state.status,
-        model: state.model,
+        model,
         counts: tool_counts(&state.entries),
         truncated,
         skills: traces::skills_line(&traces),

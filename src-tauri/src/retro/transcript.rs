@@ -2,7 +2,7 @@
 //! dazu die Werkzeug-Aufrufe, die schiefgingen — dort stecken die Korrekturen des Nutzers. Eine
 //! Hook-Sperre steht als solche im Verlauf, nicht als Fehlschlag (ADR 050).
 use super::traces::{HookBlock, RuleTraces, skills_line};
-use crate::agents::event::{ChatEntry, ModelId, TodoItem, ToolState};
+use crate::agents::event::{ChatEntry, TodoItem, ToolState};
 use crate::sessions::model::SessionStatus;
 use crate::skills::model::SkillRef;
 use crate::tldr::transcript::{Block, entry_block, fit_with_flag, status_label, todo_block};
@@ -99,7 +99,7 @@ pub fn session_file(
     number: u32,
     name: &str,
     status: SessionStatus,
-    model: ModelId,
+    model: &str,
     entries: &[ChatEntry],
     traces: &RuleTraces,
 ) -> String {
@@ -115,7 +115,7 @@ pub fn session_file(
          Gekürzt: {}\n\n\
          {transcript}\n",
         status_label(status),
-        model.cli_id(),
+        model,
         traces.hook_blocks.len(),
         skills_line(traces),
         if is_truncated { "ja" } else { "nein" },

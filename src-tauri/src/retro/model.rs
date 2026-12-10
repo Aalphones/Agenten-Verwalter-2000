@@ -2,6 +2,36 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::agents::event::ModelId;
+use crate::settings::model::OperatingMode;
+
+/// Das Modell, das die Session tatsächlich nutzt; das Claude-Modell gilt nur in der Betriebsart
+/// Claude (ADR 079: in den anderen bleibt es unberührt, wirkt aber nicht). Leere Kennungen zählen
+/// als fehlend.
+pub fn session_model_label(
+    mode: OperatingMode,
+    claude: ModelId,
+    codex: Option<&str>,
+    local: Option<&str>,
+) -> String {
+    match mode {
+        OperatingMode::Claude => claude.cli_id().to_owned(),
+        OperatingMode::Codex => named(codex, "Codex-Standardmodell"),
+        OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
+            named(local, "LM-Studio-Modell")
+        }
+    }
+}
+
+/// Die Kennung, oder `fallback`, wenn sie fehlt oder leer ist.
+fn named(value: Option<&str>, fallback: &str) -> String {
+    value
+        .map(str::trim)
+        .filter(|text: &&str| !text.is_empty())
+        .unwrap_or(fallback)
+        .to_owned()
+}
+
 /// Das Ergebnis eines Retro-Laufs: wo die Dateien liegen und wie viele Sessions einbezogen wurden.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -112,4 +142,36 @@ pub struct ScriptPurpose {
     pub hash: String,
     pub purpose: String,
     pub reusable: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn label_names_the_model_that_actually_runs() {
+        let label = |mode: OperatingMode, codex: Option<&str>, local: Option<&str>| {
+            session_model_label(mode, ModelId::Sonnet, codex, local)
+        };
+        assert_eq!(
+            label(OperatingMode::Claude, Some("gpt-x"), Some("qwen3")),
+            ModelId::Sonnet.cli_id()
+        );
+        assert_eq!(
+            label(OperatingMode::Codex, Some("gpt-6.2-sol"), None),
+            "gpt-6.2-sol"
+        );
+        assert_eq!(
+            label(OperatingMode::Codex, Some(" "), None),
+            "Codex-Standardmodell"
+        );
+        assert_eq!(
+            label(OperatingMode::Standalone, None, None),
+            "LM-Studio-Modell"
+        );
+        assert_eq!(
+            label(OperatingMode::ClaudeCodeLocal, None, Some("qwen3")),
+            "qwen3"
+        );
+    }
 }
