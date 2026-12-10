@@ -6,7 +6,7 @@ Anlass: die Retro des Vorhabens Tresor (Sessions 6–9 liefen unter Codex). Code
 
 | # | Phase | Datei | Rating | Status |
 |---|---|---|---|---|
-| 1 | Codex-Zusatzblock „Tools in this environment“ | [phase-1-zusatzblock.md](phase-1-zusatzblock.md) | standard | pending |
+| 1 | Codex-Zusatzblock „Tools in this environment“ | [phase-1-zusatzblock.md](phase-1-zusatzblock.md) | standard | complete |
 | 2 | Hilfsläufe laufen unter Claude | [phase-2-hilfslaeufe-claude.md](phase-2-hilfslaeufe-claude.md) | standard | pending |
 | 3 | Retro nennt das echte Modell | [phase-3-retro-modellanzeige.md](phase-3-retro-modellanzeige.md) | standard | pending |
 | 4 | Plan-Regel für Codex-Stationen (Planer-Skill) | [phase-4-plan-regel.md](phase-4-plan-regel.md) | mechanisch | pending |

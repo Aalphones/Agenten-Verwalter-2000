@@ -46,14 +46,14 @@ Der Satz zu „tool output is cut … without a warning“ aus dem Auftrag-Entwu
 
 ## Checkliste
 
-- [ ] Beide Vorab-Proben gelaufen, Ergebnisse im Report-Back, Satz 4 und Satz 6 danach festgelegt.
-- [ ] `TOOLS_NOTE` in `instructions.rs` angelegt, in `sections()` direkt nach `QUESTION_TOOL_NOTE` und vor `appendix` eingefügt.
-- [ ] Doc-Kommentar von `sections()` (Zeilen 36–40) um „Hinweis zu den Werkzeugen“ ergänzt (Reihenfolge: … Hinweis zum Fragewerkzeug, Hinweis zu den Werkzeugen, Zusatz aus `--append-system-prompt`).
-- [ ] Rust-Test in `instructions.rs` (`#[cfg(test)] mod tests`): `AgentArgs` über `crate::standalone::args::parse(&[])` (liefert das einen Fehler, die kleinste Argumentliste, die `parse` annimmt); `home` = frisch angelegter leerer Ordner unter `std::env::temp_dir()`, `cwd` ebenso. Prüft: (1) ein Abschnitt beginnt mit `# Tools in this environment`; (2) er steht direkt hinter dem Abschnitt, der mit `# Asking the user` beginnt; (3) mit `append_system_prompt = Some("Zusatz")` steht er vor diesem Zusatz (letzter Abschnitt); (4) er enthält `apply_patch` und `` `rg` is not installed``.
-- [ ] ADR 079, Abschnitt „Anweisungspaket für Codex“: Reihenfolge-Aufzählung um den Hinweis ergänzen und einen Nachtrag-Punkt „2026-12-10“ mit den Messwerten (Codex kürzt bei 10 000 Tokens mit Warnung; die 30 000 Zeichen der Retro gehören der Verwalter-Anzeige) und dem Probe-Ergebnis zu `~/.claude/knowledge/`.
-- [ ] `docs/code-map.md`: nur wenn die Zeile zu `codex/instructions` die Abschnitte aufzählt, nachziehen.
-- [ ] `cargo test --manifest-path src-tauri/Cargo.toml instructions` grün; `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1` grün.
-- [ ] Commit nach `docs/conventions/commits.md`.
+- [x] Beide Vorab-Proben gelaufen, Ergebnisse im Report-Back, Satz 4 und Satz 6 danach festgelegt.
+- [x] `TOOLS_NOTE` in `instructions.rs` angelegt, in `sections()` direkt nach `QUESTION_TOOL_NOTE` und vor `appendix` eingefügt.
+- [x] Doc-Kommentar von `sections()` (Zeilen 36–40) um „Hinweis zu den Werkzeugen“ ergänzt (Reihenfolge: … Hinweis zum Fragewerkzeug, Hinweis zu den Werkzeugen, Zusatz aus `--append-system-prompt`).
+- [x] Rust-Test in `instructions.rs` (`#[cfg(test)] mod tests`): `AgentArgs` über `crate::standalone::args::parse(&[])` (liefert das einen Fehler, die kleinste Argumentliste, die `parse` annimmt); `home` = frisch angelegter leerer Ordner unter `std::env::temp_dir()`, `cwd` ebenso. Prüft: (1) ein Abschnitt beginnt mit `# Tools in this environment`; (2) er steht direkt hinter dem Abschnitt, der mit `# Asking the user` beginnt; (3) mit `append_system_prompt = Some("Zusatz")` steht er vor diesem Zusatz (letzter Abschnitt); (4) er enthält `apply_patch` und `` `rg` is not installed``.
+- [x] ADR 079, Abschnitt „Anweisungspaket für Codex“: Reihenfolge-Aufzählung um den Hinweis ergänzen und einen Nachtrag-Punkt „2026-12-10“ mit den Messwerten (Codex kürzt bei 10 000 Tokens mit Warnung; die 30 000 Zeichen der Retro gehören der Verwalter-Anzeige) und dem Probe-Ergebnis zu `~/.claude/knowledge/`.
+- [x] `docs/code-map.md`: nur wenn die Zeile zu `codex/instructions` die Abschnitte aufzählt, nachziehen.
+- [x] `cargo test --manifest-path src-tauri/Cargo.toml instructions` grün; `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1` grün.
+- [x] Commit nach `docs/conventions/commits.md`.
 
 ## AK
 
@@ -62,3 +62,9 @@ Der Satz zu „tool output is cut … without a warning“ aus dem Auftrag-Entwu
 - Satz 4 und Satz 6 entsprechen den Ergebnissen der Vorab-Proben; Satz 6 steht mit Wortlaut aus der Probe im Test (Prüfung auf `index.lock`), oder der Report-Back begründet sein Fehlen.
 
 ## Report-Back
+
+- **Probe 1 (Wissensordner), `codex-cli 0.173.0-alpha.4.1`, Sandbox `workspace-write`:** `vault-zugriff.md` und `windows.md` beide verweigert („Zugriff verweigert“, danach „Pfad nicht gefunden“) → Satz 4 mit dem Ersatztext der Variante „beide verweigert“. Ursache: `knowledge/topics` ist eine Junction auf ein Cloud-Laufwerk (`H:\…`); die Verknüpfung ist belegt, dass die Sandbox sie nicht durchlässt nur indirekt (🟡). Skills unter `~/.claude/skills/` sind einfache Ordner; ihr Lesen in der Sandbox ist nicht geprobt. Satz 4 sagt deshalb „Skills: plain files“ und für den Wissensordner „may be unreadable“.
+- **Probe 2 (Git):** `git add` scheitert mit `Unable to create '…/.git/index.lock': Permission denied`. `codex exec` erzwingt `approval: never` (auch mit `-c approval_policy="on-request"`), ob Codex um Freigabe bitten kann, ist dort nicht prüfbar. Die Sessions des Verwalters laufen mit `untrusted`/`on-request` (`codex/policy.rs`), deshalb gilt Variante „scheitert, Freigabe-Anfrage möglich“. 🟡 In einer Verwalter-Session nicht erprobt.
+- **Geändert:** `src-tauri/src/codex/instructions.rs` (`TOOLS_NOTE`, in `sections()` nach dem Fragewerkzeug-Hinweis, Doc-Kommentar, drei Tests), ADR 079 (Reihenfolge und Nachtrag 2026-12-10), `docs/code-map.md` (Zeile `instructions`).
+- **Geprüft:** `cargo test … codex::instructions` 3 von 3 grün; `scripts/check.ps1` Exit 0.
+- **Abweichung:** der Test baut die Argumente mit `--model test --json-schema {}` statt `parse(&[])` (das liefert den Fehler „--model fehlt“); der Test hat einen eigenen kleinen `TempDir` wie `vault/library.rs`.

@@ -24,6 +24,30 @@ const QUESTION_TOOL_NOTE: &str = "# Asking the user\n\nWhere instructions mentio
 `AskUserQuestion`, call `request_user_input`. Do not use `request_user_input_async` for questions: \
 the user gets no answer dialog for it.";
 
+/// Die Anweisungsdateien nennen Werkzeuge von Claude Code (Read, Grep, Glob, Hooks), die Codex nicht
+/// hat. Der Satz zu `~/.claude/knowledge/` und der zu schreibenden Git-Befehlen stehen auf Proben mit
+/// `codex exec` (Wissensordner liegt hinter einer Junction auf ein Cloud-Laufwerk und wird in der
+/// Sandbox verweigert; `.git` ist schreibgeschützt).
+const TOOLS_NOTE: &str = "# Tools in this environment\n\n\
+You have a shell (Windows PowerShell) and apply_patch, but no Read, Grep or Glob tool. Where \
+instructions name Claude tools, translate them:\n\
+- Read / Grep / Glob: `Get-Content -LiteralPath <file> -TotalCount <n>` or `-Tail <n>`; a line range \
+via `Select-Object -Skip <a> -First <b>`; `git grep -n` or `Select-String`; `Get-ChildItem`. `rg` is \
+not installed.\n\
+- Shell output is cut at about 10k tokens, the middle first (marked \"N tokens truncated\"). Do not \
+print whole files over about 300 lines: read the headings or a line range first. A cut output is not \
+the whole file.\n\
+- Edit / Write: apply_patch. Do not rewrite files through PowerShell (encoding, line endings).\n\
+- vault_get takes only paths that vault_search returned (`_vault/...`). Files under `~/.claude/skills/` \
+are plain files: read them with Get-Content. Some files under `~/.claude/knowledge/` may be \
+unreadable in this sandbox. If a read is denied, report it once and continue without that file; do \
+not retry or look for a workaround.\n\
+- Hooks of the user run only before shell commands and apply_patch, not before MCP calls, reads or \
+skills.\n\
+- Writing git commands (add, commit, push, checkout) can fail in the sandbox with \"Permission \
+denied\" on .git/index.lock. Ask for approval to run them outside the sandbox; do not retry or work \
+around it.";
+
 /// Alle Abschnitte als ein Text; `None`, wenn nichts vorliegt.
 pub fn developer_instructions(args: &AgentArgs, cwd: &Path, home: &Path) -> Option<String> {
     let sections = sections(args, cwd, home);
@@ -34,8 +58,8 @@ pub fn developer_instructions(args: &AgentArgs, cwd: &Path, home: &Path) -> Opti
 }
 
 /// In dieser Reihenfolge: Output-Style, Skill-Liste, je Anweisungsdatei ein Abschnitt, je
-/// `--add-dir`-Ordner dessen `AGENTS.md`, Hinweis zum Fragewerkzeug, Zusatz aus
-/// `--append-system-prompt`. Die erste Zeile jedes
+/// `--add-dir`-Ordner dessen `AGENTS.md`, Hinweis zum Fragewerkzeug, Hinweis zu den Werkzeugen,
+/// Zusatz aus `--append-system-prompt`. Die erste Zeile jedes
 /// Abschnitts ist seine Überschrift. Die `AGENTS.md` des Arbeitsordners fehlt: die lädt Codex von
 /// allein.
 pub fn sections(args: &AgentArgs, cwd: &Path, home: &Path) -> Vec<String> {
@@ -56,6 +80,7 @@ pub fn sections(args: &AgentArgs, cwd: &Path, home: &Path) -> Vec<String> {
             .filter_map(|folder: &PathBuf| agents_section(folder)),
     );
     sections.push(QUESTION_TOOL_NOTE.to_owned());
+    sections.push(TOOLS_NOTE.to_owned());
     let appendix = args
         .append_system_prompt
         .as_deref()
@@ -113,4 +138,85 @@ fn agents_section(folder: &Path) -> Option<String> {
     let bytes = fs::read(&file).ok()?;
     let text = String::from_utf8_lossy(&bytes);
     Some(format!("{heading}\n{}", text.trim()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use super::*;
+    use crate::standalone::args::parse;
+
+    /// Leerer Ordner unter `temp_dir()`, der beim Verlassen des Tests wieder gelöscht wird.
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(label: &str) -> Self {
+            let nanos = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_nanos())
+                .unwrap_or_default();
+            let path = std::env::temp_dir().join(format!(
+                "verwalter-instructions-test-{label}-{}-{nanos}",
+                std::process::id()
+            ));
+            fs::create_dir_all(&path).expect("Testordner anlegen");
+            Self(path)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn sections_with_appendix(appendix: Option<&str>) -> Vec<String> {
+        let mut arguments: Vec<String> = ["--model", "test", "--json-schema", "{}"]
+            .map(str::to_owned)
+            .to_vec();
+        if let Some(text) = appendix {
+            arguments.push("--append-system-prompt".to_owned());
+            arguments.push(text.to_owned());
+        }
+        let args = parse(&arguments).expect("kleinste Argumentliste");
+        let home = TempDir::new("home");
+        let cwd = TempDir::new("cwd");
+        sections(&args, &cwd.0, &home.0)
+    }
+
+    fn position_starting_with(sections: &[String], heading: &str) -> usize {
+        sections
+            .iter()
+            .position(|section: &String| section.starts_with(heading))
+            .unwrap_or_else(|| panic!("Abschnitt {heading} fehlt"))
+    }
+
+    #[test]
+    fn tools_note_follows_question_note() {
+        let sections = sections_with_appendix(None);
+        let tools = position_starting_with(&sections, "# Tools in this environment");
+        let question = position_starting_with(&sections, "# Asking the user");
+        assert_eq!(tools, question + 1);
+        assert_eq!(tools, sections.len() - 1);
+    }
+
+    #[test]
+    fn tools_note_comes_before_appendix() {
+        let sections = sections_with_appendix(Some("Zusatz"));
+        let tools = position_starting_with(&sections, "# Tools in this environment");
+        assert_eq!(tools, sections.len() - 2);
+        assert_eq!(sections.last().map(String::as_str), Some("Zusatz"));
+    }
+
+    #[test]
+    fn tools_note_names_translations_and_limits() {
+        let sections = sections_with_appendix(None);
+        let tools = &sections[position_starting_with(&sections, "# Tools in this environment")];
+        assert!(tools.contains("apply_patch"));
+        assert!(tools.contains("`rg` is not installed"));
+        assert!(tools.contains("index.lock"));
+        assert!(!tools.contains("30k"));
+        assert!(!tools.contains("without a warning"));
+    }
 }
