@@ -12,6 +12,7 @@ const EXAMPLE_KEY = /^beispiel[ \t]*:/m;
 
 interface LibraryMarkdownPreviewProps {
   path: string;
+  stamp: number;
 }
 
 /** Den Kopf durch gleich viele Leerzeilen ersetzen: so entspricht die Zeile einer Überschrift im
@@ -27,12 +28,15 @@ function withoutHead(text: string): { body: string; hasExample: boolean } {
 
 /** Die Vorschau zeigt den aktuellen Text, also auch Ungespeichertes; Beispiele zeigen den
  *  gespeicherten Stand, weil der Artefakt-Server die Datei liest. */
-export function LibraryMarkdownPreview({ path }: LibraryMarkdownPreviewProps): ReactElement {
+export function LibraryMarkdownPreview({ path, stamp }: LibraryMarkdownPreviewProps): ReactElement {
   const text: string = useLibraryStore(
     (state) => state.drafts[path]?.text ?? (state.loaded?.path === path ? state.loaded.text : ''),
   );
   const savedText: string | null = useLibraryStore((state) =>
     state.loaded?.path === path ? state.loaded.text : null,
+  );
+  const savedAtMs: number = useLibraryStore((state) =>
+    state.lastSaved?.path === path ? state.lastSaved.savedAtMs : 0,
   );
   const previewLine: number | null = useLibraryStore((state) => state.previewLine);
   const clearPreviewLine = useLibraryStore((state) => state.clearPreviewLine);
@@ -41,8 +45,14 @@ export function LibraryMarkdownPreview({ path }: LibraryMarkdownPreviewProps): R
 
   const renderBlock: RenderBlock = useCallback(
     (language: string, _code: string, index: number): ReactElement | null =>
-      language === 'html' ? <LibraryExampleFrame path={path} block={index} /> : null,
-    [path],
+      language === 'html' ? (
+        <LibraryExampleFrame
+          key={`${path}|${String(index)}|${String(stamp)}|${String(savedAtMs)}`}
+          path={path}
+          block={index}
+        />
+      ) : null,
+    [path, stamp, savedAtMs],
   );
 
   // Rollt zur Überschrift, die der Baum angeklickt hat; fehlt sie noch, versucht es der nächste Text.

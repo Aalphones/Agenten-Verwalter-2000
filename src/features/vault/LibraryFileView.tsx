@@ -227,7 +227,7 @@ export function LibraryFileView({
 
   function renderPreview(): ReactElement {
     if (isMarkdown) {
-      return <LibraryMarkdownPreview path={file.path} />;
+      return <LibraryMarkdownPreview path={file.path} stamp={file.modifiedMs} />;
     }
     return (
       <LibraryHtmlPreview
