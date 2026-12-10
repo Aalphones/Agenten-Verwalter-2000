@@ -15,11 +15,11 @@ Rating: mechanisch.
 
 ## Checkliste
 
-- [ ] Regeldatei-Anleitung gelesen; Master-Pfad aufgelöst.
-- [ ] Regel am Spiegelstrich „Betriebsart je Station“ im Master-`SKILL.md` ergänzt (ein Absatz, eine Zeile).
-- [ ] Prüfstein erfüllt: die Regel ändert, was der Planer tut (Felder setzen) — kein Erzähltext, kein Datum, keine Retro-Nummer.
-- [ ] ADR 079, Abschnitt „Stationen“: Nachtrag 2026-12-10: der Planer setzt für Codex-Stationen `model` und `effort` ausdrücklich (Ort der Regel: Planer-Skill des Benutzers, ohne Pfad zu `~/.claude`).
-- [ ] Commit im Repository (nur die ADR-Änderung) nach `docs/conventions/commits.md`; die Master-Änderung hat keinen Git-Commit in diesem Repository.
+- [x] Regeldatei-Anleitung gelesen; Master-Pfad aufgelöst.
+- [x] Regel am Spiegelstrich „Betriebsart je Station“ im Master-`SKILL.md` ergänzt (ein Absatz, eine Zeile).
+- [x] Prüfstein erfüllt: die Regel ändert, was der Planer tut (Felder setzen) — kein Erzähltext, kein Datum, keine Retro-Nummer.
+- [x] ADR 079, Abschnitt „Stationen“: Nachtrag 2026-12-10: der Planer setzt für Codex-Stationen `model` und `effort` ausdrücklich (Ort der Regel: Planer-Skill des Benutzers, ohne Pfad zu `~/.claude`).
+- [x] Commit im Repository (nur die ADR-Änderung) nach `docs/conventions/commits.md`; die Master-Änderung hat keinen Git-Commit in diesem Repository.
 
 ## AK
 
@@ -28,3 +28,5 @@ Rating: mechanisch.
 - ADR 079 trägt den Nachtrag.
 
 ## Report-Back
+
+Regel steht im Master-`SKILL.md` von `mode-planning` am Spiegelstrich „Betriebsart je Station“ (Zeile 195, ein Absatz); die lokale Kopie unter `~/.claude/skills/` trägt denselben Satz (Spiegel gelaufen). ADR 079, Abschnitt „Stationen“, hat den Nachtrag 2026-12-10. Abweichung: der Nachtrag nennt zusätzlich, dass `implementation_create` nur `model` kennt und `codex_model` die Spalte dahinter ist.

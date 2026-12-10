@@ -102,6 +102,7 @@ Die Probe vom 01.12.2026 (`codex-cli 0.169.0-alpha.11.1`) hat alle drei Bedingun
 - **Geprüft wird noch einmal vor dem Start, und zwar die wirksame Betriebsart** (die eigene, sonst die geerbte): Codex nutzbar bzw. LM Studio erreichbar und Modell geladen. Sonst startet nichts, die Station bleibt bereit, und es entsteht keine leere Session. „Codex nutzbar“ ist der zwischengespeicherte Stand; direkt nach dem App-Start kann er noch fehlen.
 - **Reihenfolge auf der frischen Session, vor der ersten Nachricht:** Betriebsart, Modelle, Denkaufwand (nur Claude und Codex). Fix-Runden erben alle Plan-Werte wie bisher das Modell.
 - **`implementation_set_station_plan` setzt alle Plan-Werte zusammen** (`operating_mode`, `model`, `codex_model`, `local_model`, `effort`); die Regeln aus ADR 057 gelten unverändert.
+- **Nachtrag 2026-12-10: Der Planer setzt für Codex-Stationen `model` und `effort` ausdrücklich.** Der Planer-Skill des Benutzers verlangt beide Felder, sobald eine Station `operating_mode: codex` trägt (`model`: genannte Kennung, sonst die der letzten Codex-Station, sonst Rückfrage; `effort`: genannter Wert, sonst aus dem Rating `mechanisch` → `low`, `standard` → `medium`, `heikel` → `high`). Ohne beide läuft die Station mit dem Standardmodell von Codex, und Retro und Verbrauch können sie nicht benennen. Das Planer-Werkzeug `implementation_create` kennt dafür nur `model`; `codex_model` ist die Spalte dahinter.
 
 ## Weiter nach dem Kontingent-Limit unter Codex
 
