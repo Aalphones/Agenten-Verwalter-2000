@@ -3,7 +3,8 @@ use tauri::AppHandle;
 use crate::agents::event::{Effort, ModelId};
 use crate::error::CommandError;
 use crate::implementation::model::{
-    ImplementationView, InquiryCreated, PhaseView, StationPlan, StationState, StationView,
+    ImplementationView, InquiryCreated, PhaseView, StationDetail, StationPlan, StationState,
+    StationView,
 };
 use crate::implementation::{self, announce, announce_removed, changes, now_ms, start};
 use crate::sessions::registry::SessionRegistry;
@@ -99,6 +100,44 @@ pub async fn implementation_start_station(
     station_id: String,
 ) -> Result<(), CommandError> {
     start::start_now(&app, &id, &station_id)
+}
+
+/// Startprompt und Bericht einer Station für das Aufklappen der Karte. Hat die Station schon
+/// eine gespeicherte erste Nachricht, ist es genau diese; sonst die Vorschau mit den festen Teilen.
+#[tauri::command]
+pub async fn implementation_station_detail(
+    registry: tauri::State<'_, SessionRegistry>,
+    implementation_id: String,
+    station_id: String,
+) -> Result<StationDetail, CommandError> {
+    let view: ImplementationView = registry.implementation_view(&implementation_id)?;
+    let (phase, station): (&PhaseView, &StationView) = view
+        .phases
+        .iter()
+        .flat_map(|phase: &PhaseView| {
+            phase
+                .stations
+                .iter()
+                .map(move |station: &StationView| (phase, station))
+        })
+        .find(|(_, station): &(&PhaseView, &StationView)| station.id == station_id)
+        .ok_or_else(|| {
+            CommandError::Implementation("Diese Station gehört nicht zur Umsetzung.".to_owned())
+        })?;
+    let (first_message, bericht): (Option<String>, Option<String>) =
+        registry.station_detail_row(&station_id)?;
+    Ok(match first_message {
+        Some(prompt) => StationDetail {
+            prompt,
+            prompt_is_preview: false,
+            bericht,
+        },
+        None => StationDetail {
+            prompt: start::preview_message(&view, phase, station),
+            prompt_is_preview: true,
+            bericht,
+        },
+    })
 }
 
 /// „Abbrechen“: der Countdown endet, die Station bleibt bereit.

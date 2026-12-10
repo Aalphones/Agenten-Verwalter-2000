@@ -481,15 +481,47 @@ pub fn set_station_plan(
     Ok(changed)
 }
 
+/// Speichert die erste Nachricht, die an die Session der Station geht.
+pub fn set_station_first_message(
+    connection: &Connection,
+    station_id: &str,
+    message: &str,
+) -> Result<(), CommandError> {
+    connection.execute(
+        "UPDATE implementation_stations SET first_message = ?2 WHERE id = ?1",
+        params![station_id, message],
+    )?;
+    Ok(())
+}
+
+/// Erste Nachricht und Bericht der Station (in dieser Reihenfolge); beide fehlen bei Stationen,
+/// die vor Migration 33 begonnen oder ohne Bericht gemeldet wurden. Eine unbekannte Station
+/// ist ein Fehler.
+pub fn station_detail_row(
+    connection: &Connection,
+    station_id: &str,
+) -> Result<(Option<String>, Option<String>), CommandError> {
+    let row: Option<(Option<String>, Option<String>)> = connection
+        .query_row(
+            "SELECT first_message, bericht FROM implementation_stations WHERE id = ?1",
+            params![station_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    row.ok_or_else(|| CommandError::Implementation("Die Station gibt es nicht.".to_owned()))
+}
+
 pub fn complete_station(
     connection: &Connection,
     station_id: &str,
     completed_at: f64,
     result: &str,
+    bericht: Option<&str>,
 ) -> Result<(), CommandError> {
     connection.execute(
-        "UPDATE implementation_stations SET completed_at = ?2, result = ?3 WHERE id = ?1",
-        params![station_id, completed_at, result],
+        "UPDATE implementation_stations SET completed_at = ?2, result = ?3, bericht = ?4 \
+         WHERE id = ?1",
+        params![station_id, completed_at, result, bericht],
     )?;
     Ok(())
 }
@@ -501,10 +533,11 @@ pub fn complete_station_with_followups(
     station_id: &str,
     completed_at: f64,
     result: &str,
+    bericht: Option<&str>,
     followups: &[StationRow],
 ) -> Result<(), CommandError> {
     let transaction = connection.transaction()?;
-    complete_station(&transaction, station_id, completed_at, result)?;
+    complete_station(&transaction, station_id, completed_at, result, bericht)?;
     if !followups.is_empty() {
         let (phase_id, position): (String, u32) = transaction.query_row(
             "SELECT phase_id, position FROM implementation_stations WHERE id = ?1",

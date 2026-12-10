@@ -6,7 +6,7 @@ Die große Karte der Kartei (`StationCard`) zeigt bisher nur Titel, Modell, Zust
 
 | Phase | Titel | Rating | Status |
 |---|---|---|---|
-| 1 | Speicher und Befehl: erste Nachricht und Bericht ablegen, `implementation_station_detail` | standard | pending |
+| 1 | Speicher und Befehl: erste Nachricht und Bericht ablegen, `implementation_station_detail` | standard | complete |
 | 2 | Karte: Auftrag, Abschluss, Zeiten | standard | pending |
 | 3 | Karte: Verbrauch, Erwartung, Summenzeile, Doku | standard | pending |
 

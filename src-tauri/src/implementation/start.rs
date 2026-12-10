@@ -40,6 +40,16 @@ const FIRST_MESSAGE_FOOTER: &str = "Melde diese Station mit dem Werkzeug \
     Review-Bericht gibst du dort als notes mit. Endet deine Antwort ohne \
     diese Meldung, wartet die Umsetzung auf den Benutzer. Gib keine Einstiegszeile aus.";
 
+/// Die erste Nachricht einer noch nicht gestarteten Station, nur mit den festen Teilen: Git-Lage,
+/// Vault-Hinweise, Skript-Texte und Berichtsschritte kommen erst beim Start dazu.
+pub fn preview_message(
+    view: &ImplementationView,
+    phase: &PhaseView,
+    station: &StationView,
+) -> String {
+    first_message(view, phase, station, &[], &[], "", &[])
+}
+
 /// Die erste Nachricht der Session einer Station. `/<skill>` steht allein in der ersten Zeile,
 /// weil die Kommandozeile einen Befehl nur am Anfang erkennt.
 pub fn first_message(
@@ -352,6 +362,13 @@ fn start_claimed(
         &hook_text,
         &bericht_steps,
     );
+    // Vor dem Senden: so steht der gesendete Text auch dann fest, wenn die Session sofort endet.
+    if let Err(error) = registry.store_station_first_message(station_id, &message) {
+        registry.log_session_line(
+            &created.id,
+            format!("Erste Nachricht nicht gespeichert: {error}"),
+        );
+    }
     if let Err(error) = registry.send(app, &created.id, &message, &[], &[]) {
         registry.log_session_line(
             &created.id,

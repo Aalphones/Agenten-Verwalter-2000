@@ -332,6 +332,7 @@ pub fn run() {
             commands::implementation::implementation_set_auto_start,
             commands::implementation::implementation_set_stop_after_current,
             commands::implementation::implementation_start_station,
+            commands::implementation::implementation_station_detail,
             commands::implementation::implementation_cancel_countdown,
             commands::implementation::implementation_set_station_plan,
             commands::implementation::implementation_cancel,

@@ -26,19 +26,22 @@ Rating: standard. Nur Rust und SQLite, keine Oberfläche.
 
 ## Checkliste
 
-- [ ] `MIGRATIONS` in `db/migrations.rs` lesen; Länge notieren; neuen Eintrag am Ende anhängen (Format wie der letzte), Array-Länge um 1 erhöhen
-- [ ] `db/implementations.rs`: `set_station_first_message(connection, station_id, message)` (UPDATE) ergänzen
-- [ ] `db/implementations.rs`: `complete_station` und `complete_station_with_followups` um `bericht: Option<&str>` erweitern, UPDATE schreibt `bericht`; alle Aufrufer per Grep suchen und anpassen (Benutzer-Weg übergibt `None`)
-- [ ] `db/implementations.rs`: `station_detail_row(connection, station_id) -> Result<(Option<String>, Option<String>), CommandError>` (first_message, bericht) ergänzen; die normale Station-Spaltenliste bleibt unverändert
-- [ ] `sessions/registry.rs`: `store_station_completion` um `bericht` erweitern; neue Methoden `store_station_first_message` und `station_detail_row` nach demselben Muster
-- [ ] `implementation/mod.rs`: `complete_station` reicht `bericht` (nichtleer, getrimmt) an `store_station_completion`
-- [ ] `implementation/start.rs`: direkt nach dem Bau von `message` (Zeile ~346) `registry.store_station_first_message(station_id, &message)` aufrufen; Fehler loggen (`registry.log_session_line`), Start nicht abbrechen
-- [ ] `implementation/start.rs`: `pub fn preview_message(view, phase, station) -> String` ergänzen (ruft `first_message` mit leeren Zusatz-Argumenten)
-- [ ] Typ `StationDetail` (serde `camelCase`, ts-rs wie die Nachbartypen, z. B. `PendingCancel`) im passenden Modell (`implementation/model.rs`) anlegen und in `gen-bindings.rs` eintragen
-- [ ] Befehl `implementation_station_detail` in `commands/implementation.rs` schreiben und registrieren
-- [ ] `pnpm bindings`, danach ADR 096 schreiben
-- [ ] `scripts/check.ps1` grün, Commit nach `docs/conventions/commits.md`
+- [x] `MIGRATIONS` in `db/migrations.rs` lesen; Länge notieren; neuen Eintrag am Ende anhängen (Format wie der letzte), Array-Länge um 1 erhöhen
+- [x] `db/implementations.rs`: `set_station_first_message(connection, station_id, message)` (UPDATE) ergänzen
+- [x] `db/implementations.rs`: `complete_station` und `complete_station_with_followups` um `bericht: Option<&str>` erweitern, UPDATE schreibt `bericht`; alle Aufrufer per Grep suchen und anpassen (Benutzer-Weg übergibt `None`)
+- [x] `db/implementations.rs`: `station_detail_row(connection, station_id) -> Result<(Option<String>, Option<String>), CommandError>` (first_message, bericht) ergänzen; die normale Station-Spaltenliste bleibt unverändert
+- [x] `sessions/registry.rs`: `store_station_completion` um `bericht` erweitern; neue Methoden `store_station_first_message` und `station_detail_row` nach demselben Muster
+- [x] `implementation/mod.rs`: `complete_station` reicht `bericht` (nichtleer, getrimmt) an `store_station_completion`
+- [x] `implementation/start.rs`: direkt nach dem Bau von `message` (Zeile ~346) `registry.store_station_first_message(station_id, &message)` aufrufen; Fehler loggen (`registry.log_session_line`), Start nicht abbrechen
+- [x] `implementation/start.rs`: `pub fn preview_message(view, phase, station) -> String` ergänzen (ruft `first_message` mit leeren Zusatz-Argumenten)
+- [x] Typ `StationDetail` (serde `camelCase`, ts-rs wie die Nachbartypen, z. B. `PendingCancel`) im passenden Modell (`implementation/model.rs`) anlegen und in `gen-bindings.rs` eintragen
+- [x] Befehl `implementation_station_detail` in `commands/implementation.rs` schreiben und registrieren
+- [x] `pnpm bindings`, danach ADR 096 schreiben
+- [x] `scripts/check.ps1` grün, Commit nach `docs/conventions/commits.md`
 
 ## Report-Back
 
-(Umsetzer füllt aus)
+- Migration 33 (`033_station_detail.sql`, `MIGRATIONS` jetzt 33 Einträge). Beim Start wird `first_message` vor `registry.send` gespeichert (Fehler nur ins Sitzungsprotokoll), `complete_station` schreibt den getrimmten, nichtleeren `bericht`; der Benutzer-Weg übergibt weiter `None`.
+- Befehl `implementation_station_detail` samt `StationDetail` und Bindings (`src/lib/bindings/StationDetail.ts`); ADR 096. `StationView` unverändert.
+- Prüfkette `scripts/check.ps1` grün (exit 0). Nicht in der laufenden App gelaufen, keine Rust-Tests geschrieben (Profil private).
+- Code-Map und Glossar bleiben für Phase 3 (finale AK 8).

@@ -240,10 +240,12 @@ impl SessionRegistry {
     }
 
     /// Meldet die Station fertig und hängt `followups` dahinter an (eine Datenbank-Transaktion).
+    /// `bericht` ist der volle Stationskommentar, falls die Meldung einen mitbrachte.
     pub fn store_station_completion(
         &self,
         station_id: &str,
         result: &str,
+        bericht: Option<&str>,
         followups: &[StationRow],
     ) -> Result<(), CommandError> {
         self.database.with(|connection| {
@@ -252,9 +254,30 @@ impl SessionRegistry {
                 station_id,
                 now_ms(),
                 result,
+                bericht,
                 followups,
             )
         })
+    }
+
+    /// Hält die erste Nachricht fest, die an die Session der Station geht.
+    pub fn store_station_first_message(
+        &self,
+        station_id: &str,
+        message: &str,
+    ) -> Result<(), CommandError> {
+        self.database.with(|connection| {
+            implementation_rows::set_station_first_message(connection, station_id, message)
+        })
+    }
+
+    /// Erste Nachricht und Bericht der Station aus der Datenbank.
+    pub fn station_detail_row(
+        &self,
+        station_id: &str,
+    ) -> Result<(Option<String>, Option<String>), CommandError> {
+        self.database
+            .with(|connection| implementation_rows::station_detail_row(connection, station_id))
     }
 
     /// Ändert die Plan-Werte einer Station, die noch nicht begonnen hat. Hat sie zwischen

@@ -222,7 +222,10 @@ pub fn complete_station(
     {
         return Err(CommandError::Implementation(gate.text));
     }
-    registry.store_station_completion(station_id, result.trim(), &followups)?;
+    let stored_bericht: Option<&str> = bericht
+        .map(str::trim)
+        .filter(|text: &&str| !text.is_empty());
+    registry.store_station_completion(station_id, result.trim(), stored_bericht, &followups)?;
     let notes_hint =
         (!notes.is_empty()).then(|| {
             match crate::report::tools::store_completion_notes(app, implementation_id, notes) {

@@ -244,6 +244,18 @@ pub struct PendingCancel {
     pub delete: bool,
 }
 
+/// Startprompt und Bericht einer Station, die die Karte erst beim Aufklappen holt (ADR 096).
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct StationDetail {
+    /// Die an die Session gesendete erste Nachricht, oder bei `prompt_is_preview` die Vorschau.
+    pub prompt: String,
+    /// Die Station hat noch keine gespeicherte erste Nachricht; `prompt` zeigt nur die festen Teile.
+    pub prompt_is_preview: bool,
+    /// Der volle Stationskommentar; `None` bei Stationen ohne gemeldeten Bericht.
+    pub bericht: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ImplementationView {

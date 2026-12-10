@@ -224,6 +224,7 @@ fn complete(
                 station_id,
                 now_ms(),
                 result,
+                None,
                 &followups,
             )
         })
