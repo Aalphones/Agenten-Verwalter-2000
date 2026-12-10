@@ -1,6 +1,9 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-09_phasenkarte-details/` — Phase 3/3 (Karte: Verbrauch, Erwartung, Summenzeile, Doku) complete, Prüfkette grün, in der App nicht angesehen; **Nächster Schritt:** Plan archivieren, Release `v0.94.0`.
+**Aktiver Plan:** keiner. Nächster Folgeplan nach `docs/konzept-vault.md` (Zusammenarbeit der Stationen), erst im Detail planen, wenn er dran ist.
+
+**Zuletzt archiviert (Phasenkarte mit Auftrag, Abschluss und Verbrauch):** [docs/archive/2026-12/2026-12-09_phasenkarte-details/README.md](docs/archive/2026-12/2026-12-09_phasenkarte-details/README.md) (ADR 096, Migration 033), Release `v0.94.0` — alle drei Phasen complete, Prüfkette grün. 🟡 Nicht in der laufenden App angesehen; Optik gegen den Entwurf, Aufklappen von Auftrag und Bericht und die Summenzeile sind ungeprüft.
+
 **Zuletzt archiviert (Modell der Fix-Runde je Phase):** [docs/archive/2026-12/2026-12-09_fix-runden-modell.md](docs/archive/2026-12/2026-12-09_fix-runden-modell.md) (ADR 095, Migration 032), Release `v0.93.0` — beide Phasen complete, Prüfkette und 18 Tests grün. 🟡 Nicht in der laufenden App gelaufen; ob Sonnet heikle Befunde ausreichend fixt, zeigt erst der Betrieb (Verbrauch der Fix-Runden mit `consumption_compare` prüfen).
 
 **Zuletzt archiviert (Notizen in der Fertigmeldung):** [docs/archive/2026-12/2026-12-08_notizen-in-fertigmeldung.md](docs/archive/2026-12/2026-12-08_notizen-in-fertigmeldung.md) (ADR 092, keine Migration), Release `v0.92.0` — beide Phasen complete, Prüfkette und Rust-Tests grün. 🟡 Nicht in der laufenden App gelaufen; ob Agenten `notes` ohne erneutes Laden des Schemas nutzen, zeigt erst der Betrieb.

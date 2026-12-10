@@ -52,20 +52,30 @@ Von der Annahme zum Beleg: Die Migration gilt als „Länge von `MIGRATIONS` + 1
 
 ## Summary
 
-(beim Archivieren)
+Die große Stationskarte zeigt jetzt Auftrag (Kurzfassung, aufklappbar mit vollem Wortlaut und Startprompt), Abschluss (Ergebniszeile, aufklappbar mit dem vollen Bericht), Start- und Endzeit und eine einzeilige Verbrauchsanzeige mit Median-Vergleich. Offene Stationen zeigen die Erwartung aus dem Median der Stufe, die Kartei-Leiste die Summe der Umsetzung. Erste Nachricht und Bericht werden seit Migration 033 gespeichert und über den Befehl `implementation_station_detail` nur beim Aufklappen geladen (ADR 096). Der Verbrauch kommt aus `consumption_implementation`; gemessen 241 ms für die größte Umsetzung (14 Stationen), deshalb lädt die Karte bei Fokuswechsel, bei Zustandswechsel der fokussierten Station und alle 60 Sekunden, solange sie läuft. Prüfkette grün, nicht in der laufenden App angesehen.
 
 ## Files touched
 
-(beim Archivieren)
+- Backend: `src-tauri/src/db/migrations/033_station_detail.sql`, `db/migrations.rs`, `db/implementations.rs`, `implementation/{mod,model,start}.rs`, `commands/implementation.rs`, `sessions/registry/implementation.rs`, `lib.rs`, `examples/{gen-bindings,implementation-probe}.rs`
+- Frontend: `src/features/implementation/{StationCard,StationOrder,StationReport,StationCost,CardStack,ImplementationView}.tsx` mit CSS, `useStationDetail.ts`, `useCardConsumption.ts`, `consumptionText.ts`, `implementationTexts.ts`, `src/lib/implementation.ts`, `src/lib/bindings/StationDetail.ts`
+- Doku: `docs/code-map.md`, `docs/glossary.md`, ADR 096, `STATE.md`
 
 ## Commits
 
-(beim Archivieren)
+- `e730a2e` feat(implementation): Startprompt und Bericht einer Station speichern
+- `ea5ee44` feat(implementation): Auftrag, Abschluss und Zeiten auf der Stationskarte
+- `2554276` feat(implementation): Verbrauch, Erwartung und Summenzeile auf der Stationskarte
+- Release `v0.94.0` (Versionsanhebung und Tag)
 
 ## Deviations from plan
 
-(beim Archivieren)
+- Der Median der Stufe ist nicht für alle Stationen derselben Stufe gleich (Vergleichsgruppe nach Stufe, Modellfamilie und Zeitfenster). Die Erwartung nimmt deshalb den Median der Station mit der niedrigsten Sitzungsnummer derselben Stufe, die einen hat (Rückfallregel des Plans).
+- Die Karte bekommt `expected` (Median und Läufe) statt `expectedMedianUsd`, weil der Satz „n Läufe“ beides braucht.
+- Die „Spanne“ der Erwartung und die Grund-Anzeige bei wartenden Stationen (Vorgänger, Hängt ab von) sind nicht gebaut; der Zustandstext der Karte nennt den Grund.
 
 ## Follow-ups
 
-(beim Archivieren)
+- 🟡 Nicht in der laufenden App angesehen: Optik der Karte gegen `artifacts/phasenkarte-entwurf.html`, Aufklappen von Auftrag und Bericht, Summenzeile.
+- 🟡 Die Erwartung kann daneben liegen, wenn die Vergleichsgruppe der Nachbarstation eine andere Modellfamilie hat.
+- 🟡 `state == "done"` heißt „Transkript vorhanden“; der Verbrauch einer laufenden Station ist ein Zwischenstand.
+- Ältere fertige Stationen haben weder Startprompt noch Bericht (die Spalten gibt es erst ab Migration 033); die Karte lässt die Aufklapper dann weg.
