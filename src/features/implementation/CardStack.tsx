@@ -1,6 +1,12 @@
 import type { ReactElement } from 'react';
 import { CancelRequestCard } from '@/features/implementation/CancelRequestCard';
 import {
+  expectedCost,
+  isOpenState,
+  TOTAL_LABEL,
+  totalText,
+} from '@/features/implementation/consumptionText';
+import {
   blockingStation,
   changeIdOf,
   flatStations,
@@ -20,9 +26,11 @@ import { StationDot } from '@/features/implementation/StationDot';
 import type { AgentChoice } from '@/lib/agentChoice';
 import type { ChangeView } from '@/lib/bindings/ChangeView';
 import type { Effort } from '@/lib/bindings/Effort';
+import type { ImplementationConsumption } from '@/lib/bindings/ImplementationConsumption';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
 import type { PendingCancel } from '@/lib/bindings/PendingCancel';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
+import type { StationConsumption } from '@/lib/bindings/StationConsumption';
 import type { StationPlan } from '@/lib/implementation';
 import './CardStack.css';
 
@@ -38,6 +46,8 @@ interface CardStackProps {
   session: SessionSummary | null;
   /** Von dieser Session erbt eine ungestartete Station, was ihr Plan offen lässt. */
   inherited: SessionSummary | null;
+  /** Verbrauch der Umsetzung; `null`, solange er fehlt oder nicht geladen werden konnte. */
+  consumption: ImplementationConsumption | null;
   onPickPlan: (stationId: string, plan: StationPlan) => void;
   onPickChoice: (stationId: string, choice: AgentChoice) => void;
   onPickEffort: (stationId: string, effort: Effort) => void;
@@ -62,6 +72,7 @@ export function CardStack({
   changesCount,
   session,
   inherited,
+  consumption,
   onPickPlan,
   onPickChoice,
   onPickEffort,
@@ -123,6 +134,10 @@ export function CardStack({
     if (focusedStation === undefined) {
       return null;
     }
+    const { station } = focusedStation;
+    const line: StationConsumption | null =
+      consumption?.stations.find((entry: StationConsumption) => entry.stationId === station.id) ??
+      null;
     return (
       <StationCard
         implementationId={implementation.id}
@@ -131,6 +146,8 @@ export function CardStack({
         changesCount={changesCount}
         session={session}
         inherited={inherited}
+        consumption={line}
+        expected={isOpenState(station.state) ? expectedCost(consumption, station.stage) : null}
         onPickPlan={onPickPlan}
         onPickChoice={onPickChoice}
         onPickEffort={onPickEffort}
@@ -165,6 +182,11 @@ export function CardStack({
       {requestCard}
       <div className="card-stack__bar">
         <span className="card-stack__label">Kartei</span>
+        {consumption !== null && (
+          <span className="card-stack__total" title={TOTAL_LABEL}>
+            {totalText(consumption)}
+          </span>
+        )}
         {isManualFocus && (
           <button
             type="button"

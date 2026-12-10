@@ -22,12 +22,15 @@ import { freshPhaseIds, hasBegunPhase } from '@/features/report/reportDigest';
 import { useReportTidying } from '@/features/report/useReportTidying';
 import { ReportView } from '@/features/report/ReportView';
 import { Timeline } from '@/features/implementation/Timeline';
+import { useCardConsumption } from '@/features/implementation/useCardConsumption';
 import type { AgentChoice } from '@/lib/agentChoice';
 import type { Effort } from '@/lib/bindings/Effort';
+import type { ImplementationConsumption as ImplementationConsumptionData } from '@/lib/bindings/ImplementationConsumption';
 import type { ImplementationView as Implementation } from '@/lib/bindings/ImplementationView';
 import type { NotePlacement } from '@/lib/bindings/NotePlacement';
 import type { PhaseView } from '@/lib/bindings/PhaseView';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
+import type { StationState } from '@/lib/bindings/StationState';
 import {
   applyImplementationCancel,
   cancelImplementation,
@@ -171,6 +174,13 @@ export function ImplementationView({
     focusedSessionId === null
       ? null
       : (sessions.find((session: SessionSummary) => session.id === focusedSessionId) ?? null);
+  const focusedStationState: StationState | null =
+    stations.find((ref: StationRef) => ref.station.id === focusedId)?.station.state ?? null;
+  const cardConsumption: ImplementationConsumptionData | null = useCardConsumption(
+    implementationId,
+    focusedId,
+    focusedStationState,
+  );
   const { changes: stationChanges } = useSessionChanges(focusedSession, 'session', isFlow);
   const stationChangesCount: number | null =
     stationChanges === null ? null : countChangedFiles(stationChanges);
@@ -314,6 +324,7 @@ export function ImplementationView({
         session={focusedSession}
         // Wie im Core: eine neue Session übernimmt den Stand der mit der höchsten Nummer.
         inherited={projectSessions[projectSessions.length - 1] ?? null}
+        consumption={cardConsumption}
         onPickPlan={(stationId: string, plan: StationPlan): void => {
           run(() => setStationPlan(implementationId, stationId, plan), 'Plan nicht geändert');
         }}

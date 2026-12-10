@@ -20,6 +20,14 @@
     text-transform: uppercase;
   }
 
+  &__total {
+    min-width: 0;
+    margin-right: auto;
+    color: var(--color-fg-secondary);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
   &__back {
     padding: 0;
     border: 0;

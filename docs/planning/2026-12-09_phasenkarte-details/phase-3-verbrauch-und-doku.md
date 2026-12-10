@@ -24,14 +24,20 @@ Rating: standard. Oberfläche plus Doku; verbindliche Optik ist `artifacts/phase
 
 ## Checkliste
 
-- [ ] Messung nach Kriterium 1; Median-Annahme prüfen: in `src-tauri/src/consumption/` nachlesen, ob `comparison.median` für alle Stationen derselben Stufe gleich ist. Ist er es nicht, wird für „Erwartung“ der Median der Station mit der niedrigsten Sitzungsnummer derselben Stufe genommen (festgelegt, nicht neu entscheiden)
-- [ ] `ImplementationView.tsx`: `useImplementationConsumption(implementation.id)` aufrufen und `data` an `CardStack` reichen; Nachladen nach Kriterium 1 (`recalculate()`)
-- [ ] `StationCost.tsx` + `StationCost.css` (neu): Verbrauchszeile, Sätze für die Sonderfälle, Erwartungszeile; Rechenhelfer (Faktor, Skala, Formate) als reine Funktionen in `implementationTexts.ts` oder einer neuen `consumptionText.ts` nach Muster der vorhandenen Textdateien
-- [ ] `StationCard.tsx`: Prop `consumption: StationConsumption | null` und `expectedMedianUsd: number | null` entgegennehmen und `StationCost` vor `StationActions` rendern; `CardStack.tsx` berechnet beides aus `ImplementationConsumption`
-- [ ] Summenzeile in `CardStack.tsx` und `CardStack.css`
-- [ ] Doku nach Kriterium 8
-- [ ] `scripts/check.ps1` grün, Commit
+- [x] Messung nach Kriterium 1; Median-Annahme prüfen: in `src-tauri/src/consumption/` nachlesen, ob `comparison.median` für alle Stationen derselben Stufe gleich ist. Ist er es nicht, wird für „Erwartung“ der Median der Station mit der niedrigsten Sitzungsnummer derselben Stufe genommen (festgelegt, nicht neu entscheiden)
+- [x] `ImplementationView.tsx`: `useImplementationConsumption(implementation.id)` aufrufen und `data` an `CardStack` reichen; Nachladen nach Kriterium 1 (`recalculate()`)
+- [x] `StationCost.tsx` + `StationCost.css` (neu): Verbrauchszeile, Sätze für die Sonderfälle, Erwartungszeile; Rechenhelfer (Faktor, Skala, Formate) als reine Funktionen in `implementationTexts.ts` oder einer neuen `consumptionText.ts` nach Muster der vorhandenen Textdateien
+- [x] `StationCard.tsx`: Prop `consumption: StationConsumption | null` und `expectedMedianUsd: number | null` entgegennehmen und `StationCost` vor `StationActions` rendern; `CardStack.tsx` berechnet beides aus `ImplementationConsumption`
+- [x] Summenzeile in `CardStack.tsx` und `CardStack.css`
+- [x] Doku nach Kriterium 8
+- [x] `scripts/check.ps1` grün, Commit
 
 ## Report-Back
 
-(Umsetzer füllt aus)
+- Umgesetzt wie geplant; Prüfkette (`scripts/check.ps1`) grün, nicht in der laufenden App angesehen.
+- **Messung (Kriterium 1):** `consumption_implementation` braucht für die größte Umsetzung der Datenbank-Kopie (14 Stationen, 11 mit Transkript) 241 ms (Release-Build, kalter Prozess, `consumption-probe … implementation`). Unter 1 s, also lädt die Karte bei Fokuswechsel, bei Zustandswechsel der fokussierten Station und alle 60 s, solange sie läuft (`useCardConsumption.ts`). Der Befehl läuft ungecacht auf `spawn_blocking`.
+- 🟡 **Median-Annahme war falsch:** `comparison_for` (`consumption/compare.rs`) bildet die Vergleichsgruppe je Station aus gleicher Stufe, gleicher Modellfamilie und früherem Start im 30-Tage-Fenster; der Median ist also je Station verschieden. Es gilt die festgelegte Rückfallregel: für „Erwartung“ zählt der Median der Station mit der niedrigsten Sitzungsnummer derselben Stufe, die einen hat; „n Läufe“ ist deren `vsStageN`. Bei einer offenen Station mit anderer Modellfamilie kann die Erwartung daneben liegen.
+- Die Verbrauchszeile erscheint nur bei `state == "done"` (Transkript vorhanden), also auch bei laufenden Stationen; wie vollständig das Transkript einer laufenden Session ist, zeigt erst der Betrieb.
+- Der Verbrauch wird immer geladen, auch in den Reitern außerhalb der Karte; die Kartei hält beim Nachladen den letzten Stand, ein Ladefehler zeigt nichts (Leiste und Karte bleiben wie bisher).
+- Abweichung vom Plantext: `StationCard` bekommt statt `expectedMedianUsd: number | null` die Prop `expected: ExpectedCost | null` (Median und Anzahl Läufe), weil die Zeile „n Läufe“ nennt.
+- Die „Spanne“ der Erwartung und der Grund bei wartenden Stationen („wartet auf Phase 3“) sind nicht gebaut (siehe Plan und Report-Back Phase 2).

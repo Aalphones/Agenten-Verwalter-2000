@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { recommendedCodexModel } from '@/features/codex/codexModels';
 import { useCodexModels } from '@/features/codex/useCodexModels';
+import type { ExpectedCost } from '@/features/implementation/consumptionText';
 import type { StationRef } from '@/features/implementation/implementationOrder';
 import {
   CANCEL_COUNTDOWN_LABEL,
@@ -18,6 +19,7 @@ import {
   START_NOW_TITLE,
   stateText,
 } from '@/features/implementation/implementationTexts';
+import { StationCost } from '@/features/implementation/StationCost';
 import { StationModelChip } from '@/features/implementation/StationModelChip';
 import { StationOrder } from '@/features/implementation/StationOrder';
 import { StationQuestion } from '@/features/implementation/StationQuestion';
@@ -36,6 +38,7 @@ import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
+import type { StationConsumption } from '@/lib/bindings/StationConsumption';
 import type { StationPlan } from '@/lib/implementation';
 import './StationCard.css';
 
@@ -49,6 +52,10 @@ interface StationCardProps {
   session: SessionSummary | null;
   /** Von dieser Session erbt eine ungestartete Station, was ihr Plan offen lässt. */
   inherited: SessionSummary | null;
+  /** Verbrauch dieser Station; `null`, solange die Auswertung fehlt. */
+  consumption: StationConsumption | null;
+  /** Mittlerer Preis der Stufe für eine offene Station. */
+  expected: ExpectedCost | null;
   onPickPlan: (stationId: string, plan: StationPlan) => void;
   onPickChoice: (stationId: string, choice: AgentChoice) => void;
   onPickEffort: (stationId: string, effort: Effort) => void;
@@ -67,6 +74,8 @@ export function StationCard({
   changesCount,
   session,
   inherited,
+  consumption,
+  expected,
   onPickPlan,
   onPickChoice,
   onPickEffort,
@@ -276,6 +285,7 @@ export function StationCard({
         implementationId={implementationId}
         station={station}
       />
+      <StationCost stage={station.stage} consumption={consumption} expected={expected} />
       <div className="station-card__actions">
         {renderChatButton()}
         {renderStartButtons()}
