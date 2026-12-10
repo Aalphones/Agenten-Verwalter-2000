@@ -1,6 +1,6 @@
 # STATE
 
-**Aktiver Plan:** [docs/planning/2026-12-10_codex-anweisungen/](docs/planning/2026-12-10_codex-anweisungen/README.md) — Phase 1 von 5 complete (Werkzeug-Hinweis für Codex), nächster Schritt Phase 2 (Hilfsläufe laufen unter Claude). Danach: Folgeplan nach `docs/konzept-vault.md` (Zusammenarbeit der Stationen).
+**Aktiver Plan:** [docs/planning/2026-12-10_codex-anweisungen/](docs/planning/2026-12-10_codex-anweisungen/README.md) — Phasen 1–2 von 5 complete (Werkzeug-Hinweis für Codex, Hilfsläufe von Codex-Sessions unter Claude), nächster Schritt Phase 3 (Retro nennt das echte Modell). Danach: Folgeplan nach `docs/konzept-vault.md` (Zusammenarbeit der Stationen).
 
 **Zuletzt archiviert (Phasenkarte mit Auftrag, Abschluss und Verbrauch):** [docs/archive/2026-12/2026-12-09_phasenkarte-details/README.md](docs/archive/2026-12/2026-12-09_phasenkarte-details/README.md) (ADR 096, Migration 033), Release `v0.94.0` — alle drei Phasen complete, Prüfkette grün. 🟡 Nicht in der laufenden App angesehen; Optik gegen den Entwurf, Aufklappen von Auftrag und Bericht und die Summenzeile sind ungeprüft.
 

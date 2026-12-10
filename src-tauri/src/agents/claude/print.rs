@@ -89,8 +89,8 @@ pub struct PrintAnswer {
 }
 
 /// Das Programm, das einen Einmal-Aufruf beantwortet, samt der Betriebsart der Session
-/// (ADR 079): die Claude-Kommandozeile, in „Autark“ der eigene Agent (ADR 017), in „Codex“ der
-/// Übersetzer (ADR 031).
+/// (ADR 079): die Claude-Kommandozeile, in „Autark“ der eigene Agent (ADR 017), in „Codex“ nur
+/// ohne gefundene `claude.exe` der Übersetzer (ADR 031).
 pub struct PrintProgram {
     pub exe: PathBuf,
     pub leading_args: Vec<String>,
@@ -100,6 +100,11 @@ pub struct PrintProgram {
 
 /// Fragt LM Studio (höchstens 3 s), wenn die Session ein lokales Modell nutzt — nie unter einer
 /// Session- oder Vorhaben-Sperre aufrufen.
+///
+/// Eine Codex-Session schickt ihre Hilfsläufe über `claude.exe` (Haiku, Claude-Kontingent), damit
+/// sie nicht am Codex-Limit der Session enden; nur ohne gefundene `claude.exe` läuft der Hilfslauf
+/// über Codex (ADR 031, ADR 079). Ist Claude gefunden, aber nicht angemeldet, gibt es keinen
+/// Rückfall auf Codex — der Fehlersatz der Kommandozeile erscheint wie bei jeder Claude-Session.
 pub fn print_program(app: &AppHandle, session_id: &str) -> Result<PrintProgram, CommandError> {
     let PrintTarget {
         operating_mode,
@@ -107,6 +112,14 @@ pub fn print_program(app: &AppHandle, session_id: &str) -> Result<PrintProgram, 
         codex_model,
     } = app.state::<SessionRegistry>().print_target_of(session_id)?;
     if operating_mode == OperatingMode::Codex {
+        if let Some(exe) = find_claude() {
+            return Ok(PrintProgram {
+                exe,
+                leading_args: Vec::new(),
+                backend: None,
+                codex: None,
+            });
+        }
         return Ok(PrintProgram {
             exe: codex::program()?,
             leading_args: codex::leading_args(),

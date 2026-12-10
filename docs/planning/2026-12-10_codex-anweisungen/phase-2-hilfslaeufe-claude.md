@@ -23,12 +23,12 @@ Doc-Kommentare nachziehen: `PrintProgram` (Zeilen 91–93: „in Codex der Über
 
 ## Checkliste
 
-- [ ] `print_program` nach „Zielverhalten“ umgebaut; Kommentare angepasst.
-- [ ] ADR 031: Nachtrag-Zeile am Punkt „Druckmodus“: seit 2026-12-10 laufen Hilfsläufe von Codex-Sessions über Claude, der Codex-Weg (`codex/print.rs`) bleibt Fallback ohne gefundene `claude.exe`; Grund: Hilfsläufe endeten am Codex-Limit der Sessions.
-- [ ] ADR 079: Nachtrag am Punkt „Hilfsaufrufe“ und in den Konsequenzen: Hilfsläufe einer Codex-Session laufen unter Claude (Haiku, Claude-Kontingent), der Verlauf einer Codex-Session geht damit an Anthropic; lokale Sessions bleiben lokal.
-- [ ] `docs/code-map.md`: nur falls dort „Druckmodus ⇒ Betriebsart der Session“ steht, nachziehen.
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1` grün.
-- [ ] Commit nach `docs/conventions/commits.md`.
+- [x] `print_program` nach „Zielverhalten“ umgebaut; Kommentare angepasst.
+- [x] ADR 031: Nachtrag-Zeile am Punkt „Druckmodus“: seit 2026-12-10 laufen Hilfsläufe von Codex-Sessions über Claude, der Codex-Weg (`codex/print.rs`) bleibt Fallback ohne gefundene `claude.exe`; Grund: Hilfsläufe endeten am Codex-Limit der Sessions.
+- [x] ADR 079: Nachtrag am Punkt „Hilfsaufrufe“ und in den Konsequenzen: Hilfsläufe einer Codex-Session laufen unter Claude (Haiku, Claude-Kontingent), der Verlauf einer Codex-Session geht damit an Anthropic; lokale Sessions bleiben lokal.
+- [x] `docs/code-map.md`: nur falls dort „Druckmodus ⇒ Betriebsart der Session“ steht, nachziehen.
+- [x] `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1` grün.
+- [x] Commit nach `docs/conventions/commits.md`.
 
 ## AK
 
