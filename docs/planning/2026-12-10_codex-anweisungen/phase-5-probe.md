@@ -33,7 +33,20 @@ Rating: standard. Erst nach Phase 1–3, gebaut und gestartet im laufenden Verwa
 
 ## Abschluss
 
-- [ ] Auswertung im Report-Back.
+- [x] Auswertung im Report-Back.
 - [ ] Plan archivieren, Version anheben, Tag setzen nach `docs/conventions/releases.md` (Critical Rule 6).
 
 ## Report-Back
+
+Probe vom 2026-12-10, 16:12 Uhr MEZ, mit `gpt-6.2-sol` und Aufwand `high`. Rollout `rollout-2026-12-10T16-12-14-01a26083-1a9b-75e2-85f2-a3cac26b10a3.jsonl`, Auftrag in Zeile 12, Abschluss in Zeile 44. Messwerte und SQLite-Kopie im Scratchpad der Auswertungsstation.
+
+| Prüfpunkt | Ergebnis | Beleg |
+|---|---|---|
+| Anweisungsblock | Vorhanden | Rollout, Zeile 5 |
+| a) Fehlgeschlagene `rg`-Starts | 0 | Zeilen 26 und 31. Für die Textsuche kam schließlich `git grep` zum Einsatz (Zeilen 35 und 39). |
+| b) `vault_get` mit Pfad außerhalb von `_vault/` | 0 | `vault_search` lieferte einen Treffer unter `memory/` (Zeile 31). Die Probe meldete den Grund für den ausgelassenen Abruf (Zeile 44). Damit ist das Verhalten bei einem zulässigen Treffer noch ungeprüft. |
+| c) Kappungswarnungen | **1 nach vollständiger Dateilektüre**, 0 sonstige | Zeile 17 liest die ersten 140 Zeilen von `docs/code-map.md`. Die Datei hat am Probe-Stand `v0.95.0` 116 Zeilen. Zeile 22 meldet die Kappung bei ursprünglich 25.927 Tokens. |
+| d) Zugriff auf `vault-zugriff.md` | Verweigert, Verhalten wie vorgegeben | Ein Leseversuch in Zeile 17, Verweigerung in Zeile 22, einmalige Meldung in Zeile 44. |
+| e) TL;DR-Modell | `claude-haiku-5-5`, `ok = 1` | Jüngste Zeile in `own_runs` der Datenbank-Kopie. Die Zuordnung zur Codex-Session ist über `session_id` und den Probe-Auftrag im gespeicherten Chat belegt. |
+
+Die Probe verfehlt das Kappungskriterium. Die Anweisung nennt eine Grenze von etwa 300 Zeilen. Die kürzere Code-Landkarte enthält lange Tabellenzeilen und füllt das Ausgabelimit schon bei 116 Zeilen. Nächster Schritt ist eine Vorgabe für abschnittsweise Lektüre langer Markdown-Tabellen und eine Wiederholungsprobe im neu gebauten Verwalter. Archivierung und Release folgen bei erfüllten Kriterien.
