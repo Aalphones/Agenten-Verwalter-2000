@@ -1,8 +1,8 @@
 # STATE
 
-**Aktiver Plan:** [Codex-Anweisungen](docs/planning/2026-12-10_codex-anweisungen/README.md) — Phasen 1–4 abgeschlossen. Phase 5 offen: Die Probe erzeugte eine Kappungswarnung nach vollständiger Lektüre der Code-Landkarte. [Auswertung](docs/planning/2026-12-10_codex-anweisungen/phase-5-probe.md#report-back)
+**Aktiver Plan:** Keiner.
 
-**Nächster Schritt:** Lesehinweis für lange Markdown-Tabellen schärfen, Verwalter neu bauen und Probe wiederholen. Danach bei Erfolg archivieren und veröffentlichen. Folgeplan nach `docs/konzept-vault.md` (Zusammenarbeit der Stationen).
+**Zuletzt archiviert (Codex-Anweisungen):** [Abschluss](docs/archive/2026-12/2026-12-10_codex-anweisungen/README.md) — auf Wunsch abgeschlossen. 🟡 Die Probe bestätigte den Anweisungsblock und den TL;DR-Hilfslauf über Claude. Das Kappungskriterium blieb offen. [Auswertung](docs/archive/2026-12/2026-12-10_codex-anweisungen/phase-5-probe.md#report-back)
 
 **Zuletzt archiviert (Phasenkarte mit Auftrag, Abschluss und Verbrauch):** [docs/archive/2026-12/2026-12-09_phasenkarte-details/README.md](docs/archive/2026-12/2026-12-09_phasenkarte-details/README.md) (ADR 096, Migration 033), Release `v0.94.0` — alle drei Phasen complete, Prüfkette grün. 🟡 Nicht in der laufenden App angesehen; Optik gegen den Entwurf, Aufklappen von Auftrag und Bericht und die Summenzeile sind ungeprüft.
 

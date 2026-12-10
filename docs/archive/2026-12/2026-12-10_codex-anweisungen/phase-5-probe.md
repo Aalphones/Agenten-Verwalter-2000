@@ -34,7 +34,7 @@ Rating: standard. Erst nach Phase 1–3, gebaut und gestartet im laufenden Verwa
 ## Abschluss
 
 - [x] Auswertung im Report-Back.
-- [ ] Plan archivieren, Version anheben, Tag setzen nach `docs/conventions/releases.md` (Critical Rule 6).
+- [x] Plan mit dokumentierter Abweichung archivieren. Das Release folgt nach der Prüfkette gemäß [Release-Konventionen](../../../conventions/releases.md).
 
 ## Report-Back
 
@@ -49,4 +49,4 @@ Probe vom 2026-12-10, 16:12 Uhr MEZ, mit `gpt-6.2-sol` und Aufwand `high`. Rollo
 | d) Zugriff auf `vault-zugriff.md` | Verweigert, Verhalten wie vorgegeben | Ein Leseversuch in Zeile 17, Verweigerung in Zeile 22, einmalige Meldung in Zeile 44. |
 | e) TL;DR-Modell | `claude-haiku-5-5`, `ok = 1` | Jüngste Zeile in `own_runs` der Datenbank-Kopie. Die Zuordnung zur Codex-Session ist über `session_id` und den Probe-Auftrag im gespeicherten Chat belegt. |
 
-Die Probe verfehlt das Kappungskriterium. Die Anweisung nennt eine Grenze von etwa 300 Zeilen. Die kürzere Code-Landkarte enthält lange Tabellenzeilen und füllt das Ausgabelimit schon bei 116 Zeilen. Nächster Schritt ist eine Vorgabe für abschnittsweise Lektüre langer Markdown-Tabellen und eine Wiederholungsprobe im neu gebauten Verwalter. Archivierung und Release folgen bei erfüllten Kriterien.
+Die Probe verfehlt das Kappungskriterium. Die Anweisung nennt eine Grenze von etwa 300 Zeilen. Die kürzere Code-Landkarte enthält lange Tabellenzeilen und füllt das Ausgabelimit schon bei 116 Zeilen. Auf Wunsch wurde der Plan mit diesem Befund archiviert. Eine Vorgabe zur gezielten Lektüre langer Markdown-Tabellen und eine Wiederholungsprobe bleiben als Folgearbeit erfasst.

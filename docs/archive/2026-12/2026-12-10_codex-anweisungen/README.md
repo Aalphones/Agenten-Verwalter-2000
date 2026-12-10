@@ -10,7 +10,7 @@ Anlass: die Retro des Vorhabens Tresor (Sessions 6–9 liefen unter Codex). Code
 | 2 | Hilfsläufe laufen unter Claude | [phase-2-hilfslaeufe-claude.md](phase-2-hilfslaeufe-claude.md) | standard | complete |
 | 3 | Retro nennt das echte Modell | [phase-3-retro-modellanzeige.md](phase-3-retro-modellanzeige.md) | standard | complete |
 | 4 | Plan-Regel für Codex-Stationen (Planer-Skill) | [phase-4-plan-regel.md](phase-4-plan-regel.md) | mechanisch | complete |
-| 5 | Wirksamkeits-Probe mit echter Codex-Station | [phase-5-probe.md](phase-5-probe.md) | standard | pending |
+| 5 | Wirksamkeits-Probe mit echter Codex-Station | [phase-5-probe.md](phase-5-probe.md) | standard | complete |
 
 Die Phasen 1–4 sind voneinander unabhängig; Phase 5 braucht 1–3 im gebauten Verwalter.
 
@@ -56,10 +56,25 @@ Keine neue Schnittstelle zwischen Modulen. Geändert werden nur Funktionsinhalte
 
 ## Summary
 
+Abgeschlossen und archiviert am 2026-12-10. Codex-Stationen erhalten Werkzeug-Hinweise für Windows und Vault. Hilfsläufe verwenden Claude, sofern die CLI vorhanden ist. Die Retro nennt das tatsächlich gewählte Modell. Der Planer setzt Modell und Aufwand für Codex-Stationen ausdrücklich. Die [Wirksamkeitsprobe](phase-5-probe.md#report-back) bestätigte den Anweisungsblock und das erfolgreiche TL;DR über Claude.
+
 ## Files touched
+
+Codex-Anweisungen und -Proben unter `src-tauri/src/codex/`, Wahl des Hilfsprozesses unter `src-tauri/src/agents/claude/`, Modellanzeige in der Retro, ADR 031 und ADR 079 sowie der Planer-Skill.
 
 ## Commits
 
+- `ad88bd9` Werkzeug-Hinweise für Codex-Stationen
+- `e3bc856` Hilfsläufe von Codex-Sessions über Claude
+- `13b04df` Tatsächliches Modell in der Retro
+- `82afb0a` Explizite Wahl von Modell und Aufwand im Planer-Skill
+- `8d63427` Messwerte der Wirksamkeitsprobe
+
 ## Deviations from plan
 
+Der Abschluss wurde auf Wunsch mit offenem Kappungskriterium archiviert. Die Probe löste eine Kappung nach vollständiger Lektüre der 116-zeiligen Code-Landkarte aus. Das Probe-Release `v0.95.0` enthielt bereits den für die Probe nötigen Code.
+
 ## Follow-ups
+
+- Lesehinweis für lange Markdown-Tabellen schärfen und die Wirksamkeitsprobe wiederholen.
+- Die oben genannten Follow-ups zur Verbrauchserfassung und Ausgabekürzung bleiben offen.
