@@ -19,7 +19,9 @@ import {
   stateText,
 } from '@/features/implementation/implementationTexts';
 import { StationModelChip } from '@/features/implementation/StationModelChip';
+import { StationOrder } from '@/features/implementation/StationOrder';
 import { StationQuestion } from '@/features/implementation/StationQuestion';
+import { StationReport } from '@/features/implementation/StationReport';
 import {
   blockingMode,
   deviatesFromPlan,
@@ -38,6 +40,7 @@ import type { StationPlan } from '@/lib/implementation';
 import './StationCard.css';
 
 interface StationCardProps {
+  implementationId: string;
   stationRef: StationRef;
   now: number;
   /** Dateien unter „Alle“ in der Session dieser Station; `null` ohne Session oder Changes. */
@@ -58,6 +61,7 @@ interface StationCardProps {
 
 /** Die große Karte der Station im Fokus; eine offene Rückfrage wird hier beantwortet wie im Chat (ADR 055). */
 export function StationCard({
+  implementationId,
   stationRef,
   now,
   changesCount,
@@ -135,13 +139,6 @@ export function StationCard({
         openQuestion={station.openQuestion}
       />
     );
-  }
-
-  function renderResult(): ReactElement | null {
-    if (station.state !== 'done' || station.result === null) {
-      return null;
-    }
-    return <p className="station-card__result">{station.result}</p>;
   }
 
   function renderChatButton(): ReactElement | null {
@@ -268,7 +265,17 @@ export function StationCard({
         {renderPlannedHint()}
       </div>
       {renderQuestion()}
-      {renderResult()}
+      <StationOrder
+        key={`order:${station.id}`}
+        implementationId={implementationId}
+        phase={phase}
+        station={station}
+      />
+      <StationReport
+        key={`report:${station.id}`}
+        implementationId={implementationId}
+        station={station}
+      />
       <div className="station-card__actions">
         {renderChatButton()}
         {renderStartButtons()}

@@ -125,6 +125,7 @@ export function CardStack({
     }
     return (
       <StationCard
+        implementationId={implementation.id}
         stationRef={focusedStation}
         now={now}
         changesCount={changesCount}

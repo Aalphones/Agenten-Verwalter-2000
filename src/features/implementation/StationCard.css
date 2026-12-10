@@ -71,8 +71,7 @@
   }
 
   &__phase,
-  &__state,
-  &__result {
+  &__state {
     margin: 0;
   }
 
@@ -94,10 +93,6 @@
 
   &__state--warn {
     color: var(--color-status-waiting);
-  }
-
-  &__result {
-    color: var(--color-fg-secondary);
   }
 
   &__actions {

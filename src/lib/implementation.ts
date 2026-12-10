@@ -4,6 +4,7 @@ import type { ImplementationChangedEvent } from '@/lib/bindings/ImplementationCh
 import type { ImplementationRemovedEvent } from '@/lib/bindings/ImplementationRemovedEvent';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
 import type { InquiryCreated } from '@/lib/bindings/InquiryCreated';
+import type { StationDetail } from '@/lib/bindings/StationDetail';
 import type { StationView } from '@/lib/bindings/StationView';
 
 const IMPLEMENTATION_CHANGED_EVENT = 'implementation://changed';
@@ -25,6 +26,15 @@ export function loadImplementationReport(id: string): Promise<string> {
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `implementation` (unbekannte Umsetzung), `io`, `database` */
 export function createInquiry(id: string): Promise<InquiryCreated> {
   return invoke<InquiryCreated>('implementation_new_inquiry', { id });
+}
+
+/** Startprompt und Bericht einer Station, nur zum Aufklappen der Karte (ADR 096).
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `implementation` (unbekannte Umsetzung oder Station), `database` */
+export function loadStationDetail(
+  implementationId: string,
+  stationId: string,
+): Promise<StationDetail> {
+  return invoke<StationDetail>('implementation_station_detail', { implementationId, stationId });
 }
 
 export function onImplementationChanged(

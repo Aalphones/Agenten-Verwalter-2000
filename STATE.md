@@ -1,6 +1,6 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-09_phasenkarte-details/` — Phase 1/3 (Speicher und Befehl) complete, Migration 33 und ADR 096; **Nächster Schritt:** Phase 2 „Karte: Auftrag, Abschluss, Zeiten“.
+**Aktiver Plan:** `docs/planning/2026-12-09_phasenkarte-details/` — Phase 2/3 (Karte: Auftrag, Abschluss, Zeiten) complete, Prüfkette grün, in der App nicht angesehen; **Nächster Schritt:** Phase 3 „Karte: Verbrauch, Erwartung, Summenzeile, Doku“ (Grund-Anzeige für wartende Stationen offen, siehe Report-Back der Phase 2).
 **Zuletzt archiviert (Modell der Fix-Runde je Phase):** [docs/archive/2026-12/2026-12-09_fix-runden-modell.md](docs/archive/2026-12/2026-12-09_fix-runden-modell.md) (ADR 095, Migration 032), Release `v0.93.0` — beide Phasen complete, Prüfkette und 18 Tests grün. 🟡 Nicht in der laufenden App gelaufen; ob Sonnet heikle Befunde ausreichend fixt, zeigt erst der Betrieb (Verbrauch der Fix-Runden mit `consumption_compare` prüfen).
 
 **Zuletzt archiviert (Notizen in der Fertigmeldung):** [docs/archive/2026-12/2026-12-08_notizen-in-fertigmeldung.md](docs/archive/2026-12/2026-12-08_notizen-in-fertigmeldung.md) (ADR 092, keine Migration), Release `v0.92.0` — beide Phasen complete, Prüfkette und Rust-Tests grün. 🟡 Nicht in der laufenden App gelaufen; ob Agenten `notes` ohne erneutes Laden des Schemas nutzen, zeigt erst der Betrieb.

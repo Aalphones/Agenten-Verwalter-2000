@@ -192,12 +192,55 @@ export function trailTargetTitle(
   return `${lead} aktive Station: ${stationLabel(target.station)} · ${stateLabel(target.station.state)}`;
 }
 
-/** Zustand der Station als Satz für die große Karte („läuft seit 12 min“, „fertig · 24 min“). */
-export function stateText(station: StationView, now: number): string {
+const WEEKDAY_FORMAT = new Intl.DateTimeFormat('de-DE', { weekday: 'short' });
+const DAY_FORMAT = new Intl.DateTimeFormat('de-DE', {
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+});
+
+/** „Di“; der Punkt der deutschen Kurzform fällt weg. */
+function weekdayText(at: number): string {
+  return WEEKDAY_FORMAT.format(at).replace(/\.$/, '');
+}
+
+/** Start und Ende für die Statuszeile: laufend „seit 12 min · gestartet 16:02“, fertig „Di 14:41 bis 15:36 ·
+ *  55 min“ (endet sie an einem anderen Tag, steht dort auch dessen Wochentag). `null`, wenn die Zeiten
+ *  fehlen oder die Station weder läuft noch fertig ist. */
+export function timeSpanText(station: StationView, now: number): string | null {
+  const startedAt: number | null = station.startedAt;
+  if (startedAt === null) {
+    return null;
+  }
   switch (station.state) {
     case 'running':
     case 'starting':
-      return `läuft seit ${durationText(runningFor(station, now))}`;
+      return `seit ${durationText(runningFor(station, now))} · gestartet ${formatClock(startedAt)}`;
+    case 'done': {
+      const completedAt: number | null = station.completedAt;
+      if (completedAt === null) {
+        return null;
+      }
+      const isSameDay: boolean = DAY_FORMAT.format(startedAt) === DAY_FORMAT.format(completedAt);
+      const end: string = isSameDay
+        ? formatClock(completedAt)
+        : `${weekdayText(completedAt)} ${formatClock(completedAt)}`;
+      return `${weekdayText(startedAt)} ${formatClock(startedAt)} bis ${end} · ${durationText(station.runningMs)}`;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Zustand der Station als Satz für die große Karte („läuft seit 12 min · gestartet 16:02“, „fertig · Di 14:41 bis 15:36 · 55 min“). */
+export function stateText(station: StationView, now: number): string {
+  const span: string | null = timeSpanText(station, now);
+  switch (station.state) {
+    case 'running':
+    case 'starting':
+      return span === null
+        ? `läuft seit ${durationText(runningFor(station, now))}`
+        : `läuft ${span}`;
     case 'waitsForScript':
       return 'wartet auf einen Hintergrund-Befehl, etwa den Testlauf';
     case 'waitsForLimit':
@@ -207,7 +250,7 @@ export function stateText(station: StationView, now: number): string {
     case 'waitsForYou':
       return 'wartet auf dich';
     case 'done':
-      return `fertig · ${durationText(station.runningMs)}`;
+      return `fertig · ${span ?? durationText(station.runningMs)}`;
     case 'error':
       return 'Fehler';
     case 'countdown':
@@ -331,6 +374,35 @@ export function plannedHint(planned: StationAgent, codexModels: readonly CodexMo
 /** „Auf Plan zurücksetzen (…)“ im Menü der laufenden Station. */
 export function chipResetLabel(planned: StationAgent, codexModels: readonly CodexModel[]): string {
   return `Auf Plan zurücksetzen (${chipText(planned, codexModels)})`;
+}
+
+export const ORDER_HEADING = 'Auftrag';
+export const ORDER_SKILL_LABEL = 'Skill';
+export const ORDER_WAVE_LABEL = 'Welle';
+export const ORDER_READ_LABEL = 'Ganzen Auftrag und Startprompt lesen';
+export const ORDER_TABS_LABEL = 'Auftrag oder Startprompt';
+export const ORDER_TAB_ORDER_LABEL = 'Auftrag';
+export const ORDER_TAB_PROMPT_LABEL = 'Startprompt';
+export const ORDER_TAB_PROMPT_TITLE = 'Die erste Nachricht, die der Agent beim Start bekommt.';
+export const ORDER_EMPTY = 'Kein Auftrag hinterlegt.';
+export const PROMPT_PREVIEW_NOTE =
+  'Vorschau: Git-Lage, Vault-Hinweise und Skript-Texte kommen beim Start dazu.';
+export const DETAIL_LOADING = 'lädt …';
+export const REPORT_HEADING = 'Abschluss';
+export const REPORT_READ_LABEL = 'Ganzen Bericht lesen';
+
+/** Kurzfassung des Auftrags: Phasenbeschreibung und Auftrag der Station, nur die nichtleeren Teile, durch
+ *  Leerzeile getrennt. Leer, wenn beides fehlt. */
+export function orderSummary(phase: PhaseView, station: StationView): string {
+  return [phase.description, station.brief]
+    .map((part: string) => part.trim())
+    .filter((part: string) => part !== '')
+    .join('\n\n');
+}
+
+/** „2.310 Zeichen“ rechts im Aufklapper des Auftrags. */
+export function promptLengthText(prompt: string): string {
+  return `${prompt.length.toLocaleString('de-DE')} Zeichen`;
 }
 
 /** Zustandszeile der Karte, wenn die geplante Betriebsart hier fehlt. */

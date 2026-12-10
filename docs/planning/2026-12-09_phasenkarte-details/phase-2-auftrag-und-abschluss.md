@@ -25,15 +25,18 @@ Rating: standard. Nur Oberfläche; verbindliche Optik ist `artifacts/phasenkarte
 
 ## Checkliste
 
-- [ ] `src/lib/implementation.ts`: `loadStationDetail(implementationId, stationId): Promise<StationDetail>` (nach dem Muster der Nachbarn, `invoke('implementation_station_detail', { implementationId, stationId })`)
-- [ ] `useStationDetail.ts` (neu, `src/features/implementation/`): `useStationDetail(implementationId, stationId, enabled)` lädt nur bei `enabled`, hält Ergebnis, Fehler und Ladezustand, setzt sich bei neuem `stationId` zurück
-- [ ] `StationOrder.tsx` + `StationOrder.css` (neu): Block „Auftrag“ (Kurztext, Metazeile, Aufklapper mit Reitern); BEM-Klassen `station-order__*`; Reiter als `role="tablist"`, Tastatur erreichbar
-- [ ] `StationReport.tsx` + `StationReport.css` (neu): Block „Abschluss“
-- [ ] Texte in `implementationTexts.ts` ergänzen (alle Beschriftungen, Hinweissatz der Vorschau, Tooltips); neue Hilfsfunktion `timeSpanText(station, now)` für die Zeiten
-- [ ] `StationCard.tsx`: Props um `implementationId: string` erweitern; `StationOrder` hinter der Statuszeile, `StationReport` an Stelle des bisherigen `renderResult()`; `CardStack.tsx` reicht `implementation.id` durch
-- [ ] Prüfen: nennt `stateText`/`blockedText` bei wartenden Stationen den Grund (z. B. „wartet auf Phase 3“)? Wenn nicht, `blockedText(blockingStation(...))` als Satz in die Statuszeile
-- [ ] `scripts/check.ps1` grün, Commit
+- [x] `src/lib/implementation.ts`: `loadStationDetail(implementationId, stationId): Promise<StationDetail>` (nach dem Muster der Nachbarn, `invoke('implementation_station_detail', { implementationId, stationId })`)
+- [x] `useStationDetail.ts` (neu, `src/features/implementation/`): `useStationDetail(implementationId, stationId, enabled)` lädt nur bei `enabled`, hält Ergebnis, Fehler und Ladezustand, setzt sich bei neuem `stationId` zurück
+- [x] `StationOrder.tsx` + `StationOrder.css` (neu): Block „Auftrag“ (Kurztext, Metazeile, Aufklapper mit Reitern); BEM-Klassen `station-order__*`; Reiter als `role="tablist"`, Tastatur erreichbar
+- [x] `StationReport.tsx` + `StationReport.css` (neu): Block „Abschluss“
+- [x] Texte in `implementationTexts.ts` ergänzen (alle Beschriftungen, Hinweissatz der Vorschau, Tooltips); neue Hilfsfunktion `timeSpanText(station, now)` für die Zeiten
+- [x] `StationCard.tsx`: Props um `implementationId: string` erweitern; `StationOrder` hinter der Statuszeile, `StationReport` an Stelle des bisherigen `renderResult()`; `CardStack.tsx` reicht `implementation.id` durch
+- [x] Prüfen: nennt `stateText`/`blockedText` bei wartenden Stationen den Grund (z. B. „wartet auf Phase 3“)? Wenn nicht, `blockedText(blockingStation(...))` als Satz in die Statuszeile
+- [x] `scripts/check.ps1` grün, Commit
 
 ## Report-Back
 
-(Umsetzer füllt aus)
+- Umgesetzt wie geplant; Prüfkette (`scripts/check.ps1`) grün, nicht in der laufenden App angesehen (400-px-Breite nur am CSS geprüft: Zeilen umbrechen, Texte brechen mit `overflow-wrap`).
+- Statuszeile: laufend „läuft seit 12 min · gestartet 16:02“, fertig „fertig · Di 14:41 bis 15:36 · 55 min“ (das Zustandswort bleibt vorn, weil die Karte keinen Zustands-Chip hat; endet die Station an einem anderen Tag, steht dort auch der Wochentag; fehlen Zeiten, gilt der alte Text).
+- Prüfung „Grund bei wartenden Stationen“: `stateText` sagt bei `pending`/`ready` nur „wartet auf Start“, nennt keinen Grund. `blockedText` aus `implementationTexts.ts` gehört zum Abbrechen und passt nicht; einen Grund („wartet auf Phase 3“) ließe sich wegen der Wellen (parallele Phasen) nur im Core sauber bestimmen. Nicht eingebaut; gehört in Phase 3 oder einen eigenen Plan, falls gewünscht.
+- Startprompt und Bericht werden je Block getrennt geladen (zwei gleiche Aufrufe, wenn beide offen sind); der Hook lädt neu, wenn die Station eine Session bekommt (Vorschau → gesendete Nachricht) bzw. fertig gemeldet wird.
