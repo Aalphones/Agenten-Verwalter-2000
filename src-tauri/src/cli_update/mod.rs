@@ -4,6 +4,7 @@ pub mod model;
 
 use std::cmp::Ordering;
 use std::io::Read;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
@@ -22,7 +23,7 @@ const LATEST_URL: &str = "https://registry.npmjs.org/@anthropic-ai/claude-code/l
 const VERSION_TIMEOUT: Duration = Duration::from_secs(15);
 const LATEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Eine Aktualisierung lädt und installiert; fünf Minuten sind reichlich für eine langsame Leitung.
-const UPDATE_TIMEOUT: Duration = Duration::from_secs(300);
+pub(crate) const UPDATE_TIMEOUT: Duration = Duration::from_secs(300);
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 const OUTPUT_TAIL_LINES: usize = 20;
 
@@ -125,9 +126,9 @@ impl CliUpdateService {
     }
 }
 
-struct Finished {
-    succeeded: bool,
-    output: String,
+pub(crate) struct Finished {
+    pub(crate) succeeded: bool,
+    pub(crate) output: String,
 }
 
 fn read_installed() -> Result<String, String> {
@@ -199,7 +200,7 @@ fn run_update() -> CliUpdateOutcome {
     }
 }
 
-fn tail(output: &str) -> String {
+pub(crate) fn tail(output: &str) -> String {
     let lines: Vec<&str> = output
         .lines()
         .map(str::trim_end)
@@ -209,10 +210,19 @@ fn tail(output: &str) -> String {
     lines[start..].join("\n")
 }
 
-/// Startet die Claude-Kommandozeile ohne Fenster und sammelt Standard- und Fehlerausgabe. Nach dem
-/// Zeitlimit wird der Prozess beendet.
 fn run_claude(args: &[&str], timeout: Duration) -> Result<Finished, String> {
     let exe = find_claude().ok_or_else(|| CLAUDE_NOT_FOUND.to_owned())?;
+    run_program(&exe, "Claude", args, timeout)
+}
+
+/// Startet eine Kommandozeile ohne Fenster und sammelt Standard- und Fehlerausgabe; `name` steht in
+/// den Fehlermeldungen. Nach dem Zeitlimit wird der Prozess beendet.
+pub(crate) fn run_program(
+    exe: &Path,
+    name: &str,
+    args: &[&str],
+    timeout: Duration,
+) -> Result<Finished, String> {
     let mut command = Command::new(exe);
     command
         .args(args)
@@ -222,7 +232,7 @@ fn run_claude(args: &[&str], timeout: Duration) -> Result<Finished, String> {
     hide_console(&mut command);
     let mut child = command
         .spawn()
-        .map_err(|error| format!("Claude-Kommandozeile startet nicht: {error}"))?;
+        .map_err(|error| format!("{name}-Kommandozeile startet nicht: {error}"))?;
     let stdout = child.stdout.take().map(read_in_thread);
     let stderr = child.stderr.take().map(read_in_thread);
     let deadline = Instant::now() + timeout;
@@ -234,12 +244,12 @@ fn run_claude(args: &[&str], timeout: Duration) -> Result<Finished, String> {
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(format!(
-                    "Claude antwortete nicht innerhalb von {} s",
+                    "{name} antwortete nicht innerhalb von {} s",
                     timeout.as_secs()
                 ));
             }
             Ok(None) => thread::sleep(POLL_INTERVAL),
-            Err(error) => return Err(format!("Claude nicht abgewartet: {error}")),
+            Err(error) => return Err(format!("{name} nicht abgewartet: {error}")),
         }
     };
     let mut output = collect(stdout);
