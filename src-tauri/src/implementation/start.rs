@@ -16,6 +16,7 @@ use crate::error::CommandError;
 use crate::git::model::{GitEntryStatus, GitOperation, GitOwnCommit, GitSessionStatus};
 use crate::git::status;
 use crate::lmstudio;
+use crate::report;
 use crate::sessions::model::SessionSummary;
 use crate::sessions::registry::SessionRegistry;
 use crate::settings::model::OperatingMode;
@@ -36,18 +37,30 @@ const NO_LOCAL_MODEL: &str =
 const MAX_GIT_COMMITS: usize = 3;
 
 const FIRST_MESSAGE_FOOTER: &str = "Melde diese Station mit dem Werkzeug \
-    implementation_complete_station fertig, mit einer Zeile Ergebnis. Erklärungen für den \
-    Review-Bericht gibst du dort als notes mit. Endet deine Antwort ohne \
+    implementation_complete_station fertig, mit einer Zeile Ergebnis. Endet deine Antwort ohne \
     diese Meldung, wartet die Umsetzung auf den Benutzer. Gib keine Einstiegszeile aus.";
+
+/// Steht nur bei eingeschaltetem Review-Bericht da: sonst verwirft die Fertigmeldung die `notes`.
+const NOTES_REQUEST: &str = "Erklärungen für den Review-Bericht gibst du bei der Fertigmeldung \
+    als notes mit.";
 
 /// Die erste Nachricht einer noch nicht gestarteten Station, nur mit den festen Teilen: Git-Lage,
 /// Vault-Hinweise, Skript-Texte und Berichtsschritte kommen erst beim Start dazu.
 pub fn preview_message(
+    app: &AppHandle,
     view: &ImplementationView,
     phase: &PhaseView,
     station: &StationView,
 ) -> String {
-    first_message(view, phase, station, &[], &[], "", &[])
+    let message: String = first_message(view, phase, station, &[], &[], "", &[]);
+    with_notes_request(app, message)
+}
+
+fn with_notes_request(app: &AppHandle, message: String) -> String {
+    if report::is_switched_off(app) {
+        return message;
+    }
+    format!("{message}\n{NOTES_REQUEST}")
 }
 
 /// Die erste Nachricht der Session einer Station. `/<skill>` steht allein in der ersten Zeile,
@@ -362,6 +375,7 @@ fn start_claimed(
         &hook_text,
         &bericht_steps,
     );
+    let message: String = with_notes_request(app, message);
     // Vor dem Senden: so steht der gesendete Text auch dann fest, wenn die Session sofort endet.
     if let Err(error) = registry.store_station_first_message(station_id, &message) {
         registry.log_session_line(

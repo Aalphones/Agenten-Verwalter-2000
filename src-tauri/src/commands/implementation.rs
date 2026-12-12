@@ -106,6 +106,7 @@ pub async fn implementation_start_station(
 /// eine gespeicherte erste Nachricht, ist es genau diese; sonst die Vorschau mit den festen Teilen.
 #[tauri::command]
 pub async fn implementation_station_detail(
+    app: AppHandle,
     registry: tauri::State<'_, SessionRegistry>,
     implementation_id: String,
     station_id: String,
@@ -133,7 +134,7 @@ pub async fn implementation_station_detail(
             bericht,
         },
         None => StationDetail {
-            prompt: start::preview_message(&view, phase, station),
+            prompt: start::preview_message(&app, &view, phase, station),
             prompt_is_preview: true,
             bericht,
         },
