@@ -22,6 +22,7 @@ use verwalter_lib::{
     },
     cli_update::model::{CliUpdateOutcome, CliVersionStatus},
     codex::models::{CodexModel, CodexModels},
+    codex_update::model::CodexVersionStatus,
     commands::app::AppInfo,
     consumption::model::{
         BackfillState, CompareFilter, CompareView, ConsumptionReceipt, ImplementationConsumption,
@@ -228,6 +229,7 @@ fn main() -> Result<(), ts_rs::ExportError> {
     AccountStatus::export_all(&cfg)?;
     CliUpdateOutcome::export_all(&cfg)?;
     CliVersionStatus::export_all(&cfg)?;
+    CodexVersionStatus::export_all(&cfg)?;
     InstallKind::export_all(&cfg)?;
     ReleaseInfo::export_all(&cfg)?;
     AppUpdateStatus::export_all(&cfg)?;

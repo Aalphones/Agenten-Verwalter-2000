@@ -147,6 +147,11 @@ impl CodexService {
         }
     }
 
+    /// Verwirft die gemerkte Liste: nach einer Aktualisierung von Codex gilt sie nicht mehr.
+    pub fn invalidate(&self) {
+        *self.lock() = None;
+    }
+
     fn cached(&self) -> Option<Vec<CodexModel>> {
         let cache = self.lock();
         let (fetched_at, models) = cache.as_ref()?;

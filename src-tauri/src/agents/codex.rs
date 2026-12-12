@@ -64,6 +64,19 @@ fn newest_extension_exe() -> Option<PathBuf> {
     found.pop().map(|(_, exe): (Vec<u64>, PathBuf)| exe)
 }
 
+/// Die Version der VS-Code-Erweiterung, in deren Ordner `exe` liegt (`26.1209.22210`); `None`, wenn
+/// Codex von woanders kommt (`VERWALTER_CODEX_PATH`, `PATH`).
+pub fn extension_version_of(exe: &Path) -> Option<String> {
+    exe.components().find_map(|component| {
+        let name = component.as_os_str().to_string_lossy();
+        extension_version(&name)?;
+        let version = name
+            .strip_prefix(EXTENSION_PREFIX)?
+            .strip_suffix(EXTENSION_SUFFIX)?;
+        Some(version.to_owned())
+    })
+}
+
 /// `openai.chatgpt-26.1007.21434-win32-x64` → `[26, 1007, 21434]`; andere Ordner → `None`.
 fn extension_version(folder_name: &str) -> Option<Vec<u64>> {
     let version = folder_name

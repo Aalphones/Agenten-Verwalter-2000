@@ -9,6 +9,7 @@ pub mod changes;
 pub mod cli_update;
 pub mod codex;
 pub mod codex_account;
+pub mod codex_update;
 pub mod commands;
 pub mod consumption;
 pub mod context;
@@ -65,6 +66,7 @@ use app_update::AppUpdateService;
 use cli_update::CliUpdateService;
 use codex::models::CodexService;
 use codex_account::CodexAccountService;
+use codex_update::CodexUpdateService;
 use db::Database;
 use environment::EnvironmentService;
 use filesystem::workspace::data_dir;
@@ -140,6 +142,7 @@ pub fn run() {
             app.state::<AvailabilityService>()
                 .refresh_codex(app.handle());
             app.manage(CliUpdateService::new());
+            app.manage(CodexUpdateService::new());
             app.manage(EnvironmentService::new());
             app.manage(VaultService::new());
             let app_update = AppUpdateService::new();
@@ -375,6 +378,8 @@ pub fn run() {
             commands::codex::codex_models,
             commands::codex_account::codex_account_load,
             commands::codex_account::codex_account_login,
+            commands::codex_update::codex_update_load,
+            commands::codex_update::codex_update_run,
             commands::voice::voice_model_status,
             commands::voice::voice_model_download,
             commands::voice::voice_model_cancel_download,

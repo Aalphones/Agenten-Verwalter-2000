@@ -18,7 +18,7 @@ export interface SettingsCategory {
 /** In der Reihenfolge der Leiste. */
 export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: 'general', label: 'Allgemein', summary: 'Konto · Darstellung' },
-  { id: 'agent', label: 'Agent', summary: 'Modelle · Modus · Claude Code' },
+  { id: 'agent', label: 'Agent', summary: 'Modelle · Modus · Claude Code · Codex' },
   { id: 'skills', label: 'Bibliothek', summary: 'Ordner · Abgleich · Suche' },
   { id: 'skins', label: 'Skins', summary: 'Figuren · Stil · Pakete' },
   { id: 'app', label: 'App', summary: 'Version · Ordner · Rechte · Aufräumen · Speicher' },
@@ -33,7 +33,13 @@ interface EntryData {
   /** Weitere Wörter, über die die Suche die Zeile findet, ohne dass sie im Namen oder ⓘ-Text stehen. */
   keywords?: string;
   /** Fehlt `isShown`, steht die Zeile immer da. */
-  isShown?: (settings: Settings) => boolean;
+  isShown?: (settings: Settings, context: ShownContext) => boolean;
+}
+
+/** Was außer den Einstellungen darüber entscheidet, ob eine Zeile steht. */
+export interface ShownContext {
+  /** Codex ist auf diesem Rechner gefunden und angemeldet. */
+  hasCodex: boolean;
 }
 
 function hasLibraryDir(settings: Settings): boolean {
@@ -121,6 +127,14 @@ const ENTRY_DATA = {
     section: 'Claude Code',
     label: 'Claude-Version',
     info: 'Die Version der Claude-Kommandozeile, die der Verwalter für seine Agenten startet. „Aktualisieren“ führt claude update aus. Laufende Agenten behalten ihre alte Version bis zu ihrem nächsten Start; ist die Datei dabei gesperrt, schlägt die Aktualisierung fehl — dann die Sessions pausieren und es erneut versuchen.',
+  },
+  codexVersion: {
+    category: 'agent',
+    section: 'Codex',
+    label: 'Codex-Version',
+    info: 'Die Version der Codex-Erweiterung in VS Code, aus der der Verwalter Codex startet. Die Zeile steht nur da, wenn Codex auf diesem Rechner gefunden und angemeldet ist. „Aktualisieren“ führt code --install-extension openai.chatgpt aus; neue Modelle erscheinen danach in der Modellwahl. Laufende Sessions behalten ihre alte Version bis zu ihrem nächsten Start. Liegt Codex nicht in der Erweiterung (eigener Pfad), kann der Verwalter es nicht aktualisieren.',
+    keywords: 'GPT Astra Sol Luna Modelle Update',
+    isShown: (_settings: Settings, context: ShownContext): boolean => context.hasCodex,
   },
   libraryDir: {
     category: 'skills',
@@ -272,9 +286,9 @@ export function settingEntry(id: SettingId): SettingEntry {
 }
 
 /** Die Zeilen, die für diese Einstellungen gelten, in Anzeigereihenfolge. */
-export function shownEntries(settings: Settings): SettingEntry[] {
+export function shownEntries(settings: Settings, context: ShownContext): SettingEntry[] {
   return ENTRY_IDS.map((id: SettingId) => settingEntry(id)).filter(
-    (entry: SettingEntry) => entry.isShown === undefined || entry.isShown(settings),
+    (entry: SettingEntry) => entry.isShown === undefined || entry.isShown(settings, context),
   );
 }
 

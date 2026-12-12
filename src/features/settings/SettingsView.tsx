@@ -9,6 +9,7 @@ import { runningSessionCount } from '@/features/appupdate/appUpdateTexts';
 import { AppVersionRow } from '@/features/appupdate/AppVersionRow';
 import { CodexAccountRow } from '@/features/codexaccount/CodexAccountRow';
 import { CliVersionRow } from '@/features/cliupdate/CliVersionRow';
+import { CodexVersionRow } from '@/features/cliupdate/CodexVersionRow';
 import { RetentionPreviewLine } from '@/features/retention/RetentionPreviewLine';
 import { codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
 import { useCodexModels } from '@/features/codex/useCodexModels';
@@ -18,6 +19,7 @@ import { IdleRetireRow } from '@/features/memory/IdleRetireRow';
 import { SETTING_OFF_TEXT, SETTING_ON_TEXT } from '@/features/sessions-overview/overviewTexts';
 import { LibraryDirRow } from '@/features/vault/LibraryDirRow';
 import { LibrarySearchRow } from '@/features/vault/LibrarySearchRow';
+import { useAgentAvailability } from '@/features/sessions/useAgentAvailability';
 import { SkinPackEditor } from '@/features/skins/SkinPackEditor';
 import { SkinSettingRow } from '@/features/skins/SkinSettingRow';
 import { ensureVera } from '@/features/skins/unlockVera';
@@ -45,9 +47,11 @@ import type {
   SettingId,
   SettingsCategory,
   SettingsCategoryId,
+  ShownContext,
 } from '@/features/settings/settingsCatalog';
 import { useCategoryAttention } from '@/features/settings/useCategoryAttention';
 import { useSettingsUpdate } from '@/features/settings/useSettingsUpdate';
+import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
@@ -111,10 +115,14 @@ export function SettingsView({
     },
   );
   const codexModels = useCodexModels(settings?.defaultOperatingMode === 'codex');
+  const availability: AgentAvailability = useAgentAvailability(
+    settings?.defaultOperatingMode ?? 'claude',
+  );
+  const shownContext: ShownContext = { hasCodex: availability.codex };
   const terms: string[] = useMemo(() => searchTerms(query), [query]);
   const isSearching: boolean = terms.length > 0;
   const hits: SettingEntry[] = searchEntries(
-    settings === null ? [] : shownEntries(settings),
+    settings === null ? [] : shownEntries(settings, shownContext),
     terms,
   );
   const hitIds: ReadonlySet<SettingId> = new Set(hits.map((entry: SettingEntry) => entry.id));
@@ -425,6 +433,8 @@ export function SettingsView({
         );
       case 'cliVersion':
         return <CliVersionRow />;
+      case 'codexVersion':
+        return <CodexVersionRow />;
       case 'libraryDir':
         return (
           <LibraryDirRow
@@ -567,7 +577,7 @@ export function SettingsView({
     loaded: SettingsOverview,
     hitIds: ReadonlySet<SettingId>,
   ): ReactElement[] {
-    const groups: SettingGroup[] = groupEntries(shownEntries(current));
+    const groups: SettingGroup[] = groupEntries(shownEntries(current, shownContext));
     // Eine lange Liste: je Kategorie ein Block mit Überschrift, darin ihre Abschnitte. Alles bleibt
     // eingehängt (Konto, Version und Claude-Version fragen beim Einhängen Programme und das Netz
     // ab); bei einer Suche sind nur Blöcke, Abschnitte und Zeilen ohne Treffer ausgeblendet.
