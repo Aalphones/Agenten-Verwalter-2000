@@ -42,6 +42,14 @@ impl ToolSet for ImplementationTools {
         "implementation_"
     }
 
+    /// Eine Station meldet sich immer fertig; das Nachladen kostete sonst je Station einen Aufruf.
+    fn always_loaded(&self, app: &AppHandle, session_id: &str) -> &'static [&'static str] {
+        let is_station: bool = app
+            .try_state::<SessionRegistry>()
+            .is_some_and(|registry| matches!(registry.station_of_session(session_id), Ok(Some(_))));
+        if is_station { &[COMPLETE_STATION] } else { &[] }
+    }
+
     fn tools(&self) -> Vec<ToolSpec> {
         vec![
             ToolSpec {

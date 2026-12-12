@@ -23,6 +23,11 @@ pub trait ToolSet: Send + Sync {
         None
     }
 
+    /// Werkzeuge, die der Agent dieser Session ohne Nachladen braucht (`anthropic/alwaysLoad`).
+    fn always_loaded(&self, _app: &AppHandle, _session_id: &str) -> &'static [&'static str] {
+        &[]
+    }
+
     /// Der Satz für den Agenten, wenn `offered` gerade `false` ist.
     fn unavailable_message(&self) -> &'static str {
         "Diese Werkzeuge sind ausgeschaltet."

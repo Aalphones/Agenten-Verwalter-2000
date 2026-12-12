@@ -50,7 +50,7 @@ pub fn handle(
             is_initialize: true,
         },
         "ping" => success(id, json!({})),
-        "tools/list" => success(id, list(app, tool_sets)),
+        "tools/list" => success(id, list(app, session_id, tool_sets)),
         "tools/call" => call(app, session_id, id, params, tool_sets),
         other => error(
             id,
@@ -90,20 +90,26 @@ fn instructions(app: &AppHandle, tool_sets: &[Box<dyn ToolSet>]) -> Option<Strin
     (!texts.is_empty()).then(|| texts.join("\n\n"))
 }
 
-fn list(app: &AppHandle, tool_sets: &[Box<dyn ToolSet>]) -> Value {
-    let tools: Vec<Value> = tool_sets
+fn list(app: &AppHandle, session_id: &str, tool_sets: &[Box<dyn ToolSet>]) -> Value {
+    let mut tools: Vec<Value> = Vec::new();
+    for set in tool_sets
         .iter()
         .map(Box::as_ref)
         .filter(|set: &&dyn ToolSet| set.offered(app))
-        .flat_map(|set: &dyn ToolSet| set.tools())
-        .map(|spec| {
-            json!({
+    {
+        let always_loaded: &[&str] = set.always_loaded(app, session_id);
+        for spec in set.tools() {
+            let mut tool: Value = json!({
                 "name": spec.name,
                 "description": spec.description,
                 "inputSchema": spec.input_schema,
-            })
-        })
-        .collect();
+            });
+            if always_loaded.contains(&spec.name) {
+                tool["_meta"] = json!({ "anthropic/alwaysLoad": true });
+            }
+            tools.push(tool);
+        }
+    }
     json!({ "tools": tools })
 }
 
