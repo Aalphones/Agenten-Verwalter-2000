@@ -1,7 +1,6 @@
 //! Die Vorgaben an Codex (`developerInstructions`): das Anweisungspaket aus derselben Quelle wie
 //! beim autarken Agenten — Output-Style, Skill-Liste, Anweisungsdateien —, dazu die `AGENTS.md` der
 //! Repositories, die Codex selbst nicht findet, und der Zusatz des Verwalters (ADR 079).
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::skills;
@@ -10,7 +9,6 @@ use crate::standalone::args::AgentArgs;
 use crate::standalone::session::skill_root;
 use crate::standalone::{memory, style};
 
-const AGENTS_FILE: &str = "AGENTS.md";
 /// Größere Dateien lässt Codex selbst lesen, statt sie in jeden Thread-Start zu packen.
 const MAX_AGENTS_BYTES: u64 = 32 * 1024;
 const SECTION_SEPARATOR: &str = "\n\n";
@@ -77,7 +75,7 @@ pub fn sections(args: &AgentArgs, cwd: &Path, home: &Path) -> Vec<String> {
         args.add_dirs
             .iter()
             .filter(|folder: &&PathBuf| folder.as_path() != cwd)
-            .filter_map(|folder: &PathBuf| agents_section(folder)),
+            .filter_map(|folder: &PathBuf| memory::agents_section(folder, MAX_AGENTS_BYTES)),
     );
     sections.push(QUESTION_TOOL_NOTE.to_owned());
     sections.push(TOOLS_NOTE.to_owned());
@@ -125,23 +123,9 @@ fn skill_list(add_dirs: &[PathBuf], home: &Path) -> Option<String> {
     ))
 }
 
-fn agents_section(folder: &Path) -> Option<String> {
-    let file = folder.join(AGENTS_FILE);
-    let size = fs::metadata(&file).ok()?.len();
-    let heading = format!("--- {AGENTS_FILE} aus {} ---", folder.display());
-    if size > MAX_AGENTS_BYTES {
-        return Some(format!(
-            "{heading}\nLies {} vor der Arbeit.",
-            file.display()
-        ));
-    }
-    let bytes = fs::read(&file).ok()?;
-    let text = String::from_utf8_lossy(&bytes);
-    Some(format!("{heading}\n{}", text.trim()))
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;

@@ -14,6 +14,8 @@ use crate::processes::hide_console;
 use crate::{codex, memory, standalone};
 
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(50);
+/// Die Texte stehen auf der Kommandozeile, und Windows fasst dort nur 32 767 Zeichen.
+const MAX_AGENTS_PROMPT_BYTES: u64 = 16 * 1024;
 /// Erlaubt alle Werkzeuge des MCP-Zugangs (`mcp__verwalter__…`).
 const VERWALTER_MCP_RULE: &str = "mcp__verwalter";
 /// Werkzeuge, die eine Station nie braucht; sie fehlen dann auch im Kontext (ADR 061).
@@ -248,6 +250,10 @@ pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission
     if opts.report && opts.verwalter_mcp.is_some() {
         prompts.push(report_prompt());
     }
+    // Codex bekommt die Dateien schon über seine Vorgaben (`codex/instructions.rs`).
+    if opts.codex_exe.is_none() {
+        prompts.extend(agents_prompts(&opts.add_dirs));
+    }
     command
         .arg("--append-system-prompt")
         .arg(prompts.join("\n\n"));
@@ -375,6 +381,19 @@ fn report_prompt() -> String {
      HTML-Bericht und kein Abnahme-Artefakt; Tests, Abdeckung und Mutation liest der Verwalter \
      selbst."
         .to_owned()
+}
+
+/// Die `AGENTS.md` je Ordner, zusammen höchstens `MAX_AGENTS_PROMPT_BYTES`; was nicht mehr passt,
+/// nennt nur den Pfad.
+fn agents_prompts(dirs: &[PathBuf]) -> Vec<String> {
+    let mut remaining: u64 = MAX_AGENTS_PROMPT_BYTES;
+    dirs.iter()
+        .filter_map(|dir: &PathBuf| {
+            let section: String = standalone::memory::agents_section(dir, remaining)?;
+            remaining = remaining.saturating_sub(section.len() as u64);
+            Some(section)
+        })
+        .collect()
 }
 
 /// Die `.mcp.json` der Ordner, die eine hat. Ordner ohne Datei fallen still weg.

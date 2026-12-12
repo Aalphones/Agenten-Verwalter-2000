@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use super::paths;
 use super::settings::CLAUDE_DIR;
 
+const AGENTS_FILE: &str = "AGENTS.md";
 const USER_FILE: &str = "CLAUDE.md";
 const PROJECT_FILES: [&str; 3] = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
 const INCLUDE_PREFIX: char = '@';
@@ -39,6 +40,23 @@ pub fn collect(home: &Path, cwd: &Path, add_dirs: &[PathBuf]) -> Vec<(PathBuf, S
         collector.add(&path, 0, false);
     }
     collector.files
+}
+
+/// Die `AGENTS.md` eines `--add-dir`-Ordners als Abschnitt, den weder Claude Code noch Codex von
+/// dort selbst lädt. Über `max_bytes` nur die Aufforderung, sie zu lesen; `None` ohne Datei.
+pub fn agents_section(folder: &Path, max_bytes: u64) -> Option<String> {
+    let file = folder.join(AGENTS_FILE);
+    let size = fs::metadata(&file).ok()?.len();
+    let heading = format!("--- {AGENTS_FILE} aus {} ---", folder.display());
+    if size > max_bytes {
+        return Some(format!(
+            "{heading}\nLies {} vor der Arbeit.",
+            file.display()
+        ));
+    }
+    let bytes = fs::read(&file).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    Some(format!("{heading}\n{}", text.trim()))
 }
 
 struct Collector<'a> {
