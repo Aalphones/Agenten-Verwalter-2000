@@ -8,6 +8,8 @@ Lokale Desktop-Kommandozentrale für Coding-Agenten: ein Vorhaben = eine Aufgabe
 
 **Bevor du im Code suchst, lies [docs/code-map.md](docs/code-map.md).** Ein Feature heißt in jeder Schicht gleich (`src/features/<x>/`, `src/stores/<x>.ts`, `src-tauri/src/commands/<x>.rs`, `src-tauri/src/<x>/`, `src-tauri/src/db/<x>.rs`) — den Pfad kannst du meist raten statt ihn zu suchen. Begriffe: [docs/glossary.md](docs/glossary.md).
 
+[docs/decisions/079-betriebsart-je-session.md](docs/decisions/079-betriebsart-je-session.md) ist groß: erst die Überschriften und Fundstellen per Grep, dann nur den betroffenen Abschnitt lesen.
+
 ## Stack
 
 | Layer | Choice |
