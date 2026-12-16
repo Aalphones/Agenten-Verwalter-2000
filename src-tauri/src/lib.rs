@@ -154,6 +154,7 @@ pub fn run() {
             app.manage(TerminalService::new());
             app.manage(KeepAwake::start(app.handle()));
             SessionRegistry::start_reaper(app.handle().clone());
+            SessionRegistry::resume_commit_scans(app.handle().clone());
             retention::start(app.handle().clone());
             app.manage(ViewHandles::default());
             app.manage(design::DesignFolders::default());

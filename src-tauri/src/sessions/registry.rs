@@ -50,9 +50,9 @@ use crate::db::projects::{self as project_rows, ProjectRow};
 use crate::db::sessions::{self as session_rows, SessionRow};
 use crate::db::{
     Database, background as background_rows, chat_entries, consumption as consumption_rows,
-    own_runs, repositories as repository_rows, session_commits, session_files as session_file_rows,
-    session_links, session_repositories, session_ticket_worktrees,
-    tool_details as tool_detail_rows,
+    own_runs, pending_commit_scans, repositories as repository_rows, session_commits,
+    session_files as session_file_rows, session_links, session_repositories,
+    session_ticket_worktrees, tool_details as tool_detail_rows,
 };
 use crate::error::CommandError;
 use crate::files::history::{HistoryInput, SessionRef};
@@ -2493,6 +2493,32 @@ impl SessionRegistry {
         // Ohne den Reaper laufen ruhende Agenten nur länger — kein Grund, die App zu beenden.
         if let Err(error) = spawned {
             eprintln!("Reaper für ruhende Agenten nicht gestartet: {error}");
+        }
+    }
+
+    /// Holt Commit-Suchen nach, deren Zeitfenster beim letzten Lauf offen blieben; Fenster älter
+    /// als 7 Tage verfallen (ADR 097). Sessions archivierter Vorhaben sind nicht geladen; ihre
+    /// Fenster verfallen.
+    pub fn resume_commit_scans(app: AppHandle) {
+        let registry = app.state::<SessionRegistry>();
+        let pending = registry.database.with(|connection| {
+            pending_commit_scans::delete_older_than(
+                connection,
+                now_ms() - commit_scan::MAX_PENDING_AGE_MS,
+            )?;
+            pending_commit_scans::session_ids(connection)
+        });
+        let session_ids = match pending {
+            Ok(session_ids) => session_ids,
+            Err(error) => {
+                eprintln!("Ausstehende Commit-Suchen nicht gelesen: {error}");
+                return;
+            }
+        };
+        for session_id in session_ids {
+            if let Ok(session) = registry.get(&session_id) {
+                commit_scan::start(app.clone(), session);
+            }
         }
     }
 

@@ -10,6 +10,7 @@ pub mod design_candidates;
 pub mod implementations;
 pub mod migrations;
 pub mod own_runs;
+pub mod pending_commit_scans;
 pub mod projects;
 pub mod quota;
 pub mod report;
