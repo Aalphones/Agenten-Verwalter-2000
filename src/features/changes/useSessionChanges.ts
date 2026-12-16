@@ -5,10 +5,7 @@ import type { SessionStatus } from '@/lib/bindings/SessionStatus';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import { loadChanges } from '@/lib/changes';
 import { commandErrorText } from '@/lib/errors';
-
-const POLL_INTERVAL_MS = 5000;
-
-const ACTIVE_STATUSES: readonly SessionStatus[] = ['starting', 'running', 'waiting'];
+import { useReloadOnChanges } from '@/lib/useReloadOnChanges';
 
 export interface SessionChangesState {
   changes: SessionChanges | null;
@@ -25,9 +22,10 @@ interface LoadedState {
 }
 
 /** Liest die Changes der Session aus dem Core: beim Wählen, bei Statuswechsel, beim Öffnen des Reiters, beim
- *  Fenster-Fokus und — solange der Reiter offen ist und der Agent arbeitet — alle 5 s. Ein Dateisystem-Beobachter
- *  kostet pro Worktree Ressourcen, auch wenn niemand hinsieht; deshalb der Takt. `reach`: wessen Änderungen
- *  (ADR 014). */
+ *  Fenster-Fokus und — solange der Reiter offen ist — 1,5 s nach dem letzten `changes://changed` des Vorhabens
+ *  (ein Werkzeug, ein Befehl oder ein Hintergrundlauf endete, ein Commit wurde zugeordnet) sowie als Rückfall alle
+ *  60 s. Ein Dateisystem-Beobachter kostet pro Worktree Ressourcen, auch wenn niemand hinsieht; deshalb das
+ *  Ereignis des Kerns (ADR 097). `reach`: wessen Änderungen (ADR 014). */
 export function useSessionChanges(
   session: SessionSummary | null,
   reach: ChangesReach,
@@ -45,7 +43,7 @@ export function useSessionChanges(
   // Reichweite und Session zusammen: ein Wechsel Übersicht ↔ Session derselben Nummer verwirft die alte Antwort.
   const requestKey: string | null = sessionId === null ? null : `${reach}:${sessionId}`;
   const status: SessionStatus | null = session === null ? null : session.status;
-  const isAgentActive: boolean = status !== null && ACTIVE_STATUSES.includes(status);
+  const projectId: string | null = session === null ? null : session.projectId;
 
   const load = useCallback((): void => {
     if (sessionId === null || requestKey === null || inFlightRef.current === requestKey) {
@@ -83,6 +81,8 @@ export function useSessionChanges(
     load();
   }, [load]);
 
+  useReloadOnChanges({ projectId, isVisible, load, reload });
+
   // Vor allen Ladevorgängen der neuen Session oder Reichweite: eine noch laufende Antwort der alten verfällt.
   useEffect(() => {
     requestRef.current += 1;
@@ -99,16 +99,6 @@ export function useSessionChanges(
       window.removeEventListener('focus', load);
     };
   }, [load]);
-
-  useEffect(() => {
-    if (!isVisible || !isAgentActive) {
-      return undefined;
-    }
-    const timer: number = window.setInterval(load, POLL_INTERVAL_MS);
-    return (): void => {
-      window.clearInterval(timer);
-    };
-  }, [isVisible, isAgentActive, load]);
 
   if (state === null || state.requestKey !== requestKey) {
     return { changes: null, error: null, reload };

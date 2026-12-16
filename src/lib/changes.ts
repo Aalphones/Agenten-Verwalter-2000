@@ -1,9 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen, type Event, type UnlistenFn } from '@tauri-apps/api/event';
 import type { ChangeScope } from '@/lib/bindings/ChangeScope';
+import type { ChangesChangedEvent } from '@/lib/bindings/ChangesChangedEvent';
 import type { ChangesReach } from '@/lib/bindings/ChangesReach';
 import type { FileDiff } from '@/lib/bindings/FileDiff';
 import type { FileLines } from '@/lib/bindings/FileLines';
 import type { SessionChanges } from '@/lib/bindings/SessionChanges';
+
+const CHANGES_CHANGED_EVENT = 'changes://changed';
 
 /** Was in den Repositories der Session und in ihren Ticket-Worktrees geändert ist — je Eintrag gegen seine Basis.
  *  `reach`: `session` nur die Session, `project` alle Sessions des Vorhabens (ADR 014).
@@ -39,4 +43,13 @@ export function loadFileLines(
   to: number,
 ): Promise<FileLines> {
   return invoke<FileLines>('changes_file_lines', { sessionId, reach, key, path, scope, from, to });
+}
+
+/** Dateien oder Commits einer Session können sich geändert haben; danach Changes und Git-Zustand neu laden. */
+export function onChangesChanged(
+  callback: (event: ChangesChangedEvent) => void,
+): Promise<UnlistenFn> {
+  return listen<ChangesChangedEvent>(CHANGES_CHANGED_EVENT, (event: Event<ChangesChangedEvent>) => {
+    callback(event.payload);
+  });
 }

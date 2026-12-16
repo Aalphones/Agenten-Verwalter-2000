@@ -42,7 +42,7 @@ use crate::background::output::{
 use crate::background::scratchpad;
 use crate::changes::ChangesInput;
 use crate::changes::attribution::{self, Ownership};
-use crate::changes::model::ChangesReach;
+use crate::changes::model::{ChangesChangedEvent, ChangesReach};
 use crate::changes::sources;
 use crate::context::model::{ContextBreakdown, ContextChangedEvent, SessionContext};
 use crate::db::implementations as implementation_rows;
@@ -117,6 +117,7 @@ const PROJECT_CHANGED_EVENT: &str = "project://changed";
 const CHAT_ENTRY_EVENT: &str = "chat://entry";
 const BACKGROUND_CHANGED_EVENT: &str = "background://changed";
 const CONTEXT_CHANGED_EVENT: &str = "context://changed";
+const CHANGES_CHANGED_EVENT: &str = "changes://changed";
 const MAX_SUBAGENT_STEPS: usize = 200;
 const MAX_SUBAGENT_TEXT_CHARS: usize = 2000;
 /// Ordner neben dem Scratchpad der Kommandozeile mit der Ausgabe ihrer Vorgänge (gemessen mit
@@ -461,6 +462,9 @@ struct Outbox {
     tool_inputs: Vec<(String, String, bool)>,
     tool_outputs: Vec<(String, String, bool)>,
     background_changed: bool,
+    /// Dateien können sich geändert haben (dateischreibendes Werkzeug fertig, Befehl oder
+    /// Hintergrundlauf beendet): die Oberfläche lädt Changes und Git-Zustand neu (ADR 097).
+    changes_touched: bool,
     context_changed: bool,
     mcp_changed: bool,
     /// Neu gemeldeter Scratchpad-Ordner, der für das Asset-Protokoll freigegeben wird.
@@ -3321,11 +3325,14 @@ impl SessionState {
         let Some(entry) = self.entries.get_mut(seq as usize) else {
             return;
         };
-        let ChatEntry::Tool { state, .. } = entry else {
+        let ChatEntry::Tool { state, tool, .. } = entry else {
             return;
         };
         if *state != ToolState::Running {
             return;
+        }
+        if WRITING_TOOLS.contains(&tool.as_str()) {
+            outbox.changes_touched = true;
         }
         *state = if !failed {
             ToolState::Done
@@ -3616,7 +3623,10 @@ impl SessionState {
                 tool_use_id,
                 output,
                 exit_code,
-            } => self.finish_command(outbox, &tool_use_id, &output, exit_code),
+            } => {
+                outbox.changes_touched = true;
+                self.finish_command(outbox, &tool_use_id, &output, exit_code);
+            }
             AgentEvent::CommandTask {
                 tool_use_id,
                 task_id,
@@ -3678,7 +3688,10 @@ impl SessionState {
                 end,
                 summary,
                 output_file,
-            } => self.end_task(outbox, &task_id, end, summary, output_file),
+            } => {
+                outbox.changes_touched = true;
+                self.end_task(outbox, &task_id, end, summary, output_file);
+            }
             AgentEvent::GitCommandEnded {
                 started_at,
                 ended_at,
@@ -3721,6 +3734,10 @@ impl SessionState {
                         .iter_mut()
                         .find(|step| step.tool_use_id.as_deref() == Some(&tool_use_id))
                 {
+                    // Ein Subagent schreibt auch Dateien; erst sein Ergebnis meldet das Ende.
+                    if WRITING_TOOLS.contains(&step.tool.as_str()) {
+                        outbox.changes_touched = true;
+                    }
                     step.finished = true;
                     self.touch_background(outbox, index);
                 }
@@ -4259,6 +4276,16 @@ impl Outbox {
                 session.log_line(format!("Hintergrund-Ereignis nicht gesendet: {error}"));
             }
         }
+        // Ein Zeitfenster für die Commit-Suche: ein Befehl, der committet haben kann, ist zu Ende.
+        if self.changes_touched || !self.commit_windows.is_empty() {
+            let event = ChangesChangedEvent {
+                project_id: session.project_id().to_owned(),
+                session_id: session.id.clone(),
+            };
+            if let Err(error) = app.emit(CHANGES_CHANGED_EVENT, event) {
+                session.log_line(format!("Changes-Ereignis nicht gesendet: {error}"));
+            }
+        }
         if self.context_changed {
             let event = ContextChangedEvent {
                 session_id: session.id.clone(),
@@ -4341,7 +4368,7 @@ fn update<R>(
     // Git gehört nicht unter die Session-Sperre.
     let windows = std::mem::take(&mut outbox.commit_windows);
     if !windows.is_empty() {
-        commit_scan::schedule(Arc::clone(session), windows);
+        commit_scan::schedule(app.clone(), Arc::clone(session), windows);
     }
     for (item_id, file) in std::mem::take(&mut outbox.run_watches) {
         run_watch::schedule(app.clone(), Arc::clone(session), item_id, file);

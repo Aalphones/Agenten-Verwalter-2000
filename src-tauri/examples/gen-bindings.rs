@@ -17,8 +17,8 @@ use verwalter_lib::{
         ScratchpadListing, SessionBackground, SubagentStep, TextPreview,
     },
     changes::model::{
-        ChangeKind, ChangeScope, ChangesReach, DiffLine, DiffLineKind, FileChange, FileDiff,
-        FileLines, LineStat, RepositoryChanges, SessionChanges,
+        ChangeKind, ChangeScope, ChangesChangedEvent, ChangesReach, DiffLine, DiffLineKind,
+        FileChange, FileDiff, FileLines, LineStat, RepositoryChanges, SessionChanges,
     },
     cli_update::model::{CliUpdateOutcome, CliVersionStatus},
     codex::models::{CodexModel, CodexModels},
@@ -181,6 +181,7 @@ fn main() -> Result<(), ts_rs::ExportError> {
     FileChange::export_all(&cfg)?;
     RepositoryChanges::export_all(&cfg)?;
     SessionChanges::export_all(&cfg)?;
+    ChangesChangedEvent::export_all(&cfg)?;
     DiffLineKind::export_all(&cfg)?;
     DiffLine::export_all(&cfg)?;
     FileDiff::export_all(&cfg)?;

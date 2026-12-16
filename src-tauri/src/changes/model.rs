@@ -104,6 +104,15 @@ pub struct SessionChanges {
     pub untracked_before: Option<f64>,
 }
 
+/// Nutzlast von `changes://changed`: Dateien oder Commits einer Session können sich geändert
+/// haben (ADR 097).
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangesChangedEvent {
+    pub project_id: String,
+    pub session_id: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum DiffLineKind {

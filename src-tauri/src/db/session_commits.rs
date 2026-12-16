@@ -5,23 +5,25 @@ use rusqlite::{Connection, params};
 
 use crate::error::CommandError;
 
-/// Schreibt Commit-IDs in einer Transaktion; eine schon bekannte bleibt.
+/// Schreibt Commit-IDs in einer Transaktion; eine schon bekannte bleibt. Liefert die Zahl der neu
+/// eingefügten Zeilen.
 pub fn insert_all(
     connection: &mut Connection,
     session_id: &str,
     commits: &[String],
-) -> Result<(), CommandError> {
+) -> Result<usize, CommandError> {
     let transaction = connection.transaction()?;
+    let mut inserted: usize = 0;
     {
         let mut statement = transaction.prepare(
             "INSERT OR IGNORE INTO session_commits (session_id, commit_id) VALUES (?1, ?2)",
         )?;
         for commit in commits {
-            statement.execute(params![session_id, commit])?;
+            inserted += statement.execute(params![session_id, commit])?;
         }
     }
     transaction.commit()?;
-    Ok(())
+    Ok(inserted)
 }
 
 /// Die Paare `(Session, Commit)` aller genannten Sessions.

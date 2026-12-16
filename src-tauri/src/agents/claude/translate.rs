@@ -23,9 +23,22 @@ const TODO_TOOL: &str = "TodoWrite";
 const GREP_TOOL: &str = "Grep";
 const BASH_TOOL: &str = "Bash";
 const POWERSHELL_TOOL: &str = "PowerShell";
-/// Woran ein Shell-Befehl zu erkennen ist, der committen kann: `git` selbst, ein Commit-Helfer oder
-/// ein Skript, dessen Inhalt der Befehl nicht verrät.
-const COMMIT_HINTS: [&str; 6] = ["git", "commit", ".sh", ".ps1", ".cmd", ".bat"];
+/// Woran ein Shell-Befehl zu erkennen ist, der committen kann, ohne Git-Unterbefehl: ein
+/// Commit-Helfer oder ein Skript, dessen Inhalt der Befehl nicht verrät.
+const COMMIT_HINTS: [&str; 5] = ["commit", ".sh", ".ps1", ".cmd", ".bat"];
+/// Git-Unterbefehle, die außer `commit` Commits auf den Branch bringen.
+const COMMITTING_SUBCOMMANDS: [&str; 6] =
+    ["merge", "rebase", "cherry-pick", "revert", "pull", "am"];
+/// Globale Git-Optionen, deren Wert als eigenes Wort folgt (`git -C <Ordner> merge`).
+const GIT_OPTIONS_WITH_VALUE: [&str; 7] = [
+    "-c",
+    "-C",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--config-env",
+    "--super-prefix",
+];
 const ABORTED_REASON: &str = "aborted_streaming";
 const TASK_TYPE_BASH: &str = "local_bash";
 const TASK_TYPE_AGENT: &str = "local_agent";
@@ -605,11 +618,111 @@ fn is_shell_tool(name: &str) -> bool {
     name == BASH_TOOL || name == POWERSHELL_TOOL
 }
 
+/// Ob ein Shell-Befehl Commits anlegen kann: ein Commit-Helfer, ein Skript oder ein Git-Aufruf mit
+/// einem Unterbefehl aus `COMMITTING_SUBCOMMANDS`. Nur nach so einem Befehl sucht die Commit-Suche
+/// (ADR 014, 097) Commits der Session. Git-Aufrufe in einer Zeichenkette, die eine zweite Shell
+/// ausführt (`bash -c "git merge x"`), erkennt die Regel nicht.
 fn may_commit(command: &str) -> bool {
-    let command = command.to_ascii_lowercase();
-    COMMIT_HINTS
+    let lowercase = command.to_ascii_lowercase();
+    if COMMIT_HINTS
         .iter()
-        .any(|hint: &&str| command.contains(hint))
+        .any(|hint: &&str| lowercase.contains(hint))
+    {
+        return true;
+    }
+    git_subcommands(command)
+        .iter()
+        .any(|subcommand: &String| COMMITTING_SUBCOMMANDS.contains(&subcommand.as_str()))
+}
+
+/// Ein Wort oder ein Trenner (`;`, `&`, `|`, Klammern, Zeilenumbruch) eines Shell-Befehls.
+enum ShellToken {
+    Word(String),
+    Separator,
+}
+
+/// Wo `git_subcommands` in einem Git-Aufruf steht.
+enum GitCall {
+    /// Nicht hinter einem `git`: das nächste Wort ist kein Teil eines Git-Aufrufs.
+    Outside,
+    /// Hinter `git` oder einer Option: ein Wort mit `-` ist eine Option, jedes andere der
+    /// Unterbefehl.
+    Options,
+    /// Hinter einer Option aus `GIT_OPTIONS_WITH_VALUE`: das nächste Wort ist ihr Wert.
+    OptionValue,
+}
+
+/// Zerlegt einen Shell-Befehl grob in Wörter: Anführungszeichen fassen Leerraum und Trenner zu
+/// einem Wort zusammen. Mehr braucht die Erkennung der Git-Aufrufe nicht.
+fn shell_tokens(command: &str) -> Vec<ShellToken> {
+    let mut tokens: Vec<ShellToken> = Vec::new();
+    let mut word = String::new();
+    let mut quote: Option<char> = None;
+    for character in command.chars() {
+        if let Some(closing) = quote {
+            if character == closing {
+                quote = None;
+            } else {
+                word.push(character);
+            }
+            continue;
+        }
+        match character {
+            '\'' | '"' => quote = Some(character),
+            ';' | '&' | '|' | '(' | ')' | '\n' => {
+                push_word(&mut tokens, &mut word);
+                tokens.push(ShellToken::Separator);
+            }
+            _ if character.is_whitespace() => push_word(&mut tokens, &mut word),
+            _ => word.push(character),
+        }
+    }
+    push_word(&mut tokens, &mut word);
+    tokens
+}
+
+/// Hängt das gesammelte Wort an die Tokens; ein leeres entfällt.
+fn push_word(tokens: &mut Vec<ShellToken>, word: &mut String) {
+    if !word.is_empty() {
+        tokens.push(ShellToken::Word(std::mem::take(word)));
+    }
+}
+
+/// Ob ein Wort das Programm `git` nennt, auch mit Pfad davor und `.exe` dahinter.
+fn is_git_program(word: &str) -> bool {
+    let name = word
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(word)
+        .to_ascii_lowercase();
+    name.strip_suffix(".exe").unwrap_or(&name) == "git"
+}
+
+/// Die Unterbefehle aller Git-Aufrufe eines Shell-Befehls, kleingeschrieben: für
+/// `git -C ../repo merge main && git push` also `merge` und `push`.
+fn git_subcommands(command: &str) -> Vec<String> {
+    let mut subcommands: Vec<String> = Vec::new();
+    let mut position = GitCall::Outside;
+    for token in shell_tokens(command) {
+        let ShellToken::Word(word) = token else {
+            position = GitCall::Outside;
+            continue;
+        };
+        position = match position {
+            GitCall::Outside if is_git_program(&word) => GitCall::Options,
+            GitCall::Outside => GitCall::Outside,
+            GitCall::OptionValue => GitCall::Options,
+            GitCall::Options if GIT_OPTIONS_WITH_VALUE.contains(&word.as_str()) => {
+                GitCall::OptionValue
+            }
+            GitCall::Options if word.starts_with('-') => GitCall::Options,
+            GitCall::Options => {
+                subcommands.push(word.to_ascii_lowercase());
+                GitCall::Outside
+            }
+        };
+    }
+    subcommands
 }
 
 /// Was der Befehl bewirkt, in den Worten des Agenten (`description` der Eingabe); nur bei Bash und
