@@ -11,8 +11,10 @@ use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Condvar, Mutex, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::changes;
 use crate::error::CommandError;
@@ -24,9 +26,35 @@ const INDEX_LOCK_MARKER: &str = "index.lock";
 /// Lang genug, dass ein kurzer Git-Befehl des Agenten seine Sperre wieder freigibt.
 const INDEX_LOCK_RETRY_DELAY: Duration = Duration::from_millis(500);
 const INDEX_LOCK_BUSY: &str = "Git ist gerade beschäftigt — gleich noch einmal versuchen.";
+/// Pausen vor dem zweiten und dritten Startversuch: ein Speicherengpass dauert Sekunden, mehr
+/// Versuche verlängern nur das Warten der Oberfläche (ADR 097).
+const START_RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(500), Duration::from_millis(2000)];
+/// Exit-Codes, mit denen Windows einen Start abbricht, bevor Git läuft: Initialisierung gescheitert,
+/// Speicherzusage erschöpft, kein Speicher.
+const START_FAILURE_STATUSES: [u32; 3] = [0xC000_0142, 0xC000_012D, 0xC000_0017];
+/// Eine DLL von Git ließ sich nicht initialisieren — unter Speichermangel der häufigste Startfehler.
+const INIT_FAILED_STATUS: u32 = 0xC000_0142;
+/// Windows-Fehler beim Anlegen des Prozesses: kein Speicher, keine Systemressourcen,
+/// Auslagerungsdatei zu klein.
+const START_FAILURE_OS_ERRORS: [i32; 3] = [8, 1450, 1455];
+/// Keine Systemressourcen frei.
+const NO_RESOURCES_OS_ERROR: i32 = 1450;
+/// Lesende Aufrufe kommen in Schüben (ein Thread je Quelle und Ordner); jeder Git-Prozess braucht
+/// Speicherzusage, ein Schub hat sie aufgebraucht.
+const MAX_READING_PROCESSES: usize = 4;
+/// Danach läuft ein lesender Aufruf ohne Platz, damit ein hängender Git-Prozess nicht alle anderen
+/// festhält.
+const READING_SLOT_WAIT: Duration = Duration::from_secs(30);
 const LOCAL_BRANCH_PREFIX: &str = "refs/heads/";
 /// Wird geprüft, wenn `origin/HEAD` keinen Standard-Branch nennt — in dieser Reihenfolge.
 const FALLBACK_DEFAULT_BRANCHES: [&str; 2] = ["main", "master"];
+
+/// Git-Starts seit App-Start, die auch nach den Wiederholungen scheiterten.
+static START_FAILURES: AtomicU64 = AtomicU64::new(0);
+/// Lesende Git-Prozesse, die gerade einen Platz belegen.
+static READING_PROCESSES: Mutex<usize> = Mutex::new(0);
+/// Weckt einen lesenden Aufruf, der auf einen Platz wartet.
+static READING_SLOT_FREED: Condvar = Condvar::new();
 
 /// Ein Eintrag aus `git worktree list --porcelain`; `path` mit den Trennern des Systems, `branch` ohne
 /// `refs/heads/`, `None` bei losgelöstem HEAD.
@@ -482,7 +510,11 @@ pub fn show_files(
     }
     let mut input = objects.join("\n");
     input.push('\n');
-    let output = bytes_with_input(git_command(dir, &args(&["cat-file", "--batch"])), input)?;
+    let output = bytes_with_input(
+        git_command(dir, &args(&["cat-file", "--batch"])),
+        input,
+        true,
+    )?;
     let mut found: HashMap<String, Vec<u8>> = HashMap::new();
     let mut rest: &[u8] = &output;
     // Je Objekt in der Reihenfolge der Eingabe: `<oid> <art> <größe>\n<inhalt>\n`, fehlt es, nur
@@ -932,6 +964,24 @@ pub fn rebase_abort(dir: &Path) -> Result<(), CommandError> {
     run_write(dir, &args(&["rebase", "--abort"])).map(|_| ())
 }
 
+/// Zahl der Git-Starts seit App-Start, die auch nach den Wiederholungen scheiterten.
+pub fn start_failures() -> u64 {
+    START_FAILURES.load(Ordering::SeqCst)
+}
+
+/// `Err(GitStart(…))`, wenn seit `before` ein Git-Start endgültig scheiterte. Manche Aufrufer
+/// werten einen gescheiterten Aufruf still als leeres Ergebnis; der Abgleich am Einstiegspunkt macht
+/// die Lücke sichtbar. Ein Startfehler eines gleichzeitigen Ladevorgangs zählt mit (ADR 097).
+pub fn ensure_no_start_failure_since(before: u64, what: &str) -> Result<(), CommandError> {
+    if start_failures() == before {
+        return Ok(());
+    }
+    Err(CommandError::GitStart(format!(
+        "{what} ist unvollständig: Git konnte zwischendurch nicht starten, meist fehlt Windows \
+         Speicher. Gleich noch einmal versuchen."
+    )))
+}
+
 /// `leading`, dann `--` und die Pfade aus der Oberfläche — jeder vorher geprüft.
 fn with_paths<'a>(
     leading: &[&'a str],
@@ -986,7 +1036,7 @@ fn run_raw_with_input(
     arguments: &[&OsStr],
     input: String,
 ) -> Result<String, CommandError> {
-    output_with_input(git_command(dir, arguments), input)
+    output_with_input(git_command(dir, arguments), input, true)
 }
 
 /// Wie `run`, darf aber Sperren im Arbeitsordner nehmen; scheitert er an der Index-Sperre eines
@@ -994,8 +1044,7 @@ fn run_raw_with_input(
 fn run_write(dir: &Path, arguments: &[&OsStr]) -> Result<String, CommandError> {
     retry_on_index_lock(|| {
         let mut command = git_write_command(dir, arguments);
-        command.stdin(Stdio::null());
-        let output = command.output().map_err(spawn_error)?;
+        let output = spawn_git(&mut command, None, false)?;
         if output.status.success() {
             return Ok(stdout_text(&output));
         }
@@ -1009,7 +1058,9 @@ fn run_write_with_input(
     arguments: &[&OsStr],
     input: &str,
 ) -> Result<String, CommandError> {
-    retry_on_index_lock(|| output_with_input(git_write_command(dir, arguments), input.to_owned()))
+    retry_on_index_lock(|| {
+        output_with_input(git_write_command(dir, arguments), input.to_owned(), false)
+    })
 }
 
 /// Ein Befehl, der an `index.lock` scheitert, hat nichts verändert — ihn zu wiederholen ist sicher.
@@ -1034,40 +1085,202 @@ fn is_index_lock(error: &CommandError) -> bool {
     matches!(error, CommandError::Git(message) if message.contains(INDEX_LOCK_MARKER))
 }
 
-fn output_with_input(command: Command, input: String) -> Result<String, CommandError> {
-    let output = bytes_with_input(command, input)?;
+fn output_with_input(
+    command: Command,
+    input: String,
+    reading: bool,
+) -> Result<String, CommandError> {
+    let output = bytes_with_input(command, input, reading)?;
     Ok(String::from_utf8_lossy(&output).into_owned())
 }
 
-fn bytes_with_input(mut command: Command, input: String) -> Result<Vec<u8>, CommandError> {
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(spawn_error)?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| CommandError::Internal("Git ohne Standardeingabe gestartet".to_owned()))?;
-    // Eigener Thread: Git schreibt schon, während es liest — eine volle Ausgabe-Pipe hielte sonst
-    // beide Seiten fest.
-    let writer = thread::spawn(move || stdin.write_all(input.as_bytes()));
-    let output = child.wait_with_output()?;
-    // Ein Schreibfehler heißt meist, dass Git vorher beendet war; dann sagt der Exit-Code mehr.
-    let written = writer
-        .join()
-        .unwrap_or_else(|_| Err(io::Error::other("Schreib-Thread abgebrochen")));
+fn bytes_with_input(
+    mut command: Command,
+    input: String,
+    reading: bool,
+) -> Result<Vec<u8>, CommandError> {
+    let output = spawn_git(&mut command, Some(&input), reading)?;
     if !output.status.success() {
         return Err(git_error(&output));
     }
-    written?;
     Ok(output.stdout)
 }
 
 fn run_allowing_failure(dir: &Path, arguments: &[&OsStr]) -> Result<Output, CommandError> {
     let mut command = git_command(dir, arguments);
-    command.stdin(Stdio::null());
-    command.output().map_err(spawn_error)
+    spawn_git(&mut command, None, true)
+}
+
+/// Einziger Start eines Git-Prozesses. Bricht Windows den Start mangels Speicher oder Ressourcen ab,
+/// folgen nach den Pausen aus `START_RETRY_DELAYS` zwei weitere Versuche — auch für schreibende
+/// Befehle, denn ein so gescheiterter Prozess hat keine Zeile Git ausgeführt. Scheitert auch der
+/// dritte, zählt `START_FAILURES` mit, und der Aufruf endet mit `GitStart` statt mit einem leeren
+/// Ergebnis. Lesende Aufrufe (`reading`) belegen je Versuch einen der `MAX_READING_PROCESSES`
+/// Plätze, in der Pause ist er frei; schreibende stößt der Benutzer einzeln an, sie warten nie
+/// (ADR 097).
+fn spawn_git(
+    command: &mut Command,
+    input: Option<&str>,
+    reading: bool,
+) -> Result<Output, CommandError> {
+    let mut reason = String::new();
+    for attempt in 0..=START_RETRY_DELAYS.len() {
+        if attempt > 0 {
+            thread::sleep(START_RETRY_DELAYS[attempt - 1]);
+        }
+        let slot = if reading { ReadingSlot::take() } else { None };
+        let outcome = run_once(command, input);
+        drop(slot);
+        match outcome {
+            Attempt::Finished(result) => return result,
+            Attempt::StartFailed(failure) => reason = failure,
+        }
+    }
+    START_FAILURES.fetch_add(1, Ordering::SeqCst);
+    Err(CommandError::GitStart(format!(
+        "Git konnte nicht starten: {reason}."
+    )))
+}
+
+/// Ergebnis eines Startversuchs; `StartFailed` trägt den Grund für die Meldung.
+enum Attempt {
+    Finished(Result<Output, CommandError>),
+    StartFailed(String),
+}
+
+impl Attempt {
+    /// `StartFailed`, wenn Windows den Prozess abbrach, bevor Git lief; sonst das Ergebnis, auch mit
+    /// einem Exit-Code ungleich 0 — den wertet der Aufrufer.
+    fn from_output(output: Output) -> Attempt {
+        match start_failure_of_status(&output) {
+            Some(reason) => Attempt::StartFailed(reason),
+            None => Attempt::Finished(Ok(output)),
+        }
+    }
+
+    /// `StartFailed`, wenn Windows den Prozess mangels Speicher oder Ressourcen nicht anlegen
+    /// konnte; jeder andere Fehler bleibt endgültig (`GitNotFound`, `Io`).
+    fn from_spawn_error(error: io::Error) -> Attempt {
+        match start_failure_of_spawn(&error) {
+            Some(reason) => Attempt::StartFailed(reason),
+            None => Attempt::Finished(Err(spawn_error(error))),
+        }
+    }
+}
+
+/// Ein Startversuch: Git starten, `input` auf die Standardeingabe schreiben (ohne `input` bleibt sie
+/// leer) und das Ende abwarten.
+fn run_once(command: &mut Command, input: Option<&str>) -> Attempt {
+    let Some(input) = input else {
+        command.stdin(Stdio::null());
+        return match command.output() {
+            Ok(output) => Attempt::from_output(output),
+            Err(error) => Attempt::from_spawn_error(error),
+        };
+    };
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(error) => return Attempt::from_spawn_error(error),
+    };
+    let Some(mut stdin) = child.stdin.take() else {
+        return Attempt::Finished(Err(CommandError::Internal(
+            "Git ohne Standardeingabe gestartet".to_owned(),
+        )));
+    };
+    // Eigener Thread: Git schreibt schon, während es liest — eine volle Ausgabe-Pipe hielte sonst
+    // beide Seiten fest.
+    let input = input.to_owned();
+    let writer = thread::spawn(move || stdin.write_all(input.as_bytes()));
+    let output = match child.wait_with_output() {
+        Ok(output) => output,
+        Err(error) => return Attempt::Finished(Err(error.into())),
+    };
+    // Ein Schreibfehler heißt meist, dass Git vorher beendet war — auch nach einem Startfehler; dann
+    // sagt der Exit-Code mehr.
+    let written = writer
+        .join()
+        .unwrap_or_else(|_| Err(io::Error::other("Schreib-Thread abgebrochen")));
+    match written {
+        Err(write_error) if output.status.success() => {
+            Attempt::Finished(Err(CommandError::from(write_error)))
+        }
+        _ => Attempt::from_output(output),
+    }
+}
+
+/// Grund samt Code, wenn Windows den Prozess mit einem Exit-Code aus `START_FAILURE_STATUSES`
+/// beendet hat.
+fn start_failure_of_status(output: &Output) -> Option<String> {
+    // Windows liefert den NTSTATUS als vorzeichenbehaftete Zahl, die Konstanten sind vorzeichenlos.
+    let code = output.status.code()?.cast_unsigned();
+    if !START_FAILURE_STATUSES.contains(&code) {
+        return None;
+    }
+    let reason = if code == INIT_FAILED_STATUS {
+        "Windows konnte Git nicht initialisieren, meist fehlt Speicher"
+    } else {
+        "Windows hat nicht genug Speicher"
+    };
+    Some(format!("{reason} (Code 0x{code:08X})"))
+}
+
+/// Grund samt Fehlernummer, wenn Windows den Prozess mit einem Fehler aus
+/// `START_FAILURE_OS_ERRORS` nicht anlegen konnte.
+fn start_failure_of_spawn(error: &io::Error) -> Option<String> {
+    // Dieselben Nummern bedeuten auf anderen Systemen etwas anderes.
+    if !cfg!(windows) {
+        return None;
+    }
+    let code = error.raw_os_error()?;
+    if !START_FAILURE_OS_ERRORS.contains(&code) {
+        return None;
+    }
+    let reason = if code == NO_RESOURCES_OS_ERROR {
+        "Windows fehlen Systemressourcen"
+    } else {
+        "Windows hat nicht genug Speicher"
+    };
+    Some(format!("{reason} (Fehler {code})"))
+}
+
+/// Ein belegter Platz für einen lesenden Git-Prozess; wird beim Verwerfen frei.
+struct ReadingSlot;
+
+impl ReadingSlot {
+    /// Wartet höchstens `READING_SLOT_WAIT` auf einen der `MAX_READING_PROCESSES` Plätze; `None`
+    /// heißt, der Aufruf läuft ohne Platz.
+    fn take() -> Option<ReadingSlot> {
+        let deadline = Instant::now() + READING_SLOT_WAIT;
+        let mut running = READING_PROCESSES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        while *running >= MAX_READING_PROCESSES {
+            let now = Instant::now();
+            if now >= deadline {
+                return None;
+            }
+            running = READING_SLOT_FREED
+                .wait_timeout(running, deadline - now)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+        *running += 1;
+        Some(ReadingSlot)
+    }
+}
+
+impl Drop for ReadingSlot {
+    fn drop(&mut self) {
+        let mut running = READING_PROCESSES
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        *running = running.saturating_sub(1);
+        READING_SLOT_FREED.notify_one();
+    }
 }
 
 fn git_command(dir: &Path, arguments: &[&OsStr]) -> Command {

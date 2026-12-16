@@ -1,6 +1,8 @@
 # STATE
 
-**Aktiver Plan:** Keiner.
+**Aktiver Plan:** [Git unter Speichermangel](docs/planning/2026-12-16_git-unter-speichermangel/README.md) (ADR 097, Migration 034, Version 0.99.0)
+**Phase:** 2/3 — Neu laden nur bei Änderung, Commit-Suche nur nach Befehlen, die committen können (pending); Phase 1 complete
+**Nächster Schritt:** Phase 2 umsetzen: Ereignis `changes://changed`, 60-s-Rückfall statt 5-s-Takt, Regel für Befehle, die committen können (in ADR 097 nachtragen, siehe FINDINGS.md).
 
 **Zuletzt archiviert (Codex-Anweisungen):** [Abschluss](docs/archive/2026-12/2026-12-10_codex-anweisungen/README.md) — auf Wunsch abgeschlossen. 🟡 Die Probe bestätigte den Anweisungsblock und den TL;DR-Hilfslauf über Claude. Das Kappungskriterium blieb offen. [Auswertung](docs/archive/2026-12/2026-12-10_codex-anweisungen/phase-5-probe.md#report-back)
 

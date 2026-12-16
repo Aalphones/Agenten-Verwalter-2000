@@ -3,19 +3,24 @@ use crate::changes::{
     model::{ChangeScope, ChangesReach, FileDiff, FileLines, SessionChanges},
 };
 use crate::error::CommandError;
+use crate::git;
 use crate::sessions::registry::SessionRegistry;
 
 // Die Commands sind `async`, damit die Git-Aufrufe nicht auf dem Haupt-Thread laufen.
 
-/// Die Changes der Reichweite (ADR 014): nur die Session oder das ganze Vorhaben.
+/// Die Changes der Reichweite (ADR 014): nur die Session oder das ganze Vorhaben. Scheiterte
+/// währenddessen ein Git-Start, ist die Liste unvollständig und wird nicht geliefert (ADR 097).
 #[tauri::command]
 pub async fn changes_load(
     registry: tauri::State<'_, SessionRegistry>,
     session_id: String,
     reach: ChangesReach,
 ) -> Result<SessionChanges, CommandError> {
+    let before = git::start_failures();
     let input = registry.changes_input(&session_id, reach)?;
-    Ok(changes::load(&input))
+    let changes = changes::load(&input);
+    git::ensure_no_start_failure_since(before, "Die Änderungsliste")?;
+    Ok(changes)
 }
 
 /// `key` wie in `RepositoryChanges`: `"<Position>"`, `"<Position>/<Ordner>"` oder

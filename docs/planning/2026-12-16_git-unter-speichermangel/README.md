@@ -6,7 +6,7 @@ Geht Windows die Speicherzusage aus (Arbeitsspeicher plus Auslagerungsdatei), sc
 
 | # | Phase | Datei | Rating | Status |
 |---|---|---|---|---|
-| 1 | Git-Starts ohne Fehlerfenster, mit Wiederholung und Deckel | [phase-1-git-starts.md](phase-1-git-starts.md) | heikel | pending |
+| 1 | Git-Starts ohne Fehlerfenster, mit Wiederholung und Deckel | [phase-1-git-starts.md](phase-1-git-starts.md) | heikel | complete |
 | 2 | Neu laden nur bei Änderung, Commit-Suche nur nach Befehlen, die committen können | [phase-2-laden-bei-aenderung.md](phase-2-laden-bei-aenderung.md) | standard | pending |
 | 3 | Verpasste Commit-Suchen nachholen, Plan abschließen | [phase-3-commit-suche-nachholen.md](phase-3-commit-suche-nachholen.md) | heikel | pending |
 

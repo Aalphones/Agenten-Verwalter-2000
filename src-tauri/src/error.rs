@@ -26,6 +26,10 @@ pub enum CommandError {
     Database(String),
     #[error("Git nicht gefunden")]
     GitNotFound,
+    /// Git konnte nicht starten, oder ein Ergebnis ist deshalb unvollständig; `message` ist ein ganzer
+    /// Satz (ADR 097).
+    #[error("{0}")]
+    GitStart(String),
     #[error("Git: {0}")]
     Git(String),
     #[error("Repository nicht gefunden: {0}")]

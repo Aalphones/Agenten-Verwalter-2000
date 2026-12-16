@@ -20,6 +20,23 @@ pub fn hide_console(command: &mut Command) {
     }
 }
 
+/// Windows zeigt für diesen Prozess und seine Kindprozesse keine Fehlerfenster. Scheitert der Start
+/// eines Kindprozesses (etwa `git.exe` mangels Speicher), hielte sonst ein modales Fenster den
+/// wartenden Aufrufer bis zum Klick fest; Kindprozesse erben den Modus (ADR 097).
+pub fn suppress_error_dialogs() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Diagnostics::Debug::{
+            SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SetErrorMode,
+        };
+        // SAFETY: keine Zeiger; ändert nur den Fehlermodus dieses Prozesses. Der Rückgabewert ist
+        // der alte Modus und wird nicht gebraucht.
+        unsafe {
+            SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+        }
+    }
+}
+
 /// Beendet den Baum eines eigenen Kindprozesses — `bash -c` und die Agenten starten ihre Helfer als
 /// eigene Prozesse, die den Abschuss der Wurzel sonst überleben.
 pub fn kill_process_tree(pid: u32) {

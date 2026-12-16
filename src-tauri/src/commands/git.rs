@@ -21,14 +21,18 @@ use serde::Deserialize;
 // Arbeitsordner ändern, prüfen zuerst die Sperre (`ensure_not_busy`), bevor sie Git aufrufen.
 
 /// Der Git-Zustand aller Einträge in den Changes der Session und wer gerade die Sperre hält.
+/// Scheiterte währenddessen ein Git-Start, ist er unvollständig und wird nicht geliefert (ADR 097).
 #[tauri::command]
 pub async fn git_status(
     registry: tauri::State<'_, SessionRegistry>,
     session_id: String,
 ) -> Result<GitSessionStatus, CommandError> {
+    let before = git::start_failures();
     let input = registry.changes_input(&session_id, ChangesReach::Session)?;
     let busy = registry.busy_in_project(&session_id)?;
-    Ok(status::session_status(&input, busy))
+    let session_status = status::session_status(&input, busy);
+    git::ensure_no_start_failure_since(before, "Der Git-Zustand")?;
+    Ok(session_status)
 }
 
 #[tauri::command]

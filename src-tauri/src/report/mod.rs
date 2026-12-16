@@ -41,6 +41,7 @@ use crate::db::session_files::SessionFileRow;
 use crate::db::tool_details::ToolSummary;
 use crate::error::CommandError;
 use crate::filesystem::workspace::data_dir;
+use crate::git;
 use crate::implementation::model::{ImplementationView, PhaseView, StationView};
 use crate::implementation::now_ms;
 use crate::session_files::handles::ViewHandles;
@@ -86,7 +87,10 @@ pub fn phase_dir(
 }
 
 /// Der Bericht der Umsetzung. Liest Datenbank und Git; nicht auf dem Haupt-Thread aufrufen.
+/// Scheiterte währenddessen ein Git-Start, fehlt ihm etwas, und er wird nicht geliefert — auch nicht
+/// an das Fazit (ADR 097).
 pub fn load(app: &AppHandle, implementation_id: &str) -> Result<ReportView, CommandError> {
+    let before = git::start_failures();
     let registry = app.state::<SessionRegistry>();
     let view = registry.implementation_view(implementation_id)?;
     let entries = registry.report_entries(implementation_id)?;
@@ -117,6 +121,7 @@ pub fn load(app: &AppHandle, implementation_id: &str) -> Result<ReportView, Comm
         report.summary_error = stored.summary_error;
     }
     report.summarizing_since = app.state::<SummaryRuns>().since(implementation_id);
+    git::ensure_no_start_failure_since(before, "Der Bericht")?;
     Ok(report)
 }
 
