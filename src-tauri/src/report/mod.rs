@@ -502,7 +502,15 @@ pub fn run_summary(
     cancel: &AtomicBool,
 ) -> Result<(), CommandError> {
     let registry = app.state::<SessionRegistry>();
-    let report = load(app, implementation_id)?;
+    let report = match load(app, implementation_id) {
+        Ok(report) => report,
+        // Von selbst entsteht das Fazit nicht neu; der Satz erklärt die Lücke, und „Neu schreiben“
+        // holt es nach (ADR 097).
+        Err(error @ CommandError::GitStart(_)) => {
+            return registry.store_report_summary_error(implementation_id, &error.to_string());
+        }
+        Err(error) => return Err(error),
+    };
     if report
         .phases
         .iter()
