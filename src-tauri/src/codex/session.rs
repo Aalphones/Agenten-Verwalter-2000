@@ -135,6 +135,8 @@ struct Session {
     turn: Option<ActiveTurn>,
     approvals: Approvals,
     mcp: McpStatus,
+    /// Werkzeugnamen je Server aus `mcpServerStatus/list`; `None`: neu abfragen.
+    mcp_tool_names: Option<HashMap<String, Vec<String>>>,
     /// Hinweis, dass Hooks nicht greifen; erscheint mit dem ersten Turn einmal im Chat.
     hook_warning: Option<String>,
     /// Dateien eines `fileChange`-Elements nach Element-ID, bis sein Turn endet: die Freigabe-Anfrage
@@ -226,6 +228,7 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
         turn: None,
         approvals: Approvals::default(),
         mcp,
+        mcp_tool_names: None,
         hook_warning,
         changed_files: HashMap::new(),
         plan_updates: 0,
@@ -479,13 +482,65 @@ impl Session {
                 )),
                 None => self.reply_error(request_id, "Codex hat noch keine Token gezählt"),
             },
-            "mcp_status" => self
-                .output
-                .line(&output::control_success(request_id, self.mcp.reply())),
-            "mcp_toggle" | "mcp_reconnect" | "mcp_authenticate" => {
-                self.reply_error(request_id, NOT_IN_CODEX);
+            "mcp_status" => {
+                let tools = self.mcp_tools();
+                self.output
+                    .line(&output::control_success(request_id, self.mcp.reply(&tools)));
             }
+            // Codex lädt alle Server neu, einzelne kann er nicht neu verbinden.
+            "mcp_reconnect" => match self.reload_mcp() {
+                Ok(()) => self.reply_success(request_id),
+                Err(error) => self.reply_error(request_id, &error),
+            },
+            "mcp_authenticate" => self.authenticate_mcp(request_id, request),
+            // Codex liest die Aus-Listen nur beim Start: der Verwalter schaltet über die Datei.
+            "mcp_toggle" => self.reply_error(request_id, NOT_IN_CODEX),
             other => self.reply_error(request_id, &format!("nicht unterstützt: {other}")),
+        }
+    }
+
+    /// Werkzeugnamen je Server von Codex; leer, wenn die Abfrage scheitert — die Liste ist Beiwerk.
+    /// Die Antwort ist über 1 MB groß (sie trägt die Schemas aller Werkzeuge), darum bleibt sie
+    /// im Speicher, bis ein Server seinen Stand meldet oder Codex neu lädt.
+    fn mcp_tools(&mut self) -> HashMap<String, Vec<String>> {
+        if let Some(cached) = &self.mcp_tool_names {
+            return cached.clone();
+        }
+        let params = json!({ "threadId": self.thread_id, "detail": "toolsAndAuthOnly" });
+        match self.rpc.call("mcpServerStatus/list", params, CALL_TIMEOUT) {
+            Ok(response) => {
+                let names = mcp::tools_by_server(&response);
+                self.mcp_tool_names = Some(names.clone());
+                names
+            }
+            Err(error) => {
+                eprintln!("MCP-Werkzeuge von Codex nicht lesbar: {error}");
+                HashMap::new()
+            }
+        }
+    }
+
+    fn reload_mcp(&mut self) -> Result<(), String> {
+        self.mcp_tool_names = None;
+        self.rpc
+            .call("config/mcpServer/reload", json!({}), CALL_TIMEOUT)
+            .map(|_: Value| ())
+    }
+
+    fn authenticate_mcp(&self, request_id: &str, request: &Value) {
+        let Some(name) = request.get("serverName").and_then(Value::as_str) else {
+            self.reply_error(request_id, "serverName fehlt");
+            return;
+        };
+        let params = json!({ "name": name, "threadId": self.thread_id });
+        match self.rpc.call("mcpServer/oauth/login", params, CALL_TIMEOUT) {
+            Ok(response) => match mcp::login_reply(&response) {
+                Some(reply) => self
+                    .output
+                    .line(&output::control_success(request_id, reply)),
+                None => self.reply_error(request_id, "Codex nennt keine Anmeldeadresse"),
+            },
+            Err(error) => self.reply_error(request_id, &error),
         }
     }
 
@@ -694,6 +749,16 @@ impl Session {
             && thread_id.is_none_or(|id: &str| id == self.thread_id)
         {
             self.mcp.update(params);
+            self.mcp_tool_names = None;
+            return;
+        }
+        // Nach der Anmeldung lädt Codex die Server neu, damit der angemeldete sich verbindet.
+        if method == mcp::LOGIN_NOTIFICATION {
+            if params.get("success").and_then(Value::as_bool) == Some(true)
+                && let Err(error) = self.reload_mcp()
+            {
+                eprintln!("MCP-Server nach der Anmeldung nicht neu geladen: {error}");
+            }
             return;
         }
         // Muss vor dem Thread-Filter stehen: die Meldung trägt keine `threadId`.

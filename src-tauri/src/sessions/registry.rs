@@ -1379,8 +1379,11 @@ impl SessionRegistry {
         // Text, dort hätte ein Anhang keinen Platz.
         let is_answering: bool = !session.lock().pending.is_empty();
         // Vor `update`: liest `~/.claude.json` und die `.mcp.json`-Dateien, nie unter der Sperre.
+        let is_codex_mode: bool = backend_result.as_ref().is_ok_and(
+            |(mode, _): &(OperatingMode, Option<LocalBackend>)| *mode == OperatingMode::Codex,
+        );
         let current_mcp_fingerprint: Option<u64> =
-            mcp::mcp_fingerprint(&session, &session.repositories());
+            mcp::mcp_fingerprint(&session, &session.repositories(), is_codex_mode);
         let report_update: Option<ReportUpdate> = if is_answering {
             None
         } else {
@@ -4742,7 +4745,7 @@ fn start_process(
     let callback_app = app.clone();
     let callback_session = Arc::clone(session);
     // Vor dem Start gelesen: eine Änderung während des Starts zählt damit als Abweichung.
-    let process_mcp_fingerprint = mcp::mcp_fingerprint(session, &repositories);
+    let process_mcp_fingerprint = mcp::mcp_fingerprint(session, &repositories, codex_exe.is_some());
     // Für Codex schreibt der Verwalter nichts in `~/.claude.json`: die Liste geht dem
     // Übersetzer direkt zu.
     let codex_mcp_off = if codex_exe.is_some() {

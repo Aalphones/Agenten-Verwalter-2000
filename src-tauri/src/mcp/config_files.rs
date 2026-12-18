@@ -166,6 +166,19 @@ impl LoadedConfig {
         hasher.finish()
     }
 
+    /// Wie `fingerprint`, aber mit den Aus-Listen des Workspace. Für Codex: er liest sie nur beim
+    /// Start, ein geänderter Schalter braucht also einen Neustart.
+    pub fn fingerprint_with_off_lists(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        self.fingerprint().hash(&mut hasher);
+        for list in [&self.disabled, &self.disabled_workspace] {
+            let mut names: Vec<&String> = list.iter().collect();
+            names.sort();
+            names.hash(&mut hasher);
+        }
+        hasher.finish()
+    }
+
     /// Je Servername die ID der Quelle, die gewinnt: nur ich vor Repository (in Reihenfolge der
     /// Session) vor Workspace vor Benutzer.
     fn winners(&self) -> HashMap<&str, &str> {

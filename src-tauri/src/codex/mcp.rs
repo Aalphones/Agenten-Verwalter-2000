@@ -4,7 +4,7 @@
 //!
 //! Die Einträge enthalten Zugangsdaten (Umgebung, Header): sie gehen nur an Codex, nie ins
 //! Protokoll und nie in die Antwort an den Verwalter.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -17,6 +17,30 @@ use crate::standalone::mcp::config::{self, ServerConfig, Transport};
 use crate::standalone::settings;
 
 pub const STATUS_NOTIFICATION: &str = "mcpServer/startupStatus/updated";
+/// Meldet das Ende einer Anmeldung bei einem Server (`mcpServer/oauth/login`).
+pub const LOGIN_NOTIFICATION: &str = "mcpServer/oauthLogin/completed";
+
+/// Werkzeugnamen je Server aus der Antwort auf `mcpServerStatus/list`; Einträge ohne `name`
+/// fallen weg.
+pub fn tools_by_server(response: &Value) -> HashMap<String, Vec<String>> {
+    let servers = response.get("data").and_then(Value::as_array);
+    servers
+        .into_iter()
+        .flatten()
+        .filter_map(|server: &Value| {
+            let name = server.get("name")?.as_str()?.to_owned();
+            let tools = server.get("tools")?.as_object()?;
+            Some((name, tools.keys().cloned().collect()))
+        })
+        .collect()
+}
+
+/// Die Anmeldeadresse aus der Antwort auf `mcpServer/oauth/login`, im Format der Antwort der
+/// Claude-Kommandozeile auf `mcp_authenticate`.
+pub fn login_reply(response: &Value) -> Option<Value> {
+    let url = response.get("authorizationUrl")?.as_str()?;
+    Some(json!({ "requiresUserAction": true, "authUrl": url, "callbackExpected": true }))
+}
 /// Name des Zugangs, den der Verwalter je Session anlegt (ADR 046).
 const ACCESS_SERVER: &str = "verwalter";
 const CANCELLED: &str = "Codex hat den Start abgebrochen.";
@@ -114,10 +138,24 @@ impl McpStatus {
         };
     }
 
-    /// Antwort auf `mcp_status` im Format der Claude-Kommandozeile. Ohne Werkzeugnamen: Codex
-    /// meldet sie beim Start nicht.
-    pub fn reply(&self) -> Value {
-        let entries: Vec<Value> = self.servers.iter().map(status_entry).collect();
+    /// Antwort auf `mcp_status` im Format der Claude-Kommandozeile. Die Werkzeugnamen liefert
+    /// `mcpServerStatus/list` (`tools_of`, je Servername); fehlt die Abfrage, bleiben sie leer.
+    pub fn reply(&self, tools_of: &HashMap<String, Vec<String>>) -> Value {
+        let entries: Vec<Value> = self
+            .servers
+            .iter()
+            .map(|server: &Server| {
+                let mut entry = status_entry(server);
+                if let Some(names) = tools_of.get(&server.config.name) {
+                    let tools: Vec<Value> = names
+                        .iter()
+                        .map(|name: &String| json!({ "name": name }))
+                        .collect();
+                    entry["tools"] = Value::Array(tools);
+                }
+                entry
+            })
+            .collect();
         json!({ "mcpServers": entries })
     }
 

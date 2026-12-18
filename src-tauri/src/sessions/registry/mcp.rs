@@ -218,11 +218,18 @@ impl SessionRegistry {
         let session = self.get(session_id)?;
         // Für einen Server, den der laufende Agent noch nicht meldet (neu angelegt), lehnt
         // `start_mcp_action` die Steueranfrage ab: er geht wie ohne Agent in die Datei.
-        let (is_reported, is_standalone) = {
+        // Codex kennt kein Umschalten zur Laufzeit: er liest die Aus-Listen beim Start, der Schalter
+        // geht wie ohne Agent in die Datei und greift mit dem Neustart der nächsten Nachricht.
+        let (is_reported, has_own_off_list) = {
             let state = session.lock();
             (
-                state.is_listening() && state.reports_mcp_server(server),
-                state.process_mode == OperatingMode::Standalone,
+                state.is_listening()
+                    && state.reports_mcp_server(server)
+                    && state.process_mode != OperatingMode::Codex,
+                matches!(
+                    state.process_mode,
+                    OperatingMode::Standalone | OperatingMode::Codex
+                ),
             )
         };
         self.update_disabled_everywhere(&session, server, enabled, everywhere, is_reported)?;
@@ -241,7 +248,7 @@ impl SessionRegistry {
             )?;
         // Der autarke Agent schreibt auf die Steueranfrage nur seine eigene Liste; ein laufender
         // Claude führt `disabledMcpServers` selbst.
-        if !is_sent || (enabled && is_standalone) {
+        if !is_sent || (enabled && has_own_off_list) {
             config_files::set_disabled_for_workspace(
                 &home_or_error()?,
                 &session.workspace,
@@ -337,11 +344,20 @@ pub(super) fn apply_disabled_everywhere(session: &Session) {
 }
 
 /// Der Stand der Konfiguration, mit dem ein Prozess gestartet wird; `None` ohne Benutzerordner.
+/// `with_off_lists`: auch die Aus-Listen zählen — bei Codex, der sie nur beim Start liest; Claude
+/// führt sie selbst nach.
 pub(super) fn mcp_fingerprint(
     session: &Session,
     repositories: &[SessionRepository],
+    with_off_lists: bool,
 ) -> Option<u64> {
-    load_config(session, repositories).map(|config: LoadedConfig| config.fingerprint())
+    load_config(session, repositories).map(|config: LoadedConfig| {
+        if with_off_lists {
+            config.fingerprint_with_off_lists()
+        } else {
+            config.fingerprint()
+        }
+    })
 }
 
 fn load_config(session: &Session, repositories: &[SessionRepository]) -> Option<LoadedConfig> {
