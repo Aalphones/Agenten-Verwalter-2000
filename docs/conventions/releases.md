@@ -8,7 +8,7 @@ Genau dann, wenn ein Plan **vollständig** abgeschlossen ist und archiviert wird
 
 ## Versionsnummer
 
-Solange die App unter 1.0 ist: **jeder abgeschlossene Plan hebt die Minor-Nummer** (`0.2.0` → `0.3.0`). Ein Plan, der nur Fehler behebt und nichts Neues bringt, hebt die Patch-Nummer (`0.2.0` → `0.2.1`). Den Sprung auf `1.0.0` entscheidet der User ausdrücklich.
+Solange die App unter 1.0 ist: **jeder abgeschlossene Plan hebt die Minor-Nummer** (`0.2.0` → `0.3.0`). Ein Plan, der nur Fehler behebt und nichts Neues bringt, hebt die Patch-Nummer (`0.2.0` → `0.2.1`). Den Sprung auf `1.0.0` hat der User am 2026-12-18 entschieden (bedeutet: Windows stabil, macOS und Linux weiter ungetestet). Ab `1.0.0` gilt dieselbe Regel: ein Plan mit Neuem hebt die Minor-Nummer (`1.0.0` → `1.1.0`), ein reiner Fehlerplan die Patch-Nummer; die Major-Nummer hebt der User ausdrücklich.
 
 Die Version steht an **drei Stellen**, die immer übereinstimmen müssen — das Release bricht sonst ab:
 
