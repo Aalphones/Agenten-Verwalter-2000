@@ -1,6 +1,8 @@
 # STATE
 
-**Aktiver Plan:** Keiner.
+**Aktiver Plan:** `docs/planning/2026-12-22_speichermangel-abfangen/`
+**Phase:** 3/3 — Speicherbremse und Obergrenze laufender Stationen (pending)
+**Nächster Schritt:** Phase 3 umsetzen (`phase-3-bremse.md`); Phase 2 (Neuaufbau der Anzeige) ist complete, Laufzeit ungeprüft.
 
 **Zuletzt archiviert (Git unter Speichermangel):** [docs/archive/2026-12/2026-12-16_git-unter-speichermangel/README.md](docs/archive/2026-12/2026-12-16_git-unter-speichermangel/README.md) (ADR 097, Migration 034), Release `v0.99.0` — alle drei Phasen complete, Prüfkette grün. Git-Starts zeigen keine Windows-Fehlerfenster mehr und werden bei Speichermangel wiederholt, Lücken melden Changes, Git-Zustand und Bericht als „… ist unvollständig …“, Changes und Git-Zustand laden nur nach Änderungen, verpasste Commit-Suchen werden nachgeholt. 🟡 Nicht in der laufenden App gelaufen; Fehlermodus und Fensterfreiheit sind erst im Betrieb belegbar (Prüfwege in den Follow-ups).
 

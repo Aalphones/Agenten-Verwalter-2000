@@ -61,6 +61,8 @@ import { useSettings } from '@/features/settings/useSettings';
 import { SkinBackdrop } from '@/features/skins/SkinBackdrop';
 import { useActiveSkins } from '@/features/skins/useActiveSkins';
 import { MemoryAlertBar } from '@/features/memory/MemoryAlertBar';
+import { RecoveryBar } from '@/features/recovery/RecoveryBar';
+import { useRecoveryNotice } from '@/features/recovery/useRecoveryNotice';
 import { UsageAlertBar } from '@/features/usage/UsageAlertBar';
 import { useUiStallReport } from '@/app/useUiStallReport';
 import { useMemoryStore } from '@/stores/memory';
@@ -505,6 +507,7 @@ export function App(): ReactElement {
     isMainReplaced || isOverview ? null : (currentSession ?? null);
   useViewedSession(visibleSession === null ? null : visibleSession.id);
   useUiStallReport();
+  useRecoveryNotice();
   // Git-Zustand für Branch-Pille (Kopfzeile) und Git-Seite („Dateien“): einmal je sichtbarer Session, nur in der
   // Reichweite Session — die Übersicht des Vorhabens bedient kein Git.
   const { status: gitStatus, reload: reloadGit } = useGitStatus(visibleSession, isFilesView);
@@ -971,6 +974,7 @@ export function App(): ReactElement {
           <SessionActionError sessionId={currentSession.id} />
           {/* Kontingent-Warnungen kommen nur von der Claude-Kommandozeile mit dem Claude-Abo. */}
           {currentSession.operatingMode === 'claude' && <UsageAlertBar />}
+          <RecoveryBar onOpenDetails={openMemoryPopover} />
           <MemoryAlertBar onOpenDetails={openMemoryPopover} />
           <OverlapBar sessionId={currentSession.id} projectId={currentSession.projectId} />
           {renderSessionBody(currentSession)}

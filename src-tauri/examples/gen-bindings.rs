@@ -68,6 +68,7 @@ use verwalter_lib::{
     notices::model::{Denial, Notice},
     projects::model::{ProjectCreated, ProjectSummary},
     prompt_cache::model::PromptCache,
+    recovery::{RecoveryKind, RecoveryNotice},
     report::model::{ReportChangedEvent, ReportView},
     repositories::model::{KnownRepository, RepositoryKind},
     retention::model::RetentionPreview,
@@ -350,6 +351,8 @@ fn main() -> Result<(), ts_rs::ExportError> {
     RetentionPreview::export_all(&cfg)?;
     MemoryLevel::export_all(&cfg)?;
     MemorySnapshot::export_all(&cfg)?;
+    RecoveryKind::export_all(&cfg)?;
+    RecoveryNotice::export_all(&cfg)?;
     MemoryProcessTree::export_all(&cfg)?;
     MemorySessionUsage::export_all(&cfg)?;
     MemoryOrphan::export_all(&cfg)?;

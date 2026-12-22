@@ -53,17 +53,22 @@ Der Faden `ui-recovery` ruft Fenster-Funktionen von Tauri nie aus dem Handler he
 
 ## Checkliste
 
-- [ ] Signaturen von `ProcessFailedEventHandler`, `add_ProcessFailed`, den Arten und den Ereignisdaten in den Bibliotheksquellen nachlesen (Pfade im Kontext).
-- [ ] `src-tauri/src/recovery/` anlegen (`mod.rs`, `webview.rs`); `pub mod recovery;` in `lib.rs`.
-- [ ] `SessionRegistry::viewed()`.
-- [ ] `lib.rs`: `app.manage(recovery::RecoveryState::default())` und `recovery::watch(app.handle())` am Ende von `setup` (vor `diagnostics::start_watchdog`), Zweig für `RunEvent::ExitRequested` in der `.run`-Closure (AK 8).
-- [ ] `commands/recovery.rs`, Eintrag in `commands/mod.rs` und im `invoke_handler`; `pnpm bindings`.
-- [ ] Test-Auslöser `VERWALTER_RECOVERY_TEST` (AK 13).
-- [ ] Oberfläche: `src/lib/recovery.ts`, Store, Hook, `RecoveryBar`; Aufruf des Hooks und Einbau der Leiste in `App.tsx`.
-- [ ] Den Code Zeile für Zeile gegen AK 1–14 lesen; Abweichungen beheben. Im Report-Back steht „Laufzeit ungeprüft“ und welche AK nur im Betrieb belegbar sind.
-- [ ] `scripts/check.ps1` grün.
-- [ ] Doc: `docs/decisions/099-anzeige-neu-laden.md` (Kontext; verworfene Optionen: App als Ganzes neu starten, weil das laufende Agenten beendet; nur einen Hinweis zeigen und den Benutzer neu starten lassen; bei „reagiert nicht“ neu laden; Entscheidung; Konsequenzen samt der 🟡-Zeile zum Neuaufbau des Fensters und dem Check über `VERWALTER_RECOVERY_TEST`).
-- [ ] Doc: `docs/code-map.md` (Zeile für `recovery`), `docs/glossary.md` („Neuaufbau der Anzeige“), `AGENTS.md` (Zeile für `VERWALTER_RECOVERY_TEST` in der Befehlstabelle, nach dem Muster von `VERWALTER_APP_VERSION`: nur `pnpm tauri dev`, Werte, Wirkung, Hinweis auf den echten Datenordner).
-- [ ] Commit und Push; `scripts/phase-done.ps1 -PlanDir docs/planning/2026-12-22_speichermangel-abfangen -Phase 2`.
+- [x] Signaturen von `ProcessFailedEventHandler`, `add_ProcessFailed`, den Arten und den Ereignisdaten in den Bibliotheksquellen nachlesen (Pfade im Kontext).
+- [x] `src-tauri/src/recovery/` anlegen (`mod.rs`, `webview.rs`); `pub mod recovery;` in `lib.rs`.
+- [x] `SessionRegistry::viewed()`.
+- [x] `lib.rs`: `app.manage(recovery::RecoveryState::default())` und `recovery::watch(app.handle())` am Ende von `setup` (vor `diagnostics::start_watchdog`), Zweig für `RunEvent::ExitRequested` in der `.run`-Closure (AK 8).
+- [x] `commands/recovery.rs`, Eintrag in `commands/mod.rs` und im `invoke_handler`; `pnpm bindings`.
+- [x] Test-Auslöser `VERWALTER_RECOVERY_TEST` (AK 13).
+- [x] Oberfläche: `src/lib/recovery.ts`, Store, Hook, `RecoveryBar`; Aufruf des Hooks und Einbau der Leiste in `App.tsx`.
+- [x] Den Code Zeile für Zeile gegen AK 1–14 lesen; Abweichungen beheben. Im Report-Back steht „Laufzeit ungeprüft“ und welche AK nur im Betrieb belegbar sind.
+- [x] `scripts/check.ps1` grün.
+- [x] Doc: `docs/decisions/099-anzeige-neu-laden.md` (Kontext; verworfene Optionen: App als Ganzes neu starten, weil das laufende Agenten beendet; nur einen Hinweis zeigen und den Benutzer neu starten lassen; bei „reagiert nicht“ neu laden; Entscheidung; Konsequenzen samt der 🟡-Zeile zum Neuaufbau des Fensters und dem Check über `VERWALTER_RECOVERY_TEST`).
+- [x] Doc: `docs/code-map.md` (Zeile für `recovery`), `docs/glossary.md` („Neuaufbau der Anzeige“), `AGENTS.md` (Zeile für `VERWALTER_RECOVERY_TEST` in der Befehlstabelle, nach dem Muster von `VERWALTER_APP_VERSION`: nur `pnpm tauri dev`, Werte, Wirkung, Hinweis auf den echten Datenordner).
+- [x] Commit und Push; `scripts/phase-done.ps1 -PlanDir docs/planning/2026-12-22_speichermangel-abfangen -Phase 2`.
 
 ## Report-Back
+
+- Umgesetzt wie geplant: `recovery/` (Zustand, Faden `ui-recovery`, Neuladen, Neuaufbau, Schleifenschutz, natives Fenster, Test-Auslöser), `recovery/webview.rs` (Handler, rohes `Navigate`), Befehl `recovery_take_notice` (synchron, `window.url()` läuft auf dem Hauptfaden direkt), `SessionRegistry::viewed`, `.run`-Zweig für `ExitRequested`, Oberfläche mit Store, Hook und `RecoveryBar`. `MAIN_WINDOW_LABEL` in `skins/icon.rs` ist jetzt öffentlich.
+- Kleine Abweichungen: die Zeitpunkte der Wiederherstellungen liegen in `RecoveryState`; der Text bei gescheitertem Neuaufbau beginnt mit „Die Anzeige ließ sich nicht neu aufbauen: <Fehler>.“ und setzt mit den Ratschlägen fort, ohne den Satz „dreimal kurz hintereinander“. Die Leiste nutzt die Farben `--color-status-waiting*` (Gelb), weil es kein eigenes Token für die mittlere Warnstufe gibt.
+- Prüfkette (`scripts/check.ps1`) Exit 0, Code Zeile für Zeile gegen AK 1–14 gelesen.
+- **Laufzeit ungeprüft:** AK 2 (Ereignisdaten, Grund und Exit-Code), 5 (Neuladen nach `edge://kill`), 7 und 8 (Neuaufbau ohne Beenden der App), 9 (natives Fenster; ob Schließen über das X als „App beenden“ zählt, hängt von `blocking_show` ab: es liefert `true` nur für „Erneut laden“), 11–12 (Leiste und Wiederauswahl) und 13 (Test-Auslöser). Prüfweg: `VERWALTER_RECOVERY_TEST=renderer` bzw. `browser` mit `pnpm tauri dev`, nur mit Freigabe des Benutzers.

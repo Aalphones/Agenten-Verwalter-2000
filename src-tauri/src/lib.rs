@@ -34,6 +34,7 @@ pub mod notices;
 pub mod processes;
 pub mod projects;
 pub mod prompt_cache;
+pub mod recovery;
 pub mod report;
 pub mod repositories;
 pub mod retention;
@@ -186,6 +187,9 @@ pub fn run() {
             // Im Hintergrund: der Start wartet nie auf den Abgleich.
             vault::spawn_scan(app.handle());
             start_trash_purge(data_dir(app.handle())?);
+            // Faden, Kanal und Zustand jetzt: bei erschöpfter Speicherzusage entsteht kein neuer Faden.
+            app.manage(recovery::RecoveryState::default());
+            recovery::watch(app.handle());
             diagnostics::start_watchdog(app.handle().clone());
             Ok(())
         })
@@ -242,6 +246,7 @@ pub fn run() {
             commands::memory::memory_kill_orphan,
             commands::diagnostics::diagnostics_ui_stall,
             commands::diagnostics::diagnostics_ui_slow,
+            commands::recovery::recovery_take_notice,
             commands::availability::agents_availability,
             commands::account::account_load,
             commands::account::account_login,
@@ -398,16 +403,25 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("Tauri-Laufzeit konnte nicht starten")
-        .run(|app: &tauri::AppHandle, event: tauri::RunEvent| {
-            if let tauri::RunEvent::Exit = event {
-                diagnostics::log("start", "Verwalter beendet");
-                // Kein Shell-Prozess überlebt die App.
-                if let Some(terminals) = app.try_state::<TerminalService>() {
-                    terminals.close_all();
+        .run(
+            |app: &tauri::AppHandle, event: tauri::RunEvent| match event {
+                // Der Neuaufbau zerstört das einzige Fenster; das darf die App nicht beenden.
+                tauri::RunEvent::ExitRequested {
+                    code: None, api, ..
+                } if recovery::is_rebuilding(app) => {
+                    api.prevent_exit();
                 }
-                if let Some(keep_awake) = app.try_state::<KeepAwake>() {
-                    keep_awake.release();
+                tauri::RunEvent::Exit => {
+                    diagnostics::log("start", "Verwalter beendet");
+                    // Kein Shell-Prozess überlebt die App.
+                    if let Some(terminals) = app.try_state::<TerminalService>() {
+                        terminals.close_all();
+                    }
+                    if let Some(keep_awake) = app.try_state::<KeepAwake>() {
+                        keep_awake.release();
+                    }
                 }
-            }
-        });
+                _ => {}
+            },
+        );
 }

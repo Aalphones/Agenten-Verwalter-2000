@@ -25,6 +25,7 @@ pub mod mcp;
 pub mod memory;
 pub mod notes;
 pub mod projects;
+pub mod recovery;
 pub mod report;
 pub mod repositories;
 pub mod retention;

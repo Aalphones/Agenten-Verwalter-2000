@@ -13,7 +13,8 @@ use crate::db::Database;
 use crate::error::CommandError;
 use crate::settings;
 
-const MAIN_WINDOW_LABEL: &str = "main";
+/// Name des Hauptfensters aus `tauri.conf.json`; an ihm hängen die Rechte der Oberfläche.
+pub const MAIN_WINDOW_LABEL: &str = "main";
 
 /// Setzt das Symbol nach dem aktiven Stilpaket. Fehler stehen nur im Log: das Symbol ist
 /// kosmetisch und darf weder den Start noch eine Änderung am Paket scheitern lassen.

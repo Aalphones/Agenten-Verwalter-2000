@@ -149,8 +149,8 @@ pub struct SessionRegistry {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     /// Schlüssel = Vorhaben-ID.
     projects: Mutex<HashMap<String, ProjectState>>,
-    /// Die Session, die die Oberfläche gerade zeigt. Nur `set_viewed` nimmt die Sperre, und zwar
-    /// vor der Sessions-Map und der Session-Sperre.
+    /// Die Session, die die Oberfläche gerade zeigt. `set_viewed` nimmt die Sperre vor der
+    /// Sessions-Map und der Session-Sperre; `viewed` nimmt nur sie und gibt sie sofort frei.
     viewed: Mutex<Option<String>>,
     database: Arc<Database>,
     /// Countdowns der Stationen (ADR 048); wird nie zusammen mit einer anderen Sperre gehalten.
@@ -1742,6 +1742,14 @@ impl SessionRegistry {
             );
         }
         Ok(is_last)
+    }
+
+    /// Die Session, die die Oberfläche gerade zeigt.
+    pub fn viewed(&self) -> Option<String> {
+        self.viewed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// Setzt die Session, die die Oberfläche zeigt (`None`: keine). Die bisher gezeigte gilt danach
