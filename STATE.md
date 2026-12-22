@@ -1,7 +1,8 @@
 # STATE
 
-**Aktiver Plan:** keiner
-**Nächster Schritt:** nächster Folgeplan nach `docs/konzept-vault.md` (Zusammenarbeit der Stationen), erst im Detail planen, wenn er dran ist.
+**Aktiver Plan:** [Dynamische Claude-Modellliste](docs/planning/2026-12-22_claude-modellliste.md)
+**Phase:** 1/2 — Abfrage und Speicherung (pending)
+**Nächster Schritt:** Claude-Modellliste abrufen und konkrete Modellkennungen speichern.
 
 **Zuletzt archiviert (Speichermangel abfangen):** [docs/archive/2026-12/2026-12-22_speichermangel-abfangen/README.md](docs/archive/2026-12/2026-12-22_speichermangel-abfangen/README.md) (ADR 098, 099, 100, keine Migration), Release `v1.1.0` — alle drei Phasen complete, Prüfkette grün. Diagnose-Protokoll `verwalter.log`, Anzeige lädt sich nach einem Ausfall von WebView2 selbst neu, Speicherbremse hält automatische Starts ab 85 %, Obergrenze laufender Stationen. 🟡 Nicht in der laufenden App gelaufen; Prüfwege in den Follow-ups.
 
