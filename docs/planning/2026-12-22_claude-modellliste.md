@@ -4,6 +4,7 @@
 |---|---|---|---|
 | 1 | Claude Code liefert seine Modellliste und die Auswahl lässt sich dauerhaft speichern. | heikel | complete |
 | 2 | Das gemeinsame Modellmenü lädt die Liste und zeigt Auswahl, Empfehlungen und Abruffehler. | standard | complete |
+| 3 | Claude und Codex zeigen aktuelle Modelle zuerst und bieten ältere Versionen unter „Mehr Modelle“ an. | standard | complete |
 
 ## Kontrakt
 
@@ -28,11 +29,19 @@ Eine reine Alias-Liste würde Versionsupdates bei Opus und Sonnet abdecken. Sie 
 - [x] `pnpm bindings` und `pnpm check` ausführen. In einer isolierten Menüprobe einen Familienalias und eine konkrete Version wählen, die gespeicherte Auswahl beim erneuten Öffnen prüfen und Abruffehler anzeigen. Codex und LM Studio über dasselbe Menü öffnen.
 - [ ] Eine vollständige Claude-Session mit einer konkreten Version starten und wiederaufnehmen, siehe offene Nacharbeiten.
 
+## Phase 3 — Aktuelle Modelle und ältere Versionen
+
+- [x] In beiden Anbieter-Reitern ältere Versionen unter „Mehr Modelle“ anbieten. Der Abschnitt beginnt geschlossen und erscheint nur bei weiteren Einträgen. Der Schalter meldet seinen Zustand mit `aria-expanded`.
+- [x] Claude zeigt pro erkannter Familie den Alias oder die neueste angebotene Version. Codex vergleicht Versionsbestandteile numerisch pro Modellfamilie und Suffix. Codex-Standard und Empfehlungen sowie nicht eindeutig zuordenbare Einträge bleiben direkt sichtbar.
+- [x] Beide Reiter auf anfängliche Sichtbarkeit, Aufklappen, erhaltene Auswahl und Denkaufwand prüfen.
+- [x] `pnpm check` ausführen.
+
 ## Abnahmekriterien
 
 - Claude meldet Opus und Sonnet 5.6 sowie seine weiteren verfügbaren Modelle im bestehenden Modellmenü. Später angebotene Modelle erscheinen beim nächsten erfolgreichen Abruf, ohne dass für diese Modelle eine Änderung am Verwalter nötig ist.
 - Vorhandene Sitzungen, Einstellungen und Stationen behalten ihre Familienwahl. Nutzer können eine konkrete Version wählen und dieselbe Kennung bleibt bei Start, Wechsel und Wiederaufnahme erhalten.
 - Ein Abruffehler ist sichtbar. Gültige bestehende Auswahlen können weiter verwendet werden. Die Auswahl von Codex und lokalen Modellen folgt ihrem bisherigen Ablauf.
+- Beide Reiter zeigen zuerst die aktuellen Modellfamilien sowie die sichtbaren Standard- und Empfehlungseinträge. Ältere angebotene Versionen lassen sich bei Bedarf einblenden. Eine aktive ältere Auswahl wird nach dem Aufklappen markiert. Verfügbarkeit der Reiter und Denkaufwand folgen dem bestehenden Ablauf.
 
 ## Offene Prüfungen
 
@@ -47,6 +56,8 @@ Die CLI akzeptierte `--model default` beim Start mit `initialize`. Auf `set_mode
 
 Phase 2 zeigte den in einem separaten Arbeitsordner erneut abgerufenen Claude-Katalog mit 15 Einträgen, darunter die Familien Opus und Sonnet 5.6 und die konkrete Version Opus 5.5. Die DOM-Probe prüfte die Empfehlung für `sonnet`, die unveränderte Auswahl von `claude-opus-5-5` nach erneutem Mounten, die Rohkennung nach Entfernen aus dem Katalog und den Abruffehler. Codex und LM Studio öffneten im selben Menü mit simulierten Antworten. Der Abgleich am Core bestätigte, dass Start, laufender Wechsel und Wiederaufnahme dieselbe Modellkennung verwenden. `pnpm bindings` und `pnpm check` liefen erfolgreich.
 
+Die DOM-Probe für Phase 3 verwendete simulierte Anbieterantworten im gemeinsamen Menü. Sie belegte die numerische Reihenfolge, separate Codex-Suffixe, sichtbare Standard- und Empfehlungseinträge und die markierte Altversion nach Aufklappen und erneutem Öffnen. Der Schalter erschien nur bei weiteren Einträgen. Die Probe erfasste die angebotenen Codex-Denkstufen der gewählten älteren Version und die Sichtbarkeit der Anbieterreiter. `pnpm check` endete mit Exit 0.
+
 ## Geänderte Dateien
 
 - Gemeinsames Modellmenü, Claude-Katalog, Modellbeschriftung in Eingabeleiste, Erstellungsdialog, Einstellungen und Stationen, Modellmeldungen im Verlauf sowie Code-Map, Glossar und ADR 079.
@@ -55,6 +66,7 @@ Phase 2 zeigte den in einem separaten Arbeitsordner erneut abgerufenen Claude-Ka
 
 - Phase 1: `1671282b` · Claude-Modelle abrufen und Versionswahl erhalten.
 - Phase 2: `feat(agents): Claude-Katalog im Modellmenü anzeigen`.
+- Phase 3: `feat(agents): aktuelle Modellfamilien im Menü zuerst zeigen`.
 
 ## Abweichungen
 

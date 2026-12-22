@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { ModelMenuOptions } from '@/components/ModelMenuOptions';
 import { ModelMenuRow } from '@/components/ModelMenuRow';
 import { useClaudeModels } from '@/features/claude/useClaudeModels';
 import type { ModelId } from '@/lib/bindings/ModelId';
@@ -30,12 +31,10 @@ export function ModelPickerClaudePanel({
       !options.some((entry: ModelOption): boolean => entry.id === option.id),
   );
   options.push(...fallback);
-  if (
-    selected !== null &&
-    !options.some((option: ModelOption): boolean => option.id === selected)
-  ) {
-    options.push({ id: selected, name: modelName(selected), hint: 'Gespeicherte Auswahl' });
-  }
+  const savedSelection =
+    selected !== null && !options.some((option: ModelOption): boolean => option.id === selected)
+      ? selected
+      : null;
 
   return (
     <>
@@ -49,18 +48,25 @@ export function ModelPickerClaudePanel({
           <strong>Claude-Modelle konnten nicht geladen werden.</strong> {status.message}
         </p>
       )}
-      {options.map((option: ModelOption) => (
+      {savedSelection !== null && (
         <ModelMenuRow
-          key={option.id}
-          name={option.name}
-          hint={option.hint}
-          isRecommended={recommended === option.id}
-          isChecked={selected === option.id}
+          name={modelName(savedSelection)}
+          hint="Gespeicherte Auswahl"
+          isRecommended={recommended === savedSelection}
+          isChecked
           onPick={(): void => {
-            onPick(option.id);
+            onPick(savedSelection);
           }}
         />
-      ))}
+      )}
+      <ModelMenuOptions
+        options={options}
+        provider="claude"
+        alwaysVisible={new Set(recommended === null ? [] : [recommended])}
+        selected={selected}
+        recommended={recommended}
+        onPick={onPick}
+      />
     </>
   );
 }

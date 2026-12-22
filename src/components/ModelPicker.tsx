@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { ModelMenuCacheWarning } from '@/components/ModelMenuCacheWarning';
 import type { ModelMenuWarning } from '@/components/ModelMenuCacheWarning';
-import { ModelMenuRow } from '@/components/ModelMenuRow';
+import { ModelMenuOptions } from '@/components/ModelMenuOptions';
 import { ModelPickerClaudePanel } from '@/components/ModelPickerClaudePanel';
 import { ModelPickerLocalPanel } from '@/components/ModelPickerLocalPanel';
 import { ModelPickerTabs } from '@/components/ModelPickerTabs';
@@ -22,7 +22,6 @@ import type { CodexModels } from '@/lib/bindings/CodexModels';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { StationView } from '@/lib/bindings/StationView';
-import type { ModelOption } from '@/lib/labels';
 import './ModelMenu.css';
 import './ModelPicker.css';
 
@@ -87,7 +86,7 @@ export function ModelPicker({
     ? null
     : missingNotice(value, lockedMode, codexList);
 
-  function renderCodexRows(): ReactElement | ReactElement[] {
+  function renderCodexRows(): ReactElement {
     if (codexList.length === 0) {
       return <div className="model-menu__empty">{codexEmptyText(codex.models)}</div>;
     }
@@ -95,19 +94,25 @@ export function ModelPicker({
       value.operatingMode === 'codex'
         ? (selectedCodexModel(codexList, value.codexModel)?.id ?? null)
         : null;
-    const recommendedId = recommendedCodexModel(codexList, recommendation?.tier ?? null)?.id;
-    return codexModelOptions(codexList).map((option: ModelOption) => (
-      <ModelMenuRow
-        key={option.id}
-        name={option.name}
-        hint={option.hint}
-        isRecommended={recommendedId === option.id}
-        isChecked={option.id === checkedId}
-        onPick={(): void => {
-          onChange({ ...value, operatingMode: 'codex', codexModel: option.id });
+    const recommendedId =
+      recommendedCodexModel(codexList, recommendation?.tier ?? null)?.id ?? null;
+    const alwaysVisible = new Set(
+      codexList
+        .filter((model: CodexModel) => model.isDefault || model.recommendedFor.length > 0)
+        .map((model: CodexModel) => model.id),
+    );
+    return (
+      <ModelMenuOptions
+        options={codexModelOptions(codexList)}
+        provider="codex"
+        alwaysVisible={alwaysVisible}
+        selected={checkedId}
+        recommended={recommendedId}
+        onPick={(id: string): void => {
+          onChange({ ...value, operatingMode: 'codex', codexModel: id });
         }}
       />
-    ));
+    );
   }
 
   function renderRows(): ReactNode {

@@ -54,6 +54,16 @@
     }
   }
 
+  &__more.model-menu__item {
+    justify-content: space-between;
+    color: var(--color-fg-muted);
+    font-size: var(--font-size-xs);
+
+    &[aria-expanded='true'] svg {
+      transform: rotate(180deg);
+    }
+  }
+
   &__text {
     display: flex;
     flex-grow: 1;
