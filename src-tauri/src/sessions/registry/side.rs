@@ -122,7 +122,7 @@ impl SessionRegistry {
                     cwd: session.workspace.clone(),
                     session_id: session.id.clone(),
                     resume: true,
-                    model: state.model,
+                    model: state.model.clone(),
                     codex_model: None,
                     effort,
                     mode: state.mode,

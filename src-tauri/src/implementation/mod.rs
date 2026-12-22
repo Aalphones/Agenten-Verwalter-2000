@@ -519,7 +519,7 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
                 None,
             ),
         };
-    if let Some(model) = phase.fix_model {
+    if let Some(model) = phase.fix_model.clone() {
         // Ein geerbtes Codex-Modell machte das Claude-Modell wirkungslos: Betriebsart erzwingen.
         fix_plan.model = Some(model);
         fix_plan.operating_mode = Some(OperatingMode::Claude);
@@ -609,7 +609,7 @@ pub fn build_view(
             wave: phase.wave,
             mark: phase.mark,
             vars: phase.vars.clone(),
-            fix_model: phase.fix_model,
+            fix_model: phase.fix_model.clone(),
             stations: stored
                 .stations
                 .iter()
@@ -711,8 +711,8 @@ fn station_view(station: &StationRow, live: &HashMap<String, SessionLive>) -> St
         // Vorgängerin, und ein dort auf Codex umgestellter Lauf schleppte alle Folgestationen mit.
         operating_mode: station
             .operating_mode
-            .or(station.model.map(|_| OperatingMode::Claude)),
-        model: station.model,
+            .or(station.model.as_ref().map(|_| OperatingMode::Claude)),
+        model: station.model.clone(),
         codex_model: station.codex_model.clone(),
         local_model: station.local_model.clone(),
         effort: station.effort,

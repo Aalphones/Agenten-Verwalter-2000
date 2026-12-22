@@ -3,6 +3,7 @@ use ts_rs::{Config, TS};
 use verwalter_lib::{
     account::model::{AccountInfo, AccountStatus},
     agents::availability::AgentAvailability,
+    agents::claude::models::ClaudeModel,
     agents::event::{
         Attachment, AttachmentKind, ChatEntry, Effort, Mode, ModelId, Question, QuestionAnswer,
         QuestionKind, QuestionOption, TodoItem, TodoState, ToolDetail, ToolState,
@@ -258,6 +259,7 @@ fn main() -> Result<(), ts_rs::ExportError> {
     LocalModelKind::export_all(&cfg)?;
     LocalModel::export_all(&cfg)?;
     LocalModels::export_all(&cfg)?;
+    ClaudeModel::export_all(&cfg)?;
     CodexModel::export_all(&cfg)?;
     CodexModels::export_all(&cfg)?;
     SkinKind::export_all(&cfg)?;

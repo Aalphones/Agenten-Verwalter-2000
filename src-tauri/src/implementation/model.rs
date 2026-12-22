@@ -177,7 +177,7 @@ impl StationView {
     pub fn plan(&self) -> StationPlan {
         StationPlan {
             operating_mode: self.operating_mode,
-            model: self.model,
+            model: self.model.clone(),
             codex_model: self.codex_model.clone(),
             local_model: self.local_model.clone(),
             effort: self.effort,
@@ -347,9 +347,7 @@ pub struct PhaseInput {
 impl PhaseInput {
     /// Nur nach `validate` aufrufen: dann ist ein gesetzter Name bekannt.
     pub fn fix_model_id(&self) -> Option<ModelId> {
-        self.fix_model
-            .as_deref()
-            .and_then(|name: &str| enum_from_text::<ModelId>(name).ok())
+        self.fix_model.as_deref().and_then(ModelId::family)
     }
 }
 
@@ -417,9 +415,7 @@ impl StationInput {
         if !matches!(self.operating_mode(), None | Some(OperatingMode::Claude)) {
             return None;
         }
-        self.model
-            .as_deref()
-            .and_then(|name: &str| enum_from_text::<ModelId>(name).ok())
+        self.model.as_deref().and_then(ModelId::family)
     }
 
     pub fn codex_model(&self) -> Option<String> {
@@ -618,7 +614,7 @@ fn check_model(
 ) -> Result<(), String> {
     match operating_mode {
         None | Some(OperatingMode::Claude) => {
-            if enum_from_text::<ModelId>(model).is_err() {
+            if ModelId::family(model).is_none() {
                 return Err(format!(
                     "{field}: unbekanntes Modell „{model}“ (fable, opusplan, opus, sonnet, haiku)"
                 ));

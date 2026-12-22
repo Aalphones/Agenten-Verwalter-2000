@@ -3,6 +3,7 @@ pub mod helper;
 pub mod local;
 pub mod locate;
 pub mod mcp;
+pub mod models;
 pub mod print;
 pub mod process;
 pub mod protocol;

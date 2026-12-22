@@ -29,7 +29,7 @@ export function selectedCodexModel(
 }
 
 /** Zeilen für das Modellmenü. */
-export function codexModelOptions(models: readonly CodexModel[]): ModelOption<string>[] {
+export function codexModelOptions(models: readonly CodexModel[]): ModelOption[] {
   return models.map((model: CodexModel) => ({
     id: model.id,
     name: model.displayName,

@@ -4,8 +4,8 @@ import type { ModelId } from '@/lib/bindings/ModelId';
 
 const NO_LOCAL_MODEL_LABEL = 'Kein Modell gewählt';
 
-export interface ModelOption<Id extends string = ModelId> {
-  readonly id: Id;
+export interface ModelOption {
+  readonly id: ModelId;
   readonly name: string;
   readonly hint: string;
 }

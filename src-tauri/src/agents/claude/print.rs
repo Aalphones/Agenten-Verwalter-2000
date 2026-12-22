@@ -221,7 +221,7 @@ pub fn ask_model<T: DeserializeOwned>(
                 .as_ref()
                 .and_then(|target: &CodexTarget| target.model.clone())
         })
-        .unwrap_or_else(|| model.cli_id().to_owned());
+        .unwrap_or_else(|| print_request.model.cli_id().to_owned());
     let selected_model = usage
         .as_ref()
         .map_or(fallback_model.as_str(), |usage| usage.model.as_str());

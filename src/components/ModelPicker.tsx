@@ -110,7 +110,7 @@ export function ModelPicker({
         ? (selectedCodexModel(codexList, value.codexModel)?.id ?? null)
         : null;
     const recommendedId = recommendedCodexModel(codexList, recommendation?.tier ?? null)?.id;
-    return codexModelOptions(codexList).map((option: ModelOption<string>) => (
+    return codexModelOptions(codexList).map((option: ModelOption) => (
       <ModelMenuRow
         key={option.id}
         name={option.name}

@@ -4,6 +4,7 @@ Ein Begriff = eine Bedeutung. Code, Doku und Oberfläche verwenden diese Begriff
 
 | Begriff | Bedeutung |
 |---|---|
+| **Claude-Modellkennung** | Der gespeicherte Wert aus der Modellliste von Claude Code. Ein Alias wie `opus` folgt der Version des Anbieters. Eine Versionskennung wie `claude-opus-5-5` bleibt fest. `opusplan` bleibt als bisherige Auswahl gültig. |
 | **Vorhaben** | Eine Aufgabe (z. B. „Plan XYZ umsetzen“) mit ihren Repositories, ihrem Workspace und ihren Sessions. Die zentrale Einheit der App. Im Code `project` ([ADR 011](decisions/011-vorhaben-und-sessions.md)). |
 | **Übersicht (Vorhaben)** | Hauptansicht eines Vorhabens: TL;DR, Repositories, Sessions, „Neue Session“; Reiter „Übersicht · Dateien · Artefakte“. |
 | **Session** | Eine Claude-Session innerhalb eines Vorhabens, mit eigenem Agenten, Chat, Kontext und Events; im Vorhaben durchnummeriert (#1, #2 …). Ihre ID ist die Session-ID der Claude-Kommandozeile. |

@@ -457,9 +457,9 @@ fn apply_plan(
         let outcome = registry.set_operating_mode(app, id, mode);
         logged(registry, id, "Betriebsart", outcome)?;
     }
-    let claude_model = station.model.or_else(|| {
+    let claude_model = station.model.clone().or_else(|| {
         if mode == OperatingMode::Claude {
-            station.recommended_model
+            station.recommended_model.clone()
         } else {
             None
         }

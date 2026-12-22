@@ -2,7 +2,7 @@
 
 | Phase | Ergebnis | Einstufung | Status |
 |---|---|---|---|
-| 1 | Claude Code liefert seine Modellliste und die Auswahl lässt sich dauerhaft speichern. | heikel | pending |
+| 1 | Claude Code liefert seine Modellliste und die Auswahl lässt sich dauerhaft speichern. | heikel | complete |
 | 2 | Das gemeinsame Modellmenü lädt die Liste und zeigt Auswahl, Empfehlungen und Abruffehler. | standard | pending |
 
 ## Kontrakt
@@ -15,10 +15,10 @@ Eine reine Alias-Liste würde Versionsupdates bei Opus und Sonnet abdecken. Sie 
 
 ## Phase 1 — Abfrage und Speicherung
 
-- [ ] `agents/claude/helper.rs::ask_once` für `initialize` wiederverwenden. In `agents/claude/models.rs` nur nichtleere Modellkennungen mit Anzeigenamen übernehmen, Duplikate anhand der Kennung entfernen und Antwortfehler weitergeben. Den Prozess mit Zeitlimit beenden. Im Tauri-Command und der TS-Bindings-Erzeugung nach dem Vorbild von `commands/codex.rs` anbinden.
-- [ ] `agents/event.rs::ModelId` um frei gelieferte Modellkennungen erweitern und die bestehenden serialisierten Werte beibehalten. Die CLI-Kennung getrennt von der Darstellung behandeln. Alte Familienwerte als Aliasse an die CLI weitergeben, konkrete Kennungen unverändert weitergeben. Prüfen, wie die CLI `default` beim Start und beim laufenden Wechsel behandelt.
-- [ ] Die Aufrufer in Session-Start, laufendem Modellwechsel, Session-Wiederaufnahme, Nebenfragen, Hilfsläufen, Einstellungen und Stationen prüfen. Empfehlungen und MCP-Vorgaben für automatische Stationen weiterhin auf die bekannten Familien beschränken. Sitzungen und Stationsauswahlen mit einer geladenen konkreten Kennung ohne Umdeutung speichern und einlesen.
-- [ ] Verifizieren, dass ein reiner Steueraufruf keine Chat-Nachricht abschickt, dass alte sqlite-Textwerte weiterhin gelesen werden und dass das Modell nach einem Neustart noch dieselbe gespeicherte Kennung hat. Arbeiten gegen eine Kopie oder in einem isolierten Datenordner durchführen.
+- [x] `agents/claude/helper.rs::ask_once` für `initialize` wiederverwenden. In `agents/claude/models.rs` nur nichtleere Modellkennungen mit Anzeigenamen übernehmen, Duplikate anhand der Kennung entfernen und Antwortfehler weitergeben. Den Prozess mit Zeitlimit beenden. Im Tauri-Command und der TS-Bindings-Erzeugung nach dem Vorbild von `commands/codex.rs` anbinden.
+- [x] `agents/event.rs::ModelId` um frei gelieferte Modellkennungen erweitern und die bestehenden serialisierten Werte beibehalten. Die CLI-Kennung getrennt von der Darstellung behandeln. Alte Familienwerte als Aliasse an die CLI weitergeben, konkrete Kennungen unverändert weitergeben. Prüfen, wie die CLI `default` beim Start und beim laufenden Wechsel behandelt.
+- [x] Die Aufrufer in Session-Start, laufendem Modellwechsel, Session-Wiederaufnahme, Nebenfragen, Hilfsläufen, Einstellungen und Stationen prüfen. Empfehlungen und MCP-Vorgaben für automatische Stationen weiterhin auf die bekannten Familien beschränken. Sitzungen und Stationsauswahlen mit einer geladenen konkreten Kennung ohne Umdeutung speichern und einlesen.
+- [x] Verifizieren, dass ein reiner Steueraufruf keine Chat-Nachricht abschickt, dass alte sqlite-Textwerte weiterhin gelesen werden und dass das Modell nach einem Neustart noch dieselbe gespeicherte Kennung hat. Arbeiten gegen eine Kopie oder in einem isolierten Datenordner durchführen.
 
 ## Phase 2 — Modellmenü und Anzeige
 
@@ -39,6 +39,10 @@ Eine reine Alias-Liste würde Versionsupdates bei Opus und Sonnet abdecken. Sie 
 - Unterschiede bei Kontextgröße und Denkaufwand prüfen, indem eine konkrete ältere Kennung über das Modellmenü gestartet wird und die UI die von Claude gemeldeten Laufzeitdaten übernimmt. Fehlen die Angaben beim Abruf, auf vorhandene konservative Startwerte und gemeldete Laufzeitdaten zurückgreifen.
 
 ## Ergebnis
+
+Phase 1 liefert über `claude_models` eine Liste von `ClaudeModel` oder einen Fehlertext. Der Rust-Abruf lieferte 15 Einträge. In einer isolierten SQLite-Datei blieben die fünf bisherigen Textwerte und die 15 Katalogwerte über die Konvertierungsfunktionen des Core nach einem Prozessneustart unverändert. Die Probe nutzte eine eigene Tabelle. Für die Modellwahl ist keine Migration nötig.
+
+Die CLI akzeptierte `--model default` beim Start mit `initialize`. Auf `set_model` mit `sonnet` meldete sie `claude-sonnet-5-6`, beim Wechsel zurück auf `default` dann `claude-opus-5-6`. Es wurden nur Steueranfragen gesendet. Die konkrete Modellauflösung des ersten Chat-Turns und die Wiederaufnahme einer vollständigen Session bleiben für Phase 2 zu prüfen.
 
 ## Geänderte Dateien
 

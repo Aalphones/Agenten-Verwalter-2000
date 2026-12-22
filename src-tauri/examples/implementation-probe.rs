@@ -193,7 +193,8 @@ fn station_plans(view: &ImplementationView) -> String {
                     .map_or_else(|| "erbt".to_owned(), |mode| format!("{mode:?}"));
                 let model: String = station
                     .model
-                    .map(|model| format!("{model:?}"))
+                    .as_ref()
+                    .map(|model| model.cli_id().to_owned())
                     .or_else(|| station.codex_model.clone())
                     .or_else(|| station.local_model.clone())
                     .unwrap_or_else(|| "erbt".to_owned());

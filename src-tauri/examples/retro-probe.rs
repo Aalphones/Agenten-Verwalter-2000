@@ -143,7 +143,7 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
             row.status,
             &session_model_label(
                 row.operating_mode,
-                row.model,
+                row.model.clone(),
                 row.codex_model.as_deref(),
                 row.local_model.as_deref()
             ),
@@ -187,7 +187,7 @@ fn write_consumption_files(
             name: member.name.clone(),
             model: session_model_label(
                 member.operating_mode,
-                member.model,
+                member.model.clone(),
                 member.codex_model.as_deref(),
                 member.local_model.as_deref(),
             ),

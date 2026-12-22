@@ -9,47 +9,74 @@ use crate::notices::model::{Denial, Notice};
 use crate::review::model::ReviewComment;
 use crate::skills::model::SkillRef;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, PartialEq, Eq, TS)]
+#[ts(type = "string")]
 pub enum ModelId {
     Fable,
     Opus,
     Opusplan,
     Sonnet,
     Haiku,
+    Other(String),
+}
+
+impl Serialize for ModelId {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.cli_id())
+    }
+}
+
+impl<'de> Deserialize<'de> for ModelId {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::try_from(String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+    }
+}
+
+impl TryFrom<String> for ModelId {
+    type Error = &'static str;
+
+    fn try_from(id: String) -> Result<Self, Self::Error> {
+        if id.trim().is_empty() || id.contains('\0') {
+            return Err("Ungültige Claude-Modellkennung");
+        }
+        Ok(Self::family(&id).unwrap_or(Self::Other(id)))
+    }
 }
 
 impl ModelId {
-    pub fn cli_id(self) -> &'static str {
+    pub fn cli_id(&self) -> &str {
         match self {
-            ModelId::Fable => "claude-fable-5-2",
-            ModelId::Opus => "claude-opus-5-6",
-            ModelId::Opusplan => "opusplan",
-            ModelId::Sonnet => "claude-sonnet-5-6",
-            ModelId::Haiku => "claude-haiku-5-5",
+            Self::Fable => "fable",
+            Self::Opus => "opus",
+            Self::Opusplan => "opusplan",
+            Self::Sonnet => "sonnet",
+            Self::Haiku => "haiku",
+            Self::Other(id) => id,
         }
     }
 
-    const ALL: [ModelId; 5] = [
-        ModelId::Fable,
-        ModelId::Opus,
-        ModelId::Opusplan,
-        ModelId::Sonnet,
-        ModelId::Haiku,
-    ];
-
-    /// Das Modell zu einer Kennung, wie die Kommandozeile sie meldet; `None` bei einer fremden.
-    pub fn from_cli_id(id: &str) -> Option<ModelId> {
-        ModelId::ALL
-            .into_iter()
-            .find(|model: &ModelId| model.cli_id() == id)
+    /// Automatische Vorgaben dürfen nur die bekannten Familien auswählen.
+    pub fn family(id: &str) -> Option<Self> {
+        [
+            Self::Fable,
+            Self::Opus,
+            Self::Opusplan,
+            Self::Sonnet,
+            Self::Haiku,
+        ]
+        .into_iter()
+        .find(|model| model.cli_id() == id)
     }
 
-    /// Kontextfenster bis zum ersten abgeschlossenen Turn; danach meldet die CLI den echten Wert.
-    pub fn initial_context_window(self) -> u32 {
+    pub fn from_cli_id(id: &str) -> Option<Self> {
+        Self::try_from(id.to_owned()).ok()
+    }
+
+    /// Kontextfenster bis zum ersten abgeschlossenen Turn, danach meldet die CLI den echten Wert.
+    pub fn initial_context_window(&self) -> u32 {
         match self {
-            ModelId::Fable | ModelId::Opus | ModelId::Opusplan | ModelId::Sonnet => 1_000_000,
-            ModelId::Haiku => 200_000,
+            Self::Fable | Self::Opus | Self::Opusplan | Self::Sonnet => 1_000_000,
+            Self::Haiku | Self::Other(_) => 200_000,
         }
     }
 }

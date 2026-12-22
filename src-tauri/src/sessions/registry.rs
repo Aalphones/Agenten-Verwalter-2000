@@ -814,7 +814,7 @@ impl SessionRegistry {
         let (model, codex_model, operating_mode, local_model, effort, mode) = {
             let state = latest.lock();
             (
-                state.model,
+                state.model.clone(),
                 state.codex_model.clone(),
                 state.operating_mode,
                 state.local_model.clone(),
@@ -1016,7 +1016,7 @@ impl SessionRegistry {
                     outbox,
                     AutoHandoff::Countdown {
                         starts_at: now_ms() + AUTO_HANDOFF_DELAY.as_millis() as f64,
-                        model: line.model,
+                        model: line.model.clone(),
                     },
                 );
                 Ok(Some(ScheduledHandoff {
@@ -1075,7 +1075,7 @@ impl SessionRegistry {
                 if state.auto_handoff_token != token {
                     return Ok(false);
                 }
-                let Some(AutoHandoff::Countdown { model, .. }) = state.auto_handoff else {
+                let Some(AutoHandoff::Countdown { model, .. }) = state.auto_handoff.clone() else {
                     return Ok(false);
                 };
                 state.auto_handoff = Some(AutoHandoff::Held { model });
@@ -1896,8 +1896,8 @@ impl SessionRegistry {
             app,
             &session,
             |state: &mut SessionState, outbox: &mut Outbox| {
-                let previous: ModelId = state.model;
-                state.model = model;
+                let previous = std::mem::replace(&mut state.model, model.clone());
+
                 state.fallback_model = None;
                 outbox.summary_dirty = true;
                 // Das Claude-Modell gilt in „Codex“ erst nach dem Zurückschalten; der Übersetzer
@@ -1909,7 +1909,7 @@ impl SessionRegistry {
                     .prompt_cache
                     .as_ref()
                     .map(|cache: &PromptCache| cache.tokens);
-                if previous != model
+                if previous != state.model
                     && state.is_claude_process()
                     && let Some(tokens) = recache_tokens
                 {
@@ -1923,10 +1923,10 @@ impl SessionRegistry {
                         },
                     });
                 }
-                state.context_window = model.initial_context_window();
+                state.context_window = state.model.initial_context_window();
                 state.send_control(
                     outbox,
-                    json!({ "subtype": "set_model", "model": model.cli_id() }),
+                    json!({ "subtype": "set_model", "model": state.model.cli_id() }),
                 )
             },
         )
@@ -2780,6 +2780,7 @@ impl Session {
 
 impl SessionState {
     fn new(name: String, model: ModelId, effort: Effort, mode: Mode) -> Self {
+        let context_window = model.initial_context_window();
         let now = now_ms();
         SessionState {
             name,
@@ -2814,7 +2815,7 @@ impl SessionState {
             running_ms: 0.0,
             running_since: None,
             context_used: 0,
-            context_window: model.initial_context_window(),
+            context_window,
             prompt_cache: None,
             cache_message_id: None,
             compact_seq: None,
@@ -2872,7 +2873,8 @@ impl SessionState {
             row.status,
             SessionStatus::Starting | SessionStatus::Running | SessionStatus::Waiting
         );
-        let mut state = SessionState::new(row.name.clone(), row.model, row.effort, row.mode);
+        let mut state =
+            SessionState::new(row.name.clone(), row.model.clone(), row.effort, row.mode);
         state.status = if was_active {
             SessionStatus::Paused
         } else {
@@ -3057,7 +3059,7 @@ impl SessionState {
             anchor_at,
             ttl_ms,
             tokens,
-            model: self.model,
+            model: self.model.clone(),
             compacted_at: None,
         };
         if Some(&next) != self.prompt_cache.as_ref() {
@@ -4533,7 +4535,7 @@ fn row_of(session: &Session, state: &SessionState) -> SessionRow {
         name: state.name.clone(),
         name_auto: state.name_auto,
         status: state.status,
-        model: state.model,
+        model: state.model.clone(),
         codex_model: state.codex_model.clone(),
         operating_mode: state.operating_mode,
         local_model: state.local_model.clone(),
@@ -4693,7 +4695,7 @@ fn summarize(session: &Session, state: &SessionState) -> SessionSummary {
             state.status
         },
         awaiting_subagent,
-        model: state.model,
+        model: state.model.clone(),
         codex_model: state.codex_model.clone(),
         operating_mode: state.operating_mode,
         local_model: state.local_model.clone(),
@@ -4860,7 +4862,7 @@ fn start_process(
             cwd: session.workspace.clone(),
             session_id: session.id.clone(),
             resume,
-            model: state.model,
+            model: state.model.clone(),
             codex_model: state.codex_model.clone(),
             effort: state.effort,
             mode: state.mode,

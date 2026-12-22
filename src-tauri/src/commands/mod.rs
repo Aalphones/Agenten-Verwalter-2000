@@ -8,6 +8,7 @@ pub mod availability;
 pub mod background;
 pub mod changes;
 pub mod chat;
+pub mod claude;
 pub mod cli_update;
 pub mod codex;
 pub mod codex_account;
