@@ -19,7 +19,6 @@ import { TurnSummaryLine } from '@/features/notices/TurnSummaryLine';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { Notice } from '@/lib/bindings/Notice';
 import { commandErrorText } from '@/lib/errors';
-import { reportedModelName } from '@/lib/labels';
 import { setSessionModel } from '@/lib/sessions';
 import { useSessionErrorsStore } from '@/stores/sessionErrors';
 import { useSettingsStore } from '@/stores/settings';
@@ -77,8 +76,8 @@ export function NoticeBlock({
         />
       );
     case 'modelFallback': {
-      const originalName: string = reportedModelName(notice.originalId, notice.originalModel);
-      const fallbackName: string = reportedModelName(notice.fallbackId, notice.fallbackModel);
+      const originalName: string = notice.originalModel;
+      const fallbackName: string = notice.fallbackModel;
       const returnModel: ModelId | null =
         isFallbackActive && !isFallbackRevert(notice.direction) ? notice.originalId : null;
       return (

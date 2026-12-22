@@ -29,13 +29,7 @@ import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import { choiceOf, choiceParts, isLocalMode } from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
 import { sendMessage } from '@/lib/chat';
-import {
-  CODEX_NOT_FOUND_MESSAGE,
-  MODE_OPTIONS,
-  effortLabel,
-  modeOption,
-  reportedModelName,
-} from '@/lib/labels';
+import { CODEX_NOT_FOUND_MESSAGE, MODE_OPTIONS, effortLabel, modeOption } from '@/lib/labels';
 import type { ModeOption } from '@/lib/labels';
 import {
   applyAgentChoice,
@@ -46,6 +40,7 @@ import {
 } from '@/lib/sessions';
 import { useAttachmentsStore } from '@/stores/attachments';
 import { useChatStore } from '@/stores/chat';
+import { useClaudeModelCatalog } from '@/stores/claudeModels';
 import { NO_COMMENTS, useReviewStore } from '@/stores/review';
 import type { CollectedComment } from '@/stores/review';
 import { useSessionsStore } from '@/stores/sessions';
@@ -102,6 +97,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   // Claude in Chrome gibt es nur mit der Claude-Kommandozeile und dem Claude-Abo.
   const hasBrowser: boolean = session.operatingMode === 'claude';
   const codexModels = useCodexModels(isCodex);
+  const claudeModels = useClaudeModelCatalog();
   const codexList: readonly CodexModel[] = codexModels.models?.models ?? NO_CODEX_MODELS;
   const sessionCodexModel: CodexModel | null = selectedCodexModel(codexList, session.codexModel);
 
@@ -117,11 +113,8 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   const currentMode = modeOption(session.mode);
   // Nach einer Markierung durch den Sicherheitsfilter antwortet nur die Claude-Kommandozeile mit einem Ersatzmodell.
   const fallbackModel: string | null = isCodex || isLocal ? null : session.fallbackModel;
-  const { engine, model: chosenModel } = choiceParts(choiceOf(session), codexList);
-  const modelLabel: string =
-    fallbackModel === null
-      ? chosenModel
-      : `${reportedModelName(session.fallbackModelId, fallbackModel)} · Ersatz`;
+  const { engine, model: chosenModel } = choiceParts(choiceOf(session), codexList, claudeModels);
+  const modelLabel: string = fallbackModel === null ? chosenModel : `${fallbackModel} · Ersatz`;
   // Modelle in LM Studio kennen keine Denkaufwand-Stufen.
   const effortText: string | null = isLocal
     ? null

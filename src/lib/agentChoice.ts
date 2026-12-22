@@ -1,5 +1,6 @@
 import { selectedCodexModel } from '@/features/codex/codexModels';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
+import type { ClaudeModel } from '@/lib/bindings/ClaudeModel';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
@@ -76,10 +77,11 @@ export function missingModeLead(mode: OperatingMode): string {
 export function choiceParts(
   choice: Readonly<AgentChoice>,
   codexModels: readonly CodexModel[],
+  claudeModels: readonly ClaudeModel[] = [],
 ): { engine: string; model: string } {
   const engine: string = ENGINE_LABELS[choice.operatingMode];
   if (choice.operatingMode === 'claude') {
-    return { engine, model: modelName(choice.model) };
+    return { engine, model: modelName(choice.model, claudeModels) };
   }
   if (choice.operatingMode === 'codex') {
     const known: CodexModel | null = selectedCodexModel(codexModels, choice.codexModel);
@@ -92,8 +94,9 @@ export function choiceParts(
 export function choiceLabel(
   choice: Readonly<AgentChoice>,
   codexModels: readonly CodexModel[],
+  claudeModels: readonly ClaudeModel[] = [],
 ): string {
-  const { engine, model } = choiceParts(choice, codexModels);
+  const { engine, model } = choiceParts(choice, codexModels, claudeModels);
   return `${engine} · ${model}`;
 }
 

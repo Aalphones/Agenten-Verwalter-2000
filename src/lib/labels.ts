@@ -1,3 +1,4 @@
+import type { ClaudeModel } from '@/lib/bindings/ClaudeModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { ModelId } from '@/lib/bindings/ModelId';
@@ -69,16 +70,15 @@ export const EFFORT_OPTIONS: readonly EffortOption[] = [
   { id: 'max', label: 'Max' },
 ] as const;
 
-export function modelName(id: ModelId): string {
+export function modelName(id: ModelId, catalog: readonly ClaudeModel[] = []): string {
+  const confirmed = catalog.find((model: ClaudeModel): boolean => model.value === id);
+  if (confirmed !== undefined) {
+    return confirmed.displayName;
+  }
   const option: ModelOption | undefined = MODEL_OPTIONS.find(
     (candidate: ModelOption) => candidate.id === id,
   );
   return option === undefined ? id : option.name;
-}
-
-/** Anzeigename eines Modells, das die Kommandozeile gemeldet hat; eine fremde Kennung bleibt roh. */
-export function reportedModelName(id: ModelId | null, rawId: string): string {
-  return id === null ? rawId : modelName(id);
 }
 
 /** Der Teil der LM-Studio-Kennung nach dem letzten `/`; `null` heißt: kein Modell gewählt. */

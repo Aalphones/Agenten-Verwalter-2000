@@ -31,6 +31,7 @@ import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { StationView } from '@/lib/bindings/StationView';
 import type { StationPlan } from '@/lib/implementation';
+import { useClaudeModelCatalog } from '@/stores/claudeModels';
 import './StationModelChip.css';
 
 type ChipTone = 'plan' | 'ok' | 'warn' | 'neutral';
@@ -63,6 +64,7 @@ export function StationModelChip({
   onPickEffort,
 }: StationModelChipProps): ReactElement | null {
   const [isOpen, setIsOpen] = useState<boolean>(false);
+  const claudeModels = useClaudeModelCatalog();
   const isDone: boolean = station.state === 'done';
   const isUnstarted: boolean = station.sessionId === null && !isDone;
   const base: SessionSummary | null = isUnstarted ? inherited : session;
@@ -74,7 +76,7 @@ export function StationModelChip({
   const agent: StationAgent = isUnstarted
     ? startingAgent(station, base, codexModels)
     : { ...choiceOf(base), effort: base.effort };
-  const text: string = chipText(agent, codexModels);
+  const text: string = chipText(agent, codexModels, claudeModels);
   const tone: ChipTone = chipTone();
   const className: string =
     tone === 'neutral' ? 'station-chip' : `station-chip station-chip--${tone}`;
@@ -148,7 +150,7 @@ export function StationModelChip({
           }
         }}
       >
-        {chipResetLabel(planned, codexModels)}
+        {chipResetLabel(planned, codexModels, claudeModels)}
       </button>
     );
   }

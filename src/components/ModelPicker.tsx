@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { ModelMenuCacheWarning } from '@/components/ModelMenuCacheWarning';
 import type { ModelMenuWarning } from '@/components/ModelMenuCacheWarning';
 import { ModelMenuRow } from '@/components/ModelMenuRow';
+import { ModelPickerClaudePanel } from '@/components/ModelPickerClaudePanel';
 import { ModelPickerLocalPanel } from '@/components/ModelPickerLocalPanel';
 import { ModelPickerTabs } from '@/components/ModelPickerTabs';
 import type { ModelPickerTab } from '@/components/ModelPickerTabs';
@@ -18,9 +19,9 @@ import type { AgentChoice, AgentTab, LocalAgentMode } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { CodexModels } from '@/lib/bindings/CodexModels';
+import type { ModelId } from '@/lib/bindings/ModelId';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { StationView } from '@/lib/bindings/StationView';
-import { MODEL_OPTIONS } from '@/lib/labels';
 import type { ModelOption } from '@/lib/labels';
 import './ModelMenu.css';
 import './ModelPicker.css';
@@ -86,21 +87,6 @@ export function ModelPicker({
     ? null
     : missingNotice(value, lockedMode, codexList);
 
-  function renderClaudeRows(): ReactElement[] {
-    return MODEL_OPTIONS.map((option: ModelOption) => (
-      <ModelMenuRow
-        key={option.id}
-        name={option.name}
-        hint={option.hint}
-        isRecommended={recommendation?.recommendedModel === option.id}
-        isChecked={value.operatingMode === 'claude' && value.model === option.id}
-        onPick={(): void => {
-          onChange({ ...value, operatingMode: 'claude', model: option.id });
-        }}
-      />
-    ));
-  }
-
   function renderCodexRows(): ReactElement | ReactElement[] {
     if (codexList.length === 0) {
       return <div className="model-menu__empty">{codexEmptyText(codex.models)}</div>;
@@ -143,7 +129,15 @@ export function ModelPicker({
         />
       );
     }
-    return renderClaudeRows();
+    return (
+      <ModelPickerClaudePanel
+        selected={value.operatingMode === 'claude' ? value.model : null}
+        recommended={recommendation?.recommendedModel ?? null}
+        onPick={(model: ModelId): void => {
+          onChange({ ...value, operatingMode: 'claude', model });
+        }}
+      />
+    );
   }
 
   return (

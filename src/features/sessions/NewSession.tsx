@@ -31,6 +31,7 @@ import {
 } from '@/lib/labels';
 import { createProject } from '@/lib/projects';
 import { NEW_SESSION_KEY, useAttachmentsStore } from '@/stores/attachments';
+import { useClaudeModelCatalog } from '@/stores/claudeModels';
 import { useSessionsStore } from '@/stores/sessions';
 import type { NewSessionPrefill } from '@/stores/sessions';
 import { useSettingsStore } from '@/stores/settings';
@@ -82,9 +83,10 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
   const isLocal: boolean = isLocalMode(choice.operatingMode);
   const isCodex: boolean = choice.operatingMode === 'codex';
   const codexModels = useCodexModels(isCodex);
+  const claudeModels = useClaudeModelCatalog();
   const codexList: readonly CodexModel[] = codexModels.models?.models ?? NO_CODEX_MODELS;
   const chosenCodexModel: CodexModel | null = selectedCodexModel(codexList, choice.codexModel);
-  const shownAgent = choiceParts(choice, codexList);
+  const shownAgent = choiceParts(choice, codexList, claudeModels);
   const shownEffort: Effort = isCodex ? codexEffort(chosenCodexModel, effort) : effort;
   // Lokale Modelle kennen keine Denkaufwand-Stufen.
   const effortText: string | null = isLocal ? null : effortLabel(shownEffort);
@@ -394,7 +396,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
           <span className="new-session__summary">
             {isStarting && repositoryIds.length > 0
               ? 'Session wird angelegt …'
-              : `${repositoryCountLabel(repositoryIds.length)} · ${choiceLabel(choice, codexList)} · ${currentMode.label}`}
+              : `${repositoryCountLabel(repositoryIds.length)} · ${choiceLabel(choice, codexList, claudeModels)} · ${currentMode.label}`}
           </span>
         </div>
         {errorMessage !== null && (

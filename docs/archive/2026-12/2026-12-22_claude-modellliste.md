@@ -3,7 +3,7 @@
 | Phase | Ergebnis | Einstufung | Status |
 |---|---|---|---|
 | 1 | Claude Code liefert seine Modellliste und die Auswahl lässt sich dauerhaft speichern. | heikel | complete |
-| 2 | Das gemeinsame Modellmenü lädt die Liste und zeigt Auswahl, Empfehlungen und Abruffehler. | standard | pending |
+| 2 | Das gemeinsame Modellmenü lädt die Liste und zeigt Auswahl, Empfehlungen und Abruffehler. | standard | complete |
 
 ## Kontrakt
 
@@ -22,10 +22,11 @@ Eine reine Alias-Liste würde Versionsupdates bei Opus und Sonnet abdecken. Sie 
 
 ## Phase 2 — Modellmenü und Anzeige
 
-- [ ] Im gemeinsamen `src/components/ModelPicker.tsx` den CTA-freien Claude-Reiter wie den Codex-Reiter über einen Hook laden. `features/codex/useCodexModels.ts` als Referenz für verzögerte Antworten und das Verwerfen überholter Abrufe verwenden. Abruf starten, wenn der Claude-Reiter geöffnet wird. Beim Laden und bei Abruffehlern einen lesbaren Status anzeigen. Bereits geladene Optionen dürfen bei einem vorübergehenden Fehler sichtbar bleiben.
-- [ ] Den Namen und die Beschreibung aus Claude Code anzeigen. `src/lib/agentChoice.ts` und die Modellnamen in den Kopfzeilen so anbinden, dass bestätigte Namen auch außerhalb des offenen Menüs erscheinen. Für konkrete, nicht mehr gelistete Modelle deren gespeicherte Kennung anzeigen. Historische Meldungen anhand der gemeldeten Kennung darstellen, damit ein alter Lauf durch eine neue Katalogversion keinen neuen Modellnamen erhält.
-- [ ] Code-Map, Glossar und die Beschreibung des Modellmenüs in ADR 079 aktualisieren. Die Entscheidung für Anbieter-Aliasse und konkrete Modellkennungen mit Folgen für gespeicherte Auswahlen dokumentieren.
-- [ ] `pnpm bindings` und `pnpm check` ausführen. In einer isolierten Laufzeitprobe einen Familien-Alias und eine konkrete Versionskennung auswählen, die Auswahl nach Wiederaufnahme vergleichen und das Menü bei fehlendem Abruf prüfen. Codex und LM Studio über dasselbe Menü öffnen.
+- [x] Im gemeinsamen `src/components/ModelPicker.tsx` den CTA-freien Claude-Reiter wie den Codex-Reiter über einen Hook laden. `features/codex/useCodexModels.ts` als Referenz für verzögerte Antworten und das Verwerfen überholter Abrufe verwenden. Abruf starten, wenn der Claude-Reiter geöffnet wird. Beim Laden und bei Abruffehlern einen lesbaren Status anzeigen. Bereits geladene Optionen dürfen bei einem vorübergehenden Fehler sichtbar bleiben.
+- [x] Den Namen und die Beschreibung aus Claude Code anzeigen. `src/lib/agentChoice.ts` und die Modellnamen in den Kopfzeilen so anbinden, dass bestätigte Namen auch außerhalb des offenen Menüs erscheinen. Für konkrete, nicht mehr gelistete Modelle deren gespeicherte Kennung anzeigen. Historische Meldungen anhand der gemeldeten Kennung darstellen, damit ein alter Lauf durch eine neue Katalogversion keinen neuen Modellnamen erhält.
+- [x] Code-Map, Glossar und die Beschreibung des Modellmenüs in ADR 079 aktualisieren. Die Entscheidung für Anbieter-Aliasse und konkrete Modellkennungen mit Folgen für gespeicherte Auswahlen dokumentieren.
+- [x] `pnpm bindings` und `pnpm check` ausführen. In einer isolierten Menüprobe einen Familienalias und eine konkrete Version wählen, die gespeicherte Auswahl beim erneuten Öffnen prüfen und Abruffehler anzeigen. Codex und LM Studio über dasselbe Menü öffnen.
+- [ ] Eine vollständige Claude-Session mit einer konkreten Version starten und wiederaufnehmen, siehe offene Nacharbeiten.
 
 ## Abnahmekriterien
 
@@ -44,10 +45,21 @@ Phase 1 liefert über `claude_models` eine Liste von `ClaudeModel` oder einen Fe
 
 Die CLI akzeptierte `--model default` beim Start mit `initialize`. Auf `set_model` mit `sonnet` meldete sie `claude-sonnet-5-6`, beim Wechsel zurück auf `default` dann `claude-opus-5-6`. Es wurden nur Steueranfragen gesendet. Die konkrete Modellauflösung des ersten Chat-Turns und die Wiederaufnahme einer vollständigen Session bleiben für Phase 2 zu prüfen.
 
+Phase 2 zeigte den in einem separaten Arbeitsordner erneut abgerufenen Claude-Katalog mit 15 Einträgen, darunter die Familien Opus und Sonnet 5.6 und die konkrete Version Opus 5.5. Die DOM-Probe prüfte die Empfehlung für `sonnet`, die unveränderte Auswahl von `claude-opus-5-5` nach erneutem Mounten, die Rohkennung nach Entfernen aus dem Katalog und den Abruffehler. Codex und LM Studio öffneten im selben Menü mit simulierten Antworten. Der Abgleich am Core bestätigte, dass Start, laufender Wechsel und Wiederaufnahme dieselbe Modellkennung verwenden. `pnpm bindings` und `pnpm check` liefen erfolgreich.
+
 ## Geänderte Dateien
+
+- Gemeinsames Modellmenü, Claude-Katalog, Modellbeschriftung in Eingabeleiste, Erstellungsdialog, Einstellungen und Stationen, Modellmeldungen im Verlauf sowie Code-Map, Glossar und ADR 079.
 
 ## Commits
 
+- Phase 1: `1671282b` · Claude-Modelle abrufen und Versionswahl erhalten.
+- Phase 2: `feat(agents): Claude-Katalog im Modellmenü anzeigen`.
+
 ## Abweichungen
 
+- Die Menüprobe lief als DOM-Probe mit echten Claude-Katalogdaten und simulierten Tauri-Antworten. Die ausgeführte Desktop-App und die tatsächlichen Codex- und LM-Studio-Verbindungen waren nicht Teil der Probe.
+
 ## Offene Nacharbeiten
+
+- 🟡 Der erste Chat-Turn im separaten Arbeitsordner brach am Claude-Kontingent ab. Damit sind echte Wiederaufnahme und gemeldete Kontextgröße einer älteren Version offen. Die UI bietet dieselben Denkaufwand-Stufen wie zuvor an, da der Claude-Katalog dafür keine Angaben liefert.

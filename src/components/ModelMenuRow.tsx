@@ -33,7 +33,7 @@ export function ModelMenuRow({
           {name}
           {isRecommended && <span className="model-menu__recommendation">Empfohlen</span>}
         </span>
-        <span className="model-menu__hint">{hint}</span>
+        {hint.length > 0 && <span className="model-menu__hint">{hint}</span>}
       </span>
       {isChecked && <CheckMark />}
     </button>

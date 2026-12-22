@@ -1,8 +1,8 @@
 # STATE
 
-**Aktiver Plan:** [Dynamische Claude-Modellliste](docs/planning/2026-12-22_claude-modellliste.md)
-**Phase:** 2/2 — Modellmenü und Anzeige (pending)
-**Nächster Schritt:** `claude_models` im gemeinsamen Modellmenü laden, Namen und Fehler anzeigen und die Wiederaufnahme in einer isolierten Session prüfen. Keine Remote-Veröffentlichung ohne ausdrückliche Freigabe.
+**Aktiver Plan:** —
+
+**Zuletzt archiviert (Dynamische Claude-Modellliste):** [Abschluss](docs/archive/2026-12/2026-12-22_claude-modellliste.md) — vollständiger Katalog mit Versionswahl, Fehleranzeige und stabilen Kennungen. Bindings, Prüfkette und isolierte DOM-Probe grün. 🟡 Das Claude-Kontingent blockierte die vollständige Wiederaufnahmeprobe und die Prüfung der gemeldeten Kontextgröße. Veröffentlichung wartet auf ausdrückliche Freigabe.
 
 **Zuletzt archiviert (Speichermangel abfangen):** [docs/archive/2026-12/2026-12-22_speichermangel-abfangen/README.md](docs/archive/2026-12/2026-12-22_speichermangel-abfangen/README.md) (ADR 098, 099, 100, keine Migration), Release `v1.1.0` — alle drei Phasen complete, Prüfkette grün. Diagnose-Protokoll `verwalter.log`, Anzeige lädt sich nach einem Ausfall von WebView2 selbst neu, Speicherbremse hält automatische Starts ab 85 %, Obergrenze laufender Stationen. 🟡 Nicht in der laufenden App gelaufen; Prüfwege in den Follow-ups.
 

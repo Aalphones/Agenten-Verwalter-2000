@@ -7,6 +7,7 @@ import type { AgentChoice } from '@/lib/agentChoice';
 import type { CodexModel } from '@/lib/bindings/CodexModel';
 import type { Settings } from '@/lib/bindings/Settings';
 import type { SettingsChange } from '@/lib/bindings/SettingsChange';
+import { useClaudeModelCatalog } from '@/stores/claudeModels';
 
 const PICKER_NOTE = 'Gilt für neue Vorhaben; weitere Sessions übernehmen den Stand der letzten.';
 
@@ -36,7 +37,8 @@ export function DefaultModelRow({
     codexModel: settings.defaultCodexModel,
     localModel: settings.defaultLocalModel,
   };
-  const { engine, model } = choiceParts(choice, codexModels);
+  const claudeModels = useClaudeModelCatalog();
+  const { engine, model } = choiceParts(choice, codexModels, claudeModels);
 
   /** Das Modell zuerst: scheitert es, bleibt die Betriebsart. Die Betriebsart geht auch
    *  unverändert mit, sonst überholt eine noch laufende frühere Wahl die letzte. */

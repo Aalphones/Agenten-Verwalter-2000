@@ -42,6 +42,7 @@ import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { StationConsumption } from '@/lib/bindings/StationConsumption';
 import type { StationPlan } from '@/lib/implementation';
 import type { StationState } from '@/lib/bindings/StationState';
+import { useClaudeModelCatalog } from '@/stores/claudeModels';
 import './StationCard.css';
 
 /** In diesen Zuständen startet ▶ die Station sofort, auch an Countdown und Halt (ADR 100) vorbei. */
@@ -106,6 +107,7 @@ export function StationCard({
       (!station.byUser && station.tier !== null && availability.codex),
   );
   const codexList: CodexModel[] = codex.models?.models ?? [];
+  const claudeModels = useClaudeModelCatalog();
   const missingMode: OperatingMode | null = blockingMode(station, planned, availability);
   const tone: StationTone = missingMode === null ? stateTone(station.state) : 'wait';
 
@@ -119,7 +121,7 @@ export function StationCard({
       : null;
     return (
       <p className="station-card__recommendation" title={recommendationTitle(tier)}>
-        {recommendationText(tier, recommendedModel, codexModel)}
+        {recommendationText(tier, recommendedModel, codexModel, claudeModels)}
       </p>
     );
   }
@@ -141,7 +143,7 @@ export function StationCard({
     }
     return (
       <p className="station-card__planned">
-        {plannedHint(plannedAgent(station, session), codexList)}
+        {plannedHint(plannedAgent(station, session), codexList, claudeModels)}
       </p>
     );
   }

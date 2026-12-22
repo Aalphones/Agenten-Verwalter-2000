@@ -1,7 +1,7 @@
 import { formatThousands } from '@/features/context/formatTokens';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { ModelId } from '@/lib/bindings/ModelId';
-import { modeOption, modelName } from '@/lib/labels';
+import { modeOption } from '@/lib/labels';
 
 const TRIGGER_MANUAL = 'manual';
 const TRIGGER_AUTO = 'auto';
@@ -61,7 +61,7 @@ export function compactTokensText(
 }
 
 export function modelSwitchedText(from: ModelId, to: ModelId, recacheTokens: number): string {
-  return `${modelName(from)} → ${modelName(to)}. Die nächste Nachricht schreibt den Cache neu (rund ${formatThousands(recacheTokens)} Token).`;
+  return `${from} → ${to}. Die nächste Nachricht schreibt den Cache neu (rund ${formatThousands(recacheTokens)} Token).`;
 }
 
 export function isFallbackRevert(direction: string): boolean {
