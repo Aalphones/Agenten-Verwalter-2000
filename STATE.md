@@ -1,8 +1,8 @@
 # STATE
 
-**Aktiver Plan:** [Dynamische Claude-Modellliste](docs/planning/2026-12-22_claude-modellliste.md)
-**Phase:** 3/3 — Aktuelle Modelle und ältere Versionen (complete). Beide Modellreiter in der isolierten DOM-Probe geprüft, `pnpm check` grün.
-**Nächster Schritt:** 🟡 Die wegen des Claude-Kontingents offenen Prüfungen zur Wiederaufnahme und gemeldeten Kontextgröße nachholen. Bis dahin bleibt der Plan im Backlog.
+**Aktiver Plan:** (kein aktiver Plan) — geparkt: [Pflicht-Werte, Fertigmeldung, Kennzahlen](docs/planning/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md), vier Phasen `pending`.
+
+**Zuletzt archiviert (Dynamische Claude-Modellliste):** [docs/archive/2026-12/2026-12-22_claude-modellliste.md](docs/archive/2026-12/2026-12-22_claude-modellliste.md), Release `v1.3.0` — alle drei Phasen complete, Prüfkette grün. 🟡 Auf Wunsch abgeschlossen; Wiederaufnahme einer Session mit konkreter Version und gemeldete Kontextgröße einer älteren Version sind ungeprüft.
 
 **Zuletzt archiviert (Speichermangel abfangen):** [docs/archive/2026-12/2026-12-22_speichermangel-abfangen/README.md](docs/archive/2026-12/2026-12-22_speichermangel-abfangen/README.md) (ADR 098, 099, 100, keine Migration), Release `v1.1.0` — alle drei Phasen complete, Prüfkette grün. Diagnose-Protokoll `verwalter.log`, Anzeige lädt sich nach einem Ausfall von WebView2 selbst neu, Speicherbremse hält automatische Starts ab 85 %, Obergrenze laufender Stationen. 🟡 Nicht in der laufenden App gelaufen; Prüfwege in den Follow-ups.
 
