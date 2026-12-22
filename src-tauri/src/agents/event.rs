@@ -23,9 +23,9 @@ impl ModelId {
     pub fn cli_id(self) -> &'static str {
         match self {
             ModelId::Fable => "claude-fable-5-2",
-            ModelId::Opus => "claude-opus-5-5",
+            ModelId::Opus => "claude-opus-5-6",
             ModelId::Opusplan => "opusplan",
-            ModelId::Sonnet => "claude-sonnet-5-5",
+            ModelId::Sonnet => "claude-sonnet-5-6",
             ModelId::Haiku => "claude-haiku-5-5",
         }
     }
