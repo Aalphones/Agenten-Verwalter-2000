@@ -18,8 +18,8 @@ use crate::filesystem::workspace::{WORKSPACES_DIR, data_dir, home_dir};
 use crate::skills::{self, model::SkillKind, model::SkillOrigin};
 use crate::skins::model::SkinKind;
 use model::{
-    ColorScheme, NotePlacement, OperatingMode, PanelId, PanelWidths, Settings, SettingsChange,
-    SettingsOverview, TerminalPlacement,
+    AutoStartBrake, ColorScheme, NotePlacement, OperatingMode, PanelId, PanelWidths, Settings,
+    SettingsChange, SettingsOverview, TerminalPlacement,
 };
 
 const KEY_COLOR_SCHEME: &str = "color_scheme";
@@ -40,6 +40,8 @@ const KEY_MARK_UNSOURCED: &str = "mark_unsourced";
 const KEY_AUTO_COMPACT_STATIONS: &str = "auto_compact_stations";
 const KEY_AUTO_COMPACT_THRESHOLD: &str = "auto_compact_threshold";
 const KEY_AUTO_CONTINUE_AT_LIMIT: &str = "auto_continue_at_limit";
+const KEY_AUTO_START_BRAKE: &str = "auto_start_brake";
+const KEY_MAX_RUNNING_STATIONS: &str = "max_running_stations";
 const KEY_REPORT_ENABLED: &str = "report_enabled";
 const KEY_MEMORY_DISPLAY: &str = "memory_display";
 const KEY_SESSION_OVERVIEW: &str = "session_overview";
@@ -73,6 +75,9 @@ pub fn auto_compact_window(settings: &Settings) -> Option<u32> {
 
 /// Grenzen für die Frist, nach der ein archiviertes Vorhaben gelöscht wird, in Tagen (ADR 078).
 pub const ARCHIVE_PURGE_DAYS_RANGE: std::ops::RangeInclusive<u32> = 7..=365;
+
+/// Erlaubte Obergrenze gleichzeitig arbeitender Stationen; 0 = unbegrenzt (ADR 100).
+pub const MAX_RUNNING_STATIONS_RANGE: std::ops::RangeInclusive<u32> = 0..=8;
 
 /// Namen der MCP-Server, die der Verwalter in allen Vorhaben ausgeschaltet hält (ADR 070).
 /// Ein fehlender oder ungültiger Eintrag ist eine leere Liste.
@@ -132,6 +137,8 @@ const DEFAULT_SETTINGS: Settings = Settings {
     auto_compact_stations: true,
     auto_compact_threshold: 250_000,
     auto_continue_at_limit: false,
+    auto_start_brake: AutoStartBrake::Caution,
+    max_running_stations: 0,
     report_enabled: true,
     memory_display: false,
     session_overview: false,
@@ -202,6 +209,16 @@ pub fn load(database: &Database) -> Result<Settings, CommandError> {
             .get(KEY_AUTO_CONTINUE_AT_LIMIT)
             .and_then(|text: &String| text.parse::<bool>().ok())
             .unwrap_or(DEFAULT_SETTINGS.auto_continue_at_limit),
+        auto_start_brake: stored_or(
+            &stored,
+            KEY_AUTO_START_BRAKE,
+            DEFAULT_SETTINGS.auto_start_brake,
+        ),
+        max_running_stations: stored
+            .get(KEY_MAX_RUNNING_STATIONS)
+            .and_then(|text: &String| text.parse::<u32>().ok())
+            .filter(|value: &u32| MAX_RUNNING_STATIONS_RANGE.contains(value))
+            .unwrap_or(DEFAULT_SETTINGS.max_running_stations),
         report_enabled: stored
             .get(KEY_REPORT_ENABLED)
             .and_then(|text: &String| text.parse::<bool>().ok())
@@ -346,6 +363,13 @@ pub fn update(database: &Database, change: SettingsChange) -> Result<Settings, C
             "Frist außerhalb 7–365 Tage".to_owned(),
         ));
     }
+    if let SettingsChange::MaxRunningStations { value } = &change
+        && !MAX_RUNNING_STATIONS_RANGE.contains(value)
+    {
+        return Err(CommandError::Internal(
+            "Obergrenze außerhalb 0–8".to_owned(),
+        ));
+    }
     if let SettingsChange::PanelWidth {
         value: Some(width), ..
     } = &change
@@ -411,6 +435,12 @@ pub fn update(database: &Database, change: SettingsChange) -> Result<Settings, C
             }
             SettingsChange::AutoContinueAtLimit { value } => {
                 setting_rows::write(&transaction, KEY_AUTO_CONTINUE_AT_LIMIT, &value.to_string())?;
+            }
+            SettingsChange::AutoStartBrake { value } => {
+                setting_rows::write(&transaction, KEY_AUTO_START_BRAKE, &enum_to_text(&value)?)?;
+            }
+            SettingsChange::MaxRunningStations { value } => {
+                setting_rows::write(&transaction, KEY_MAX_RUNNING_STATIONS, &value.to_string())?;
             }
             SettingsChange::ReportEnabled { value } => {
                 setting_rows::write(&transaction, KEY_REPORT_ENABLED, &value.to_string())?;

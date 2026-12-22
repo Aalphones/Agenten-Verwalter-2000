@@ -29,6 +29,7 @@ import { ColorSchemeSegment } from '@/features/settings/ColorSchemeSegment';
 import { DefaultModelRow } from '@/features/settings/DefaultModelRow';
 import { NotePlacementSegment } from '@/features/settings/NotePlacementSegment';
 import { TerminalPlacementSegment } from '@/features/settings/TerminalPlacementSegment';
+import { AutoStartBrakeSegment } from '@/features/settings/AutoStartBrakeSegment';
 import { SelectButton } from '@/features/settings/SelectButton';
 import { SettingRow } from '@/features/settings/SettingRow';
 import { SettingsNav } from '@/features/settings/SettingsNav';
@@ -403,6 +404,22 @@ export function SettingsView({
             />
           </SettingRow>
         );
+      case 'maxRunningStations':
+        return (
+          <SettingRow id={id}>
+            <Slider
+              value={current.maxRunningStations}
+              min={0}
+              max={8}
+              step={1}
+              label="Obergrenze"
+              format={maxRunningText}
+              onCommit={(value: number): void => {
+                save({ kind: 'maxRunningStations', value }).catch(() => undefined);
+              }}
+            />
+          </SettingRow>
+        );
       case 'reportEnabled':
         return (
           <SettingRow id={id}>
@@ -578,6 +595,17 @@ export function SettingsView({
         );
       case 'idleRetire':
         return <IdleRetireRow id={id} />;
+      case 'autoStartBrake':
+        return (
+          <SettingRow id={id}>
+            <AutoStartBrakeSegment
+              value={current.autoStartBrake}
+              onChange={(brake): void => {
+                save({ kind: 'autoStartBrake', value: brake }).catch(() => undefined);
+              }}
+            />
+          </SettingRow>
+        );
       default:
         return assertNever(id);
     }
@@ -686,6 +714,14 @@ export function SettingsView({
       </div>
     </div>
   );
+}
+
+/** 0 heißt unbegrenzt (ADR 100). */
+function maxRunningText(value: number): string {
+  if (value === 0) {
+    return 'unbegrenzt';
+  }
+  return `höchstens ${String(value)}`;
 }
 
 function assertNever(value: never): never {

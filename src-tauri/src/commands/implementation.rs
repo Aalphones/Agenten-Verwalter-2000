@@ -52,7 +52,7 @@ pub async fn implementation_rename(
     Ok(())
 }
 
-/// Schaltet „Automatisch weiter“. Aus: laufende Countdowns enden. An: Stationen, die starten
+/// Schaltet „Automatisch weiter“. Aus: laufende Countdowns und gehaltene Starts (ADR 100) enden. An: Stationen, die starten
 /// dürfen, bekommen einen Countdown.
 #[tauri::command]
 pub async fn implementation_set_auto_start(
@@ -72,6 +72,7 @@ pub async fn implementation_set_auto_start(
             .flat_map(|phase: &PhaseView| phase.stations.iter())
         {
             let _ = registry.cancel_countdown(&station.id);
+            let _ = registry.cancel_hold(&station.id);
         }
     }
     announce(&app, &registry.implementation_view(&id)?);
@@ -141,7 +142,7 @@ pub async fn implementation_station_detail(
     })
 }
 
-/// „Abbrechen“: der Countdown endet, die Station bleibt bereit.
+/// „Abbrechen“: der Countdown oder der gehaltene Start (ADR 100) endet, die Station bleibt bereit.
 #[tauri::command]
 pub async fn implementation_cancel_countdown(
     app: AppHandle,
@@ -150,6 +151,7 @@ pub async fn implementation_cancel_countdown(
     station_id: String,
 ) -> Result<(), CommandError> {
     let _ = registry.cancel_countdown(&station_id);
+    let _ = registry.cancel_hold(&station_id);
     announce(&app, &registry.implementation_view(&id)?);
     Ok(())
 }

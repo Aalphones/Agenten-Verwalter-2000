@@ -6,6 +6,7 @@ import type { StationRef } from '@/features/implementation/implementationOrder';
 import {
   CANCEL_COUNTDOWN_LABEL,
   CANCEL_COUNTDOWN_TITLE,
+  CANCEL_HOLD_TITLE,
   DONE_BY_USER_LABEL,
   DONE_BY_USER_RESULT,
   DONE_BY_USER_TITLE,
@@ -40,7 +41,16 @@ import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { StationConsumption } from '@/lib/bindings/StationConsumption';
 import type { StationPlan } from '@/lib/implementation';
+import type { StationState } from '@/lib/bindings/StationState';
 import './StationCard.css';
+
+/** In diesen Zuständen startet ▶ die Station sofort, auch an Countdown und Halt (ADR 100) vorbei. */
+const START_BUTTON_STATES: readonly StationState[] = [
+  'ready',
+  'countdown',
+  'waitsForMemory',
+  'waitsForSlot',
+];
 
 interface StationCardProps {
   implementationId: string;
@@ -187,9 +197,10 @@ export function StationCard({
   }
 
   function renderStartButtons(): ReactElement | null {
-    if (station.state !== 'ready' && station.state !== 'countdown') {
+    if (!START_BUTTON_STATES.includes(station.state)) {
       return null;
     }
+    const isHeld: boolean = station.state === 'waitsForMemory' || station.state === 'waitsForSlot';
     return (
       <>
         <button
@@ -203,11 +214,11 @@ export function StationCard({
         >
           {START_NOW_LABEL}
         </button>
-        {station.state === 'countdown' && (
+        {(station.state === 'countdown' || isHeld) && (
           <button
             type="button"
             className="station-card__button"
-            title={CANCEL_COUNTDOWN_TITLE}
+            title={isHeld ? CANCEL_HOLD_TITLE : CANCEL_COUNTDOWN_TITLE}
             onClick={(): void => {
               onCancelCountdown(station.id);
             }}

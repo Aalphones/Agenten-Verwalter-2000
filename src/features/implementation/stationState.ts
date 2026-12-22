@@ -22,6 +22,8 @@ const LABEL: Record<StationState, string> = {
   pending: 'wartet',
   ready: 'bereit',
   countdown: 'startet gleich',
+  waitsForMemory: 'wartet auf Speicher',
+  waitsForSlot: 'wartet auf Platz',
   starting: 'startet',
   running: 'läuft',
   waitsForScript: 'wartet auf Skript',
@@ -37,6 +39,8 @@ const ICON: Record<StationState, DisplayStatus> = {
   pending: 'new',
   ready: 'new',
   countdown: 'handoff',
+  waitsForMemory: 'script',
+  waitsForSlot: 'script',
   starting: 'starting',
   running: 'running',
   waitsForScript: 'script',
@@ -54,6 +58,8 @@ const TONE: Record<StationState, StationTone> = {
   pending: 'todo',
   ready: 'todo',
   countdown: 'todo',
+  waitsForMemory: 'todo',
+  waitsForSlot: 'todo',
   starting: 'run',
   running: 'run',
   waitsForScript: 'run',
@@ -74,6 +80,8 @@ const URGENCY_RANK: Record<StationState, number> = {
   starting: 4,
   waitsForScript: 4,
   waitsForLimit: 4,
+  waitsForMemory: 4,
+  waitsForSlot: 4,
   ready: 5,
   pending: 6,
   done: 7,
@@ -165,7 +173,13 @@ export function effectiveEffort(agent: StationAgent, codexModels: readonly Codex
 }
 
 /** In diesen Zuständen steht der Start noch aus. */
-const AWAITING_START: readonly StationState[] = ['pending', 'ready', 'countdown'];
+const AWAITING_START: readonly StationState[] = [
+  'pending',
+  'ready',
+  'countdown',
+  'waitsForMemory',
+  'waitsForSlot',
+];
 
 /** Die geplante Betriebsart, die den Start verhindert, weil sie hier nicht nutzbar ist; sonst
  *  `null`. Der Core meldet das nicht selbst: ein gescheiterter Auto-Start lässt die Station

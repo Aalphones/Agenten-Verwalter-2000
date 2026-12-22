@@ -2,16 +2,20 @@
 
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::diagnostics;
+use crate::memory::brake;
 use crate::sessions::model::{HandoffHalt, HandoffLine, HandoffStartedEvent, SessionSummary};
 use crate::sessions::registry::{Session, SessionRegistry};
 
 pub const AUTO_HANDOFF_DELAY: Duration = Duration::from_secs(10);
 pub const AUTO_HANDOFF_CHAIN_LIMIT: u32 = 6;
 pub const HANDOFF_STARTED_EVENT: &str = "session://handoff-started";
+/// So oft fragt ein von der Speicherbremse gehaltener Start nach (ADR 100).
+const HOLD_POLL: Duration = Duration::from_secs(15);
 
 /// Was im Vorhaben nach einer Session kommt.
 #[derive(Debug, Clone, Copy, Default)]
@@ -80,6 +84,21 @@ fn fire(app: &AppHandle, session: &Arc<Session>, scheduled: ScheduledHandoff) {
         registry.halt_auto_handoff(app, session, scheduled.token, HandoffHalt::PendingSession);
         return;
     }
+    if let Some(percent) = brake::holds(app, false) {
+        if !registry.hold_auto_handoff(app, session, scheduled.token) {
+            return;
+        }
+        diagnostics::log(
+            "bremse",
+            &format!(
+                "Folgesession von {} gehalten: Speicher {percent} %",
+                session.id
+            ),
+        );
+        if !wait_while_held(app, session, scheduled.token) {
+            return;
+        }
+    }
     if !registry.take_auto_handoff(app, session, scheduled.token) {
         return;
     }
@@ -108,5 +127,42 @@ fn fire(app: &AppHandle, session: &Arc<Session>, scheduled: ScheduledHandoff) {
     };
     if let Err(error) = app.emit(HANDOFF_STARTED_EVENT, event) {
         session.log_line(format!("Automatischer Start nicht gemeldet: {error}"));
+    }
+}
+
+/// Wartet, solange die Speicherbremse den Start hält. `true`: weiter mit dem Start; `false`: der
+/// Halt ist eingelöst oder entwertet, nichts startet.
+fn wait_while_held(app: &AppHandle, session: &Arc<Session>, token: u64) -> bool {
+    let registry = app.state::<SessionRegistry>();
+    let held_since: Instant = Instant::now();
+    loop {
+        thread::sleep(HOLD_POLL);
+        if !registry.holds_auto_handoff(session, token) {
+            return false;
+        }
+        if !registry.project_auto_handoff(session.project_id()) {
+            let _ = registry.take_auto_handoff(app, session, token);
+            return false;
+        }
+        let follow_up: FollowUp = registry.follow_up(session);
+        if follow_up.later_started {
+            let _ = registry.take_auto_handoff(app, session, token);
+            return false;
+        }
+        if follow_up.pending_new {
+            registry.halt_auto_handoff(app, session, token, HandoffHalt::PendingSession);
+            return false;
+        }
+        if brake::holds(app, true).is_none() {
+            diagnostics::log(
+                "bremse",
+                &format!(
+                    "Folgesession von {} gestartet nach {} s",
+                    session.id,
+                    held_since.elapsed().as_secs()
+                ),
+            );
+            return true;
+        }
     }
 }

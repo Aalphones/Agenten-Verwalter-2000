@@ -1,4 +1,5 @@
 //! Speicherzusage und Prozessverbrauch der Agenten.
+pub mod brake;
 pub mod job;
 pub mod model;
 

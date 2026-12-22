@@ -78,21 +78,26 @@ Ist die Speicherzusage fast voll, startet der Verwalter nichts mehr von selbst; 
 
 ## Checkliste
 
-- [ ] Einstellungen im Kern: `AutoStartBrake`, beide Felder, beide Änderungen, Schlüssel, Vorgaben, Bereich; `SessionRegistry::auto_start_brake()` und `max_running_stations()`.
-- [ ] `memory/brake.rs`.
-- [ ] `Countdowns` um Halte erweitern, Zugriffe in `registry/implementation.rs`, `view_of`, `build_view`, `settle_waiting`, `StationState` samt `urgency_rank`.
-- [ ] `implementation/brake.rs`; `fire` und `start_claimed` in `start.rs`; `implementation_cancel_countdown` und `implementation_set_auto_start` in `commands/implementation.rs`.
-- [ ] „Automatisch weiter“: `AutoHandoff::Held`, `hold_auto_handoff`, `holds_auto_handoff`, Erweiterung von `take_auto_handoff` und `cancel_auto_handoff`, Warteschleife in `auto_handoff::fire`.
-- [ ] Weiter nach dem Limit: `limit_resume_held` durch alle Stellen aus AK 18, `set_limit_resume_held`, Schleife in `wait_and_resume`.
-- [ ] Protokollzeilen (AK 20).
-- [ ] `pnpm bindings`; danach meldet der Typecheck jede Tabelle und jedes `switch` über `StationState` und `AutoHandoff`, das die neuen Werte nicht kennt. Listen mit `includes` meldet er nicht: die vier Listen aus AK 12 von Hand ergänzen.
-- [ ] Oberfläche: Einstellungszeilen (Katalog, `renderRow`, `AutoStartBrakeSegment.tsx`), Stationszustände, Texte, `StationCard`, `HandoffBar`, `LimitResumeHint`.
-- [ ] `implementation/tests.rs` nachziehen, bis es übersetzt.
-- [ ] Den Code gegen AK 1–20 lesen; im Report-Back steht „Laufzeit ungeprüft“.
-- [ ] `scripts/check.ps1` grün.
-- [ ] Doc: `docs/decisions/100-speicherbremse.md` (Kontext mit Verweis auf ADR 081 und die Störungsbeschreibung; verworfene Optionen: laufende Agenten bei Speichermangel pausieren oder beenden, weil das Arbeit verliert; nur warnen wie bisher; Obergrenze je Umsetzung statt über alle; Entscheidung mit Schwellen, Abstand beim Lösen, Takt; Konsequenzen: ein gehaltener Start überlebt keinen App-Neustart, Starts von Hand sind nicht gebremst, 🟡 Trefferquote der Schwelle 85 %).
-- [ ] Doc: `docs/code-map.md` (Bremse bei `memory` und `implementation`), `docs/glossary.md` („Speicherbremse“, „Halt“, „Obergrenze laufender Stationen“).
-- [ ] Commit und Push; `scripts/phase-done.ps1 -PlanDir docs/planning/2026-12-22_speichermangel-abfangen -Phase 3`.
-- [ ] Abschluss: Bottom-Sektionen der Plan-README füllen, finale Abnahmekriterien der README am Code abgleichen, in `docs/knowledge/stoerung-speichermangel.md` unter „Abhilfe“ die Version eintragen, Plan-Ordner nach `docs/archive/2026-12/` verschieben, `STATE.md` nachziehen, Release nach `docs/conventions/releases.md` mit der nächsten Minor-Nummer (Stand der Planung: 1.1.0) über `scripts/release.ps1`.
+- [x] Einstellungen im Kern: `AutoStartBrake`, beide Felder, beide Änderungen, Schlüssel, Vorgaben, Bereich; `SessionRegistry::auto_start_brake()` und `max_running_stations()`.
+- [x] `memory/brake.rs`.
+- [x] `Countdowns` um Halte erweitern, Zugriffe in `registry/implementation.rs`, `view_of`, `build_view`, `settle_waiting`, `StationState` samt `urgency_rank`.
+- [x] `implementation/brake.rs`; `fire` und `start_claimed` in `start.rs`; `implementation_cancel_countdown` und `implementation_set_auto_start` in `commands/implementation.rs`.
+- [x] „Automatisch weiter“: `AutoHandoff::Held`, `hold_auto_handoff`, `holds_auto_handoff`, Erweiterung von `take_auto_handoff` und `cancel_auto_handoff`, Warteschleife in `auto_handoff::fire`.
+- [x] Weiter nach dem Limit: `limit_resume_held` durch alle Stellen aus AK 18, `set_limit_resume_held`, Schleife in `wait_and_resume`.
+- [x] Protokollzeilen (AK 20).
+- [x] `pnpm bindings`; danach meldet der Typecheck jede Tabelle und jedes `switch` über `StationState` und `AutoHandoff`, das die neuen Werte nicht kennt. Listen mit `includes` meldet er nicht: die vier Listen aus AK 12 von Hand ergänzen.
+- [x] Oberfläche: Einstellungszeilen (Katalog, `renderRow`, `AutoStartBrakeSegment.tsx`), Stationszustände, Texte, `StationCard`, `HandoffBar`, `LimitResumeHint`.
+- [x] `implementation/tests.rs` nachziehen, bis es übersetzt.
+- [x] Den Code gegen AK 1–20 lesen; im Report-Back steht „Laufzeit ungeprüft“.
+- [x] `scripts/check.ps1` grün.
+- [x] Doc: `docs/decisions/100-speicherbremse.md` (Kontext mit Verweis auf ADR 081 und die Störungsbeschreibung; verworfene Optionen: laufende Agenten bei Speichermangel pausieren oder beenden, weil das Arbeit verliert; nur warnen wie bisher; Obergrenze je Umsetzung statt über alle; Entscheidung mit Schwellen, Abstand beim Lösen, Takt; Konsequenzen: ein gehaltener Start überlebt keinen App-Neustart, Starts von Hand sind nicht gebremst, 🟡 Trefferquote der Schwelle 85 %).
+- [x] Doc: `docs/code-map.md` (Bremse bei `memory` und `implementation`), `docs/glossary.md` („Speicherbremse“, „Halt“, „Obergrenze laufender Stationen“).
+- [x] Commit und Push; `scripts/phase-done.ps1 -PlanDir docs/planning/2026-12-22_speichermangel-abfangen -Phase 3`.
+- [x] Abschluss: Bottom-Sektionen der Plan-README füllen, finale Abnahmekriterien der README am Code abgleichen, in `docs/knowledge/stoerung-speichermangel.md` unter „Abhilfe“ die Version eintragen, Plan-Ordner nach `docs/archive/2026-12/` verschieben, `STATE.md` nachziehen, Release nach `docs/conventions/releases.md` mit der nächsten Minor-Nummer (Stand der Planung: 1.1.0) über `scripts/release.ps1`.
 
 ## Report-Back
+
+- Umgesetzt nach AK 1–21, Code gegen die AK gelesen; `scripts/check.ps1` Exit 0 (Lint, Typecheck, Format, Build, rustfmt, Clippy mit `--all-targets`, also auch `implementation/tests.rs` und die Proben).
+- Abweichung: `build_view` bekommt die Halte als fünften Parameter; `examples/implementation-probe.rs` und `examples/report-probe.rs` reichen eine leere Zuordnung.
+- Die Protokollzeile „gestartet nach … s“ steht vor dem eigentlichen Start; scheitert `start_now`, steht der Fehler zusätzlich auf der Fehlerausgabe, die Station ist danach „bereit“.
+- Laufzeit ungeprüft: Halt, Freigabe, Obergrenze, die Leisten und die Einstellungszeilen sind nicht in der laufenden App gesehen.

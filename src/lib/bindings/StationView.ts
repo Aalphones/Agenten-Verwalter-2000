@@ -24,6 +24,11 @@ startsAt: number | null, startedAt: number | null, completedAt: number | null, r
  */
 resumesAt: number | null, 
 /**
+ * Die Reset-Zeit ist erreicht, die Speicherbremse hält das Weiterschicken (ADR 100); nur bei
+ * `WaitsForLimit`.
+ */
+resumeHeld: boolean, 
+/**
  * Älteste offene Anfrage der Session; nur bei `Asking`.
  */
 openQuestion: OpenQuestion | null, 

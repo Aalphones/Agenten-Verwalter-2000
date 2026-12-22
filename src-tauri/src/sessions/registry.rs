@@ -299,6 +299,9 @@ struct SessionState {
     auto_handoff_token: u64,
     /// Zeitpunkt in ms, zu dem der Verwalter die Session nach einem Limit-Stopp weiterschickt (ADR 063); nur im Speicher.
     limit_resume_at: Option<f64>,
+    /// Die Reset-Zeit ist erreicht, die Speicherbremse hält das Weiterschicken (ADR 100); nur im
+    /// Speicher, `set_limit_resume_at(None)` setzt es zurück.
+    limit_resume_held: bool,
     /// Seit wann der Agent denkt (ms seit Epoche), bis Gedankengang, Werkzeug, Text oder das Ende
     /// des Laufens kommt; nur im Speicher.
     thinking_since: Option<f64>,
@@ -1039,7 +1042,10 @@ impl SessionRegistry {
             session,
             |state: &mut SessionState, outbox: &mut Outbox| {
                 let is_current: bool = state.auto_handoff_token == token
-                    && matches!(state.auto_handoff, Some(AutoHandoff::Countdown { .. }));
+                    && matches!(
+                        state.auto_handoff,
+                        Some(AutoHandoff::Countdown { .. } | AutoHandoff::Held { .. })
+                    );
                 if is_current {
                     state.drop_auto_handoff(outbox);
                 }
@@ -1051,6 +1057,40 @@ impl SessionRegistry {
             },
         )
         .unwrap_or(false)
+    }
+
+    /// Die Speicherbremse hält den Countdown (ADR 100): `Countdown` wird `Held`, ohne die Marke zu
+    /// erhöhen, damit der wartende Faden sie weiter vergleichen kann. `false`, wenn Marke oder Stand
+    /// nicht mehr passen.
+    pub(crate) fn hold_auto_handoff(
+        &self,
+        app: &AppHandle,
+        session: &Arc<Session>,
+        token: u64,
+    ) -> bool {
+        update(
+            app,
+            session,
+            |state: &mut SessionState, outbox: &mut Outbox| {
+                if state.auto_handoff_token != token {
+                    return Ok(false);
+                }
+                let Some(AutoHandoff::Countdown { model, .. }) = state.auto_handoff else {
+                    return Ok(false);
+                };
+                state.auto_handoff = Some(AutoHandoff::Held { model });
+                outbox.summary_dirty = true;
+                Ok(true)
+            },
+        )
+        .unwrap_or(false)
+    }
+
+    /// `true`, solange der gehaltene Start mit dieser Marke gilt.
+    pub(crate) fn holds_auto_handoff(&self, session: &Session, token: u64) -> bool {
+        let state = session.lock();
+        state.auto_handoff_token == token
+            && matches!(state.auto_handoff, Some(AutoHandoff::Held { .. }))
     }
 
     /// Setzt `Halted { reason }`, wenn `token` noch gilt.
@@ -1111,6 +1151,29 @@ impl SessionRegistry {
                     state.limit_resume_at = at;
                     outbox.summary_dirty = true;
                 }
+                if at.is_none() && state.limit_resume_held {
+                    state.limit_resume_held = false;
+                    outbox.summary_dirty = true;
+                }
+                Ok(())
+            },
+        );
+    }
+
+    /// Merkt an der Session, dass die Speicherbremse das Weiter nach dem Limit hält (ADR 100), und
+    /// meldet die Änderung an die Oberfläche. Nie unter einer Sperre aufrufen.
+    pub(crate) fn set_limit_resume_held(&self, app: &AppHandle, session_id: &str, held: bool) {
+        let Ok(session) = self.get(session_id) else {
+            return;
+        };
+        let _ = update(
+            app,
+            &session,
+            |state: &mut SessionState, outbox: &mut Outbox| {
+                if state.limit_resume_held != held {
+                    state.limit_resume_held = held;
+                    outbox.summary_dirty = true;
+                }
                 Ok(())
             },
         );
@@ -1127,7 +1190,10 @@ impl SessionRegistry {
             app,
             &session,
             |state: &mut SessionState, outbox: &mut Outbox| {
-                if matches!(state.auto_handoff, Some(AutoHandoff::Countdown { .. })) {
+                if matches!(
+                    state.auto_handoff,
+                    Some(AutoHandoff::Countdown { .. } | AutoHandoff::Held { .. })
+                ) {
                     state.set_auto_handoff(
                         outbox,
                         AutoHandoff::Halted {
@@ -2740,6 +2806,7 @@ impl SessionState {
             auto_handoff: None,
             auto_handoff_token: 0,
             limit_resume_at: None,
+            limit_resume_held: false,
             thinking_since: None,
             auto_chain: 0,
             seen_at: now,
@@ -4654,6 +4721,7 @@ fn summarize(session: &Session, state: &SessionState) -> SessionSummary {
         handoff_lines: state.handoff_lines.clone(),
         auto_handoff: state.auto_handoff.clone(),
         limit_resume_at: state.limit_resume_at,
+        limit_resume_held: state.limit_resume_held,
         awaited_script: state.awaited_script(),
         running_command: state.running_command(),
         thinking_since: state.thinking_since,

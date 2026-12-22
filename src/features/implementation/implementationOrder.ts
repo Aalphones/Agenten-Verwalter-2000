@@ -24,6 +24,8 @@ export const NEEDS_USER_STATES: readonly StationState[] = ['asking', 'waitsForYo
 export const LIVE_STATES: readonly StationState[] = [
   'ready',
   'countdown',
+  'waitsForMemory',
+  'waitsForSlot',
   'waitsForLimit',
   'starting',
   'running',

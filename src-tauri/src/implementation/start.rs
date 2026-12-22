@@ -5,6 +5,7 @@ use std::thread;
 
 use tauri::{AppHandle, Manager};
 
+use super::brake;
 use super::hooks::{self, HookTexts};
 use super::model::{ImplementationView, PhaseView, StationState, StationView};
 use super::{START_DELAY, StationRef, announce, find_station, now_ms, schedule};
@@ -256,12 +257,14 @@ fn fire(app: &AppHandle, implementation_id: &str, station_id: &str, token: u64) 
             eprintln!("Halt der Umsetzung nicht gespeichert: {error}");
         }
     } else if view.auto_start {
-        match start_now(app, implementation_id, station_id) {
-            Ok(()) => return,
+        // Speicherbremse und Obergrenze (ADR 100) entscheiden, ob jetzt gestartet wird.
+        match brake::start_or_hold(app, implementation_id, station_id) {
+            Ok(true) => return,
+            Ok(false) => {}
             Err(error) => eprintln!("Station nicht automatisch gestartet: {error}"),
         }
     }
-    // Nicht gestartet: die Station steht wieder bereit (▶), die Oberfläche zeigt das.
+    // Nicht gestartet: die Station steht wieder bereit (▶) oder wartet, die Oberfläche zeigt das.
     if let Ok(fresh) = registry.implementation_view(implementation_id) {
         announce(app, &fresh);
     }
@@ -292,6 +295,7 @@ fn start_claimed(
     station_id: &str,
 ) -> Result<(), CommandError> {
     let _ = registry.cancel_countdown(station_id);
+    let _ = registry.cancel_hold(station_id);
     let view = registry.implementation_view(implementation_id)?;
     // Deckt auch den Zeitgeber ab: `fire` startet nur über `start_now`.
     if view.cancelled_at.is_some() {

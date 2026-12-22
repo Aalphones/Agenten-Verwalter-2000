@@ -155,7 +155,13 @@ fn load_phase(
             Ok((stored, entries, numbers))
         })
         .map_err(text_of)?;
-    let view = build_view(&stored, &HashMap::new(), &numbers, &HashMap::new());
+    let view = build_view(
+        &stored,
+        &HashMap::new(),
+        &numbers,
+        &HashMap::new(),
+        &HashMap::new(),
+    );
     let index = view
         .phases
         .iter()
@@ -474,7 +480,13 @@ fn load_report(database: &Database, implementation_id: &str) -> Result<LoadedRep
         .iter()
         .map(|row: &SessionRow| (row.id.clone(), row.number))
         .collect();
-    let view = build_view(&stored, &HashMap::new(), &numbers, &HashMap::new());
+    let view = build_view(
+        &stored,
+        &HashMap::new(),
+        &numbers,
+        &HashMap::new(),
+        &HashMap::new(),
+    );
     let stations: Vec<String> = view
         .phases
         .iter()

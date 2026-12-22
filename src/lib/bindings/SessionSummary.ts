@@ -85,6 +85,10 @@ autoHandoff: AutoHandoff | null,
  */
 limitResumeAt: number | null, 
 /**
+ * Die Reset-Zeit ist erreicht, die Speicherbremse hält das Weiterschicken (ADR 100); nur im Speicher.
+ */
+limitResumeHeld: boolean, 
+/**
  * Antwort abgegeben, ein Hintergrund-Befehl ohne lokale Adresse läuft noch (ADR 032); `status` bleibt `Completed`.
  */
 awaitedScript: AwaitedScript | null, 

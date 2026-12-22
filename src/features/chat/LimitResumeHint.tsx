@@ -15,6 +15,14 @@ export function LimitResumeHint({ session }: LimitResumeHintProps): ReactElement
   if (session.limitResumeAt === null) {
     return null;
   }
+  if (session.limitResumeHeld) {
+    return (
+      <div className="limit-resume-hint" role="note" title={TITLE}>
+        Das Kontingent ist zurück. Die Session macht weiter, sobald wieder Speicher frei ist. Eine
+        eigene Nachricht ersetzt das.
+      </div>
+    );
+  }
   return (
     <div className="limit-resume-hint" role="note" title={TITLE}>
       <strong>Wartet aufs Kontingent.</strong> Der Verwalter schickt die Session um{' '}

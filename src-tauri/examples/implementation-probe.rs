@@ -384,6 +384,7 @@ fn view_of(database: &Database, implementation_id: &str) -> Result<Implementatio
         &HashMap::new(),
         &HashMap::new(),
         &HashMap::new(),
+        &HashMap::new(),
     ))
 }
 

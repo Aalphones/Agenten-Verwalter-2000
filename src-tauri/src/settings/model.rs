@@ -28,6 +28,16 @@ pub enum NotePlacement {
     Tab,
 }
 
+/// Ab welcher Speicherzusage der Verwalter nichts mehr von selbst startet (ADR 100): `Caution` ab
+/// `memory::CAUTION_PERCENT`, `Critical` ab `memory::CRITICAL_PERCENT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum AutoStartBrake {
+    Off,
+    Caution,
+    Critical,
+}
+
 /// Eine der fünf seitlichen Leisten, deren Breite die Oberfläche verschieben lässt (ADR 053).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -98,6 +108,11 @@ pub struct Settings {
     /// Ob eine Station nach dem Kontingent-Limit selbst weitermacht und Windows dafür wach bleibt
     /// (ADR 063).
     pub auto_continue_at_limit: bool,
+    /// Ab welcher Speicherzusage automatische Starts warten (ADR 100); Standard ab 85 %.
+    pub auto_start_brake: AutoStartBrake,
+    /// Höchstens so viele Stationen arbeiten zugleich, über alle Umsetzungen (ADR 100); 0 =
+    /// unbegrenzt.
+    pub max_running_stations: u32,
     /// Ob der Review-Bericht geführt wird: `report_*`-Werkzeuge, Anweisung an die Stationen,
     /// Ordnung am Phasenende und Reiter „Review“ (ADR 073); Standard an.
     pub report_enabled: bool,
@@ -200,6 +215,12 @@ pub enum SettingsChange {
     },
     AutoContinueAtLimit {
         value: bool,
+    },
+    AutoStartBrake {
+        value: AutoStartBrake,
+    },
+    MaxRunningStations {
+        value: u32,
     },
     ReportEnabled {
         value: bool,

@@ -72,6 +72,8 @@ pub struct SessionSummary {
     pub auto_handoff: Option<AutoHandoff>,
     /// Zeitpunkt in ms, zu dem der Verwalter die Session nach einem Limit-Stopp selbst weiterschickt (ADR 063); nur im Speicher, `None` ohne Warten.
     pub limit_resume_at: Option<f64>,
+    /// Die Reset-Zeit ist erreicht, die Speicherbremse hält das Weiterschicken (ADR 100); nur im Speicher.
+    pub limit_resume_held: bool,
     /// Antwort abgegeben, ein Hintergrund-Befehl ohne lokale Adresse läuft noch (ADR 032); `status` bleibt `Completed`.
     pub awaited_script: Option<AwaitedScript>,
     /// Der älteste laufende Vordergrund-Befehl des Hauptagenten; nur im Speicher, `None` ohne.
@@ -128,6 +130,10 @@ pub enum AutoHandoff {
         starts_at: f64,
         model: Option<ModelId>,
     },
+    /// Der Countdown ist abgelaufen, die Speicherbremse hält den Start (ADR 100); startet auf
+    /// `model`, sobald wieder Platz ist.
+    #[serde(rename_all = "camelCase")]
+    Held { model: Option<ModelId> },
     #[serde(rename_all = "camelCase")]
     Halted { reason: HandoffHalt },
     #[serde(rename_all = "camelCase")]

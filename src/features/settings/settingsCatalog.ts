@@ -116,6 +116,13 @@ const ENTRY_DATA = {
     label: 'Nach Kontingent-Limit automatisch weiter',
     info: 'Stoppt das Kontingent-Limit eine Station oder eine einzelne Session, wartet der Verwalter, bis es sich zurücksetzt, und schickt sie dann selbst weiter — so läuft eine Umsetzung über Nacht durch. Solange eine Station läuft oder eine Session aufs Kontingent wartet, geht der Rechner nicht in den Ruhezustand; der Bildschirm darf ausgehen. Zuklappen schickt ihn trotzdem schlafen, das regelt Windows unter „Beim Zuklappen“. Eine eigene Nachricht an die wartende Session ersetzt das automatische Weiter.',
   },
+  maxRunningStations: {
+    category: 'agent',
+    section: 'Umsetzungen',
+    label: 'Gleichzeitig laufende Stationen',
+    info: 'So viele Stationen laufen höchstens gleichzeitig, über alle Umsetzungen zusammen. Eine weitere wartet, bis eine fertig ist oder auf dich wartet, und startet dann von selbst. Jede laufende Station kann Bau- und Testläufe starten, die mehrere Gigabyte Speicher belegen. Unbegrenzt: es zählt nur die Reihenfolge im Plan. Von Hand starten geht immer.',
+    keywords: 'Speicher parallel gleichzeitig Welle Obergrenze',
+  },
   reportEnabled: {
     category: 'agent',
     section: 'Umsetzungen',
@@ -270,6 +277,13 @@ const ENTRY_DATA = {
     label: 'Ruhende Agenten beenden',
     info: 'Ein Agent, der so lange nichts tut, wird beendet; die Session bleibt und läuft bei der nächsten Nachricht wieder an. Sessions mit Hintergrund-Aufgabe bleiben verschont.',
     keywords: 'Speicher RAM Ruhe Leerlauf beenden',
+  },
+  autoStartBrake: {
+    category: 'app',
+    section: 'Speicher',
+    label: 'Automatische Starts bei knappem Speicher',
+    info: 'Ist der Speicher (RAM + Auslagerung) so voll, startet der Verwalter nichts mehr von selbst: keine nächste Station einer Umsetzung, keine Folgesession über ‚Automatisch weiter‘, kein Weiter nach dem Kontingent-Limit. Der Start wartet und läuft an, sobald wieder Platz ist. Von Hand starten geht immer. Aus: der Verwalter startet auch bei vollem Speicher; dann können Starts scheitern und die Anzeige abstürzen.',
+    keywords: 'Speicher RAM Bremse Start Station automatisch',
   },
 } satisfies Record<string, EntryData>;
 

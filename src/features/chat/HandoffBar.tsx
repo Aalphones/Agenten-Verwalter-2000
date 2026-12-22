@@ -26,7 +26,8 @@ interface HandoffBarProps {
 }
 
 /** Eine Reihe je Einstiegszeile unter der Antwort; Art und Zeilenanfang nur, wenn es mehrere gibt.
- *  Während des Countdowns ersetzt die Countdown-Zeile die Knöpfe „In neuer Session weiter“. */
+ *  Während des Countdowns ersetzt die Countdown-Zeile die Knöpfe „In neuer Session weiter“; hält die
+ *  Speicherbremse den Start (ADR 100), bleiben sie sichtbar. */
 export function HandoffBar({
   projectId,
   sessionId,
@@ -68,6 +69,7 @@ export function HandoffBar({
           model={autoState.model}
         />
       )}
+      {autoState?.kind === 'held' && <AutoHeld sessionId={sessionId} model={autoState.model} />}
       {autoState?.kind === 'failed' && (
         <p className="handoff-bar__error" role="alert">
           Automatischer Start gescheitert: {autoState.message}
@@ -97,37 +99,28 @@ interface AutoCountdownProps {
   model: ModelId | null;
 }
 
+function targetText(model: ModelId | null): string {
+  if (model === null) {
+    return 'auf dem bisherigen Modell';
+  }
+  return `auf ${modelName(model)}`;
+}
+
+function cancelAuto(sessionId: string): void {
+  // Die Zeile bleibt sichtbar, bis das nächste Ereignis sie ändert.
+  cancelAutoHandoff(sessionId).catch((reason: unknown) => {
+    console.error('Automatisch weiter nicht abgebrochen', reason);
+  });
+}
+
 /** Je Countdown neu eingehängt (`key`), damit die Sekunden ab dem Erscheinen stimmen. */
 function AutoCountdown({ sessionId, startsAt, model }: AutoCountdownProps): ReactElement {
   const seconds: number | null = useSecondsUntil(startsAt);
-  const target: string = model === null ? 'auf dem bisherigen Modell' : `auf ${modelName(model)}`;
-
-  function handleCancel(): void {
-    // Der Countdown bleibt sichtbar, bis das nächste Ereignis ihn ändert.
-    cancelAutoHandoff(sessionId).catch((reason: unknown) => {
-      console.error('Automatisch weiter nicht abgebrochen', reason);
-    });
-  }
+  const target: string = targetText(model);
 
   return (
     <div className="handoff-bar__auto" role="status">
-      <svg
-        className="handoff-bar__auto-icon"
-        width={14}
-        height={14}
-        viewBox="0 0 12 12"
-        aria-hidden="true"
-      >
-        <circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        <path
-          d="M4 6h3.6M5.9 4.2 7.7 6 5.9 7.8"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <AutoIcon />
       <p className="handoff-bar__auto-text">
         {seconds === 0 ? (
           <>Startet {target} …</>
@@ -137,9 +130,63 @@ function AutoCountdown({ sessionId, startsAt, model }: AutoCountdownProps): Reac
           </>
         )}
       </p>
-      <button type="button" className="handoff-bar__cancel" onClick={handleCancel}>
+      <button
+        type="button"
+        className="handoff-bar__cancel"
+        onClick={(): void => {
+          cancelAuto(sessionId);
+        }}
+      >
         Abbrechen
       </button>
     </div>
+  );
+}
+
+interface AutoHeldProps {
+  sessionId: string;
+  model: ModelId | null;
+}
+
+/** Der Countdown ist abgelaufen, die Speicherbremse hält den Start (ADR 100). */
+function AutoHeld({ sessionId, model }: AutoHeldProps): ReactElement {
+  return (
+    <div className="handoff-bar__auto" role="status">
+      <AutoIcon />
+      <p className="handoff-bar__auto-text">
+        Speicher ist knapp: startet automatisch, sobald Platz ist ({targetText(model)}).
+      </p>
+      <button
+        type="button"
+        className="handoff-bar__cancel"
+        onClick={(): void => {
+          cancelAuto(sessionId);
+        }}
+      >
+        Abbrechen
+      </button>
+    </div>
+  );
+}
+
+function AutoIcon(): ReactElement {
+  return (
+    <svg
+      className="handoff-bar__auto-icon"
+      width={14}
+      height={14}
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+    >
+      <circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path
+        d="M4 6h3.6M5.9 4.2 7.7 6 5.9 7.8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

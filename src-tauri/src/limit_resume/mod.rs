@@ -8,11 +8,13 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 
+use crate::diagnostics;
 use crate::implementation::{announce, now_ms};
+use crate::memory::brake;
 use crate::sessions::registry::{Session, SessionRegistry};
 
 /// Kontingent ist zum Reset-Zeitpunkt nicht immer sofort frei.
@@ -180,6 +182,9 @@ fn wait_and_resume(app: &AppHandle, session: &Arc<Session>, token: u64, resume_a
             break;
         }
     }
+    if !wait_for_memory(app, session_id, token) {
+        return;
+    }
     if !registry.take_limit_resume(session_id, token) {
         return;
     }
@@ -188,6 +193,38 @@ fn wait_and_resume(app: &AppHandle, session: &Arc<Session>, token: u64, resume_a
         session.log_line(format!("Limit-Stopp: Weiterschicken gescheitert: {error}"));
     }
     announce_station(app, session_id);
+}
+
+/// Hält das Weiterschicken, solange die Speicherbremse hält (ADR 100). `false`: das Warten gilt
+/// nicht mehr.
+fn wait_for_memory(app: &AppHandle, session_id: &str, token: u64) -> bool {
+    let registry = app.state::<SessionRegistry>();
+    let Some(percent) = brake::holds(app, false) else {
+        return true;
+    };
+    let held_since: Instant = Instant::now();
+    registry.set_limit_resume_held(app, session_id, true);
+    announce_station(app, session_id);
+    diagnostics::log(
+        "bremse",
+        &format!("Weiter nach Limit von {session_id} gehalten: Speicher {percent} %"),
+    );
+    loop {
+        thread::sleep(POLL);
+        if !registry.holds_limit_resume(session_id, token) {
+            return false;
+        }
+        if brake::holds(app, true).is_none() {
+            diagnostics::log(
+                "bremse",
+                &format!(
+                    "Weiter nach Limit von {session_id} gestartet nach {} s",
+                    held_since.elapsed().as_secs()
+                ),
+            );
+            return true;
+        }
+    }
 }
 
 /// Meldet die Umsetzung der Station an die Oberfläche, damit Karte und Sidebar umschalten.

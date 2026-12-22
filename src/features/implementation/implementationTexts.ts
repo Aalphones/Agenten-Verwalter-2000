@@ -57,6 +57,8 @@ export const START_NOW_LABEL = '▶ Jetzt starten';
 export const START_NOW_TITLE = 'Startet diese Station sofort als neue Session';
 export const CANCEL_COUNTDOWN_LABEL = 'Abbrechen';
 export const CANCEL_COUNTDOWN_TITLE = 'Hält den Countdown an; die Station bleibt bereit';
+export const CANCEL_HOLD_TITLE =
+  'Der Start wartet nicht mehr von selbst; die Station bleibt bereit.';
 export const DONE_BY_USER_RESULT = 'vom Benutzer erledigt';
 export const DONE_BY_USER_LABEL = 'Erledigt';
 export const DONE_BY_USER_TITLE = 'Meldet diese Station als fertig, damit die nächste starten darf';
@@ -255,6 +257,10 @@ export function stateText(station: StationView, now: number): string {
       return 'Fehler';
     case 'countdown':
       return countdownText(station, now);
+    case 'waitsForMemory':
+      return 'wartet auf freien Speicher · startet dann von selbst';
+    case 'waitsForSlot':
+      return 'wartet, bis eine andere Station fertig ist · startet dann von selbst';
     case 'ready':
     case 'pending':
       return 'wartet auf Start';
@@ -281,6 +287,10 @@ export function stationMeta(station: StationView, now: number): string {
       return 'Fehler';
     case 'countdown':
       return countdownText(station, now);
+    case 'waitsForMemory':
+      return 'wartet auf Speicher';
+    case 'waitsForSlot':
+      return 'wartet auf Platz';
     case 'ready':
     case 'pending':
       return '';
@@ -301,6 +311,7 @@ export function phaseMeta(phase: PhaseView): string {
     [['asking', 'waitsForYou'], 'fragt dich'],
     [['error'], 'Fehler'],
     [['running', 'starting', 'waitsForScript', 'countdown', 'waitsForLimit'], 'läuft'],
+    [['waitsForMemory', 'waitsForSlot'], 'wartet'],
     [['ready'], 'bereit'],
   ];
   for (const [matching, text] of checks) {
@@ -320,6 +331,9 @@ function runningFor(station: StationView, now: number): number {
 
 /** „wartet aufs Kontingent · weiter um 07:42“ (lokale Uhrzeit); ohne Zeitpunkt nur der erste Teil. */
 function limitText(station: StationView): string {
+  if (station.resumeHeld) {
+    return 'Kontingent ist zurück · wartet auf freien Speicher';
+  }
   if (station.resumesAt === null) {
     return 'wartet aufs Kontingent';
   }

@@ -1,5 +1,6 @@
 //! Umsetzung eines Plans: Phasen, Stationen, Werkzeuge für den Agenten (ADR 048).
 pub mod background;
+pub mod brake;
 pub mod changes;
 pub mod hooks;
 pub mod model;
@@ -27,6 +28,7 @@ use crate::sessions::registry::SessionRegistry;
 use crate::settings::model::OperatingMode;
 use crate::station_hooks::{HookPoint, HookReport};
 use background::{RunState, StationClosings, StationGates};
+use brake::HoldReason;
 use hooks::HookTexts;
 use model::{
     ChangeSummary, ChangeView, ImplementationChangedEvent, ImplementationRemovedEvent,
@@ -66,6 +68,8 @@ pub struct Countdowns {
     running: HashMap<String, (u64, f64)>,
     /// Stationen, deren Session gerade angelegt wird.
     starting: HashSet<String>,
+    /// Station → (Marke, Grund) eines gehaltenen Starts (ADR 100).
+    held: HashMap<String, (u64, HoldReason)>,
 }
 
 impl Countdowns {
@@ -75,6 +79,60 @@ impl Countdowns {
         self.running
             .insert(station_id.to_owned(), (self.next_token, ends_at));
         self.next_token
+    }
+
+    /// Hält den Start der Station; ein Countdown derselben Station endet. Gibt die Marke zurück.
+    pub fn begin_hold(&mut self, station_id: &str, reason: HoldReason) -> u64 {
+        self.running.remove(station_id);
+        self.next_token += 1;
+        self.held
+            .insert(station_id.to_owned(), (self.next_token, reason));
+        self.next_token
+    }
+
+    /// Der Grund, solange der Halt mit dieser Marke gilt.
+    pub fn holds_hold(&self, station_id: &str, token: u64) -> Option<HoldReason> {
+        self.held
+            .get(station_id)
+            .filter(|&&(held_token, _): &&(u64, HoldReason)| held_token == token)
+            .map(|&(_, reason): &(u64, HoldReason)| reason)
+    }
+
+    /// `true`, wenn der Halt mit dieser Marke noch galt und jetzt `reason` trägt.
+    pub fn set_hold_reason(&mut self, station_id: &str, token: u64, reason: HoldReason) -> bool {
+        match self.held.get_mut(station_id) {
+            Some(entry) if entry.0 == token => {
+                entry.1 = reason;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// `true`, wenn der Halt mit dieser Marke noch galt; er ist danach weg.
+    pub fn take_hold(&mut self, station_id: &str, token: u64) -> bool {
+        if self.holds_hold(station_id, token).is_some() {
+            self.held.remove(station_id);
+            return true;
+        }
+        false
+    }
+
+    /// `true`, wenn die Station gehalten war.
+    pub fn cancel_hold(&mut self, station_id: &str) -> bool {
+        self.held.remove(station_id).is_some()
+    }
+
+    /// Grund je gehaltener Station.
+    pub fn holds(&self) -> HashMap<String, HoldReason> {
+        self.held
+            .iter()
+            .map(
+                |(station_id, &(_, reason)): (&String, &(u64, HoldReason))| {
+                    (station_id.clone(), reason)
+                },
+            )
+            .collect()
     }
 
     /// `true`, wenn der Countdown mit dieser Marke noch läuft; er ist danach beendet.
@@ -525,16 +583,19 @@ pub struct SessionLive {
     pub awaits_script: bool,
     /// Die Session wartet aufs Kontingent und wird zu diesem Zeitpunkt (ms) weitergeschickt (ADR 063).
     pub resumes_at: Option<f64>,
+    /// Die Reset-Zeit ist erreicht, die Speicherbremse hält das Weiterschicken (ADR 100).
+    pub resume_held: bool,
 }
 
 /// Baut die Ansicht aus den Zeilen. `live` enthält die Sessions der Stationen, `numbers` die
 /// Nummern aller Sessions des Vorhabens (für Plan-Änderungen), `countdowns` das Ende der laufenden
-/// Countdowns je Station.
+/// Countdowns je Station, `holds` den Grund je gehaltener Station (ADR 100).
 pub fn build_view(
     stored: &StoredImplementation,
     live: &HashMap<String, SessionLive>,
     numbers: &HashMap<String, u32>,
     countdowns: &HashMap<String, f64>,
+    holds: &HashMap<String, HoldReason>,
 ) -> ImplementationView {
     let row = &stored.row;
     let mut phases: Vec<PhaseView> = stored
@@ -559,7 +620,7 @@ pub fn build_view(
         .collect();
     // In einer abgebrochenen Umsetzung startet nichts mehr; ihre offenen Stationen bleiben wartend.
     if row.cancelled_at.is_none() {
-        settle_waiting(&mut phases, countdowns);
+        settle_waiting(&mut phases, countdowns, holds);
     }
     let pending_cancel: Option<PendingCancel> = row
         .pending_cancel
@@ -668,6 +729,9 @@ fn station_view(station: &StationRow, live: &HashMap<String, SessionLive>) -> St
         resumes_at: session
             .filter(|_| state == StationState::WaitsForLimit)
             .and_then(|session: &SessionLive| session.resumes_at),
+        resume_held: session
+            .filter(|_| state == StationState::WaitsForLimit)
+            .is_some_and(|session: &SessionLive| session.resume_held),
         open_question: session
             .filter(|_| state == StationState::Asking)
             .and_then(|session: &SessionLive| session.open_question.clone()),
@@ -703,9 +767,14 @@ fn is_active(state: StationState) -> bool {
 }
 
 /// Stationen ohne Session, die starten dürfen: eine Station des Benutzers wartet auf ihn, eine des
-/// Agenten zählt herunter oder ist bereit (▶). Nach einem App-Neustart läuft kein Countdown mehr;
-/// die Station ist dann bereit.
-fn settle_waiting(phases: &mut [PhaseView], countdowns: &HashMap<String, f64>) {
+/// Agenten zählt herunter, ist von der Speicherbremse oder der Obergrenze gehalten (ADR 100) oder
+/// ist bereit (▶). Nach einem App-Neustart läuft weder Countdown noch Halt; die Station ist dann
+/// bereit.
+fn settle_waiting(
+    phases: &mut [PhaseView],
+    countdowns: &HashMap<String, f64>,
+    holds: &HashMap<String, HoldReason>,
+) {
     let startable: Vec<String> = phases
         .iter()
         .flat_map(|phase: &PhaseView| phase.stations.iter())
@@ -727,6 +796,11 @@ fn settle_waiting(phases: &mut [PhaseView], countdowns: &HashMap<String, f64>) {
         } else if let Some(&ends_at) = countdowns.get(&station.id) {
             station.state = StationState::Countdown;
             station.starts_at = Some(ends_at);
+        } else if let Some(&reason) = holds.get(&station.id) {
+            station.state = match reason {
+                HoldReason::Memory => StationState::WaitsForMemory,
+                HoldReason::Slot => StationState::WaitsForSlot,
+            };
         } else {
             station.state = StationState::Ready;
         }

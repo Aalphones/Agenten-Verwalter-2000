@@ -39,6 +39,12 @@ pub enum StationState {
     Pending,
     Ready,
     Countdown,
+    /// Nach dem Countdown gehalten, weil die Speicherzusage über der Schwelle der Speicherbremse
+    /// liegt; startet von selbst, sobald wieder Platz ist (ADR 100). Ohne Session.
+    WaitsForMemory,
+    /// Nach dem Countdown gehalten, weil schon so viele Stationen arbeiten, wie die Obergrenze
+    /// erlaubt; startet von selbst, sobald ein Platz frei wird (ADR 100). Ohne Session.
+    WaitsForSlot,
     Starting,
     Running,
     /// Antwort abgegeben, ein Hintergrund-Befehl (etwa der Testlauf) läuft noch; der Agent setzt
@@ -63,6 +69,8 @@ impl StationState {
             StationState::Running
             | StationState::WaitsForScript
             | StationState::WaitsForLimit
+            | StationState::WaitsForMemory
+            | StationState::WaitsForSlot
             | StationState::Starting => 3,
             StationState::Ready => 2,
             StationState::Pending => 1,
@@ -155,6 +163,9 @@ pub struct StationView {
     /// Zeitpunkt des automatischen Weiterschickens, ms seit der Epoche; nur bei `WaitsForLimit`.
     #[ts(type = "number | null")]
     pub resumes_at: Option<f64>,
+    /// Die Reset-Zeit ist erreicht, die Speicherbremse hält das Weiterschicken (ADR 100); nur bei
+    /// `WaitsForLimit`.
+    pub resume_held: bool,
     /// Älteste offene Anfrage der Session; nur bei `Asking`.
     pub open_question: Option<OpenQuestion>,
     /// Laufzeit der Session in ms (abgeschlossene Abschnitte + laufender).

@@ -5,4 +5,4 @@ import type { ModelId } from "./ModelId";
 /**
  * Stand der Automatik unter der letzten Antwort; nur im Speicher.
  */
-export type AutoHandoff = { "kind": "countdown", startsAt: number, model: ModelId | null, } | { "kind": "halted", reason: HandoffHalt, } | { "kind": "failed", message: string, };
+export type AutoHandoff = { "kind": "countdown", startsAt: number, model: ModelId | null, } | { "kind": "held", model: ModelId | null, } | { "kind": "halted", reason: HandoffHalt, } | { "kind": "failed", message: string, };

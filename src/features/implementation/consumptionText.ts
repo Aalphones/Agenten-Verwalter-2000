@@ -28,7 +28,13 @@ const USD_FORMAT = new Intl.NumberFormat('de-DE', {
 const WHOLE_FORMAT = new Intl.NumberFormat('de-DE');
 
 /** Stationszustände, in denen eine Erwartung gezeigt wird: noch keine Session, Start steht aus. */
-const OPEN_STATES: readonly StationState[] = ['pending', 'ready', 'countdown'];
+const OPEN_STATES: readonly StationState[] = [
+  'pending',
+  'ready',
+  'countdown',
+  'waitsForMemory',
+  'waitsForSlot',
+];
 
 export type FactorTone = 'high' | 'low' | 'normal';
 

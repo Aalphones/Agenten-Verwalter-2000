@@ -83,8 +83,8 @@ use verwalter_lib::{
         SessionStatus, SessionSummary,
     },
     settings::model::{
-        ColorScheme, NotePlacement, OperatingMode, PanelId, PanelWidths, Settings, SettingsChange,
-        SettingsOverview, TerminalPlacement,
+        AutoStartBrake, ColorScheme, NotePlacement, OperatingMode, PanelId, PanelWidths, Settings,
+        SettingsChange, SettingsOverview, TerminalPlacement,
     },
     side::model::{SideChangedEvent, SideQuestion, SideState, SideUsage},
     skills::model::{SkillInfo, SkillKind, SkillOrigin, SkillRef, SkillUse},
@@ -252,6 +252,7 @@ fn main() -> Result<(), ts_rs::ExportError> {
     OperatingMode::export_all(&cfg)?;
     TerminalPlacement::export_all(&cfg)?;
     NotePlacement::export_all(&cfg)?;
+    AutoStartBrake::export_all(&cfg)?;
     PanelId::export_all(&cfg)?;
     PanelWidths::export_all(&cfg)?;
     LocalModelKind::export_all(&cfg)?;

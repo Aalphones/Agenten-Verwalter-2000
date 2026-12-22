@@ -24,6 +24,7 @@ fn station(stage: &str, model: ModelId, skill: &str) -> StationView {
         state: StationState::Done,
         starts_at: None,
         resumes_at: None,
+        resume_held: false,
         started_at: None,
         completed_at: Some(1.0),
         result: None,

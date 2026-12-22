@@ -24,6 +24,7 @@ use crate::db::implementations::{
 use crate::db::station_hook_runs;
 use crate::error::CommandError;
 use crate::file_links;
+use crate::implementation::brake::HoldReason;
 use crate::implementation::changes as implementation_changes;
 use crate::implementation::model::{
     ImplementationView, InquiryCreated, OpenQuestion, PendingCancel, PhaseInput, PhaseView,
@@ -35,6 +36,7 @@ use crate::limit_resume::LimitResumes;
 use crate::report::report_dir;
 use crate::sessions::model::SessionStatus;
 use crate::settings;
+use crate::settings::model::AutoStartBrake;
 
 const NO_IMPLEMENTATION: &str = "In diesem Vorhaben gibt es keine Umsetzung.";
 const IS_FINISHED: &str = "Umsetzung ist schon abgeschlossen.";
@@ -530,6 +532,33 @@ impl SessionRegistry {
         self.lock_countdowns().cancel(station_id)
     }
 
+    /// Hält den Start der Station (ADR 100); ein Countdown derselben Station endet. Gibt die Marke
+    /// zurück.
+    pub fn begin_hold(&self, station_id: &str, reason: HoldReason) -> u64 {
+        self.lock_countdowns().begin_hold(station_id, reason)
+    }
+
+    /// Der Grund, solange der Halt mit dieser Marke gilt.
+    pub fn holds_hold(&self, station_id: &str, token: u64) -> Option<HoldReason> {
+        self.lock_countdowns().holds_hold(station_id, token)
+    }
+
+    /// `true`, wenn der Halt mit dieser Marke noch galt und jetzt `reason` trägt.
+    pub fn set_hold_reason(&self, station_id: &str, token: u64, reason: HoldReason) -> bool {
+        self.lock_countdowns()
+            .set_hold_reason(station_id, token, reason)
+    }
+
+    /// `true`, wenn der Halt mit dieser Marke noch galt; er ist danach weg.
+    pub fn take_hold(&self, station_id: &str, token: u64) -> bool {
+        self.lock_countdowns().take_hold(station_id, token)
+    }
+
+    /// `true`, wenn die Station gehalten war.
+    pub fn cancel_hold(&self, station_id: &str) -> bool {
+        self.lock_countdowns().cancel_hold(station_id)
+    }
+
     /// Hat nur der erste Aufrufer Erfolg, bis `release_start` folgt: schützt vor zwei Sessions für
     /// dieselbe Station (Zeitgeber und ▶ zugleich).
     pub fn claim_start(&self, station_id: &str) -> bool {
@@ -544,6 +573,23 @@ impl SessionRegistry {
     pub fn auto_continue_at_limit(&self) -> bool {
         settings::load(&self.database)
             .is_ok_and(|loaded: settings::model::Settings| loaded.auto_continue_at_limit)
+    }
+
+    /// Einstellung „Automatische Starts bei knappem Speicher“ (ADR 100); ohne lesbare
+    /// Einstellungen aus.
+    pub fn auto_start_brake(&self) -> AutoStartBrake {
+        settings::load(&self.database)
+            .map_or(AutoStartBrake::Off, |loaded: settings::model::Settings| {
+                loaded.auto_start_brake
+            })
+    }
+
+    /// Einstellung „Gleichzeitig laufende Stationen“ (ADR 100); 0 = unbegrenzt, auch ohne lesbare
+    /// Einstellungen.
+    pub fn max_running_stations(&self) -> u32 {
+        settings::load(&self.database).map_or(0, |loaded: settings::model::Settings| {
+            loaded.max_running_stations
+        })
     }
 
     /// Beginnt das Warten der Session aufs Kontingent; ein laufendes wird ersetzt, der Versuch
@@ -690,7 +736,10 @@ impl SessionRegistry {
             .map(|member: &Arc<Session>| (member.id.clone(), member.number))
             .collect();
         let now = now_ms();
-        let countdowns: HashMap<String, f64> = self.lock_countdowns().ends();
+        let (countdowns, holds): (HashMap<String, f64>, HashMap<String, HoldReason>) = {
+            let locked = self.lock_countdowns();
+            (locked.ends(), locked.holds())
+        };
         let resumes: HashMap<String, f64> = self.lock_limit_resumes().ends();
         let live: HashMap<String, SessionLive> = members
             .iter()
@@ -704,7 +753,7 @@ impl SessionRegistry {
                 (member.id.clone(), live_of(member, now, resumes_at))
             })
             .collect();
-        build_view(stored, &live, &numbers, &countdowns)
+        build_view(stored, &live, &numbers, &countdowns, &holds)
     }
 }
 
@@ -749,5 +798,6 @@ fn live_of(session: &Session, now: f64, resumes_at: Option<f64>) -> SessionLive 
         unread: state.last_activity_at > state.seen_at,
         awaits_script: state.awaited_script().is_some(),
         resumes_at,
+        resume_held: state.limit_resume_held,
     }
 }

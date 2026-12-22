@@ -8,7 +8,7 @@ Die Anzeige des Verwalters stürzt ab oder friert ein, wenn Windows die Speicher
 |---|---|---|---|---|
 | 1 | Diagnose-Protokoll | [phase-1-protokoll.md](phase-1-protokoll.md) | standard | complete |
 | 2 | Anzeige lädt sich selbst neu | [phase-2-anzeige.md](phase-2-anzeige.md) | heikel | complete |
-| 3 | Speicherbremse und Obergrenze laufender Stationen | [phase-3-bremse.md](phase-3-bremse.md) | heikel | pending |
+| 3 | Speicherbremse und Obergrenze laufender Stationen | [phase-3-bremse.md](phase-3-bremse.md) | heikel | complete |
 
 Reihenfolge: 1 vor 2 und 3 (beide schreiben ins Protokoll). 2 und 3 hängen nicht voneinander ab, laufen aber nacheinander, weil beide `src-tauri/src/lib.rs` und die Doku-Dateien ändern.
 

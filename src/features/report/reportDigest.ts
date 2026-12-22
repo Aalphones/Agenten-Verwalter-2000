@@ -16,6 +16,8 @@ import { formatStamp } from '@/features/report/reportTexts';
 const ACCEPTANCE_WAITING: readonly StationState[] = [
   'ready',
   'countdown',
+  'waitsForMemory',
+  'waitsForSlot',
   'starting',
   'running',
   'asking',
