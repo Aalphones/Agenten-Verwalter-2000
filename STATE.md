@@ -1,8 +1,9 @@
 # STATE
 
-**Aktiver Plan:** `docs/planning/2026-12-22_speichermangel-abfangen/`
-**Phase:** 3/3 — Speicherbremse und Obergrenze laufender Stationen (pending)
-**Nächster Schritt:** Phase 3 umsetzen (`phase-3-bremse.md`); Phase 2 (Neuaufbau der Anzeige) ist complete, Laufzeit ungeprüft.
+**Aktiver Plan:** keiner
+**Nächster Schritt:** nächster Folgeplan nach `docs/konzept-vault.md` (Zusammenarbeit der Stationen), erst im Detail planen, wenn er dran ist.
+
+**Zuletzt archiviert (Speichermangel abfangen):** [docs/archive/2026-12/2026-12-22_speichermangel-abfangen/README.md](docs/archive/2026-12/2026-12-22_speichermangel-abfangen/README.md) (ADR 098, 099, 100, keine Migration), Release `v1.1.0` — alle drei Phasen complete, Prüfkette grün. Diagnose-Protokoll `verwalter.log`, Anzeige lädt sich nach einem Ausfall von WebView2 selbst neu, Speicherbremse hält automatische Starts ab 85 %, Obergrenze laufender Stationen. 🟡 Nicht in der laufenden App gelaufen; Prüfwege in den Follow-ups.
 
 **Zuletzt archiviert (Git unter Speichermangel):** [docs/archive/2026-12/2026-12-16_git-unter-speichermangel/README.md](docs/archive/2026-12/2026-12-16_git-unter-speichermangel/README.md) (ADR 097, Migration 034), Release `v0.99.0` — alle drei Phasen complete, Prüfkette grün. Git-Starts zeigen keine Windows-Fehlerfenster mehr und werden bei Speichermangel wiederholt, Lücken melden Changes, Git-Zustand und Bericht als „… ist unvollständig …“, Changes und Git-Zustand laden nur nach Änderungen, verpasste Commit-Suchen werden nachgeholt. 🟡 Nicht in der laufenden App gelaufen; Fehlermodus und Fensterfreiheit sind erst im Betrieb belegbar (Prüfwege in den Follow-ups).
 

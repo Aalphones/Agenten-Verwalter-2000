@@ -131,10 +131,26 @@ Dieser Plan belegt 098 (Diagnose-Protokoll, Phase 1), 099 (Neuladen der Anzeige,
 
 ## Summary
 
+Alle drei Phasen complete, Release `v1.1.0`. Der Kern schreibt `verwalter.log` (Wartezeiten, Stillstände, Speicherstand, Ausfälle der Anzeige, Halte der Bremse; ADR 098). Fällt ein Prozess der Anzeige aus, lädt die Oberfläche neu oder das Fenster baut sich neu auf, mit Hinweisleiste und Schleifenschutz (ADR 099). Bei knapper Speicherzusage warten automatische Starts (Station nach dem Countdown, Folgesession, Weiter nach dem Limit), dazu eine Obergrenze laufender Stationen (ADR 100). Finale Abnahmekriterien am Code abgeglichen, Prüfkette in jeder Phase Exit 0. 🟡 Nichts davon in der laufenden App gelaufen.
+
 ## Files touched
+
+- Kern: `src-tauri/src/diagnostics/`, `src-tauri/src/recovery/`, `src-tauri/src/memory/brake.rs`, `src-tauri/src/implementation/brake.rs`, dazu `implementation/`, `sessions/`, `limit_resume/`, `settings/`, `db/mod.rs`, `lib.rs`, `commands/`.
+- Oberfläche: `src/features/recovery/`, `src/features/implementation/`, `src/features/chat/` (`HandoffBar`, `LimitResumeHint`), `src/features/settings/` (`AutoStartBrakeSegment`, zwei Zeilen), `src/lib/bindings/`.
+- Doku: ADR 098, 099, 100, Code-Map, Glossar, `docs/probes.md`, `AGENTS.md`, `docs/knowledge/stoerung-speichermangel.md`.
 
 ## Commits
 
+- `e08c79b5` feat(diagnostics): Diagnose-Protokoll
+- `2bc6a8dd` feat(recovery): Anzeige lädt sich selbst neu
+- `9756872b` feat(implementation): Speicherbremse hält automatische Starts
+
 ## Deviations from plan
 
+Kleine Abweichungen je Phase stehen in deren Report-Back; keine berührt den Kontrakt. Phase 3: `build_view` nimmt die Halte als fünften Parameter.
+
 ## Follow-ups
+
+- Wackelstelle 1 (Neuaufbau des Fensters): mit `VERWALTER_RECOVERY_TEST=browser` im Entwicklungslauf prüfen, nur mit Freigabe.
+- Wackelstelle 3 (Schwelle 85 %): nach einigen Tagen die Zeilen `[bremse]` in `verwalter.log` zählen; hält sie zu oft, Vorgabe auf „Ab 92 %“ prüfen.
+- Ob das Einfrieren der Anzeige wirklich am Speicher liegt, belegt erst `verwalter.log` aus dem Betrieb (Abschnitt „Offen“ der Störungsbeschreibung).

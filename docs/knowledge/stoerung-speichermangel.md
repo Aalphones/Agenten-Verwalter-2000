@@ -40,7 +40,7 @@ Die Agenten selbst sind nicht der Verbraucher: sieben Claude-Prozesse belegten z
 
 ## Abhilfe
 
-- In der App: Plan „Speichermangel abfangen“ (`docs/planning/2026-12-22_speichermangel-abfangen/`, nach Abschluss im Archiv): Diagnose-Protokoll, Anzeige lädt sich selbst neu, Speicherbremse für automatische Starts. Enthalten ab Version: wird beim Release eingetragen.
+- In der App: Plan „Speichermangel abfangen“ ([Archiv](../archive/2026-12/2026-12-22_speichermangel-abfangen/README.md)): Diagnose-Protokoll, Anzeige lädt sich selbst neu, Speicherbremse für automatische Starts. Enthalten ab Version 1.1.0.
 - Am Rechner: Auslagerungsdatei vergrößern oder von Windows verwalten lassen; verwaiste Prozesse beenden (Speicher-Fenster des Verwalters, ADR 081).
 
 ## Offen
