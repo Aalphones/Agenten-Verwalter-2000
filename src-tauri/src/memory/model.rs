@@ -10,6 +10,17 @@ pub enum MemoryLevel {
     Critical,
 }
 
+impl MemoryLevel {
+    /// Kleingeschriebener Name wie in der Serialisierung.
+    pub fn name(self) -> &'static str {
+        match self {
+            MemoryLevel::Ok => "ok",
+            MemoryLevel::Caution => "caution",
+            MemoryLevel::Critical => "critical",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct MemorySnapshot {

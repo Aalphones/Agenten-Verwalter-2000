@@ -62,6 +62,7 @@ import { SkinBackdrop } from '@/features/skins/SkinBackdrop';
 import { useActiveSkins } from '@/features/skins/useActiveSkins';
 import { MemoryAlertBar } from '@/features/memory/MemoryAlertBar';
 import { UsageAlertBar } from '@/features/usage/UsageAlertBar';
+import { useUiStallReport } from '@/app/useUiStallReport';
 import { useMemoryStore } from '@/stores/memory';
 import { useVoiceModel } from '@/features/voice/useVoiceModel';
 import { useWaitingJump } from '@/features/waiting/useWaitingJump';
@@ -503,6 +504,7 @@ export function App(): ReactElement {
   const visibleSession: SessionSummary | null =
     isMainReplaced || isOverview ? null : (currentSession ?? null);
   useViewedSession(visibleSession === null ? null : visibleSession.id);
+  useUiStallReport();
   // Git-Zustand für Branch-Pille (Kopfzeile) und Git-Seite („Dateien“): einmal je sichtbarer Session, nur in der
   // Reichweite Session — die Übersicht des Vorhabens bedient kein Git.
   const { status: gitStatus, reload: reloadGit } = useGitStatus(visibleSession, isFilesView);

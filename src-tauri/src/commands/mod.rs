@@ -15,6 +15,7 @@ pub mod codex_update;
 pub mod consumption;
 pub mod context;
 pub mod design;
+pub mod diagnostics;
 pub mod environment;
 pub mod file_links;
 pub mod files;

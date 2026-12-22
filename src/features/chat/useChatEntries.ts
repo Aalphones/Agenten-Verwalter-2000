@@ -4,6 +4,7 @@ import type { ChatEntry } from '@/lib/bindings/ChatEntry';
 import type { ChatEntryEvent } from '@/lib/bindings/ChatEntryEvent';
 import type { ChatPage } from '@/lib/bindings/ChatPage';
 import { getChatHistory, onChatEntry } from '@/lib/chat';
+import { reportUiSlow } from '@/lib/diagnostics';
 import { commandErrorText } from '@/lib/errors';
 import { useSessionErrorsStore } from '@/stores/sessionErrors';
 
@@ -11,6 +12,7 @@ const DEFAULT_PAGE_SIZE = 200;
 // Entspricht MAX_HISTORY_PAGE im Core.
 const MAX_PAGE_SIZE = 500;
 const PAGE_SIZE: number = pageSizeFromEnv();
+const SLOW_HISTORY_MILLIS = 1000;
 
 export interface ChatEntries {
   entries: readonly ChatEntry[];
@@ -119,6 +121,19 @@ export function useChatEntries(sessionId: string): ChatEntries {
   };
 }
 
+/** Lädt eine Seite des Verlaufs und meldet dem Diagnose-Protokoll, wenn das 1 s oder länger dauert. */
+async function loadHistoryPage(sessionId: string, beforeSeq: number | null): Promise<ChatPage> {
+  const started: number = performance.now();
+  try {
+    return await getChatHistory(sessionId, beforeSeq, PAGE_SIZE);
+  } finally {
+    const elapsed: number = performance.now() - started;
+    if (elapsed >= SLOW_HISTORY_MILLIS) {
+      reportUiSlow('chat-verlauf', elapsed);
+    }
+  }
+}
+
 /** Besitzt den geladenen Ausschnitt außerhalb von React, damit Ereignisse, Nachladen und Neuladen
  *  denselben Stand sehen, ohne auf einen Render zu warten. */
 function createChatLoader(
@@ -161,7 +176,7 @@ function createChatLoader(
 
   function loadLatest(): void {
     waiting ??= [];
-    getChatHistory(sessionId, null, PAGE_SIZE)
+    loadHistoryPage(sessionId, null)
       .then((page: ChatPage) => {
         if (signal.aborted) {
           return;
@@ -212,7 +227,7 @@ function createChatLoader(
     loadingOlder = true;
     olderError = null;
     emit();
-    getChatHistory(sessionId, firstSeq, PAGE_SIZE)
+    loadHistoryPage(sessionId, firstSeq)
       .then((page: ChatPage) => {
         if (signal.aborted) {
           return;

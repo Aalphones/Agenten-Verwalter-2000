@@ -15,6 +15,7 @@ pub mod consumption;
 pub mod context;
 pub mod db;
 pub mod design;
+pub mod diagnostics;
 pub mod environment;
 pub mod error;
 pub mod file_links;
@@ -115,6 +116,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            // Zuerst: ab hier steht jede Wartezeit und jeder Stillstand im Protokoll.
+            diagnostics::init(&data_dir(app.handle())?, !cfg!(debug_assertions));
+            diagnostics::install_panic_hook();
+            diagnostics::log_start(app.handle());
             // Ohne Datenbank startet die App nicht: ein stiller Weiterlauf verlöre jede Session beim Beenden.
             let database = Arc::new(Database::open(
                 &data_dir(app.handle())?.join(DATABASE_FILE),
@@ -181,6 +186,7 @@ pub fn run() {
             // Im Hintergrund: der Start wartet nie auf den Abgleich.
             vault::spawn_scan(app.handle());
             start_trash_purge(data_dir(app.handle())?);
+            diagnostics::start_watchdog(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -234,6 +240,8 @@ pub fn run() {
             commands::memory::memory_load,
             commands::memory::memory_details,
             commands::memory::memory_kill_orphan,
+            commands::diagnostics::diagnostics_ui_stall,
+            commands::diagnostics::diagnostics_ui_slow,
             commands::availability::agents_availability,
             commands::account::account_load,
             commands::account::account_login,
@@ -392,6 +400,7 @@ pub fn run() {
         .expect("Tauri-Laufzeit konnte nicht starten")
         .run(|app: &tauri::AppHandle, event: tauri::RunEvent| {
             if let tauri::RunEvent::Exit = event {
+                diagnostics::log("start", "Verwalter beendet");
                 // Kein Shell-Prozess überlebt die App.
                 if let Some(terminals) = app.try_state::<TerminalService>() {
                     terminals.close_all();

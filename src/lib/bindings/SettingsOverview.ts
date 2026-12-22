@@ -16,4 +16,8 @@ userSkillCount: number,
 /**
  * Absolut: `<Benutzerordner>\.verwalter\workspaces`.
  */
-workspacesDir: string, };
+workspacesDir: string, 
+/**
+ * Absolut: `<Benutzerordner>\.verwalter\logs`.
+ */
+logsDir: string, };

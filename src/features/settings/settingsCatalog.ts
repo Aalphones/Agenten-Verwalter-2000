@@ -215,6 +215,13 @@ const ENTRY_DATA = {
     label: 'Workspaces',
     info: 'Hier legt die App den Workspace jedes Vorhabens an: Arbeitsordner seiner Sessions und Ablage der Anhänge.',
   },
+  diagnosticsLog: {
+    category: 'app',
+    section: 'Ordner',
+    label: 'Diagnose-Protokoll',
+    info: 'Hier schreibt der Verwalter mit, wenn etwas hakt: lange Wartezeiten auf Datenbank und Sessions, Aussetzer der Anzeige, den Speicherstand je Minute und jeden Neuaufbau der Anzeige. verwalter.log enthält Zeiten, Zahlen und Fundstellen im Code, keine Chat-Verläufe; stderr.log sammelt Fehlermeldungen des Kerns. Je Datei höchstens 5 MB, ältere Zeilen fallen weg.',
+    keywords: 'Log Protokoll Absturz Fehler Diagnose',
+  },
   fileAccess: {
     category: 'app',
     section: 'Rechte',

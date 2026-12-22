@@ -6,7 +6,7 @@ Die Anzeige des Verwalters stürzt ab oder friert ein, wenn Windows die Speicher
 
 | # | Phase | Datei | Rating | Status |
 |---|---|---|---|---|
-| 1 | Diagnose-Protokoll | [phase-1-protokoll.md](phase-1-protokoll.md) | standard | pending |
+| 1 | Diagnose-Protokoll | [phase-1-protokoll.md](phase-1-protokoll.md) | standard | complete |
 | 2 | Anzeige lädt sich selbst neu | [phase-2-anzeige.md](phase-2-anzeige.md) | heikel | pending |
 | 3 | Speicherbremse und Obergrenze laufender Stationen | [phase-3-bremse.md](phase-3-bremse.md) | heikel | pending |
 

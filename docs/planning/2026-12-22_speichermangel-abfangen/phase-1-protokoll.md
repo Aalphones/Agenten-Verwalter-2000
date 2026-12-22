@@ -79,21 +79,27 @@ In `setup` stehen als erste Anweisungen, vor `Database::open`: `diagnostics::ini
 
 ## Checkliste
 
-- [ ] `src-tauri/src/diagnostics/mod.rs` anlegen (`init`, `log`, `slow_lock`, `logs_dir`, Rotation, Umleitung der Fehlerausgabe); `pub mod diagnostics;` in `lib.rs`; Feature `Win32_System_Console` in `Cargo.toml`.
-- [ ] `install_panic_hook` und `start_watchdog` (AK 8 und 10).
-- [ ] `lib.rs`: Aufrufe in `setup` und die Ende-Zeile in `RunEvent::Exit`.
-- [ ] `db/mod.rs`: `Database::with` wie in der Zielstruktur.
-- [ ] `sessions/registry.rs`: `Session::lock` und `Session::lock_loaded` mit `#[track_caller]` und Messung (AK 7).
-- [ ] `memory/mod.rs`: Speicherzeile in `MemoryService::update`; dafür ein Feld in `MemoryService`, das Zeitpunkt und Stufe der letzten Zeile hält.
-- [ ] `src-tauri/src/commands/diagnostics.rs` mit `diagnostics_ui_stall` und `diagnostics_ui_slow`; in `commands/mod.rs` und im `invoke_handler` eintragen.
-- [ ] `src/lib/diagnostics.ts` (`reportUiStall`, `reportUiSlow`), `src/app/useUiStallReport.ts`, Aufruf in `App.tsx`.
-- [ ] `useChatEntries.ts`: beide Aufrufe von `getChatHistory` über eine Hilfsfunktion in derselben Datei, die die Dauer misst und ab 1000 ms meldet.
-- [ ] `SettingsOverview.logs_dir` (Rust, gefüllt neben `workspaces_dir`), `pnpm bindings`, Eintrag `diagnosticsLog` in `settingsCatalog.ts` nach `workspaces`, Zweig in `renderRow` nach dem Muster von `'workspaces'`.
-- [ ] `src-tauri/examples/diagnostics-probe.rs` schreiben und fahren; Ausgabe in den Report-Back.
-- [ ] Im geänderten Code prüfen: keine Zeile verletzt die Inhaltsregel (AK 14).
-- [ ] `scripts/check.ps1` grün.
-- [ ] Doc: `docs/decisions/098-diagnose-protokoll.md` (Kontext aus der README und der Störungsbeschreibung; verworfene Optionen: nur das Windows-Ereignisprotokoll auswerten, Protokoll in SQLite, Logging-Paket; Entscheidung; Konsequenzen einschließlich Inhaltsregel und der 🟡-Zeile zur Fehlerausgabe).
-- [ ] Doc: `docs/code-map.md` (Zeile für `diagnostics`: Kern-Modul, Befehle, `src/lib/diagnostics.ts`, `useUiStallReport.ts`), `docs/glossary.md` („Diagnose-Protokoll“), `docs/probes.md` (Zeile für `diagnostics-probe`).
-- [ ] Commit und Push; `scripts/phase-done.ps1 -PlanDir docs/planning/2026-12-22_speichermangel-abfangen -Phase 1`.
+- [x] `src-tauri/src/diagnostics/mod.rs` anlegen (`init`, `log`, `slow_lock`, `logs_dir`, Rotation, Umleitung der Fehlerausgabe); `pub mod diagnostics;` in `lib.rs`; Feature `Win32_System_Console` in `Cargo.toml`.
+- [x] `install_panic_hook` und `start_watchdog` (AK 8 und 10).
+- [x] `lib.rs`: Aufrufe in `setup` und die Ende-Zeile in `RunEvent::Exit`.
+- [x] `db/mod.rs`: `Database::with` wie in der Zielstruktur.
+- [x] `sessions/registry.rs`: `Session::lock` und `Session::lock_loaded` mit `#[track_caller]` und Messung (AK 7).
+- [x] `memory/mod.rs`: Speicherzeile in `MemoryService::update`; dafür ein Feld in `MemoryService`, das Zeitpunkt und Stufe der letzten Zeile hält.
+- [x] `src-tauri/src/commands/diagnostics.rs` mit `diagnostics_ui_stall` und `diagnostics_ui_slow`; in `commands/mod.rs` und im `invoke_handler` eintragen.
+- [x] `src/lib/diagnostics.ts` (`reportUiStall`, `reportUiSlow`), `src/app/useUiStallReport.ts`, Aufruf in `App.tsx`.
+- [x] `useChatEntries.ts`: beide Aufrufe von `getChatHistory` über eine Hilfsfunktion in derselben Datei, die die Dauer misst und ab 1000 ms meldet.
+- [x] `SettingsOverview.logs_dir` (Rust, gefüllt neben `workspaces_dir`), `pnpm bindings`, Eintrag `diagnosticsLog` in `settingsCatalog.ts` nach `workspaces`, Zweig in `renderRow` nach dem Muster von `'workspaces'`.
+- [x] `src-tauri/examples/diagnostics-probe.rs` schreiben und fahren; Ausgabe in den Report-Back.
+- [x] Im geänderten Code prüfen: keine Zeile verletzt die Inhaltsregel (AK 14).
+- [x] `scripts/check.ps1` grün.
+- [x] Doc: `docs/decisions/098-diagnose-protokoll.md` (Kontext aus der README und der Störungsbeschreibung; verworfene Optionen: nur das Windows-Ereignisprotokoll auswerten, Protokoll in SQLite, Logging-Paket; Entscheidung; Konsequenzen einschließlich Inhaltsregel und der 🟡-Zeile zur Fehlerausgabe).
+- [x] Doc: `docs/code-map.md` (Zeile für `diagnostics`: Kern-Modul, Befehle, `src/lib/diagnostics.ts`, `useUiStallReport.ts`), `docs/glossary.md` („Diagnose-Protokoll“), `docs/probes.md` (Zeile für `diagnostics-probe`).
+- [x] Commit und Push; `scripts/phase-done.ps1 -PlanDir docs/planning/2026-12-22_speichermangel-abfangen -Phase 1`.
 
 ## Report-Back
+
+- Umgesetzt wie im Kontrakt: Modul `diagnostics` (`init`, `log`, `slow_lock`, `logs_dir`, `install_panic_hook`, `start_watchdog`, dazu `log_start` und `sanitize_what`), Messpunkte in `Database::with`, `Session::lock`/`lock_loaded` und `MemoryService::update`, Befehle `diagnostics_ui_stall`/`diagnostics_ui_slow`, Oberfläche (`useUiStallReport`, Meldung `chat-verlauf`), Einstellungszeile „Diagnose-Protokoll“, ADR 098, Code-Map, Glossar, Probe-Tabelle.
+- Probe `diagnostics-probe` (Scratchpad-Ordner): `[1/4] Zeilenformat: OK`, `[2/4] Rotation: OK`, `[3/4] Datenbank-Sperre mit Fundstelle: OK`, `[4/4] Fehlerausgabe in stderr.log: OK`, Exit 0; danach `verwalter.log`, `verwalter.1.log`, `verwalter.2.log`, keine vierte Datei. Die Umleitung der Fehlerausgabe (AK 15 d) gelang, die Rückfallregel greift nicht.
+- `scripts/check.ps1`: Exit 0.
+- Abweichung: `Session::lock` schreibt die Zeile `[session]`, während die Sperre schon gehalten wird (nur im langsamen Fall); `Database::with` schreibt nach der Freigabe.
+- Laufzeit ungeprüft: Wächter des Hauptfadens, Meldung der Anzeige (`useUiStallReport`, `chat-verlauf`), Panik-Hook, Startzeile mit WebView2-Version, Speicherzeile je Minute und die Einstellungszeile — alles nur per Prüfkette und Code gelesen, App nicht gestartet. Die Umleitung der Fehlerausgabe ist nur in der Probe belegt, nicht in der Release-App.

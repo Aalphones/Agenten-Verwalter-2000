@@ -30,14 +30,17 @@ pub mod tldr;
 pub mod tool_details;
 
 use std::fs;
+use std::panic::Location;
 use std::path::Path;
 use std::sync::{Mutex, PoisonError};
+use std::time::Instant;
 
 use rusqlite::Connection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::diagnostics;
 use crate::error::CommandError;
 
 pub struct Database {
@@ -60,16 +63,28 @@ impl Database {
         })
     }
 
+    /// Wartet die Sperre länger als `diagnostics::SLOW_WAIT` oder hält `work` sie länger als
+    /// `SLOW_HOLD`, steht die Fundstelle des Aufrufers im Protokoll.
+    #[track_caller]
     pub fn with<R>(
         &self,
         work: impl FnOnce(&mut Connection) -> Result<R, CommandError>,
     ) -> Result<R, CommandError> {
-        // Eigene Zeile: im Kopf eines `match` hielte die Sperre bis zu dessen Ende.
-        let mut connection = self
-            .connection
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        work(&mut connection)
+        let caller = Location::caller();
+        let asked = Instant::now();
+        let (result, waited, held) = {
+            // Eigene Zeile: im Kopf eines `match` hielte die Sperre bis zu dessen Ende.
+            let mut connection = self
+                .connection
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let waited = asked.elapsed();
+            let result = work(&mut connection);
+            (result, waited, asked.elapsed().saturating_sub(waited))
+        };
+        // Nach der Freigabe: das Protokoll schreibt eine Datei und darf die Datenbank nicht aufhalten.
+        diagnostics::slow_lock("db", caller, waited, Some(held));
+        result
     }
 }
 

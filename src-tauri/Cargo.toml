@@ -54,6 +54,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Performance",
     "Win32_System_JobObjects",
     "Win32_System_Diagnostics_Debug",
+    "Win32_System_Console",
 ] }
 
 # Prüf-Ansicht (ADR 090): Bild und Skript-Ergebnis aus der versteckten WebView2; dieselben Versionen wie in `wry`.

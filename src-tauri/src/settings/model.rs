@@ -149,6 +149,8 @@ pub struct SettingsOverview {
     pub user_skill_count: u32,
     /// Absolut: `<Benutzerordner>\.verwalter\workspaces`.
     pub workspaces_dir: String,
+    /// Absolut: `<Benutzerordner>\.verwalter\logs`.
+    pub logs_dir: String,
 }
 
 /// Eine Änderung aus der Einstellungsseite. Modus und Denkaufwand ändern sich gemeinsam, weil sie

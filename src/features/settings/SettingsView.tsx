@@ -488,6 +488,17 @@ export function SettingsView({
             {renderRevealButton(loaded.workspacesDir)}
           </SettingRow>
         );
+      case 'diagnosticsLog':
+        return (
+          <SettingRow id={id}>
+            <span className="settings-view__path-text">
+              <span className="settings-view__path" title={loaded.logsDir}>
+                {loaded.logsDir}
+              </span>
+            </span>
+            {renderRevealButton(loaded.logsDir)}
+          </SettingRow>
+        );
       case 'fileAccess':
         return (
           <SettingRow id={id}>

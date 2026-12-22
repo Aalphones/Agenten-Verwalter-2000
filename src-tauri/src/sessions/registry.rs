@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value, json};
 use tauri::{AppHandle, Emitter, Manager};
@@ -54,6 +54,7 @@ use crate::db::{
     session_files as session_file_rows, session_links, session_repositories,
     session_ticket_worktrees, tool_details as tool_detail_rows,
 };
+use crate::diagnostics;
 use crate::error::CommandError;
 use crate::files::history::{HistoryInput, SessionRef};
 use crate::filesystem::workspace::{home_dir, new_session_workspace, stored_session_workspace};
@@ -2638,16 +2639,38 @@ fn write_paused(database: &Database, rows: &[SessionRow]) -> Result<(), CommandE
 }
 
 impl Session {
+    /// Wartet der Aufrufer länger als `diagnostics::SLOW_WAIT`, steht seine Fundstelle im Protokoll.
+    #[track_caller]
     fn lock(&self) -> MutexGuard<'_, SessionState> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        let caller = std::panic::Location::caller();
+        let asked = Instant::now();
+        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        diagnostics::slow_lock("session", caller, asked.elapsed(), None);
+        state
     }
 
     /// Wie `lock`, lädt aber vorher den Verlauf einer wiederhergestellten Session. Alles, was Einträge
     /// liest oder verändert, geht hierüber; `list`, `log` und Statusabfragen brauchen ihn nicht.
+    #[track_caller]
     fn lock_loaded(&self) -> Result<MutexGuard<'_, SessionState>, CommandError> {
+        let caller = std::panic::Location::caller();
         let mut state = self.lock();
         if !state.entries_loaded {
+            let started = Instant::now();
             state.load_entries(self)?;
+            let loaded = started.elapsed();
+            if loaded >= diagnostics::SLOW_WAIT {
+                diagnostics::log(
+                    "session",
+                    &format!(
+                        "Verlauf geladen in {} ms ({} Einträge) — {}:{}",
+                        loaded.as_millis(),
+                        state.entries.len(),
+                        caller.file(),
+                        caller.line()
+                    ),
+                );
+            }
         }
         Ok(state)
     }

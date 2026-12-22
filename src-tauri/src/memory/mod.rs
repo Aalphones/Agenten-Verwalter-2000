@@ -22,12 +22,13 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 #[cfg(any(windows, target_os = "linux"))]
 use std::thread;
 #[cfg(any(windows, target_os = "linux"))]
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::AppHandle;
 #[cfg(any(windows, target_os = "linux"))]
 use tauri::{Emitter, Manager};
 
+use crate::diagnostics;
 use model::{MemoryLevel, MemorySnapshot};
 
 pub const CAUTION_PERCENT: u8 = 85;
@@ -37,6 +38,8 @@ pub const MEMORY_CHANGED_EVENT: &str = "memory://changed";
 pub const AGENT_VARIABLE: &str = "VERWALTER_AGENT";
 #[cfg(any(windows, target_os = "linux"))]
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(5);
+#[cfg(any(windows, target_os = "linux"))]
+const LOG_INTERVAL: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 pub struct AgentRoot {
@@ -51,6 +54,9 @@ pub struct AgentRoot {
 pub struct MemoryService {
     snapshot: Mutex<Option<MemorySnapshot>>,
     level: AtomicU8,
+    /// Zeitpunkt und Stufe der letzten Zeile im Diagnose-Protokoll.
+    #[cfg(any(windows, target_os = "linux"))]
+    last_logged: Mutex<Option<(Instant, MemoryLevel)>>,
 }
 
 impl MemoryService {
@@ -102,6 +108,7 @@ impl MemoryService {
             MemoryLevel::Caution => 1,
             MemoryLevel::Critical => 2,
         };
+        self.log_snapshot(&snapshot);
         let should_emit = {
             let mut current = self.lock();
             let changed = current.as_ref().is_none_or(|previous: &MemorySnapshot| {
@@ -114,6 +121,39 @@ impl MemoryService {
         if should_emit && let Err(error) = app.emit(MEMORY_CHANGED_EVENT, snapshot) {
             eprintln!("Speicher-Ereignis nicht gesendet: {error}");
         }
+    }
+
+    /// Eine Zeile bei der ersten Messung, bei jedem Wechsel der Stufe und sonst höchstens je Minute.
+    #[cfg(any(windows, target_os = "linux"))]
+    fn log_snapshot(&self, snapshot: &MemorySnapshot) {
+        let now = Instant::now();
+        {
+            let mut last = self
+                .last_logged
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            let due = last.is_none_or(|(at, level): (Instant, MemoryLevel)| {
+                level != snapshot.level || now.duration_since(at) >= LOG_INTERVAL
+            });
+            if !due {
+                return;
+            }
+            *last = Some((now, snapshot.level));
+        }
+        const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+        let gib = |bytes: u64| bytes as f64 / GIB;
+        diagnostics::log(
+            "speicher",
+            &format!(
+                "Zusage {} % ({:.1} von {:.1} GB), RAM {:.1} von {:.1} GB, Stufe {}",
+                snapshot.percent,
+                gib(snapshot.commit_bytes),
+                gib(snapshot.limit_bytes),
+                gib(snapshot.ram_used_bytes),
+                gib(snapshot.ram_total_bytes),
+                snapshot.level.name()
+            ),
+        );
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<MemorySnapshot>> {

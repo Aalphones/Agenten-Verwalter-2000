@@ -12,6 +12,7 @@ use crate::agents::event::{Effort, Mode, ModelId};
 use crate::db::settings as setting_rows;
 use crate::db::skins as skin_rows;
 use crate::db::{Database, enum_from_text, enum_to_text};
+use crate::diagnostics;
 use crate::error::CommandError;
 use crate::filesystem::workspace::{WORKSPACES_DIR, data_dir, home_dir};
 use crate::skills::{self, model::SkillKind, model::SkillOrigin};
@@ -491,14 +492,13 @@ pub fn overview(app: &AppHandle, database: &Database) -> Result<SettingsOverview
             skill.kind == SkillKind::Skill && matches!(skill.origin, SkillOrigin::User)
         })
         .count();
+    let data = data_dir(app)?;
     Ok(SettingsOverview {
         settings,
         user_skills_dir: skills::skills_dir(&home).to_string_lossy().into_owned(),
         user_skill_count: u32::try_from(user_skill_count).unwrap_or(u32::MAX),
-        workspaces_dir: data_dir(app)?
-            .join(WORKSPACES_DIR)
-            .to_string_lossy()
-            .into_owned(),
+        workspaces_dir: data.join(WORKSPACES_DIR).to_string_lossy().into_owned(),
+        logs_dir: diagnostics::logs_dir(&data).to_string_lossy().into_owned(),
     })
 }
 
