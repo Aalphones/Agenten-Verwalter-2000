@@ -102,7 +102,9 @@ jobs:
 
   release:
     needs: build
-    if: github.ref_type == 'tag'
+    # Ohne `!cancelled()` wird der Job übersprungen, wenn macOS keinen Runner bekommt.
+    # Ob Windows gebaut ist, prüft deshalb der Schritt nach dem Download.
+    if: ${{ !cancelled() && github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -110,6 +112,9 @@ jobs:
           pattern: release-*
           path: out
           merge-multiple: true
+      - name: Windows-Dateien sind da
+        run: |
+          ls out/*-setup.exe out/*_x64-portable.exe
       - name: Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
