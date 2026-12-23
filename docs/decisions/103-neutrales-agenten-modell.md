@@ -38,6 +38,14 @@ Beide Spalten werden umbenannt. Zeilen mit einer anderen Betriebsart als `codex`
 - **MCP-Server verbindet `agy`**, aus derselben Quelle wie bei Codex. Nur der Zugang des Verwalters steht in `eagerMcpServers`. `agy` meldet keinen Stand: eingeschaltete Server stehen auf `pending`, nach dem ersten erfolgreichen Aufruf auf `connected`. Neu verbinden, Anmelden und Umschalten zur Laufzeit gibt es nicht; Schalten wirkt über die Aus-Liste mit dem Neustart bei der nächsten Nachricht.
 - **Fehlersätze von `session/new` und `session/resume`** werden vor der Weitergabe von den Werten aus `env` und Headern befreit.
 
+## Konto, Kontingent, Version
+
+- **Alles über `agy` selbst:** `login --status`, `models`, `usage --json`, `--version`, `login`, `logout`, `update`. Keiner davon ist ein Modellaufruf, und der Verwalter liest keine Zugangsdaten. Außer bei `update` läuft `agy` mit `AGY_CLI_DISABLE_AUTO_UPDATE=1`.
+- **Konto wechseln meldet erst ab:** was `agy login` bei bestehender Anmeldung tut, ist nicht gemessen. Bricht die Anmeldung danach ab, ist niemand angemeldet.
+- **Limit-Stopp aus dem Kontingent:** Den Fehlertext von `agy` bei leerem Kontingent kennt niemand. Nach jedem gescheiterten Turn entscheidet deshalb `agy usage --json`. Nur ein Reset binnen 24 Stunden führt zum automatischen Weitermachen ([ADR 063](063-weiter-nach-kontingent.md)); ein Wochenfenster hielte den Rechner sonst tagelang wach. Bei mehreren leeren Fenstern zählt der späteste Reset.
+- **Empfehlung je Stufe** (vom Benutzer freigegeben, 23.12.2026): Familie `helium` für alle drei Stufen, Denkaufwand `low` (mechanisch), `medium` (standard), `high` (heikel). Der Aufwand gilt nur für Stationen ohne eigene Angabe. Grundlage: Google nennt Helium das Modell für häufige Coding-Arbeit, das Hydrogens Spitzenwert mit weniger Ausgabe-Tokens erreicht; Verbrauchsfaktoren je Modell nennt Google nicht.
+- **Version ohne eigenen Download:** die neueste steht im Manifest des Installers, installiert wird mit `agy update`. Der Exit-Code zählt nicht als Beleg: war die Version veraltet, gilt die Aktualisierung nur bei geänderter Version als gelungen.
+
 ## Hooks
 
 - **Eine Datei pro Vorhaben.** Vor dem Start von `agy acp` ersetzt der Übersetzer `.agents/hooks.json` im Workspace über eine eigene Nachbardatei. Alle Sessions teilen die Datei. Ihr gesamter Inhalt gehört dem Verwalter. Ohne passende Hooks entfernt er sie. Ein umgeleiteter Ordner `.agents` bleibt unangetastet. Repositories unter `--add-dir` liefern nur Einstellungen. Für Projektgruppen gilt dieselbe [Freigabe wie bei Codex](079-betriebsart-je-session.md#hooks-unter-codex).

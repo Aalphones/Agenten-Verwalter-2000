@@ -3,4 +3,4 @@
 /**
  * Das Abo, dessen Kontingent gemeint ist.
  */
-export type UsageProvider = "claude" | "codex";
+export type UsageProvider = "claude" | "codex" | "gemini";

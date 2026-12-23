@@ -5,4 +5,8 @@ export type UsageOverview = { claude: UsageStatus,
 /**
  * `None`, solange Codex nicht nutzbar ist.
  */
-codex: UsageStatus | null, };
+codex: UsageStatus | null, 
+/**
+ * `None`, solange Gemini nicht nutzbar ist.
+ */
+gemini: UsageStatus | null, };

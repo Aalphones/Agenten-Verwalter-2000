@@ -1,4 +1,5 @@
-//! Welche Betriebsarten sich neben Claude wählen lassen: Codex und die mit LM Studio (ADR 079).
+//! Welche Betriebsarten sich neben Claude wählen lassen: Codex, Gemini und die mit LM Studio
+//! (ADR 079, ADR 103).
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -9,7 +10,9 @@ use ts_rs::TS;
 
 use crate::account::model::{AccountInfo, AccountStatus};
 use crate::agents::codex::find_codex;
+use crate::agents::gemini::find_agy;
 use crate::codex_account::CodexAccountService;
+use crate::gemini_account::GeminiAccountService;
 use crate::lmstudio;
 use crate::usage;
 
@@ -24,6 +27,10 @@ pub struct AgentAvailability {
     pub codex: bool,
     /// LM Studio nennt seine Modelle.
     pub local: bool,
+    /// `agy.exe` gefunden und ein Google-Konto angemeldet.
+    pub gemini: bool,
+    /// `agy.exe` gefunden, mit oder ohne Konto.
+    pub gemini_installed: bool,
 }
 
 /// „Codex nutzbar“: `codex.exe` gefunden und ein ChatGPT-Konto angemeldet.
@@ -33,6 +40,15 @@ pub fn is_codex_account_usable(account: &AccountStatus) -> bool {
         .as_ref()
         .is_some_and(|info: &AccountInfo| info.logged_in);
     is_logged_in && find_codex().is_some()
+}
+
+/// „Gemini nutzbar“: `agy.exe` gefunden und ein Google-Konto angemeldet.
+pub fn is_gemini_account_usable(account: &AccountStatus) -> bool {
+    let is_logged_in: bool = account
+        .info
+        .as_ref()
+        .is_some_and(|info: &AccountInfo| info.logged_in);
+    is_logged_in && find_agy().is_some()
 }
 
 #[derive(Default)]
@@ -62,8 +78,12 @@ impl AvailabilityService {
         if is_due {
             // Ohne Sperre: die Frage an LM Studio darf andere Leser nicht aufhalten.
             let is_running: bool = lmstudio::list().error.is_none();
+            // Nur die Dateisuche: eine Installation außerhalb des Verwalters zählt damit ohne
+            // Neustart.
+            let is_gemini_installed: bool = find_agy().is_some();
             self.change(app, |state: &mut AvailabilityState| {
                 state.current.local = is_running;
+                state.current.gemini_installed = is_gemini_installed;
                 state.local_checked = Some(Instant::now());
             });
         }
@@ -73,6 +93,42 @@ impl AvailabilityService {
     /// Der Stand zu Codex aus dem Zwischenspeicher, ohne etwas zu fragen.
     pub fn is_codex_usable(&self) -> bool {
         self.lock().current.codex
+    }
+
+    /// Der Stand zu Gemini aus dem Zwischenspeicher, ohne etwas zu fragen.
+    pub fn is_gemini_usable(&self) -> bool {
+        self.lock().current.gemini
+    }
+
+    /// Liest das Google-Konto im Hintergrund neu und kehrt sofort zurück.
+    pub fn refresh_gemini(&self, app: &AppHandle) {
+        let worker_app = app.clone();
+        let spawned = thread::Builder::new()
+            .name("availability-gemini".to_owned())
+            .spawn(move || {
+                let account: AccountStatus = worker_app.state::<GeminiAccountService>().load();
+                worker_app
+                    .state::<AvailabilityService>()
+                    .apply_gemini_account(&worker_app, &account);
+            });
+        if let Err(error) = spawned {
+            eprintln!("Prüfung, ob Gemini nutzbar ist, startet nicht: {error}");
+        }
+    }
+
+    /// Übernimmt einen eben gelesenen Stand des Google-Kontos.
+    pub fn apply_gemini_account(&self, app: &AppHandle, account: &AccountStatus) {
+        let is_installed: bool = find_agy().is_some();
+        let is_usable: bool = is_gemini_account_usable(account);
+        let was_usable: bool = self.is_gemini_usable();
+        self.change(app, |state: &mut AvailabilityState| {
+            state.current.gemini = is_usable;
+            state.current.gemini_installed = is_installed;
+        });
+        // Der Eintrag für Gemini in der Kontingent-Übersicht kommt und geht mit der Verfügbarkeit.
+        if was_usable != is_usable {
+            usage::emit_changed(app);
+        }
     }
 
     /// Liest das Codex-Konto im Hintergrund neu und kehrt sofort zurück.

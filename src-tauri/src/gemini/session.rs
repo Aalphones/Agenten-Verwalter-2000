@@ -1,4 +1,6 @@
-use super::{SentPackage, mcp, options::Options, tokens::Tokens, tools::GeminiTools};
+use super::{
+    SentPackage, limits, mcp, options::Options, tokens::Tokens, tools::GeminiTools, usage,
+};
 use crate::acp::{
     self,
     permissions::{self, Cards},
@@ -43,6 +45,8 @@ struct Turn {
 
 struct Session<'a> {
     rpc: &'a RpcClient,
+    /// Das `agy`, mit dem die Session läuft; fragt auch das Kontingent.
+    exe: PathBuf,
     output: Output,
     id: String,
     remote: String,
@@ -107,6 +111,7 @@ pub fn run(args: AgentArgs, peer: &Peer) -> Result<(), String> {
             .collect();
         let mut session = Session {
             rpc: &rpc,
+            exe: peer.exe.clone(),
             output,
             id,
             remote,
@@ -423,7 +428,15 @@ impl Session<'_> {
                 model,
                 size,
             ),
-            Err(error) => output::result_error(&self.id, &error, model, size),
+            Err(error) => {
+                let answer: Option<Value> = usage::query(&self.exe).ok();
+                let now: i64 = chrono::Utc::now().timestamp();
+                let failure = limits::failure(answer.as_ref(), error, now);
+                if let Some(limit_line) = failure.limit_line {
+                    self.output.line(&limit_line);
+                }
+                output::result_error(&self.id, &failure.text, model, size)
+            }
         };
         self.output.line(&line);
     }

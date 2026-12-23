@@ -1,12 +1,17 @@
-//! Unterbefehl gemini. Nur agy selbst greift auf das Google-Konto zu.
+//! Alles, was nur `agy` betrifft: der Unterbefehl `gemini` und die Abfragen außerhalb einer
+//! Session. Nur `agy` selbst greift auf das Google-Konto zu.
+pub mod cli;
 pub mod hook_adapter;
 mod hook_file;
 pub mod instructions;
+pub mod limits;
 mod mcp;
+pub mod models;
 mod options;
 mod session;
 mod tokens;
 mod tools;
+pub mod usage;
 
 use crate::acp;
 use crate::agents::gemini::find_agy;
@@ -50,7 +55,7 @@ pub fn run(raw: Vec<String>) -> i32 {
             args: vec!["acp".into()],
             name: "Gemini",
             sends_version: true,
-            env: vec![("AGY_CLI_DISABLE_AUTO_UPDATE".into(), "1".into())],
+            env: vec![(cli::AUTO_UPDATE_OFF_VARIABLE.into(), "1".into())],
         };
         session::run(args, &peer)
     });

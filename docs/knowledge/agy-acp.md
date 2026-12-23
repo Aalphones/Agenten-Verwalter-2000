@@ -67,6 +67,12 @@ MCP-Werkzeuge fragen in `default` immer nach.
 - Eingabe auf stdin: `hookEventName`, `cwd`, `conversationId`, `transcriptPath`, `workspacePaths`, `toolCall { id, name, args }`, bei `PostToolUse` zusätzlich `result` und `error`.
 - Antwort `{"decision":"deny","reason":"…"}` mit Exit 0 sperrt; der Grund kam samt Umlauten an. Der Aufruf steht als `failed` mit `tool call denied by pre-tool hook: <Grund>` im Verlauf. Ein abgestürzter Hook sperrt laut Doku nicht.
 
+## Abfragen außerhalb einer Session (Phase 6)
+
+- Am 23.12.2026 nannte `agy models` zwei Familien, je mit `low` bis `xhigh`: `gemini-helium` (erster Eintrag) und `gemini-4-hydrogen`. Die erste Zeile je Modell war die Stufe `high`.
+- `agy usage --json` hat außer `command` die Felder `conversation_id` (leer) und `status`. Leere Werte stehen also in der Ausgabe.
+- Nicht gemessen: wie `agy usage --json` ein leeres Fenster meldet (ob `remaining_fraction: 0` dasteht oder das Feld fehlt), ob `agy update` eine laufende `agy.exe` ersetzen kann.
+
 ## Kosten
 
 Der erste Turn einer leeren Session liest rund 12 500 Tokens. 24 kurze Nachrichten verbrauchten 17 % des kostenlosen Wochenkontingents.

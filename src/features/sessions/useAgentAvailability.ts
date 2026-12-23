@@ -83,5 +83,12 @@ export function useAgentAvailability(currentMode: OperatingMode): AgentAvailabil
     };
   }, []);
 
-  return availability ?? { codex: currentMode === 'codex', local: isLocalMode(currentMode) };
+  return (
+    availability ?? {
+      codex: currentMode === 'codex',
+      local: isLocalMode(currentMode),
+      gemini: currentMode === 'gemini',
+      geminiInstalled: currentMode === 'gemini',
+    }
+  );
 }

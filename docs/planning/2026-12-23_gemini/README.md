@@ -15,7 +15,7 @@ Ziel: Sessions und Stationen laufen mit Gemini und dem Google-Konto des Benutzer
 | 3 | Gemini-Übersetzer: Chat, Werkzeuge, Freigaben, Modi | [phase-3-gemini-uebersetzer.md](phase-3-gemini-uebersetzer.md) | heikel | complete |
 | 4 | Anweisungen, Skills und MCP-Server | [phase-4-anweisungen-mcp.md](phase-4-anweisungen-mcp.md) | standard | complete |
 | 5 | Hooks | [phase-5-hooks.md](phase-5-hooks.md) | heikel | complete |
-| 6 | Konto, Modelle, Kontingent und Aktualisierung im Core | [phase-6-konto-kontingent-update.md](phase-6-konto-kontingent-update.md) | standard | pending |
+| 6 | Konto, Modelle, Kontingent und Aktualisierung im Core | [phase-6-konto-kontingent-update.md](phase-6-konto-kontingent-update.md) | standard | complete |
 | 7 | Oberfläche: Modellmenü, Einstellungen mit Update-Knöpfen, Kontingent | [phase-7-oberflaeche.md](phase-7-oberflaeche.md) | standard | pending |
 | 8 | Stationen, Doku und Release | [phase-8-stationen-abschluss.md](phase-8-stationen-abschluss.md) | standard | pending |
 

@@ -128,6 +128,9 @@ impl CliUpdateService {
 
 pub(crate) struct Finished {
     pub(crate) succeeded: bool,
+    /// Nur die Standardausgabe, für Antworten in einem festen Format.
+    pub(crate) stdout: String,
+    /// Standard- und Fehlerausgabe, für Meldungen.
     pub(crate) output: String,
 }
 
@@ -138,7 +141,7 @@ fn read_installed() -> Result<String, String> {
 }
 
 /// `2.1.284 (Claude Code)` → `2.1.284`.
-fn parse_installed(text: &str) -> Option<String> {
+pub(crate) fn parse_installed(text: &str) -> Option<String> {
     let token = text.split_whitespace().next()?;
     token
         .chars()
@@ -261,11 +264,11 @@ pub(crate) fn run_command(
             Err(error) => return Err(format!("{name} nicht abgewartet: {error}")),
         }
     };
-    let mut output = collect(stdout);
-    output.push('\n');
-    output.push_str(&collect(stderr));
+    let stdout = collect(stdout);
+    let output = format!("{stdout}\n{}", collect(stderr));
     Ok(Finished {
         succeeded: status.success(),
+        stdout,
         output,
     })
 }

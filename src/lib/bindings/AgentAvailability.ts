@@ -8,4 +8,12 @@ codex: boolean,
 /**
  * LM Studio nennt seine Modelle.
  */
-local: boolean, };
+local: boolean, 
+/**
+ * `agy.exe` gefunden und ein Google-Konto angemeldet.
+ */
+gemini: boolean, 
+/**
+ * `agy.exe` gefunden, mit oder ohne Konto.
+ */
+geminiInstalled: boolean, };

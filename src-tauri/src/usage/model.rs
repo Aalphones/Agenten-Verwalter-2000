@@ -1,4 +1,5 @@
-//! Typen, die die Kontingente der Abos von Claude und Codex über die Tauri-Grenze beschreiben.
+//! Typen, die die Kontingente der Abos von Claude, Codex und Gemini über die Tauri-Grenze
+//! beschreiben.
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -8,12 +9,14 @@ use ts_rs::TS;
 pub enum UsageProvider {
     Claude,
     Codex,
+    Gemini,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageLimit {
-    /// Beobachtet `session` (5-Stunden-Fenster) und `weekly_all` (Woche).
+    /// Bei Claude beobachtet `session` (5-Stunden-Fenster) und `weekly_all` (Woche), bei Gemini die
+    /// Kennung des Fensters, z.B. `gemini-weekly`.
     pub kind: String,
     /// 0–100.
     pub percent: u32,
@@ -21,7 +24,8 @@ pub struct UsageLimit {
     pub severity: String,
     /// ISO-8601 mit Zeitzone, unverändert von der Kommandozeile.
     pub resets_at: Option<String>,
-    /// Dauer des Fensters in Minuten; nur Codex nennt sie (Claude benennt das Fenster über `kind`).
+    /// Dauer des Fensters in Minuten; Codex und Gemini nennen sie (Claude benennt das Fenster
+    /// über `kind`).
     pub window_minutes: Option<u32>,
 }
 
@@ -87,4 +91,6 @@ pub struct UsageOverview {
     pub claude: UsageStatus,
     /// `None`, solange Codex nicht nutzbar ist.
     pub codex: Option<UsageStatus>,
+    /// `None`, solange Gemini nicht nutzbar ist.
+    pub gemini: Option<UsageStatus>,
 }

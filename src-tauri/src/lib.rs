@@ -23,6 +23,8 @@ pub mod file_links;
 pub mod files;
 pub mod filesystem;
 pub mod gemini;
+pub mod gemini_account;
+pub mod gemini_update;
 pub mod git;
 pub mod implementation;
 pub mod keep_awake;
@@ -75,6 +77,9 @@ use codex_update::CodexUpdateService;
 use db::Database;
 use environment::EnvironmentService;
 use filesystem::workspace::data_dir;
+use gemini::models::GeminiService;
+use gemini_account::GeminiAccountService;
+use gemini_update::GeminiUpdateService;
 use keep_awake::KeepAwake;
 use memory::MemoryService;
 use session_files::handles::ViewHandles;
@@ -146,12 +151,18 @@ pub fn run() {
             app.manage(CodexService::new());
             app.manage(AccountService::new());
             app.manage(CodexAccountService::new());
+            app.manage(GeminiService::new());
+            app.manage(GeminiAccountService::new());
             app.manage(AvailabilityService::new());
-            // Im Hintergrund: Codex braucht für die Frage nach dem Konto bis zu 20 s.
+            // Im Hintergrund: Codex braucht für die Frage nach dem Konto bis zu 20 s, `agy` bis zu
+            // 15 s.
             app.state::<AvailabilityService>()
                 .refresh_codex(app.handle());
+            app.state::<AvailabilityService>()
+                .refresh_gemini(app.handle());
             app.manage(CliUpdateService::new());
             app.manage(CodexUpdateService::new());
+            app.manage(GeminiUpdateService::new());
             app.manage(EnvironmentService::new());
             app.manage(VaultService::new());
             let app_update = AppUpdateService::new();
@@ -400,6 +411,10 @@ pub fn run() {
             commands::codex_account::codex_account_login,
             commands::codex_update::codex_update_load,
             commands::codex_update::codex_update_run,
+            commands::gemini_account::gemini_account_load,
+            commands::gemini_account::gemini_account_login,
+            commands::gemini_update::gemini_update_load,
+            commands::gemini_update::gemini_update_run,
             commands::voice::voice_model_status,
             commands::voice::voice_model_download,
             commands::voice::voice_model_cancel_download,

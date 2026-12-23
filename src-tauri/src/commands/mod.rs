@@ -20,6 +20,8 @@ pub mod diagnostics;
 pub mod environment;
 pub mod file_links;
 pub mod files;
+pub mod gemini_account;
+pub mod gemini_update;
 pub mod git;
 pub mod implementation;
 pub mod mcp;

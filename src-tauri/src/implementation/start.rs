@@ -7,14 +7,16 @@ use tauri::{AppHandle, Manager};
 
 use super::brake;
 use super::hooks::{self, HookTexts};
-use super::model::{ImplementationView, PhaseView, StationState, StationView};
+use super::model::{ImplementationView, PhaseView, StationState, StationTier, StationView};
 use super::{START_DELAY, StationRef, announce, find_station, now_ms, schedule};
 use crate::agents::availability::AvailabilityService;
 use crate::agents::claude::local;
+use crate::agents::event::Effort;
 use crate::agents::models::{AgentModel, AgentModels};
 use crate::changes::model::ChangesReach;
 use crate::codex::models::CodexService;
 use crate::error::CommandError;
+use crate::gemini::models::GeminiService;
 use crate::git::model::{GitEntryStatus, GitOperation, GitOwnCommit, GitSessionStatus};
 use crate::git::status;
 use crate::lmstudio;
@@ -29,6 +31,8 @@ const HELD_BY_CANCEL: &str =
     "Eine Anfrage zum Abbrechen liegt vor; erst bestätigen oder verwerfen.";
 const IS_CANCELLED: &str = "Die Umsetzung ist abgebrochen.";
 const CODEX_UNAVAILABLE: &str = "Codex ist auf diesem Rechner nicht eingerichtet — wähle auf der \
+    Karte eine andere Betriebsart.";
+const GEMINI_UNAVAILABLE: &str = "Gemini ist auf diesem Rechner nicht eingerichtet — wähle auf der \
     Karte eine andere Betriebsart.";
 const LM_STUDIO_OFF: &str =
     "LM Studio läuft nicht — starte es oder wähle auf der Karte eine andere Betriebsart.";
@@ -414,7 +418,8 @@ fn startable_mode(
         .or(inherited_local_model.as_deref());
     let obstacle: Option<String> = match mode {
         OperatingMode::Claude => None,
-        OperatingMode::Gemini => Some("Gemini ist noch nicht verfügbar.".to_owned()),
+        OperatingMode::Gemini => (!app.state::<AvailabilityService>().is_gemini_usable())
+            .then(|| GEMINI_UNAVAILABLE.to_owned()),
         OperatingMode::Codex => (!app.state::<AvailabilityService>().is_codex_usable())
             .then(|| CODEX_UNAVAILABLE.to_owned()),
         OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
@@ -482,7 +487,14 @@ fn apply_plan(
         let outcome = registry.set_local_model(app, id, station.local_model.clone());
         logged(registry, id, "Modell", outcome)?;
     }
-    if let Some(effort) = station.effort
+    // Bei Gemini trägt die Stufe auch den Denkaufwand, aber nur ohne eigene Angabe der Station.
+    let planned_effort: Option<Effort> = station.effort.or_else(|| {
+        station
+            .tier
+            .filter(|_| mode == OperatingMode::Gemini)
+            .map(|tier: StationTier| tier.gemini_recommendation().1)
+    });
+    if let Some(effort) = planned_effort
         && effort != created.effort
         && mode.has_effort()
     {
@@ -514,7 +526,11 @@ fn planned_agent_model(
         return Ok(inherited);
     };
     let (list, name, family): (AgentModels, &str, &str) = match agent {
-        TranslatorAgent::Gemini => return Ok(inherited),
+        TranslatorAgent::Gemini => (
+            app.state::<GeminiService>().models(),
+            "Gemini",
+            tier.gemini_recommendation().0,
+        ),
         TranslatorAgent::Codex => (
             app.state::<CodexService>().models(),
             "Codex",

@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde::Deserialize;
-use verwalter_lib::agents::availability::is_codex_account_usable;
+use verwalter_lib::agents::availability::{is_codex_account_usable, is_gemini_account_usable};
 use verwalter_lib::codex::models::CodexService;
 use verwalter_lib::codex_account::CodexAccountService;
 use verwalter_lib::db::Database;
@@ -31,6 +31,8 @@ use verwalter_lib::db::implementations::{self, StoredImplementation};
 use verwalter_lib::db::sessions::{self, SessionRow};
 use verwalter_lib::error::CommandError;
 use verwalter_lib::file_links::LinkRoots;
+use verwalter_lib::gemini::models::GeminiService;
+use verwalter_lib::gemini_account::GeminiAccountService;
 use verwalter_lib::implementation::model::{
     ImplementationView, PhaseView, StationState, StationView,
 };
@@ -208,7 +210,14 @@ fn create(
 /// Zwischenspeicher, das Prüfprogramm fragt direkt.
 fn check_context(phases: &[PhaseInput]) -> StationCheckContext {
     let codex_available: bool = is_codex_account_usable(&CodexAccountService::new().load());
-    tools::check_context(phases, codex_available, &CodexService::new())
+    let gemini_available: bool = is_gemini_account_usable(&GeminiAccountService::new().load());
+    tools::check_context(
+        phases,
+        codex_available,
+        &CodexService::new(),
+        gemini_available,
+        &GeminiService::new(),
+    )
 }
 
 /// „Phase · Stufe · Betriebsart · Modell“ je Station; „erbt“ steht für keinen Plan-Wert.

@@ -2,7 +2,8 @@
 
 export type UsageLimit = { 
 /**
- * Beobachtet `session` (5-Stunden-Fenster) und `weekly_all` (Woche).
+ * Bei Claude beobachtet `session` (5-Stunden-Fenster) und `weekly_all` (Woche), bei Gemini die
+ * Kennung des Fensters, z.B. `gemini-weekly`.
  */
 kind: string, 
 /**
@@ -18,6 +19,7 @@ severity: string,
  */
 resetsAt: string | null, 
 /**
- * Dauer des Fensters in Minuten; nur Codex nennt sie (Claude benennt das Fenster über `kind`).
+ * Dauer des Fensters in Minuten; Codex und Gemini nennen sie (Claude benennt das Fenster
+ * über `kind`).
  */
 windowMinutes: number | null, };

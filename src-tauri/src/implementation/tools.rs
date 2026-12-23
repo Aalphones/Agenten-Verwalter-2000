@@ -20,6 +20,7 @@ use crate::agents::models::{AgentModel, AgentModels};
 use crate::changes::model::ChangesReach;
 use crate::codex::models::CodexService;
 use crate::db::station_completions::{CallOutcome, CallReason};
+use crate::gemini::models::GeminiService;
 use crate::mcp_access::tools::{ToolCall, ToolResult, ToolSet, ToolSpec};
 use crate::report;
 use crate::sessions::registry::SessionRegistry;
@@ -263,44 +264,70 @@ struct SetPhasesArguments {
     phases: Vec<PhaseInput>,
 }
 
-/// Was `validate` vom Rechner wissen muss. Die Modellliste wird nur geholt, wenn eine
-/// Codex-Station ein Modell nennt — die Abfrage kann einen `codex app-server` starten.
+/// Was `validate` vom Rechner wissen muss. Eine Modellliste wird nur geholt, wenn eine Station
+/// ihrer Betriebsart ein Modell nennt — die Abfrage kann einen `codex app-server` bzw. `agy`
+/// starten.
 pub fn check_context(
     phases: &[PhaseInput],
     codex_available: bool,
     codex: &CodexService,
+    gemini_available: bool,
+    gemini: &GeminiService,
 ) -> StationCheckContext {
-    let names_codex_id: bool = phases
+    StationCheckContext {
+        codex_available,
+        codex_ids: known_ids(phases, OperatingMode::Codex, codex_available, || {
+            codex.models()
+        }),
+        gemini_available,
+        gemini_ids: known_ids(phases, OperatingMode::Gemini, gemini_available, || {
+            gemini.models()
+        }),
+    }
+}
+
+fn known_ids(
+    phases: &[PhaseInput],
+    mode: OperatingMode,
+    is_available: bool,
+    models: impl FnOnce() -> AgentModels,
+) -> Option<Vec<String>> {
+    let names_id: bool = phases
         .iter()
         .flat_map(|phase: &PhaseInput| phase.stations.iter())
         .any(|station: &StationInput| {
-            station.operating_mode() == Some(OperatingMode::Codex)
-                && station.agent_model().is_some()
+            station.operating_mode() == Some(mode) && station.agent_model().is_some()
         });
-    let codex_ids: Option<Vec<String>> = (codex_available && names_codex_id)
-        .then(|| codex.models())
+    (is_available && names_id)
+        .then(models)
         .filter(|list: &AgentModels| list.error.is_none() && !list.models.is_empty())
         .map(|list: AgentModels| {
             list.models
                 .into_iter()
                 .map(|model: AgentModel| model.id)
                 .collect()
-        });
-    StationCheckContext {
-        codex_available,
-        codex_ids,
-    }
+        })
 }
 
 fn context_in_app(app: &AppHandle, phases: &[PhaseInput]) -> StationCheckContext {
-    let codex_available: bool = app
-        .try_state::<AvailabilityService>()
+    let availability = app.try_state::<AvailabilityService>();
+    let codex_available: bool = availability
+        .as_ref()
         .is_some_and(|availability| availability.is_codex_usable());
-    match app.try_state::<CodexService>() {
-        Some(codex) => check_context(phases, codex_available, &codex),
-        None => StationCheckContext {
+    let gemini_available: bool = availability
+        .as_ref()
+        .is_some_and(|availability| availability.is_gemini_usable());
+    match (
+        app.try_state::<CodexService>(),
+        app.try_state::<GeminiService>(),
+    ) {
+        (Some(codex), Some(gemini)) => {
+            check_context(phases, codex_available, &codex, gemini_available, &gemini)
+        }
+        _ => StationCheckContext {
             codex_available,
-            codex_ids: None,
+            gemini_available,
+            ..StationCheckContext::default()
         },
     }
 }

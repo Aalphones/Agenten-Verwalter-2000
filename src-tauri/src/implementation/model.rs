@@ -123,6 +123,16 @@ impl StationTier {
         }
     }
 
+    /// Modellfamilie und Denkaufwand, die Gemini für die Stufe nimmt (vom Benutzer freigegeben,
+    /// ADR 103). Der Denkaufwand gilt nur für Stationen ohne eigene Angabe.
+    pub fn gemini_recommendation(self) -> (&'static str, Effort) {
+        match self {
+            Self::Mechanisch => ("helium", Effort::Low),
+            Self::Standard => ("helium", Effort::Medium),
+            Self::Heikel => ("helium", Effort::High),
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Mechanisch => "mechanisch",
@@ -496,6 +506,9 @@ pub struct StationCheckContext {
     /// Kennungen aus der Modellliste von Codex; `None`, wenn sie nicht abrufbar ist — dann gilt
     /// jede nicht leere Kennung.
     pub codex_ids: Option<Vec<String>>,
+    pub gemini_available: bool,
+    /// Wie `codex_ids`, für die Liste aus `agy models`.
+    pub gemini_ids: Option<Vec<String>>,
 }
 
 /// Prüft Längen, Eindeutigkeit der Schlüssel, Betriebsart-, Modell- und Bearbeiter-Namen. Der Satz
@@ -585,9 +598,9 @@ fn validate_station(
         ));
     }
     let operating_mode: Option<OperatingMode> = station.operating_mode();
-    if operating_mode == Some(OperatingMode::Gemini) {
+    if operating_mode == Some(OperatingMode::Gemini) && !context.gemini_available {
         return Err(format!(
-            "{field}.operating_mode: Gemini ist noch nicht verfügbar"
+            "{field}.operating_mode: Gemini ist auf diesem Rechner nicht eingerichtet"
         ));
     }
     if operating_mode == Some(OperatingMode::Codex) && !context.codex_available {
@@ -650,21 +663,34 @@ fn check_model(
             }
         }
         Some(OperatingMode::Codex) => {
-            check_length(field, model.trim(), 1, MAX_MODEL_CHARS)?;
-            if let Some(known) = &context.codex_ids
-                && !known.iter().any(|id: &String| id == model.trim())
-            {
-                return Err(format!(
-                    "{field}: unbekanntes Codex-Modell „{model}“ ({})",
-                    known.join(", ")
-                ));
-            }
+            check_agent_model(field, model, "Codex", context.codex_ids.as_deref())?;
         }
-        Some(
-            OperatingMode::Gemini | OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone,
-        ) => {
+        Some(OperatingMode::Gemini) => {
+            check_agent_model(field, model, "Gemini", context.gemini_ids.as_deref())?;
+        }
+        Some(OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone) => {
             check_length(field, model.trim(), 1, MAX_MODEL_CHARS)?;
         }
+    }
+    Ok(())
+}
+
+/// Eine Kennung aus der Modellliste einer Übersetzer-Betriebsart; `known` ist `None`, wenn die
+/// Liste nicht abrufbar ist.
+fn check_agent_model(
+    field: &str,
+    model: &str,
+    agent: &str,
+    known: Option<&[String]>,
+) -> Result<(), String> {
+    check_length(field, model.trim(), 1, MAX_MODEL_CHARS)?;
+    if let Some(known) = known
+        && !known.iter().any(|id: &String| id == model.trim())
+    {
+        return Err(format!(
+            "{field}: unbekanntes {agent}-Modell „{model}“ ({})",
+            known.join(", ")
+        ));
     }
     Ok(())
 }

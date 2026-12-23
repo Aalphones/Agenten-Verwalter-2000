@@ -46,6 +46,7 @@ use verwalter_lib::{
         DirEntry, FileContent, HistoryCommit, HistoryFile, HistorySession, IgnoredEntry,
         ProjectHistory, RepoTree, TreeFile,
     },
+    gemini_update::model::GeminiVersionStatus,
     git::model::{
         GitBranch, GitBusySession, GitEntryStatus, GitForeignFile, GitLog, GitLogCommit,
         GitOpenTarget, GitOperation, GitOwnCommit, GitSessionStatus, GitSwitchMode,
@@ -233,6 +234,7 @@ fn main() -> Result<(), ts_rs::ExportError> {
     CliUpdateOutcome::export_all(&cfg)?;
     CliVersionStatus::export_all(&cfg)?;
     CodexVersionStatus::export_all(&cfg)?;
+    GeminiVersionStatus::export_all(&cfg)?;
     InstallKind::export_all(&cfg)?;
     ReleaseInfo::export_all(&cfg)?;
     AppUpdateStatus::export_all(&cfg)?;

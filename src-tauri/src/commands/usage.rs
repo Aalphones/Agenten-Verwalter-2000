@@ -11,7 +11,10 @@ pub async fn usage_load(
     service: tauri::State<'_, UsageService>,
     availability: tauri::State<'_, AvailabilityService>,
 ) -> Result<UsageOverview, CommandError> {
-    Ok(service.overview(availability.is_codex_usable()))
+    Ok(service.overview(
+        availability.is_codex_usable(),
+        availability.is_gemini_usable(),
+    ))
 }
 
 /// Startet einen Abruf des Abos `provider` im Hintergrund; das Ergebnis meldet `usage://changed`.

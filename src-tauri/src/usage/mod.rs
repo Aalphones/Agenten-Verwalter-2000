@@ -1,5 +1,5 @@
-//! Kontingente der Abos von Claude und Codex: je ein Zwischenspeicher, Abruf über einen
-//! Hilfsprozess (ADR 079).
+//! Kontingente der Abos von Claude, Codex und Gemini: je ein Zwischenspeicher, Abruf über einen
+//! Hilfsprozess (ADR 079, ADR 103).
 pub mod model;
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -15,6 +15,7 @@ use crate::agents::claude::stats;
 use crate::agents::event::RateLimitInfo;
 use crate::codex::rate_limits;
 use crate::filesystem::workspace::data_dir;
+use crate::gemini;
 use model::{UsageAlert, UsageOverview, UsageProvider, UsageSnapshot, UsageStatus};
 
 const MIN_REFRESH_INTERVAL: Duration = Duration::from_secs(30);
@@ -34,6 +35,7 @@ pub const USAGE_CHANGED_EVENT: &str = "usage://changed";
 pub struct UsageService {
     claude: Mutex<UsageCache>,
     codex: Mutex<UsageCache>,
+    gemini: Mutex<UsageCache>,
 }
 
 #[derive(Default)]
@@ -50,12 +52,13 @@ impl UsageService {
         UsageService::default()
     }
 
-    /// Beide Stände, ohne einen Abruf zu starten. Den von Codex gibt es nur, solange Codex
-    /// nutzbar ist.
-    pub fn overview(&self, is_codex_usable: bool) -> UsageOverview {
+    /// Alle Stände, ohne einen Abruf zu starten. Die von Codex und Gemini gibt es nur, solange
+    /// die jeweilige Betriebsart nutzbar ist.
+    pub fn overview(&self, is_codex_usable: bool, is_gemini_usable: bool) -> UsageOverview {
         UsageOverview {
             claude: self.status(UsageProvider::Claude),
             codex: is_codex_usable.then(|| self.status(UsageProvider::Codex)),
+            gemini: is_gemini_usable.then(|| self.status(UsageProvider::Gemini)),
         }
     }
 
@@ -193,6 +196,7 @@ impl UsageService {
         let cache: &Mutex<UsageCache> = match provider {
             UsageProvider::Claude => &self.claude,
             UsageProvider::Codex => &self.codex,
+            UsageProvider::Gemini => &self.gemini,
         };
         cache.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -202,6 +206,7 @@ fn fetch(app: &AppHandle, provider: UsageProvider) -> Result<UsageSnapshot, Stri
     let mut snapshot = match provider {
         UsageProvider::Claude => fetch_claude(app)?,
         UsageProvider::Codex => rate_limits::fetch()?,
+        UsageProvider::Gemini => gemini::usage::fetch()?,
     };
     snapshot.fetched_at = now_ms();
     Ok(snapshot)

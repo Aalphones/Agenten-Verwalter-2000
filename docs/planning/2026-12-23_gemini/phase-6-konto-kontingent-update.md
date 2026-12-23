@@ -27,10 +27,31 @@
 
 ## Checkliste
 
-- [ ] `gemini_account/`, `gemini_update/`, `gemini/{models,usage,limits}.rs`; Commands und Registrierung in `lib.rs`.
-- [ ] `availability.rs`, `usage/`, `StationCheckContext`-Quelle vorbereiten.
-- [ ] `pnpm bindings`, Probe und `docs/probes.md`, Code-Map, Glossar („Kontingent“, „Verfügbarkeit“, „Limit-Stopp“, „Hilfsprozess“).
-- [ ] ADR 103 „Konto, Kontingent, Version“; `docs/knowledge/agy-acp.md`.
-- [ ] `scripts/check.ps1`.
+- [x] `gemini_account/`, `gemini_update/`, `gemini/{models,usage,limits}.rs`; Commands und Registrierung in `lib.rs`.
+- [x] `availability.rs`, `usage/`, `StationCheckContext`-Quelle vorbereiten.
+- [x] `pnpm bindings`, Probe und `docs/probes.md`, Code-Map, Glossar („Kontingent“, „Verfügbarkeit“, „Limit-Stopp“, „Hilfsprozess“).
+- [x] ADR 103 „Konto, Kontingent, Version“; `docs/knowledge/agy-acp.md`.
+- [x] `scripts/check.ps1`.
 
 ## Report-Back
+
+**Gebaut:** `gemini/{cli,models,usage,limits}.rs`, `gemini_account/`, `gemini_update/`, je zwei Commands, Verfügbarkeit (`gemini`, `gemini_installed`), Kontingent (`UsageOverview.gemini`), Prüfung und Start von Gemini-Stationen, Limit-Erkennung im Übersetzer, Probe `gemini-status-probe`. Vorher als eigener Refactor: Modell-Zwischenspeicher, Prozessstart und Limit-Zeile für Codex und Gemini geteilt. Den Ersatzwert in `useAgentAvailability.ts` um die zwei Felder ergänzt; die Oberfläche zeigt Gemini weiter nicht.
+
+**Empfehlung je Stufe (vom Benutzer freigegeben):** `helium` für alle drei Stufen, Denkaufwand `low` / `medium` / `high`.
+
+**Geprüft:** `scripts/check.ps1` Exit 0, 85 Tests (`cargo test --lib`) grün, `cargo check --release` Exit 0. Die App wurde nicht gestartet.
+
+**Belegt ohne Modellaufruf** (`agy` 1.6.3, `gemini-status-probe`):
+
+1. Konto (Adresse gekürzt), `gemini-helium` (Standardmodell) und `gemini-4-hydrogen` mit `low`–`xhigh`, Wochenfenster 29 % verbraucht, installiert und neueste 1.6.3.
+2. Mit fehlender `VERWALTER_GEMINI_PATH`-Datei, gekürztem `PATH` und umgebogenem `LOCALAPPDATA`: „Gemini: nicht installiert“, Exit 0.
+3. Leer mit Reset in 3 Stunden: `rate_limit_event` `rejected` und „Gemini usage limit reached: …“. Reset in 5 Tagen: keine Limit-Zeile, Satz mit Datum. Nicht leer: Satz von `agy` unverändert.
+4. Manifest-Version 9.9.9: `has_update` wahr; 1.6.3: falsch.
+5. Am Code gelesen: Claude- und Codex-Zweig in Verfügbarkeit und Kontingent sind unverändert, die neuen Felder kommen dazu.
+6. Die Probe nennt `gemini-helium` für mechanisch (low), standard (medium), heikel (high), `gemini-4-hydrogen` für keine Stufe.
+
+**Abweichungen:** Die voreingestellte Stufe eines Modells ist die erste Zeile aus `agy models` (beide: `high`). Google nennt für Hydrogen `medium` als Voreinstellung; `agy` gibt das in der Liste nicht aus.
+
+**Laufzeit ungeprüft:** Anmelden, Kontowechsel und `agy update` (nicht ausgeführt, sie ändern Konto und Installation), die neuen Commands und Ereignisse in der laufenden App, Start einer Gemini-Station, Limit-Erkennung in einer echten Session.
+
+🟡 **Risiko:** Wie `agy usage --json` ein leeres Fenster meldet, ist nicht gemessen. Fehlt dort `remaining_fraction` statt `0` zu sein, erkennt der Übersetzer das Limit nicht und zeigt den Fehlersatz von `agy`. Dagegen spricht, dass die Ausgabe andere leere Werte mitschreibt.
