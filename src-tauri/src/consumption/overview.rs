@@ -8,7 +8,7 @@ use ts_rs::TS;
 
 use super::cache::ConsumptionCache;
 use super::model::QuotaSample;
-use super::quota::{median, quota_windows};
+use super::quota::{median, quota_windows, window_key};
 use super::{analysis_cached, transcript_meta, transcript_of};
 use crate::db::consumption::{self as rows, OverviewSession};
 use crate::db::{Database, quota as quota_rows};
@@ -202,7 +202,7 @@ fn current_window(inputs: &Inputs, now_ms: f64) -> Option<QuotaWindowNow> {
         .iter()
         .filter(|sample: &&QuotaSample| sample.resets_at.is_some() && sample.five_hour.is_some())
         .max_by(|first: &&QuotaSample, second: &&QuotaSample| first.at.total_cmp(&second.at))?;
-    let resets_at = latest.resets_at?;
+    let resets_at = window_key(latest.resets_at?);
     let resets_ms = resets_at as f64 * 1000.0;
     if resets_ms <= now_ms {
         return None;

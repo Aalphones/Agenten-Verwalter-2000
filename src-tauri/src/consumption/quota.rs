@@ -7,11 +7,16 @@ use super::summary::SummaryRow;
 const FIVE_HOURS_MS: f64 = 5.0 * 60.0 * 60.0 * 1000.0;
 const DAY_MS: f64 = 24.0 * 60.0 * 60.0 * 1000.0;
 
+/// Fenster-Ende auf die Minute: die Quellen melden dasselbe Ende auf die Sekunde verschieden.
+pub fn window_key(resets_at: i64) -> i64 {
+    (resets_at + 30).div_euclid(60) * 60
+}
+
 pub fn quota_windows(samples: &[QuotaSample], rows: &[SummaryRow]) -> Vec<QuotaWindow> {
     let mut grouped: BTreeMap<i64, Vec<&QuotaSample>> = BTreeMap::new();
     for sample in samples {
         if let Some(reset) = sample.resets_at {
-            grouped.entry(reset).or_default().push(sample);
+            grouped.entry(window_key(reset)).or_default().push(sample);
         }
     }
     let mut windows = Vec::new();
