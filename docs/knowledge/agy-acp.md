@@ -87,3 +87,11 @@ Der erste Turn einer leeren Session liest rund 12 500 Tokens. 24 kurze Nachricht
 - Ein stdio-Server mit unbekanntem `command` ließ `session/new` und `session/resume` gelingen; auf stderr kam nichts.
 - Ein Werkzeug des Servers aus `eagerMcpServers` und eines ohne Eintrag liefen beide. Der Stand eines Servers kommt in keiner Meldung vor.
 - Nicht gemessen: ob `agy` ein `command` wie `npx` (`.cmd`) findet, ob der Zusatz ein Zusammenfassen übersteht, und ab wann `agy` einen neuen Zusatz speichert, wenn danach kein Turn folgt.
+
+## Hooks über den Übersetzer (Phase 5)
+
+- Unter Windows bleibt die Antwort der fensterlosen Release-exe über `cmd.exe /d /s /c` mit der Pipe `| findstr "^"` erhalten. Der Messhook schlief zwei Sekunden und sperrte mit Exit 2. Die Antwort von `codex-hook` kam nach 2 296 ms mit `permissionDecision: "deny"`, Grund `MESSUNG_GESPERRT` und Prozess-Exit 0.
+- `gemini-hook <Base64url ohne Padding> <Sekunden> <Werkzeuge>` antwortet mit ASCII-JSON. Die Werkzeugliste trennt Namen mit Komma. `conversationId` wird zu `session_id`, `toolCall.id` zu `tool_use_id`. Der Claude-Hook bekommt den Pfad aus `transcriptPath` im Format von Antigravity.
+- `^run_command$` liefert `CommandLine` als `PowerShell.command`. Bei `^(write_file|edit_file)$` wird `Path` zu `file_path`. `Write` bekommt `Content` als `content`, `Edit` bekommt `Target` und `Replacement` als `old_string` und `new_string`. Wie bei Codex fällt `Edit` auf `MultiEdit` zurück, wenn nur dieser Name passt.
+- Vor dem Werkzeug bedeutet `{}` keine Einwände. Nachher bleibt die Ausgabe bei `{}` erhalten. Für `systemMessage` oder einen Sperrgrund enthält [`overwriteResult`](https://antigravity.google/docs/hooks?tab=cli) die bisherige Ausgabe samt Rückmeldung.
+- Mit `agy` 1.6.3 kamen die Sperrgründe für Shell und Datei einschließlich Umlauten als `tool call denied by pre-tool hook` an. Beim erlaubten Befehl waren sowohl die ursprüngliche Ausgabe als auch die angehängte Rückmeldung im Werkzeugergebnis und der Modellantwort zu sehen.

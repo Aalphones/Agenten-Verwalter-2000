@@ -14,7 +14,7 @@ Ziel: Sessions und Stationen laufen mit Gemini und dem Google-Konto des Benutzer
 | 2 | Gemeinsamer Rahmen der Übersetzer | [phase-2-uebersetzer-rahmen.md](phase-2-uebersetzer-rahmen.md) | standard | complete |
 | 3 | Gemini-Übersetzer: Chat, Werkzeuge, Freigaben, Modi | [phase-3-gemini-uebersetzer.md](phase-3-gemini-uebersetzer.md) | heikel | complete |
 | 4 | Anweisungen, Skills und MCP-Server | [phase-4-anweisungen-mcp.md](phase-4-anweisungen-mcp.md) | standard | complete |
-| 5 | Hooks | [phase-5-hooks.md](phase-5-hooks.md) | heikel | pending |
+| 5 | Hooks | [phase-5-hooks.md](phase-5-hooks.md) | heikel | complete |
 | 6 | Konto, Modelle, Kontingent und Aktualisierung im Core | [phase-6-konto-kontingent-update.md](phase-6-konto-kontingent-update.md) | standard | pending |
 | 7 | Oberfläche: Modellmenü, Einstellungen mit Update-Knöpfen, Kontingent | [phase-7-oberflaeche.md](phase-7-oberflaeche.md) | standard | pending |
 | 8 | Stationen, Doku und Release | [phase-8-stationen-abschluss.md](phase-8-stationen-abschluss.md) | standard | pending |
@@ -81,7 +81,7 @@ Namen sind verbindlich.
 ## Konfidenz: hier bin ich am unsichersten
 
 1. **Hängende Antworten:** Von fünf gleichzeitig laufenden Proben kam bei zweien 60 s lang nichts; einzeln wiederholt waren sie nach 6 bis 8 s fertig. Check: Phase 3, dieselbe Nachricht dreimal gleichzeitig mit 180 s Zeitlimit.
-2. **Hooks über die fensterlose `verwalter.exe`:** `agy` startet Hooks über `cmd.exe`; ob es auf ein Programm ohne Konsole wartet, ist nicht gemessen. Check: erster Schritt in Phase 5, vor allem anderen Code.
+2. **Hooks über die fensterlose `verwalter.exe`:** [Phase 5](phase-5-hooks.md#report-back) bestätigte unter Windows die Sperrantwort über `cmd.exe` und `findstr` nach 2 296 ms sowie die Wirkung im Release-Bau mit `agy acp`.
 3. **Fehlermeldung bei leerem Kontingent:** nicht auslösbar, ohne es zu verbrauchen. Der Übersetzer fragt deshalb nach jedem Fehler `agy usage --json`, statt den Text zu deuten.
 
 ## Finale Abnahmekriterien

@@ -34,9 +34,32 @@ Vor jedem weiteren Code: Release-Bau der exe (`pnpm tauri build --no-bundle`), d
 
 ## Checkliste
 
-- [ ] Gemeinsamen Teil des Adapters nach `translator/hooks.rs` ziehen; `gemini/hook_adapter.rs`, `gemini/hook_file.rs`, Unterbefehl in `main.rs`.
-- [ ] `load_codex` in `load_translator` umbenennen.
-- [ ] ADR 103 „Hooks“, `docs/knowledge/agy-acp.md`, Code-Map.
-- [ ] `scripts/check.ps1`.
+- [x] Gemeinsamen Teil des Adapters nach `translator/hooks.rs` ziehen; `gemini/hook_adapter.rs`, `gemini/hook_file.rs`, Unterbefehl in `main.rs`.
+- [x] `load_codex` in `load_translator` umbenennen.
+- [x] ADR 103 „Hooks“, `docs/knowledge/agy-acp.md`, Code-Map.
+- [x] `scripts/check.ps1`.
 
 ## Report-Back
+
+**Messung vor der Umsetzung.** `pnpm tauri build --no-bundle` erzeugte die fensterlose Release-exe. Über `cmd.exe /d /s /c`, `codex-hook` mit zehn Sekunden Zeitlimit, JSON auf stdin und `| findstr "^"` lieferte der Hook nach zwei Sekunden Schlaf und Exit 2 nach insgesamt 2 296 ms `permissionDecision: "deny"` mit `MESSUNG_GESPERRT`. Die Pipeline endete mit Exit 0. Ein Konsolenprogramm war nicht nötig.
+
+**Wirkung.** Vor einem neuen und einem fortgesetzten Verlauf schreibt der Übersetzer die passenden Benutzer-Hooks und genehmigten Projektgruppen in den Workspace. Bei fehlenden Freigaben oder Einrichtungsfehlern erscheint ein gemeinsamer Hinweis. Der Adapter sperrt eigene Fehler über die JSON-Antwort. Rückmeldungen nach einem Aufruf ergänzt er über `overwriteResult` ([ADR 103](../../decisions/103-neutrales-agenten-modell.md#hooks)).
+
+**Release-Probe.** Vier Nachrichten mit `gemini-probe`, `agy` 1.6.3, `gemini-helium` und `low` bei 73,2 % Wochenrest vor der Probe. Der im Debug-Profil gebaute Probentreiber startete eine per Hash verglichene Kopie der Release-exe im Scratchpad. Nur dort lagen Prüfeinstellungen und Testdatei.
+
+| Aufruf | Beobachtung |
+|---|---|
+| `Write-Output STOPP42` | Exit 2 des Hooks sperrte mit „Befehl gesperrt für Köln“. |
+| `edit_file` für `geschuetzt.txt` | „Änderung für München gesperrt“. Der Hook bekam den absoluten Pfad, `vorher` und `nachher`. Die Datei enthielt danach weiter `vorher`. |
+| `Write-Output FREI42` | Exit 0. Die Ausgabe enthielt `FREI42` und „Nachlauf geprüft“. Die vom Nachlauf geschriebene Datei enthielt genau diesen einen Aufruf. |
+| `grep -r suchmarke geschuetzt.txt` | `guard-shell-grep.sh` sperrte. Der direkte Vergleich mit `codex-hook` ergab denselben Grund. |
+
+Die Session-ID stimmte bei allen fünf protokollierten Hook-Aufrufen. Direkt am Release-Unterbefehl lieferten ungültiges Base64 für Shell und Datei, ein fehlendes Befehlsfeld und `ask` jeweils `deny` mit Grund und Exit 0. Ein reiner Edit-Hook ließ `write_file` durch, ein Write-Hook sperrte es.
+
+**Ohne Modellnachricht.** Die Steueranfrage gelang bei einer blockierten Anlage von `.agents` und bei nicht genehmigter Projektgruppe mit je einem Hinweis. Ohne passende Hooks verschwand die alte Datei. Nach Freigabe und Fortsetzen war der Datei-Matcher mit 22 Sekunden für einen Hook mit sieben Sekunden Zeitlimit registriert. Anschließend wurde die Prüfung des Zielordners ergänzt. Mit und ohne konfigurierte Hooks blieb die Datei hinter einer Junction unverändert, die Session lief mit einem Hinweis weiter. Beim Fortsetzen im normalen Ordner blieb der freigegebene Hook registriert.
+
+**Finaler Release-Bau.** Nach der Prüfung des Zielordners erzeugte `gemini-probe` mit einer Steueranfrage die Hook-Datei neu. Die darin registrierten Befehle lieferten bei lokaler Wiederholung der fünf Aufrufe über `cmd.exe` wieder beide Sperrgründe mit Umlauten, die Freigabe, die um den Nachlauf ergänzte Ausgabe und die Sperre des grep-Aufrufs. Insgesamt vier Modellnachrichten, danach 70,1 % Wochenrest.
+
+**Prüfkette.** `scripts/check.ps1 -SkipFormat` endete mit `exit 0`. `cargo test --lib` meldete 85 bestanden und 0 fehlgeschlagen. `git status --untracked-files=all` zeigte als neue Dateien ausschließlich die beiden vorgesehenen Gemini-Module. Keine Einstellungsdatei und keine Probendatei landete im Repository.
+
+**Grenzen.** 🟡 App nicht gestartet. Das Chatbild, die Ausführung unter anderen Betriebssystemen und gleichzeitige Starts im selben Workspace sind ungeprüft. Scheitert der Start des Adapters erst nach der Einrichtung, kann `agy` die Aktion durchlassen.

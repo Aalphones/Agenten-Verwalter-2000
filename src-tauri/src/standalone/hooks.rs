@@ -277,7 +277,9 @@ impl Hooks {
         let stdin = hook_input(call, EVENT_NAME);
         let mut verdict = HookVerdict::None;
         for entry in matching {
-            match run_hook(&bash, entry, call.cwd, &stdin, cancel, None) {
+            match run_hook(&bash, entry, call.cwd, &stdin, cancel, None)
+                .unwrap_or(HookVerdict::None)
+            {
                 HookVerdict::Deny(reason) => return HookVerdict::Deny(reason),
                 HookVerdict::Ask => verdict = HookVerdict::Ask,
                 HookVerdict::Allow if verdict == HookVerdict::None => verdict = HookVerdict::Allow,
@@ -294,8 +296,19 @@ impl Hooks {
         event: &str,
         message: &mut Option<String>,
     ) -> HookVerdict {
+        Self::run_translator(command, timeout, call, event, message).unwrap_or(HookVerdict::None)
+    }
+
+    /// Gemini sperrt bei Startfehlern, Codex und Autark protokollieren sie nur.
+    pub fn run_translator(
+        command: &str,
+        timeout: Duration,
+        call: &HookCall,
+        event: &str,
+        message: &mut Option<String>,
+    ) -> std::io::Result<HookVerdict> {
         let Ok(bash) = shell::bash_path() else {
-            return HookVerdict::Deny("Hook-Shell fehlt.".into());
+            return Ok(HookVerdict::Deny("Hook-Shell fehlt.".into()));
         };
         let hooks = Self::single(command.into(), timeout);
         run_hook(
@@ -330,7 +343,7 @@ fn run_hook(
     stdin: &str,
     cancel: &AtomicBool,
     edit_message: Option<&mut Option<String>>,
-) -> HookVerdict {
+) -> std::io::Result<HookVerdict> {
     let mut command = Command::new(bash);
     command
         .arg("-c")
@@ -344,8 +357,8 @@ fn run_hook(
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(error) => {
-            eprintln!("Hook startet nicht ({error}): {}", entry.command);
-            return HookVerdict::None;
+            eprintln!("Hook startet nicht ({error})");
+            return Err(error);
         }
     };
     // Eigener Thread fürs Schreiben: ein Hook, der stdin nicht liest, darf uns nicht blockieren.
@@ -367,7 +380,7 @@ fn run_hook(
             .any(|reader| !reader.is_finished())
         {
             if started.elapsed() >= entry.timeout {
-                return HookVerdict::Deny("Zeitlimit des Hooks erreicht.".into());
+                return Ok(HookVerdict::Deny("Zeitlimit des Hooks erreicht.".into()));
             }
             thread::sleep(Duration::from_millis(5));
         }
@@ -378,10 +391,10 @@ fn run_hook(
         *message = parsed_output(&stdout)
             .and_then(|value| value["systemMessage"].as_str().map(str::to_owned));
         if matches!(waited, Waited::TimedOut) {
-            return HookVerdict::Deny("Zeitlimit des Hooks erreicht.".into());
+            return Ok(HookVerdict::Deny("Zeitlimit des Hooks erreicht.".into()));
         }
     }
-    match waited {
+    Ok(match waited {
         Waited::Exited(BLOCKING_EXIT_CODE) => HookVerdict::Deny(block_reason(&stdout, &stderr)),
         Waited::Exited(0) => decision_of(&stdout),
         Waited::Exited(code) => {
@@ -401,7 +414,7 @@ fn run_hook(
             HookVerdict::None
         }
         Waited::Cancelled => HookVerdict::None,
-    }
+    })
 }
 
 fn spawn_reader(mut stream: impl Read + Send + 'static) -> thread::JoinHandle<String> {

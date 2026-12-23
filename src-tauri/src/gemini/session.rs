@@ -62,6 +62,8 @@ struct Session<'a> {
 
 pub fn run(args: AgentArgs, peer: &Peer) -> Result<(), String> {
     let cwd = env::current_dir().map_err(|e| e.to_string())?;
+    let home = super::home_folder();
+    let warning = super::hook_file::prepare(&home, &cwd, &args.add_dirs);
     let (tx, rx) = mpsc::channel();
     let agent = tx.clone();
     let rpc = RpcClient::start(peer, &cwd, move |msg| {
@@ -70,7 +72,6 @@ pub fn run(args: AgentArgs, peer: &Peer) -> Result<(), String> {
     .map_err(|e| format!("Gemini startet nicht: {e}"))?;
     let result = (|| {
         acp::initialize(&rpc)?;
-        let home = super::home_folder();
         let servers = mcp::load(&home, &cwd, &args);
         let super::Opened {
             id,
@@ -89,6 +90,15 @@ pub fn run(args: AgentArgs, peer: &Peer) -> Result<(), String> {
             &[],
             &files::scratchpad(&id),
         ));
+        if let Some(warning) = warning {
+            let text = format!("⚠️ Hinweis des Verwalters: {warning}");
+            output.line(&output::assistant(
+                &id,
+                vec![json!({"type":"text","text":text})],
+                0,
+                0,
+            ));
+        }
         let roots = args
             .add_dirs
             .iter()

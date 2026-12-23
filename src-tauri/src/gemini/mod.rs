@@ -1,4 +1,6 @@
 //! Unterbefehl gemini. Nur agy selbst greift auf das Google-Konto zu.
+pub mod hook_adapter;
+mod hook_file;
 pub mod instructions;
 mod mcp;
 mod options;
