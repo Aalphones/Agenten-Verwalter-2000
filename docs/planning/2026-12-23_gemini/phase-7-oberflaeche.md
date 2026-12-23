@@ -20,6 +20,7 @@ Kein neuer Bildschirm: Gemini bekommt überall den Platz, den Codex schon hat, i
 6. **`/mcp` in Gemini-Sessions:** Ein Server auf `pending` zeigt „Stand unbekannt“ statt „verbindet …“; Tooltip „agy meldet den Stand erst beim ersten Aufruf.“
 7. Übersicht, Stationskarte, Chip, „Neues Vorhaben“ und Standardmodell nennen „Gemini · <Modell>“.
 8. Alle Knöpfe sind mit der Tastatur erreichbar; Zustände werden wie bei Codex über `role="status"` gemeldet.
+9. Die Stationskarte nennt bei nutzbarem Gemini zur Komplexität auch das empfohlene Gemini-Modell, neben Claude und Codex; die empfohlenen Modelle erscheinen im Modellmenü der Station wie bei Codex.
 
 ## Checkliste
 

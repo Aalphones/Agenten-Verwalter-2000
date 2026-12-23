@@ -60,13 +60,15 @@ Namen sind verbindlich.
 
 ## Von mir gesetzt
 
+- **Alles nur, wenn auf dem System vorhanden (Vorgabe des Benutzers, 23.12.2026):** wie bei Codex. Modellmenü, Modell-Empfehlung, Kontingent-Abschnitt und Konto-Funktionen für Gemini erscheinen nur, wenn `agy` installiert und angemeldet ist. Ausnahme wie bei Codex: die Einstellungszeilen „Gemini-Konto“ (zum Anmelden) und „Gemini-Version“ (sobald `agy` installiert ist).
 - **`agy` statt Gemini CLI:** Die Gemini CLI bedient das Google-Konto nicht mehr. Ein API-Schlüssel ist nicht Teil dieses Plans. Weil die ACP-Teile getrennt liegen, bleibt der Weg offen.
 - **Kein allgemeiner Übersetzer für beide:** Codex und ACP melden Werkzeuge, Freigaben und Kontingent verschieden. Gemeinsam wird nur, was heute schon gleich ist.
 - **Hilfsläufe** (TL;DR, Retro, Commit-Vorschlag) einer Gemini-Session laufen über Claude (Haiku), wie bei Codex; sie zählen auf das Claude-Kontingent, und der Verlauf geht dafür an Anthropic. Ohne gefundene `claude.exe` gibt es für Gemini keinen Rückfall, sondern den vorhandenen Fehlersatz.
 - **Nebenfragen** gibt es in Gemini-Sessions nicht, wie bei Codex.
 - **Automatische Aktualisierung von `agy` aus** für Prozesse des Verwalters (`AGY_CLI_DISABLE_AUTO_UPDATE=1`): Der Knopf in den Einstellungen bestimmt den Zeitpunkt, und keine Station wechselt mitten im Lauf die Version.
 - **Kein automatisches Weiter bei mehr als 24 Stunden Wartezeit:** Das Wochenkontingent setzt sich bis zu sieben Tage später zurück; so lange hielte der Verwalter den Rechner wach.
-- **Keine Modell-Empfehlung je Stationsstufe:** Welches Gemini-Modell für welche Stufe taugt, ist nicht belegt. Ohne Angabe läuft das Standardmodell.
+- **Modell-Empfehlung je Stationsstufe (Entscheidung des Benutzers, 23.12.2026):** Wie bei Claude und Codex wird je Stufe ein Gemini-Modell vorgeschlagen und gilt für Stationen ohne eigene Angabe. Die Zuordnung samt Denkaufwand legt Phase 6 dem Benutzer vor; eingebaut wird nur die freigegebene.
+- **Kontingent in der Seitenleiste (Entscheidung des Benutzers, 23.12.2026):** keine eigene Kachel für Gemini, nur der Abschnitt im Kontingent-Fenster.
 - **Mitgelieferter Befehl:** nur `/compact`. Die übrigen Befehle von `agy` erscheinen nicht im Menü.
 
 ## Risiken

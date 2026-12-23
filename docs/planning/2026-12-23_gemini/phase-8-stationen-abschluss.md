@@ -11,6 +11,7 @@
 - `operating_mode` nimmt `gemini` an; `model` ist dann eine Kennung aus der Modellliste von Gemini (Liste nicht abrufbar: jede nicht leere), `effort` wie bei Codex.
 - Ist Gemini beim Anlegen oder vor dem Start nicht nutzbar, gilt dieselbe Ablehnung wie bei Codex mit „Gemini ist auf diesem Rechner nicht eingerichtet“.
 - Stationen bekommen den Stil `station`, die Werkzeuge des Verwalters und bei eingeschaltetem Review-Bericht dessen Anleitung. Automatisches Zusammenfassen und die schlanke Werkzeugliste bleiben Claude vorbehalten.
+- Eine Gemini-Station mit Komplexität und ohne Modell startet mit dem empfohlenen Modell und, ohne eigene Angabe, dem zugeordneten Denkaufwand (Phase 6). Fehlt die Empfehlung, bleibt das geerbte Modell und der Hinweis erscheint wie bei Codex.
 - `report_note` ohne `at` findet den letzten Edit, weil `agy` Dateien über `write_file` und `edit_file` ändert.
 
 ## Abnahmekriterien
