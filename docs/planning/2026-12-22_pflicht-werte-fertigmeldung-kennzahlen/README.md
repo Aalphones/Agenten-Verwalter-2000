@@ -7,7 +7,7 @@ Vier Änderungen aus der Auswertung der Stations-Läufe vom 22.12.2026 (30 Tage,
 | # | Phase | Datei | Rating | Status |
 |---|---|---|---|---|
 | 1 | Pflicht-Werte der Stations-Skripte | [phase-1-pflicht-werte.md](phase-1-pflicht-werte.md) | standard | complete |
-| 2 | Modell des Folge-Reviews je Phase | [phase-2-folge-review-modell.md](phase-2-folge-review-modell.md) | standard | pending |
+| 2 | Modell des Folge-Reviews je Phase | [phase-2-folge-review-modell.md](phase-2-folge-review-modell.md) | standard | complete |
 | 3 | Fertigmeldung: Notizen retten, bei laufendem Gate vormerken | [phase-3-fertigmeldung.md](phase-3-fertigmeldung.md) | heikel | pending |
 | 4 | Werkzeug-Weiche reparieren, Kennzahlen-Werkzeug | [phase-4-kennzahlen.md](phase-4-kennzahlen.md) | standard | pending |
 

@@ -46,6 +46,8 @@ pub struct PhaseRow {
     pub vars: BTreeMap<String, String>,
     /// Claude-Modell der Fix-Runde dieser Phase; ohne Angabe gilt das Modell der Umsetzung.
     pub fix_model: Option<ModelId>,
+    /// Claude-Modell des erneuten Reviews nach einer Fix-Runde; ohne Angabe das der meldenden Station.
+    pub followup_review_model: Option<ModelId>,
 }
 
 /// Die Spalte `vars` als JSON-Text; die Karte ist schon geprüft, ein Fehler ist also unmöglich.
@@ -104,8 +106,8 @@ pub struct StoredImplementation {
 const IMPLEMENTATION_COLUMNS: &str = "id, project_id, name, source, created_by_session_id, \
      created_at, finished_at, auto_start, stop_after_current, pending_change, cancelled_at, \
      pending_cancel, vars";
-const PHASE_COLUMNS: &str =
-    "id, implementation_id, position, key, title, description, wave, mark, vars, fix_model";
+const PHASE_COLUMNS: &str = "id, implementation_id, position, key, title, description, wave, mark, \
+     vars, fix_model, followup_review_model";
 const STATION_COLUMNS: &str = "s.id, s.phase_id, s.position, s.stage, s.model, s.by_user, \
      s.skill, s.brief, s.session_id, s.started_at, s.completed_at, s.result, s.effort, \
      s.operating_mode, s.codex_model, s.local_model, s.tier";
@@ -153,7 +155,7 @@ fn insert_phases(
         connection.execute(
             &format!(
                 "INSERT INTO implementation_phases ({PHASE_COLUMNS}) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)"
             ),
             params![
                 phase.id,
@@ -166,6 +168,11 @@ fn insert_phases(
                 phase.mark.as_ref().map(enum_to_text).transpose()?,
                 vars_to_text(&phase.vars),
                 phase.fix_model.as_ref().map(enum_to_text).transpose()?,
+                phase
+                    .followup_review_model
+                    .as_ref()
+                    .map(enum_to_text)
+                    .transpose()?,
             ],
         )?;
     }
@@ -339,6 +346,7 @@ struct StoredPhase {
     row: PhaseRow,
     mark: Option<String>,
     fix_model: Option<String>,
+    followup_review_model: Option<String>,
 }
 
 impl StoredPhase {
@@ -355,9 +363,11 @@ impl StoredPhase {
                 mark: None,
                 vars: vars_from_text(&row.get::<_, String>(8)?),
                 fix_model: None,
+                followup_review_model: None,
             },
             mark: row.get(7)?,
             fix_model: row.get(9)?,
+            followup_review_model: row.get(10)?,
         })
     }
 
@@ -365,6 +375,11 @@ impl StoredPhase {
         Ok(PhaseRow {
             mark: self.mark.as_deref().map(enum_from_text).transpose()?,
             fix_model: self.fix_model.as_deref().map(enum_from_text).transpose()?,
+            followup_review_model: self
+                .followup_review_model
+                .as_deref()
+                .map(enum_from_text)
+                .transpose()?,
             ..self.row
         })
     }
@@ -423,23 +438,25 @@ impl StoredStation {
     }
 }
 
-/// Titel, Beschreibung, Fix-Modell und Werte einer Phase.
+/// Titel, Beschreibung, Modelle und Werte einer Phase.
 pub fn update_phase_head(
     connection: &Connection,
     phase_id: &str,
     title: &str,
     description: &str,
     fix_model: Option<&ModelId>,
+    followup_review_model: Option<&ModelId>,
     vars: &BTreeMap<String, String>,
 ) -> Result<(), CommandError> {
     connection.execute(
         "UPDATE implementation_phases SET title = ?2, description = ?3, fix_model = ?4, \
-             vars = ?5 WHERE id = ?1",
+             followup_review_model = ?5, vars = ?6 WHERE id = ?1",
         params![
             phase_id,
             title,
             description,
             fix_model.map(enum_to_text).transpose()?,
+            followup_review_model.map(enum_to_text).transpose()?,
             vars_to_text(vars)
         ],
     )?;
@@ -687,6 +704,7 @@ pub struct BegunPhaseChange {
     pub title: String,
     pub description: String,
     pub fix_model: Option<ModelId>,
+    pub followup_review_model: Option<ModelId>,
     pub vars: BTreeMap<String, String>,
     pub removed_station_ids: Vec<String>,
     /// Positionen ab 0; `replace_upcoming_phases` setzt sie hinter die verbleibenden Stationen.
@@ -762,6 +780,7 @@ fn replace_upcoming_stations(
         &phase.title,
         &phase.description,
         phase.fix_model.as_ref(),
+        phase.followup_review_model.as_ref(),
         &phase.vars,
     )?;
     let first_position: u32 = connection.query_row(

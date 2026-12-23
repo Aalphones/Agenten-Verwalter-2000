@@ -210,6 +210,8 @@ pub struct PhaseView {
     pub vars: BTreeMap<String, String>,
     /// Claude-Modell der Fix-Runde dieser Phase; ohne Angabe gilt das Modell der Umsetzung.
     pub fix_model: Option<ModelId>,
+    /// Claude-Modell des erneuten Reviews nach einer Fix-Runde; ohne Angabe das der meldenden Station.
+    pub followup_review_model: Option<ModelId>,
     pub stations: Vec<StationView>,
 }
 
@@ -342,12 +344,27 @@ pub struct PhaseInput {
     #[serde(default, rename = "fix_model", skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "'fable' | 'opusplan' | 'opus' | 'sonnet' | 'haiku'")]
     pub fix_model: Option<String>,
+    /// Claude-Modell des erneuten Reviews nach einer Fix-Runde; als Text wie `fix_model`.
+    #[serde(
+        default,
+        rename = "followup_review_model",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[ts(optional, type = "'fable' | 'opusplan' | 'opus' | 'sonnet' | 'haiku'")]
+    pub followup_review_model: Option<String>,
 }
 
 impl PhaseInput {
     /// Nur nach `validate` aufrufen: dann ist ein gesetzter Name bekannt.
     pub fn fix_model_id(&self) -> Option<ModelId> {
         self.fix_model.as_deref().and_then(ModelId::family)
+    }
+
+    /// Nur nach `validate` aufrufen: dann ist ein gesetzter Name bekannt.
+    pub fn followup_review_model_id(&self) -> Option<ModelId> {
+        self.followup_review_model
+            .as_deref()
+            .and_then(ModelId::family)
     }
 }
 
@@ -519,13 +536,18 @@ pub fn validate(
         if let Some(vars) = &phase.vars {
             check_vars(&format!("{field}.vars"), vars)?;
         }
-        if let Some(model) = &phase.fix_model {
-            check_model(
-                &format!("{field}.fix_model"),
-                model,
-                Some(OperatingMode::Claude),
-                context,
-            )?;
+        for (name, model) in [
+            ("fix_model", &phase.fix_model),
+            ("followup_review_model", &phase.followup_review_model),
+        ] {
+            if let Some(model) = model {
+                check_model(
+                    &format!("{field}.{name}"),
+                    model,
+                    Some(OperatingMode::Claude),
+                    context,
+                )?;
+            }
         }
         if phase.stations.is_empty() && !begun_keys.contains(&key) {
             return Err(format!("{field}.stations: mindestens eine Station"));

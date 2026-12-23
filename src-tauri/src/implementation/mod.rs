@@ -497,8 +497,9 @@ fn fix_rounds(phase: &PhaseView) -> usize {
 
 /// Fix-Runde (Betriebsart, Modell, Aufwand und Skill der letzten Umsetzungs-Station der Phase,
 /// sonst der letzten Abschluss-Station, sonst `implement` auf Sonnet) und danach noch einmal die
-/// Stufe der meldenden Station. Trägt die Phase `fix_model`, läuft die Fix-Runde mit diesem Modell
-/// und der Betriebsart Claude (ADR 094); Aufwand, Stufe und Skill bleiben die der Vorlage.
+/// Stufe der meldenden Station. Trägt die Phase `fix_model` bzw. `followup_review_model`, läuft die
+/// Fix-Runde bzw. das erneute Review mit diesem Modell und der Betriebsart Claude (ADR 095);
+/// Aufwand, Stufe und Skill bleiben die der Vorlage.
 fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
     let last_of = |stage: &str| {
         phase
@@ -521,11 +522,11 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
             ),
         };
     if let Some(model) = phase.fix_model.clone() {
-        // Ein geerbtes Codex-Modell machte das Claude-Modell wirkungslos: Betriebsart erzwingen.
-        fix_plan.model = Some(model);
-        fix_plan.operating_mode = Some(OperatingMode::Claude);
-        fix_plan.codex_model = None;
-        fix_plan.local_model = None;
+        force_claude_model(&mut fix_plan, model);
+    }
+    let mut review_plan = reporting.plan();
+    if let Some(model) = phase.followup_review_model.clone() {
+        force_claude_model(&mut review_plan, model);
     }
     let row = |stage: String,
                plan: StationPlan,
@@ -560,12 +561,20 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
         ),
         row(
             reporting.stage.clone(),
-            reporting.plan(),
+            review_plan,
             reporting.tier,
             reporting.skill.clone(),
             reporting.brief.clone(),
         ),
     ]
+}
+
+/// Setzt das Claude-Modell samt Betriebsart: ein geerbtes Codex-Modell machte es sonst wirkungslos.
+fn force_claude_model(plan: &mut StationPlan, model: ModelId) {
+    plan.model = Some(model);
+    plan.operating_mode = Some(OperatingMode::Claude);
+    plan.codex_model = None;
+    plan.local_model = None;
 }
 
 /// Was eine Station von ihrer Session wissen muss; die Registry liest es kurz unter der
@@ -611,6 +620,7 @@ pub fn build_view(
             mark: phase.mark,
             vars: phase.vars.clone(),
             fix_model: phase.fix_model.clone(),
+            followup_review_model: phase.followup_review_model.clone(),
             stations: stored
                 .stations
                 .iter()
@@ -895,6 +905,7 @@ pub fn phase_rows(
             mark: None,
             vars: vars_of(input.vars.as_ref()),
             fix_model: input.fix_model_id(),
+            followup_review_model: input.followup_review_model_id(),
         });
     }
     (phases, stations)

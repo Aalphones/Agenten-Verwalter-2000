@@ -176,6 +176,7 @@ impl SessionRegistry {
                 title,
                 description,
                 phase.fix_model.as_ref(),
+                phase.followup_review_model.as_ref(),
                 &phase.vars,
             )
         })?;

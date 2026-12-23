@@ -50,6 +50,7 @@ fn phase_with(mut stations: Vec<StationView>, reporting: usize) -> PhaseView {
         mark: None,
         vars: Default::default(),
         fix_model: None,
+        followup_review_model: None,
         stations,
     }
 }

@@ -20,11 +20,17 @@ Rating: standard. Das Feld folgt Stelle für Stelle dem Vorbild `fix_model` (ADR
 
 ## Checkliste
 
-- [ ] Migration `<nächste Nummer>_phase_followup_review_model.sql` (`ALTER TABLE implementation_phases ADD COLUMN followup_review_model TEXT`), in `migrations.rs` registrieren.
-- [ ] Feld an jeder oben genannten `fix_model`-Stelle nachziehen, auch in `BegunPhaseChange` und `update_phase_head` (eine begonnene Phase darf das Feld bekommen).
-- [ ] `fix_stations`: Modellwahl der zweiten Station nach dem Muster des `fix_model`-Blocks.
-- [ ] Schema beider Werkzeuge in `tools.rs`, Beschreibung: „Claude-Modell des erneuten Reviews nach einer Fix-Runde dieser Phase; ohne Angabe das Modell der meldenden Station“.
-- [ ] `src-tauri/src/implementation/tests.rs` übersetzt; `pnpm bindings`.
-- [ ] Glossar und Code-Map; ein Satz in `docs/decisions/095-modell-der-fix-runde.md` unter „Folgen“, dass das Folge-Review ein eigenes Feld bekommen hat. `scripts/check.ps1` grün.
+- [x] Migration `<nächste Nummer>_phase_followup_review_model.sql` (`ALTER TABLE implementation_phases ADD COLUMN followup_review_model TEXT`), in `migrations.rs` registrieren.
+- [x] Feld an jeder oben genannten `fix_model`-Stelle nachziehen, auch in `BegunPhaseChange` und `update_phase_head` (eine begonnene Phase darf das Feld bekommen).
+- [x] `fix_stations`: Modellwahl der zweiten Station nach dem Muster des `fix_model`-Blocks.
+- [x] Schema beider Werkzeuge in `tools.rs`, Beschreibung: „Claude-Modell des erneuten Reviews nach einer Fix-Runde dieser Phase; ohne Angabe das Modell der meldenden Station“.
+- [x] `src-tauri/src/implementation/tests.rs` übersetzt; `pnpm bindings`.
+- [x] Glossar und Code-Map; ein Satz in `docs/decisions/095-modell-der-fix-runde.md` unter „Folgen“, dass das Folge-Review ein eigenes Feld bekommen hat. `scripts/check.ps1` grün.
 
 ## Report-Back
+
+Umgesetzt: Migration 035, Feld `followup_review_model` an allen `fix_model`-Stellen, Werkzeug-Schema, Bindings. Die Betriebsart-Erzwingung teilen sich Fix-Runde und erneutes Review (`force_claude_model` in `implementation/mod.rs`).
+
+Belegt: Prüfkette `exit 0`, 85 Rust-Tests grün; auf einer Datenbank-Kopie lief die Migration durch (`user_version` 34 → 35, Spalte vorhanden). AK 1–3 und 5 am Code gelesen: beide Felder laufen durch dieselbe Prüfschleife in `validate`, `fix_stations` ändert die zweite Station nur bei gesetztem Feld, `implementation_get` mit `details` serialisiert die Ansicht samt `followupReviewModel`, kein Code der Oberfläche liest das Feld.
+
+Laufzeit ungeprüft: Anlegen mit dem Feld, die angehängte Review-Station nach `fix_needed` und die Ausgabe von `implementation_get` in der laufenden App.

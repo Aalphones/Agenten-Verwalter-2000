@@ -11,4 +11,8 @@ vars: { [key in string]: string },
 /**
  * Claude-Modell der Fix-Runde dieser Phase; ohne Angabe gilt das Modell der Umsetzung.
  */
-fixModel: ModelId | null, stations: Array<StationView>, };
+fixModel: ModelId | null, 
+/**
+ * Claude-Modell des erneuten Reviews nach einer Fix-Runde; ohne Angabe das der meldenden Station.
+ */
+followupReviewModel: ModelId | null, stations: Array<StationView>, };

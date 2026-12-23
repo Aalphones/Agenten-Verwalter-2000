@@ -15,4 +15,8 @@ vars?: { [key: string]: string },
  * Claude-Modell der Fix-Runde dieser Phase; als Text gelesen, damit `validate` einen
  * unbekannten Namen beim Feld nennt.
  */
-fix_model?: 'fable' | 'opusplan' | 'opus' | 'sonnet' | 'haiku', };
+fix_model?: 'fable' | 'opusplan' | 'opus' | 'sonnet' | 'haiku', 
+/**
+ * Claude-Modell des erneuten Reviews nach einer Fix-Runde; als Text wie `fix_model`.
+ */
+followup_review_model?: 'fable' | 'opusplan' | 'opus' | 'sonnet' | 'haiku', };

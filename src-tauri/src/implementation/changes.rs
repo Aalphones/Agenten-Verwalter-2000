@@ -303,6 +303,7 @@ pub fn plan_change(
                     .trim()
                     .to_owned(),
                 fix_model: input.fix_model_id(),
+                followup_review_model: input.followup_review_model_id(),
                 vars: required_vars::stored_vars(Some(view), inputs, input, required),
                 removed_station_ids: upcoming_stations(phase)
                     .map(|station: &StationView| station.id.clone())

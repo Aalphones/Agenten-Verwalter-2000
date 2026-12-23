@@ -2,9 +2,9 @@
 
 **Aktiver Plan:** [Pflicht-Werte, Fertigmeldung, Kennzahlen](docs/planning/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md)
 
-**Phase:** 1/4 — Pflicht-Werte der Stations-Skripte (complete; Laufzeit ungeprüft)
+**Phase:** 2/4 — Modell des Folge-Reviews je Phase (complete; Laufzeit ungeprüft, Phase 1 ebenso)
 
-**Nächster Schritt:** Phase 2 „Modell des Folge-Reviews je Phase“
+**Nächster Schritt:** Phase 3 „Fertigmeldung: Notizen retten, bei laufendem Gate vormerken“
 
 **Zuletzt archiviert (Dynamische Claude-Modellliste):** [docs/archive/2026-12/2026-12-22_claude-modellliste.md](docs/archive/2026-12/2026-12-22_claude-modellliste.md), Release `v1.3.0` — alle drei Phasen complete, Prüfkette grün. 🟡 Auf Wunsch abgeschlossen; Wiederaufnahme einer Session mit konkreter Version und gemeldete Kontextgröße einer älteren Version sind ungeprüft.
 
