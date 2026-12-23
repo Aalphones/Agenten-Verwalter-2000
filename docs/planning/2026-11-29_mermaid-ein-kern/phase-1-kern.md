@@ -24,12 +24,14 @@
 
 ## Checkliste
 
-- [ ] `src/lib/mermaidCore.ts` anlegen: Inhalt aus `mermaidRepair.ts` übernehmen; `stripWrappers` in `stripFence` und `stripInit` teilen; `REPAIRED_TITLE` und `repairsText` (heute `DIAGRAM_REPAIRED_TITLE`, `diagramRepairsText` samt Label-Tabelle) aus `reportTexts.ts` herziehen; `MermaidRenderer`, `DrawnMermaid`, `renderWithRepair` nach dem Muster von `draw` in `useMermaid.ts`.
-- [ ] `useMermaid.ts`: `draw` entfernen, `renderWithRepair` nutzen; `MermaidDrawing` importiert `MermaidRepair` aus dem Kern.
-- [ ] `ReportDiagram.tsx` umstellen (siehe AK).
-- [ ] `reportTexts.ts`: die umgezogenen Texte und den Import von `MermaidRepair` entfernen.
-- [ ] `mermaidRepair.ts` löschen; alle Importe zeigen auf `@/lib/mermaidCore`.
-- [ ] `src-tauri/src/report/mermaid_check.rs`: Modul-Kommentar verweist auf `src/lib/mermaidCore.ts` statt `mermaidRepair.ts`; `check_flow_line`-Kommentar nennt `repairFlowLine` im Kern.
-- [ ] Doc: `docs/code-map.md` — Bericht-Zeile nennt `mermaidCore.ts` (in `src/lib/`) statt `mermaidRepair.ts`; Zeile zu `src/lib/` ergänzen.
+- [x] `src/lib/mermaidCore.ts` anlegen: Inhalt aus `mermaidRepair.ts` übernehmen; `stripWrappers` in `stripFence` und `stripInit` teilen; `REPAIRED_TITLE` und `repairsText` (heute `DIAGRAM_REPAIRED_TITLE`, `diagramRepairsText` samt Label-Tabelle) aus `reportTexts.ts` herziehen; `MermaidRenderer`, `DrawnMermaid`, `renderWithRepair` nach dem Muster von `draw` in `useMermaid.ts`.
+- [x] `useMermaid.ts`: `draw` entfernen, `renderWithRepair` nutzen; `MermaidDrawing` importiert `MermaidRepair` aus dem Kern.
+- [x] `ReportDiagram.tsx` umstellen (siehe AK).
+- [x] `reportTexts.ts`: die umgezogenen Texte und den Import von `MermaidRepair` entfernen.
+- [x] `mermaidRepair.ts` löschen; alle Importe zeigen auf `@/lib/mermaidCore`.
+- [x] `src-tauri/src/report/mermaid_check.rs`: Modul-Kommentar verweist auf `src/lib/mermaidCore.ts` statt `mermaidRepair.ts`; `check_flow_line`-Kommentar nennt `repairFlowLine` im Kern.
+- [x] Doc: `docs/code-map.md` — Bericht-Zeile nennt `mermaidCore.ts` (in `src/lib/`) statt `mermaidRepair.ts`; Zeile zu `src/lib/` ergänzen.
 
 ## Report-Back
+
+Umgesetzt, Prüfkette grün. Abweichung: `ReportSummaryPicture.tsx` nutzte ebenfalls `stripWrappers` und ruft jetzt `stripFence` und `stripInit`; das Gesamtbild des Fazits zeigt damit neu auch den Hinweis „Automatisch ausgebessert“. Nicht in der laufenden App angesehen.

@@ -6,7 +6,7 @@ Mermaid wird heute an vier Stellen verarbeitet: im Review-Bericht (React, `src/f
 
 | # | Phase | Datei | Rating | Status |
 |---|---|---|---|---|
-| 1 | Gemeinsamer Kern, Bericht zieht um | [phase-1-kern.md](phase-1-kern.md) | standard | pending |
+| 1 | Gemeinsamer Kern, Bericht zieht um | [phase-1-kern.md](phase-1-kern.md) | standard | complete |
 | 2 | Erzeugte Kopie für die Betrachter | [phase-2-betrachter.md](phase-2-betrachter.md) | standard | pending |
 | 3 | Gemeinsame Fallliste und Proben | [phase-3-faelle.md](phase-3-faelle.md) | mechanisch | pending |
 

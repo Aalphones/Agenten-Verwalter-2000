@@ -1,3 +1,6 @@
+// Kern der Mermaid-Verarbeitung. Ohne `import`, ohne React und ohne `document`: die Datei wird für die
+// Artefakt-Betrachter einzeln übersetzt.
+
 /** Was die Reparatur an einem Mermaid-Text geändert hat; je Art ein Satz im Hinweis unter dem Schaubild. */
 export const MERMAID_REPAIRS = [
   'fence',
@@ -13,6 +16,17 @@ export interface RepairedMermaid {
   code: string;
   repairs: readonly MermaidRepair[];
 }
+
+export const REPAIRED_TITLE = 'Automatisch ausgebessert:';
+
+const REPAIR_LABEL: Readonly<Record<MermaidRepair, string>> = {
+  fence: 'Codeblock-Zaun entfernt',
+  init: 'eigene Farb- und Themenvorgaben entfernt',
+  nodeLabel: 'Knotentexte in Anführungszeichen gesetzt',
+  edgeLabel: 'Kantentexte in Anführungszeichen gesetzt',
+  endNode: 'Knoten „end“ in „endNode“ umbenannt',
+  semicolon: 'Semikolon in Nachrichten ersetzt',
+};
 
 const FENCE_OPEN = /^\s*```\s*(mermaid)?\s*$/i;
 const FENCE_CLOSE = /^\s*```\s*$/;
@@ -49,30 +63,28 @@ function firstLine(code: string): string {
   return code.split('\n').find((line: string) => line.trim() !== '') ?? '';
 }
 
-/** Entfernt die Hülle, die nie zum Schaubild gehört: einen mitgelieferten Codeblock-Zaun und `%%{init …}%%`-Köpfe,
- *  deren eigene Farben und Themen die Farben der App überschreiben würden. Läuft immer, vor dem ersten Zeichnen. */
-export function stripWrappers(code: string): RepairedMermaid {
-  const repairs: MermaidRepair[] = [];
-  let lines: string[] = code.split('\n');
+/** Entfernt einen mitgelieferten Codeblock-Zaun, der nie zum Schaubild gehört. */
+export function stripFence(code: string): RepairedMermaid {
+  const lines: string[] = code.split('\n');
   const openIndex: number = lines.findIndex((line: string) => line.trim() !== '');
-  if (openIndex >= 0 && FENCE_OPEN.test(lines[openIndex] ?? '')) {
-    lines = lines.slice(openIndex + 1);
-    let closeIndex: number = lines.length - 1;
-    while (closeIndex >= 0 && (lines[closeIndex] ?? '').trim() === '') {
-      closeIndex -= 1;
-    }
-    if (closeIndex >= 0 && FENCE_CLOSE.test(lines[closeIndex] ?? '')) {
-      lines = lines.slice(0, closeIndex);
-    }
-    repairs.push('fence');
+  if (openIndex < 0 || !FENCE_OPEN.test(lines[openIndex] ?? '')) {
+    return { code, repairs: [] };
   }
-  let result: string = lines.join('\n');
-  const withoutInit: string = result.replace(INIT_DIRECTIVE, '');
-  if (withoutInit !== result) {
-    result = withoutInit;
-    repairs.push('init');
+  let inner: string[] = lines.slice(openIndex + 1);
+  let closeIndex: number = inner.length - 1;
+  while (closeIndex >= 0 && (inner[closeIndex] ?? '').trim() === '') {
+    closeIndex -= 1;
   }
-  return { code: result, repairs };
+  if (closeIndex >= 0 && FENCE_CLOSE.test(inner[closeIndex] ?? '')) {
+    inner = inner.slice(0, closeIndex);
+  }
+  return { code: inner.join('\n'), repairs: ['fence'] };
+}
+
+/** Entfernt `%%{init …}%%`-Köpfe, deren eigene Farben und Themen die Farben der App überschreiben würden. */
+export function stripInit(code: string): RepairedMermaid {
+  const withoutInit: string = code.replace(INIT_DIRECTIVE, '');
+  return { code: withoutInit, repairs: withoutInit === code ? [] : ['init'] };
 }
 
 /** Setzt einen Knoten- oder Kantentext in Anführungszeichen, wenn er Zeichen enthält, die Mermaid sonst als Syntax
@@ -211,4 +223,49 @@ export function repairSyntax(code: string): RepairedMermaid {
     return repaired;
   }
   return { code: [...head, repaired.code].join('\n'), repairs: repaired.repairs };
+}
+
+/** Die Ausbesserungen eines Schaubilds als ein Satz, ohne Wiederholungen. */
+export function repairsText(repairs: readonly MermaidRepair[]): string {
+  return [...new Set(repairs)].map((repair: MermaidRepair) => REPAIR_LABEL[repair]).join(', ');
+}
+
+/** Der Teil von Mermaid, den das Zeichnen braucht. */
+export interface MermaidRenderer {
+  render(id: string, code: string): Promise<{ svg: string }>;
+}
+
+export interface DrawnMermaid {
+  svg: string;
+  repairs: readonly MermaidRepair[];
+}
+
+/** Zeichnet das Original; ist es nicht lesbar, die ausgebesserte Fassung. Scheitert auch die, gilt der Fehler des
+ *  Originals, weil er auf die Stelle im Text zeigt, die der Agent geschrieben hat. `removeStrays` räumt die
+ *  Hilfselemente weg, die Mermaid bei einem Fehler liegen lässt. */
+export async function renderWithRepair(
+  renderer: MermaidRenderer,
+  code: string,
+  nextId: () => string,
+  removeStrays: (id: string) => void,
+): Promise<DrawnMermaid> {
+  const id: string = nextId();
+  try {
+    const result = await renderer.render(id, code);
+    return { svg: result.svg, repairs: [] };
+  } catch (reason: unknown) {
+    removeStrays(id);
+    const repaired: RepairedMermaid = repairSyntax(code);
+    if (repaired.repairs.length === 0) {
+      throw reason;
+    }
+    const retryId: string = nextId();
+    try {
+      const result = await renderer.render(retryId, repaired.code);
+      return { svg: result.svg, repairs: repaired.repairs };
+    } catch {
+      removeStrays(retryId);
+      throw reason;
+    }
+  }
 }

@@ -2,7 +2,6 @@ import { useRef } from 'react';
 import type { ReactElement } from 'react';
 import { ReportFigureFrame } from '@/features/report/ReportFigureFrame';
 import { hasDiff, mermaidView, readableClasses } from '@/features/report/mermaidDiff';
-import { stripWrappers, type RepairedMermaid } from '@/features/report/mermaidRepair';
 import {
   DIAGRAM_FAILED_TITLE,
   DIAGRAM_LOADING_TEXT,
@@ -16,6 +15,14 @@ import {
 import { useMermaid, type MermaidDrawing } from '@/features/report/useMermaid';
 import { useVisibleOnce } from '@/features/report/useVisibleOnce';
 import type { SummaryPicture } from '@/lib/bindings/SummaryPicture';
+import {
+  REPAIRED_TITLE,
+  repairsText,
+  stripFence,
+  stripInit,
+  type MermaidRepair,
+  type RepairedMermaid,
+} from '@/lib/mermaidCore';
 import { useColorSchemeVersion } from '@/lib/useColorSchemeVersion';
 import './ReportDiagram.css';
 import './ReportSummaryPicture.css';
@@ -30,10 +37,13 @@ export function ReportSummaryPicture({ picture }: ReportSummaryPictureProps): Re
   // Die Farben des Unterschieds stehen im Mermaid-Text; ein neues Farbschema rechnet ihn neu.
   useColorSchemeVersion();
   const isVisible: boolean = useVisibleOnce(canvasRef);
-  const cleaned: RepairedMermaid = stripWrappers(picture.mermaid);
+  const unfenced: RepairedMermaid = stripFence(picture.mermaid);
+  const cleaned: RepairedMermaid = stripInit(unfenced.code);
   const code: string = readableClasses(cleaned.code);
   const view: string = hasDiff(code) ? mermaidView(code, 'diff') : code;
   const drawing: MermaidDrawing = useMermaid(view, isVisible);
+  const repairs: readonly MermaidRepair[] =
+    drawing.kind === 'ready' ? [...unfenced.repairs, ...cleaned.repairs, ...drawing.repairs] : [];
 
   function renderCanvas(): ReactElement {
     if (drawing.kind === 'ready') {
@@ -62,6 +72,11 @@ export function ReportSummaryPicture({ picture }: ReportSummaryPictureProps): Re
         <div ref={canvasRef} className="report-diagram__canvas">
           {renderCanvas()}
         </div>
+        {repairs.length > 0 && (
+          <p className="report-diagram__repaired">
+            <b>{REPAIRED_TITLE}</b> {repairsText(repairs)}
+          </p>
+        )}
         <p className="report-diagram__legend">
           <span className="report-diagram__legend-add">{LEGEND_ADDED_LABEL}</span>
           <span className="report-diagram__legend-chg">{LEGEND_CHANGED_LABEL}</span>

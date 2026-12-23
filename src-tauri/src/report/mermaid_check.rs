@@ -1,6 +1,6 @@
 //! Prüft ein eingereichtes Mermaid-Schaubild auf die Schreibfehler, an denen Mermaid scheitert
 //! oder die die Farben der App überschreiben. Gemeldet wird nur, was nachweislich bricht; die
-//! Oberfläche bessert dieselben Muster beim Zeichnen aus (`mermaidRepair.ts`), hier lernt der
+//! Oberfläche bessert dieselben Muster beim Zeichnen aus (`src/lib/mermaidCore.ts`), hier lernt der
 //! Agent sie beim Einreichen.
 
 const FENCE: &str = "Ohne Codeblock-Zaun (```mermaid … ```) einreichen, nur den Mermaid-Text.";
@@ -137,7 +137,7 @@ fn close_of(line: &str, from: usize, close: &str) -> Option<usize> {
     None
 }
 
-/// Eine Zeile eines Flussdiagramms, so gelesen wie `repairFlowLine` in der Oberfläche: Text in
+/// Eine Zeile eines Flussdiagramms, so gelesen wie `repairFlowLine` in `src/lib/mermaidCore.ts`: Text in
 /// Anführungszeichen wird übersprungen, Text zwischen `|…|` ist ein Kantentext.
 fn check_flow_line(line: &str, found: &mut Vec<&'static str>) {
     let trimmed: &str = line.trim();

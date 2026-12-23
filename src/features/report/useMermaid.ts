@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 import type mermaidModule from 'mermaid';
 import { resolveColorTokens } from '@/features/report/cssColors';
-import {
-  repairSyntax,
-  type MermaidRepair,
-  type RepairedMermaid,
-} from '@/features/report/mermaidRepair';
+import { renderWithRepair, type DrawnMermaid, type MermaidRepair } from '@/lib/mermaidCore';
 import { useColorSchemeVersion } from '@/lib/useColorSchemeVersion';
 
 /** Nur der Typ: das Paket selbst wird erst von `loadMermaid` nachgeladen. */
@@ -94,33 +90,6 @@ function nextId(): string {
   return `report-mermaid-${String(drawn)}`;
 }
 
-/** Zeichnet das Original; ist es nicht lesbar, die ausgebesserte Fassung. Scheitert auch die, gilt der Fehler des
- *  Originals, weil er auf die Stelle im Text zeigt, die der Agent geschrieben hat. */
-async function draw(
-  mermaid: MermaidApi,
-  code: string,
-): Promise<{ svg: string; repairs: readonly MermaidRepair[] }> {
-  const id: string = nextId();
-  try {
-    const result = await mermaid.render(id, code);
-    return { svg: result.svg, repairs: [] };
-  } catch (reason: unknown) {
-    removeStrays(id);
-    const repaired: RepairedMermaid = repairSyntax(code);
-    if (repaired.repairs.length === 0) {
-      throw reason;
-    }
-    const retryId: string = nextId();
-    try {
-      const result = await mermaid.render(retryId, repaired.code);
-      return { svg: result.svg, repairs: repaired.repairs };
-    } catch {
-      removeStrays(retryId);
-      throw reason;
-    }
-  }
-}
-
 /** Zeichnet `code`, sobald `isActive` wahr ist; zeichnet neu, wenn sich Text oder Farbschema ändern. Bis dahin bleibt
  *  die zuletzt gezeichnete Fassung stehen. */
 export function useMermaid(code: string, isActive: boolean): MermaidDrawing {
@@ -135,7 +104,7 @@ export function useMermaid(code: string, isActive: boolean): MermaidDrawing {
     loadMermaid()
       .then(async (mermaid: MermaidApi) => {
         configure(mermaid);
-        const result = await draw(mermaid, code);
+        const result: DrawnMermaid = await renderWithRepair(mermaid, code, nextId, removeStrays);
         if (!controller.signal.aborted) {
           setDrawing({ kind: 'ready', svg: result.svg, repairs: result.repairs });
         }

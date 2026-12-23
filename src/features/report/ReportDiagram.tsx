@@ -11,22 +11,23 @@ import {
 import { entryKey } from '@/features/report/reportDigest';
 import { hasDiff, mermaidView, readableClasses } from '@/features/report/mermaidDiff';
 import {
-  stripWrappers,
-  type MermaidRepair,
-  type RepairedMermaid,
-} from '@/features/report/mermaidRepair';
-import {
   DIAGRAM_FAILED_TITLE,
   DIAGRAM_LOADING_TEXT,
-  DIAGRAM_REPAIRED_TITLE,
   DIAGRAM_TAG,
   SOURCE_LABEL,
   diagramModeLabel,
-  diagramRepairsText,
 } from '@/features/report/reportTexts';
 import { useMermaid, type MermaidDrawing } from '@/features/report/useMermaid';
 import { useVisibleOnce } from '@/features/report/useVisibleOnce';
 import type { ReportFigure } from '@/lib/bindings/ReportFigure';
+import {
+  REPAIRED_TITLE,
+  repairsText,
+  stripFence,
+  stripInit,
+  type MermaidRepair,
+  type RepairedMermaid,
+} from '@/lib/mermaidCore';
 import { useColorSchemeVersion } from '@/lib/useColorSchemeVersion';
 import { DIAGRAM_MODES, useReportStore, type DiagramMode } from '@/stores/report';
 import './ReportDiagram.css';
@@ -54,13 +55,14 @@ export function ReportDiagram({ scope, figure, mermaid }: ReportDiagramProps): R
   useColorSchemeVersion();
   const isVisible: boolean = useVisibleOnce(canvasRef);
   // Zaun und `init`-Kopf weg, bevor die Ansichten die erste Zeile als Diagrammart lesen.
-  const cleaned: RepairedMermaid = stripWrappers(mermaid);
+  const unfenced: RepairedMermaid = stripFence(mermaid);
+  const cleaned: RepairedMermaid = stripInit(unfenced.code);
   const code: string = readableClasses(cleaned.code);
   const isDiff: boolean = hasDiff(code);
   const view: string = isDiff ? mermaidView(code, mode) : code;
   const drawing: MermaidDrawing = useMermaid(view, isVisible);
   const repairs: readonly MermaidRepair[] =
-    drawing.kind === 'ready' ? [...cleaned.repairs, ...drawing.repairs] : [];
+    drawing.kind === 'ready' ? [...unfenced.repairs, ...cleaned.repairs, ...drawing.repairs] : [];
   const commenting: ReportCommenting = useReportCommenting();
   const target: EntryTarget = { entry: figure.entry, label: figure.caption };
 
@@ -141,7 +143,7 @@ export function ReportDiagram({ scope, figure, mermaid }: ReportDiagramProps): R
       </div>
       {repairs.length > 0 && (
         <p className="report-diagram__repaired">
-          <b>{DIAGRAM_REPAIRED_TITLE}</b> {diagramRepairsText(repairs)}
+          <b>{REPAIRED_TITLE}</b> {repairsText(repairs)}
         </p>
       )}
       {isDiff && mode === 'diff' && (
