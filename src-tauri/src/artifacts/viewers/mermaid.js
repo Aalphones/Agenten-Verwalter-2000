@@ -13,7 +13,8 @@
     showLoadError(error, 'Die Datei lässt sich nicht laden.');
     return;
   }
-  viewer.setMeta(`${viewer.formatSize(new Blob([loaded.text]).size)} · ${loaded.text.split(/\r?\n/).length} Zeilen`);
+  const sizeMeta = `${viewer.formatSize(new Blob([loaded.text]).size)} · ${loaded.text.split(/\r?\n/).length} Zeilen`;
+  viewer.setMeta(sizeMeta);
   const sourceView = lines(loaded.text);
   const notice = loaded.truncated ? [capNotice()] : [];
 
@@ -29,6 +30,10 @@
     viewer.setMeta(`Kein gültiges Diagramm: ${diagram.message}`);
     viewer.stage.replaceChildren(...notice, sourceView);
     return;
+  }
+  if (diagram.repairs.length > 0) {
+    const { REPAIRED_TITLE, repairsText } = window.mermaidCore;
+    viewer.setMeta(`${sizeMeta} · ${REPAIRED_TITLE} ${repairsText(diagram.repairs)}`);
   }
   const zoomTools = addZoomTools(diagram);
   addViewSwitch([
@@ -52,14 +57,25 @@
   async function drawDiagram(source) {
     const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: isDark ? 'dark' : 'default' });
-    let svg;
+    // Ein `%%{init}%%`-Kopf bleibt: hier gelten keine App-Farben, das Artefakt darf sein Thema setzen.
+    const { stripFence, renderWithRepair } = window.mermaidCore;
+    const fenced = stripFence(source);
+    let attempt = 0;
+    // Der erste Versuch heißt `diagram`: an diesem Namen hängen gespeicherte Kommentar-Anker.
+    const nextId = () => (++attempt === 1 ? 'diagram' : `diagram-${attempt}`);
+    // Mermaid lässt bei einem Fehler seine Hilfselemente im Body zurück.
+    const removeStrays = (id) => {
+      document.getElementById(`d${id}`)?.remove();
+      document.getElementById(id)?.remove();
+    };
+    let drawn;
     try {
-      ({ svg } = await window.mermaid.render('diagram', source));
+      drawn = await renderWithRepair(window.mermaid, fenced.code, nextId, removeStrays);
     } catch (error) {
-      // Mermaid lässt bei einem Fehler sein Fehler-Element im Body zurück.
-      document.getElementById('ddiagram')?.remove();
       return { ok: false, message: String(error?.message ?? error).split('\n')[0] };
     }
+    const { svg } = drawn;
+    const repairs = [...fenced.repairs, ...drawn.repairs];
     const frame = document.createElement('div');
     frame.style.cssText = 'position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none';
     const canvas = document.createElement('div');
@@ -128,7 +144,7 @@
       frame.addEventListener('pointercancel', end);
     });
     window.addEventListener('resize', fit);
-    return { ok: true, frame, fit, zoomIn: () => zoomCentered(ZOOM_STEP), zoomOut: () => zoomCentered(1 / ZOOM_STEP) };
+    return { ok: true, repairs, frame, fit,zoomIn: () => zoomCentered(ZOOM_STEP), zoomOut: () => zoomCentered(1 / ZOOM_STEP) };
   }
 
   // Die `id`s stammen von Mermaid (`flowchart-A-0`); sie bleiben Anker, auch nach „Neu laden“.

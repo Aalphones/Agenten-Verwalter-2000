@@ -25,13 +25,18 @@
 
 ## Checkliste
 
-- [ ] `scripts/gen-viewer-mermaid.mjs` schreiben (Fortschrittszeile nicht nötig, läuft unter einer Sekunde).
-- [ ] `pnpm viewers` ausführen, `mermaid-core.js` einchecken.
-- [ ] `package.json`-Skripte und `check`-Kette.
-- [ ] `viewers/mod.rs` erweitern.
-- [ ] `mermaid.js` und `markdown.js` umstellen.
-- [ ] Betrachter von Hand ansehen: eine `.mmd` mit `A[vault.ts (Baum)] --> B` im Artefakte-Ordner eines Vorhabens zeigt das Schaubild und den Hinweis; dasselbe als Block in einer `.md`.
-- [ ] ADR 077 schreiben.
-- [ ] Doc: `docs/code-map.md` (Artefakt-Betrachter: `mermaid-core.js` erzeugt aus `src/lib/mermaidCore.ts`), `docs/conventions/linting.md` (neuer erster Schritt `viewers:check`), `AGENTS.md`-Befehlstabelle (`pnpm viewers`).
+- [x] `scripts/gen-viewer-mermaid.mjs` schreiben (Fortschrittszeile nicht nötig, läuft unter einer Sekunde).
+- [x] `pnpm viewers` ausführen, `mermaid-core.js` einchecken.
+- [x] `package.json`-Skripte und `check`-Kette.
+- [x] `viewers/mod.rs` erweitern.
+- [x] `mermaid.js` und `markdown.js` umstellen.
+- [x] Betrachter von Hand ansehen: eine `.mmd` mit `A[vault.ts (Baum)] --> B` im Artefakte-Ordner eines Vorhabens zeigt das Schaubild und den Hinweis; dasselbe als Block in einer `.md`.
+- [x] ADR 077 schreiben.
+- [x] Doc: `docs/code-map.md` (Artefakt-Betrachter: `mermaid-core.js` erzeugt aus `src/lib/mermaidCore.ts`), `docs/conventions/linting.md` (neuer erster Schritt `viewers:check`), `AGENTS.md`-Befehlstabelle (`pnpm viewers`).
 
 ## Report-Back
+
+- Umgesetzt wie beschrieben. Zusätzlich: `pnpm viewers:check` läuft auch in `.github/workflows/check.yml`; `eslint.config.js` hat einen Block für `scripts/**/*.mjs`.
+- Veraltet-Probe: nach einer angehängten Zeile in `mermaidCore.ts` ohne `pnpm viewers` endet `pnpm viewers:check` mit Exit 1 und dem Satz „mermaid-core.js ist veraltet — pnpm viewers ausführen.“; nach Rücknahme Exit 0.
+- Sichtprobe headless im Browser (Seiten wie `viewers::render` zusammengesetzt, ohne Kommentar-Brücke und CSP des Artefakt-Servers, dunkles Thema): `.mmd` zeigt Schaubild und Hinweis; `.md` zeigt Schaubild mit Hinweis, der nicht ausbesserbare Block bleibt Code, der heile Block hat keinen Hinweis.
+- Offen: nicht in der App selbst angesehen.

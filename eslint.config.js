@@ -38,5 +38,14 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
     ...tseslint.configs.disableTypeChecked,
   },
+  {
+    files: ['scripts/**/*.mjs'],
+    ...tseslint.configs.disableTypeChecked,
+    // Nach dem Spread: `disableTypeChecked` bringt eigene `languageOptions` mit.
+    languageOptions: {
+      ...tseslint.configs.disableTypeChecked.languageOptions,
+      globals: globals.node,
+    },
+  },
   eslintConfigPrettier,
 );

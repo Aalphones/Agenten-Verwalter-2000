@@ -18,6 +18,7 @@ const XML: &str = include_str!("xml.js");
 const CSV: &str = include_str!("csv.js");
 const PDF: &str = include_str!("pdf.js");
 const MERMAID: &str = include_str!("mermaid.js");
+const MERMAID_CORE: &str = include_str!("mermaid-core.js");
 const FOLDER: &str = include_str!("folder.js");
 
 /// Das Skript des Betrachters für den Typ; `None` → die Oberfläche zeigt die Rest-Karte. Ein neuer
@@ -51,11 +52,18 @@ fn needs_tree(kind: ArtifactKind) -> bool {
     )
 }
 
+/// Diese Betrachter zeichnen Mermaid und bekommen die erzeugte Kopie des Kerns vor ihr Skript (ADR 077).
+fn needs_mermaid_core(kind: ArtifactKind) -> bool {
+    matches!(kind, ArtifactKind::Mermaid | ArtifactKind::Markdown)
+}
+
 /// Die fertige Betrachter-Seite für `file`, ohne Kommentar-Brücke (die hängt der Server an).
 pub fn render(kind: ArtifactKind, file: &str) -> Option<String> {
     let page_script = page(kind)?;
     let script = if needs_tree(kind) {
         format!("{TREE}\n{page_script}")
+    } else if needs_mermaid_core(kind) {
+        format!("{MERMAID_CORE}\n{page_script}")
     } else {
         page_script.to_owned()
     };

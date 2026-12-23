@@ -26,6 +26,7 @@
     .md img { max-width: 100%; }
     .md hr { border: 0; border-top: 1px solid var(--border); }
     .md-mermaid { margin: 1em 0; text-align: center; overflow: auto; }
+    .md .md-mermaid-note { margin: -0.5em 0 1em; text-align: center; color: var(--fg-muted); font-size: 12px; }
     .md input[type='checkbox'] { margin-right: 6px; }
     .md li.task-list-item { list-style: none; margin-left: -1.4em; }
   `;
@@ -199,22 +200,34 @@
     }
     const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     window.mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark ? 'dark' : 'default' });
+    const { renderWithRepair, repairsText, REPAIRED_TITLE } = window.mermaidCore;
     let counter = 0;
+    const nextId = () => `mermaid-${++counter}`;
+    // Mermaid lässt bei einem Fehler seine Hilfselemente im Body zurück.
+    const removeStrays = (id) => {
+      document.getElementById(`d${id}`)?.remove();
+      document.getElementById(id)?.remove();
+    };
     for (const code of mermaidBlocks) {
-      counter += 1;
-      const id = `mermaid-${counter}`;
+      let drawn;
       try {
-        const { svg } = await window.mermaid.render(id, code.textContent);
-        const holder = document.createElement('div');
-        holder.className = 'md-mermaid';
-        holder.innerHTML = svg;
-        const pre = code.parentElement;
-        holder.id = pre.id;
-        holder.setAttribute('data-anchor', '');
-        pre.replaceWith(holder);
+        drawn = await renderWithRepair(window.mermaid, code.textContent, nextId, removeStrays);
       } catch {
-        // Ungültiger Block: bleibt als Code stehen; mermaid lässt sein Fehler-Element im Body zurück.
-        document.getElementById(`d${id}`)?.remove();
+        // Auch ausgebessert ungültig: der Block bleibt als Code stehen.
+        continue;
+      }
+      const holder = document.createElement('div');
+      holder.className = 'md-mermaid';
+      holder.innerHTML = drawn.svg;
+      const pre = code.parentElement;
+      holder.id = pre.id;
+      holder.setAttribute('data-anchor', '');
+      pre.replaceWith(holder);
+      if (drawn.repairs.length > 0) {
+        const note = document.createElement('p');
+        note.className = 'md-mermaid-note';
+        note.textContent = `${REPAIRED_TITLE} ${repairsText(drawn.repairs)}`;
+        holder.after(note);
       }
     }
   }

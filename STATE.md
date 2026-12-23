@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** `docs/planning/2026-11-29_mermaid-ein-kern/`
-**Phase:** 2/3 — Erzeugte Kopie für die Betrachter (pending)
-**Nächster Schritt:** [phase-2-betrachter.md](docs/planning/2026-11-29_mermaid-ein-kern/phase-2-betrachter.md) umsetzen. Geparkt: [Gemini als Betriebsart](docs/planning/2026-12-23_gemini/README.md), noch nicht begonnen.
+**Phase:** 3/3 — Gemeinsame Fallliste und Proben (pending)
+**Nächster Schritt:** [phase-3-faelle.md](docs/planning/2026-11-29_mermaid-ein-kern/phase-3-faelle.md) umsetzen. Geparkt: [Gemini als Betriebsart](docs/planning/2026-12-23_gemini/README.md), noch nicht begonnen.
 
 **Zuletzt archiviert (Pflicht-Werte, Fertigmeldung, Kennzahlen):** [docs/archive/2026-12/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md](docs/archive/2026-12/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md) (ADR 101, 102, Migrationen 035, 036), Release `v1.4.0` — alle vier Phasen complete, Prüfkette und 85 Tests grün. 🟡 Nicht in der laufenden App gelaufen; Prüfwege in den Report-Backs.
 
