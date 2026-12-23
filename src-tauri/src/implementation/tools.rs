@@ -41,10 +41,6 @@ const MAX_BERICHT_CHARS: usize = 20000;
 pub struct ImplementationTools;
 
 impl ToolSet for ImplementationTools {
-    fn prefix(&self) -> &'static str {
-        "implementation_"
-    }
-
     /// Eine Station meldet sich immer fertig; das Nachladen kostete sonst je Station einen Aufruf.
     fn always_loaded(&self, app: &AppHandle, session_id: &str) -> &'static [&'static str] {
         let is_station: bool = app

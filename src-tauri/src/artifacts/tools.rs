@@ -15,10 +15,6 @@ const NO_REGISTRY: &str = "Der Verwalter startet noch";
 pub struct ArtifactTools;
 
 impl ToolSet for ArtifactTools {
-    fn prefix(&self) -> &'static str {
-        "artifact_"
-    }
-
     fn tools(&self) -> Vec<ToolSpec> {
         vec![
             ToolSpec {

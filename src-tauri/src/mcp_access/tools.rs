@@ -1,11 +1,10 @@
 //! Werkzeug-Sätze des MCP-Zugangs (ADR 046): jedes Feature stellt seine Werkzeuge als einen Satz
-//! mit gemeinsamem Präfix bereit; `mcp_access::tool_sets` listet alle.
+//! bereit; `mcp_access::tool_sets` listet alle. Ein Aufruf geht an den Satz, der den Namen führt,
+//! deshalb kommt jeder Name in genau einem Satz vor.
 use serde_json::Value;
 use tauri::AppHandle;
 
 pub trait ToolSet: Send + Sync {
-    /// Gemeinsamer Präfix aller Werkzeuge, z. B. "artifact_".
-    fn prefix(&self) -> &'static str;
     fn tools(&self) -> Vec<ToolSpec>;
     fn call(&self, call: &ToolCall) -> ToolResult;
 

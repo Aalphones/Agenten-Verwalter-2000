@@ -14,6 +14,7 @@ pub mod cache;
 pub mod classify;
 pub mod compare;
 pub mod implementation;
+pub mod kpis;
 pub mod model;
 pub mod overview;
 pub mod probe;

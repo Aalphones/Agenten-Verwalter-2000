@@ -35,10 +35,6 @@ const NO_DIFFERENCE: &str = "keine Abweichung";
 pub struct DesignTools;
 
 impl ToolSet for DesignTools {
-    fn prefix(&self) -> &'static str {
-        "design_"
-    }
-
     fn tools(&self) -> Vec<ToolSpec> {
         vec![
             ToolSpec {

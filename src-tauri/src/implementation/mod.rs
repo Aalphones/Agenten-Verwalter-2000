@@ -42,7 +42,7 @@ pub const IMPLEMENTATION_REMOVED_EVENT: &str = "implementation://removed";
 pub const START_DELAY: Duration = Duration::from_secs(10);
 
 /// Stufe der eingehängten Station nach einem Review mit Befund.
-const FIX_STAGE: &str = "Fix-Runde";
+pub const FIX_STAGE: &str = "Fix-Runde";
 /// Stufe der Station, deren Modell und Skill die Fix-Runde übernimmt.
 const BUILD_STAGE: &str = "Umsetzung";
 /// Stufe der Station, deren Modell und Skill die Fix-Runde übernimmt, wenn die Phase keine

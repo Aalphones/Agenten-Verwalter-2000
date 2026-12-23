@@ -40,6 +40,7 @@ fn main() -> ExitCode {
     let mut model: Option<String> = None;
     let mut base_minus: Option<u32> = None;
     let mut days: Option<u32> = None;
+    let mut range_days: Option<i64> = None;
     let mut markdown: Option<Detail> = None;
     let mut json = false;
     let mut args = std::env::args().skip(1);
@@ -54,7 +55,7 @@ fn main() -> ExitCode {
                 database_path = args.next().map(PathBuf::from);
             }
             "backfill" | "compare" | "implementation" | "quota" | "whatif" | "rules"
-            | "context" => {
+            | "context" | "kpis" => {
                 database_mode = Some(arg.clone());
                 database_path = args.next().map(PathBuf::from);
             }
@@ -62,7 +63,11 @@ fn main() -> ExitCode {
             "--metric" => metric = args.next().unwrap_or(metric),
             "--model" => model = args.next(),
             "--base-minus" => base_minus = args.next().and_then(|v| v.parse().ok()),
-            "--days" => days = args.next().and_then(|v| v.parse().ok()),
+            "--days" => {
+                let value = args.next();
+                days = value.as_ref().and_then(|v| v.parse().ok());
+                range_days = value.as_ref().and_then(|v| v.parse().ok());
+            }
             "--db" => database_path = args.next().map(PathBuf::from),
             "--session" => session_id = args.next(),
             "--md" => {
@@ -91,6 +96,7 @@ fn main() -> ExitCode {
                 base_minus,
                 model,
                 days,
+                range_days,
             },
         );
     }
@@ -204,6 +210,7 @@ struct DatabaseProbeOptions<'a> {
     base_minus: Option<u32>,
     model: Option<String>,
     days: Option<u32>,
+    range_days: Option<i64>,
 }
 
 fn database_probe(mode: &str, database_path: &Path, options: DatabaseProbeOptions<'_>) -> ExitCode {
@@ -214,6 +221,7 @@ fn database_probe(mode: &str, database_path: &Path, options: DatabaseProbeOption
         base_minus,
         model,
         days,
+        range_days,
     } = options;
     if is_app_database(database_path) {
         eprintln!(
@@ -236,6 +244,7 @@ fn database_probe(mode: &str, database_path: &Path, options: DatabaseProbeOption
         "quota" => quota_probe(&database, days.unwrap_or(30)),
         "whatif" => whatif_probe(&database, stage, base_minus, model, days.unwrap_or(14)),
         "rules" => rules_probe(&database, days.unwrap_or(30)),
+        "kpis" => kpis_probe(&database, range_days),
         "context" => match extra.and_then(Path::to_str) {
             Some(id) => context_probe(&database, id),
             None => Err("Aufruf: consumption-probe context <Kopie> <Session-ID>".to_owned()),
@@ -255,6 +264,14 @@ fn database_probe(mode: &str, database_path: &Path, options: DatabaseProbeOption
             ExitCode::FAILURE
         }
     }
+}
+
+fn kpis_probe(database: &Database, requested: Option<i64>) -> Result<(), String> {
+    let days = verwalter_lib::consumption::kpis::range_days(requested)?;
+    let text = verwalter_lib::consumption::kpis::consumption_kpis(database, days, now_ms())?;
+    println!("{text}");
+    eprintln!("Zeilen: {}", text.lines().count());
+    Ok(())
 }
 
 fn quota_probe(database: &Database, days: u32) -> Result<(), String> {

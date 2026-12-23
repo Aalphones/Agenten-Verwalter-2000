@@ -59,10 +59,6 @@ const MAX_STEP_CHARS: usize = 160;
 pub struct ReportTools;
 
 impl ToolSet for ReportTools {
-    fn prefix(&self) -> &'static str {
-        "report_"
-    }
-
     fn tools(&self) -> Vec<ToolSpec> {
         vec![note_spec(), figure_spec(), screen_spec()]
     }

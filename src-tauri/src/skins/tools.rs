@@ -47,10 +47,6 @@ const MAX_USAGE_DAYS: u64 = 90;
 pub struct SkinTools;
 
 impl ToolSet for SkinTools {
-    fn prefix(&self) -> &'static str {
-        "skin_"
-    }
-
     fn tools(&self) -> Vec<ToolSpec> {
         specs()
     }

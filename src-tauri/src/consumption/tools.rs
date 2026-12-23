@@ -25,6 +25,7 @@ const QUOTA: &str = "quota_history";
 const PROBE: &str = "context_probe";
 const WHATIF: &str = "consumption_whatif";
 const RULES: &str = "consumption_rules";
+const KPIS: &str = "consumption_kpis";
 const NO_REGISTRY: &str = "Der Verwalter startet noch";
 const NO_DATABASE: &str = "Die Datenbank ist nicht verfügbar";
 const OUTSIDE_PROJECT: &str = "Diese Session gehört nicht zu deinem Vorhaben.";
@@ -35,10 +36,6 @@ const DEFAULT_COMPARE_RANGE_DAYS: u32 = 30;
 pub struct ConsumptionTools;
 
 impl ToolSet for ConsumptionTools {
-    fn prefix(&self) -> &'static str {
-        "consumption_"
-    }
-
     fn tools(&self) -> Vec<ToolSpec> {
         vec![
             ToolSpec {
@@ -100,6 +97,11 @@ impl ToolSet for ConsumptionTools {
                 description: "Zeigt Kosten, Ladungen und ungenutzte Regeldateien im gewählten Zeitraum.",
                 input_schema: json!({"type":"object","properties":{"range_days":{"type":"integer","minimum":1,"maximum":365}},"additionalProperties":false}),
             },
+            ToolSpec {
+                name: KPIS,
+                description: "Kennzahlen über alle Umsetzungen: Kosten je Stufe und Modell, Fix-Schleifen, Stations-Schritte, Fertigmeldungen, Kontingent und Planänderungen. Zeitraum Standard 30 Tage.",
+                input_schema: json!({"type":"object","properties":{"range_days":{"type":"integer","minimum":1,"maximum":90}},"additionalProperties":false}),
+            },
         ]
     }
 
@@ -118,6 +120,7 @@ impl ToolSet for ConsumptionTools {
             PROBE => context_probe(call, &registry, &database),
             WHATIF => whatif(call, &database),
             RULES => rules(call, &database),
+            KPIS => kpis(call, &database),
             other => Err(format!("Unbekanntes Werkzeug: {other}")),
         };
         outcome.unwrap_or_else(ToolResult::Err)
@@ -412,6 +415,20 @@ fn rules(call: &ToolCall, database: &Database) -> Result<ToolResult, String> {
     let inventory = super::rules::rule_inventory(&summaries, &roots, days, now_ms());
     Ok(ToolResult::Ok {
         text: render_rules(&inventory, days, 6000),
+        structured: None,
+    })
+}
+
+#[derive(Deserialize)]
+struct KpiArguments {
+    range_days: Option<i64>,
+}
+
+fn kpis(call: &ToolCall, database: &Database) -> Result<ToolResult, String> {
+    let args: KpiArguments = parse(call.arguments)?;
+    let days = super::kpis::range_days(args.range_days)?;
+    Ok(ToolResult::Ok {
+        text: super::kpis::consumption_kpis(database, days, now_ms())?,
         structured: None,
     })
 }

@@ -113,6 +113,14 @@ fn list(app: &AppHandle, session_id: &str, tool_sets: &[Box<dyn ToolSet>]) -> Va
     json!({ "tools": tools })
 }
 
+/// Der Satz, der das Werkzeug führt; `None` bei einem Namen, den keiner kennt.
+pub fn set_for<'a>(tool_sets: &'a [Box<dyn ToolSet>], name: &str) -> Option<&'a dyn ToolSet> {
+    tool_sets
+        .iter()
+        .map(Box::as_ref)
+        .find(|set: &&dyn ToolSet| set.tools().iter().any(|spec| spec.name == name))
+}
+
 fn call(
     app: &AppHandle,
     session_id: &str,
@@ -123,13 +131,7 @@ fn call(
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return error(id, INVALID_PARAMS, "Parameter name fehlt");
     };
-    let set = tool_sets
-        .iter()
-        .map(Box::as_ref)
-        .find(|set: &&dyn ToolSet| {
-            name.starts_with(set.prefix()) && set.tools().iter().any(|spec| spec.name == name)
-        });
-    let Some(set) = set else {
+    let Some(set) = set_for(tool_sets, name) else {
         return error(id, INVALID_PARAMS, &format!("Unbekanntes Werkzeug: {name}"));
     };
     if !set.offered(app) {

@@ -50,10 +50,6 @@ const KIND_IMAGE: &str = "image";
 pub struct VaultTools;
 
 impl ToolSet for VaultTools {
-    fn prefix(&self) -> &'static str {
-        "vault_"
-    }
-
     fn tools(&self) -> Vec<ToolSpec> {
         vec![
             ToolSpec {

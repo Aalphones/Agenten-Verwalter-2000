@@ -3,14 +3,17 @@
 //! Aufruf:
 //!   mcp-probe <url> <schlüssel> [list | call <name> <json>] [--negative]
 //!   mcp-probe <konfigurationsdatei> [list | call <name> <json>] [--negative]
+//!   mcp-probe names [<name> …]
 //!
-//! Sendet `initialize`, `notifications/initialized` und dann `tools/list` (Standard) oder
+//! `names` braucht keine laufende App: es listet die Werkzeuge aller Sätze, meldet doppelte Namen
+//! und sagt je genanntem Namen, ob die Weiche einen Satz findet. Sonst gilt: sendet `initialize`, `notifications/initialized` und dann `tools/list` (Standard) oder
 //! `tools/call`, und druckt je Anfrage Status, Köpfe und Körper. `--negative` schickt zusätzlich
 //! die Fehlfälle (ohne Schlüssel, falscher Schlüssel, falscher Host, GET, OPTIONS, text/plain,
 //! 2 MiB) und vergleicht den Status mit dem erwarteten. Die Konfigurationsdatei ist die, die der
 //! Verwalter beim Agenten-Start schreibt (`<Benutzerordner>\.verwalter\mcp\<session-id>.json`).
 //!
 //! Spricht rohes HTTP über `std::net`, damit auch `Host` und Methode frei wählbar sind.
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -18,6 +21,8 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use verwalter_lib::mcp_access::rpc::set_for;
+use verwalter_lib::mcp_access::tool_sets;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 const LARGE_BODY_BYTES: usize = 2 * 1024 * 1024;
@@ -62,10 +67,43 @@ impl Answer {
     }
 }
 
+/// Die Werkzeugnamen aller Sätze, Doppelte und je genanntem Namen das Ergebnis der Weiche.
+fn print_names(wanted: &[String]) -> ExitCode {
+    let tool_sets = tool_sets();
+    let mut counts: BTreeMap<&str, u32> = BTreeMap::new();
+    for (index, set) in tool_sets.iter().enumerate() {
+        let names: Vec<&str> = set.tools().iter().map(|spec| spec.name).collect();
+        for name in &names {
+            *counts.entry(name).or_default() += 1;
+        }
+        println!("Satz {}: {}", index + 1, names.join(", "));
+    }
+    let duplicates: Vec<&str> = counts
+        .iter()
+        .filter(|&(_, &count)| count > 1)
+        .map(|(&name, _)| name)
+        .collect();
+    println!("Namen: {} · doppelt: {duplicates:?}", counts.len());
+    for name in wanted {
+        match set_for(&tool_sets, name) {
+            Some(_) => println!("{name}: gefunden"),
+            None => println!("{name}: Unbekanntes Werkzeug: {name}"),
+        }
+    }
+    if duplicates.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let negative = args.iter().any(|arg: &String| arg == "--negative");
     args.retain(|arg: &String| arg != "--negative");
+    if args.first().map(String::as_str) == Some("names") {
+        return print_names(&args[1..]);
+    }
     let (target, rest) = match parse_target(&args) {
         Ok(found) => found,
         Err(message) => {
