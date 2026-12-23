@@ -1,5 +1,7 @@
 //! Die Datei `befunde.md`: die Mini-Retros aller Sessions eines Laufs, je Session ein Abschnitt.
-use crate::retro::model::{Claim, Correction, Effect, Fact, Failure, SessionFindings, TokenLever};
+use crate::retro::model::{
+    Claim, Correction, Effect, Fact, Failure, Pattern, SessionFindings, TokenLever,
+};
 use crate::retro::traces::HookBlock;
 use crate::sessions::model::SessionStatus;
 use crate::tldr::transcript::status_label;
@@ -111,6 +113,12 @@ fn push_session(lines: &mut Vec<String>, session: &SessionResult) {
         "Neue technische Fakten",
         &findings.facts,
         |item: &Fact| format!("{} · „{}“", one_line(&item.fact), one_line(&item.quote)),
+    );
+    push_rubric(
+        lines,
+        "Wiederverwendbare Bausteine",
+        &findings.patterns,
+        |item: &Pattern| format!("{} · „{}“", one_line(&item.pattern), one_line(&item.quote)),
     );
     push_rubric(lines, "Offen geblieben", &findings.open, |item: &String| {
         one_line(item)

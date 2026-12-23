@@ -26,6 +26,8 @@ const GET: &str = "vault_get";
 
 const SEARCH_DESCRIPTION: &str = "Durchsucht die Bibliothek des Benutzers: Wissen (Snippets, Rezepte, Ideen, Designs, Vorlagen, Skripte) und, falls vorhanden, Anweisungen, Memories, Skills, Befehle und Ausgabestile — nach Titel, Tags, Dateinamen und Text. Liefert kurze Treffer mit Pfad; Inhalte lädt vault_get.";
 const GET_DESCRIPTION: &str = "Lädt aus der Bibliothek einen Abschnitt (path und line aus vault_search), eine Datei, die Dateiliste eines Ordners oder ein Bild.";
+/// Steht in den Server-Anweisungen des MCP-Zugangs (`initialize`).
+const VAULT_INSTRUCTIONS: &str = "Bibliothek: Suche einmal mit vault_search (under: \"_vault\"), bevor du (1) etwas planst oder baust, das es als Snippet, Rezept, Vorlage, Skript oder Entwurf schon geben könnte, (2) einen Fehler untersuchst, der nach einer Falle von Werkzeug, Sprache oder Umgebung aussieht. Treffer gezielt mit vault_get laden, anpassen statt blind kopieren und den Pfad im Ergebnis nennen. Kein Treffer: ohne weiterarbeiten.";
 const UNAVAILABLE: &str =
     "Die Bibliothek ist nicht eingerichtet (Einstellungen → Skills & Umgebung → Bibliothek).";
 
@@ -106,6 +108,10 @@ impl ToolSet for VaultTools {
         };
         settings::load(&database)
             .is_ok_and(|loaded| loaded.vault_enabled && loaded.library_dir.is_some())
+    }
+
+    fn instructions(&self) -> Option<&'static str> {
+        Some(VAULT_INSTRUCTIONS)
     }
 
     fn unavailable_message(&self) -> &'static str {

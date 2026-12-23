@@ -61,6 +61,8 @@ pub struct SessionFindings {
     pub unbacked_claims: Vec<Claim>,
     pub effects: Vec<Effect>,
     pub facts: Vec<Fact>,
+    #[serde(default)]
+    pub patterns: Vec<Pattern>,
     pub open: Vec<String>,
     #[serde(default)]
     pub token_levers: Vec<TokenLever>,
@@ -98,6 +100,12 @@ pub struct Effect {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Fact {
     pub fact: String,
+    pub quote: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Pattern {
+    pub pattern: String,
     pub quote: String,
 }
 
