@@ -85,5 +85,5 @@ Je Phase im Report-Back; die wichtigste in Phase 4: statt der MCP-Probe gegen di
 ## Follow-ups
 
 - Laufzeit in der App ungeprüft: alle vier Phasen. Wege zur Prüfung in den Report-Backs.
-- Die Folgearbeit außerhalb dieses Repos (Abschnitt oben) ist offen.
+- Die Folgearbeit außerhalb dieses Repos (Abschnitt oben) ist seit dem 23.12.2026 erledigt.
 - Die Spalte „Limit“ von `quota_history` zeigt „ja“ auch bei Vorwarnungen.
