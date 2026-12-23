@@ -15,6 +15,14 @@ pub fn manifests_of(repos: &[PathBuf]) -> Vec<Manifest> {
         .collect()
 }
 
+/// Die Pflicht-Werte aller Manifeste zusammen.
+pub fn required_vars(manifests: &[Manifest]) -> BTreeSet<String> {
+    manifests
+        .iter()
+        .flat_map(|manifest: &Manifest| manifest.required_vars.iter().cloned())
+        .collect()
+}
+
 /// Schlüssel, die ein Schritt der Stufe als `{vars.<key>}` nennt und die in `vars` fehlen oder leer
 /// sind — über Start, Gate und Abschluss.
 pub fn missing_vars(

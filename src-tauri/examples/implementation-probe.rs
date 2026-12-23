@@ -9,12 +9,14 @@
 //! bzw. `… -- <Datenbank-Kopie> set-phases <Umsetzungs-ID> <JSON-Datei>` (spielt eine
 //! Plan-Änderung `{ "phases": [...] }` ein und druckt Unterschiede sowie die Stationen vorher und
 //! nachher).
+//! `--repo <Ordner>` (mehrfach) prüft bei `create` und `set-phases` die Pflicht-Werte aus den
+//! Manifesten dieser Ordner wie die App (`required_vars`).
 //! Die JSON-Datei hat die Form der Eingabe von `implementation_create` (`name`, `source`, `phases`).
 //! Geprüft wird wie in der App: ob Codex nutzbar ist, und — nennt eine Station ein Codex-Modell —
 //! gegen die Modellliste von Codex. `create` druckt zusätzlich Betriebsart und Modell je Station.
 //! Druckt den Lagebericht; Stationen gelten als nicht gestartet, weil keine Session läuft. Fehler
 //! als `FEHLER: <Satz>`.
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -38,10 +40,11 @@ use verwalter_lib::implementation::model::{
 };
 use verwalter_lib::implementation::report::Extras;
 use verwalter_lib::implementation::{
-    build_view, changes, new_rows, now_ms, plan_completion, report, tools,
+    build_view, changes, new_rows, now_ms, plan_completion, report, required_vars, tools,
 };
+use verwalter_lib::station_hooks::needs;
 
-const USAGE: &str = "Aufruf: implementation-probe <Datenbank-Kopie> create <Session-ID> <JSON-Datei> | show <Umsetzungs-ID> | report <Umsetzungs-ID> | complete <Umsetzungs-ID> <Station-ID> \"<Ergebnis>\" [--fix] | set-phases <Umsetzungs-ID> <JSON-Datei>";
+const USAGE: &str = "Aufruf: implementation-probe <Datenbank-Kopie> create <Session-ID> <JSON-Datei> | show <Umsetzungs-ID> | report <Umsetzungs-ID> | complete <Umsetzungs-ID> <Station-ID> \"<Ergebnis>\" [--fix] | set-phases <Umsetzungs-ID> <JSON-Datei>; bei create und set-phases dazu [--repo <Ordner> …]";
 
 #[derive(Deserialize)]
 struct CreateInput {
@@ -62,7 +65,9 @@ struct SetPhasesInput {
 }
 
 fn main() -> ExitCode {
-    let arguments: Vec<String> = env::args().skip(1).collect();
+    let mut arguments: Vec<String> = env::args().skip(1).collect();
+    let repos: Vec<PathBuf> = take_repos(&mut arguments);
+    let required: BTreeSet<String> = needs::required_vars(&needs::manifests_of(&repos));
     let Some(database_path) = arguments.first().map(PathBuf::from) else {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
@@ -97,15 +102,18 @@ fn main() -> ExitCode {
             )
         }
         (Some("create"), Some(session_id), Some(json_file)) => {
-            create(&database_path, session_id, Path::new(json_file))
+            create(&database_path, session_id, Path::new(json_file), &required)
         }
         (Some("show"), Some(implementation_id), None) => show(&database_path, implementation_id),
         (Some("report"), Some(implementation_id), None) => {
             inquiry_report(&database_path, implementation_id)
         }
-        (Some("set-phases"), Some(implementation_id), Some(json_file)) => {
-            set_phases(&database_path, implementation_id, Path::new(json_file))
-        }
+        (Some("set-phases"), Some(implementation_id), Some(json_file)) => set_phases(
+            &database_path,
+            implementation_id,
+            Path::new(json_file),
+            &required,
+        ),
         _ => {
             eprintln!("{USAGE}");
             return ExitCode::from(2);
@@ -123,7 +131,27 @@ fn main() -> ExitCode {
     }
 }
 
-fn create(database_path: &Path, session_id: &str, json_file: &Path) -> Result<String, String> {
+/// Nimmt alle `--repo <Ordner>` aus den Argumenten und gibt die Ordner zurück.
+fn take_repos(arguments: &mut Vec<String>) -> Vec<PathBuf> {
+    let mut repos: Vec<PathBuf> = Vec::new();
+    while let Some(position) = arguments
+        .iter()
+        .position(|argument: &String| argument == "--repo")
+    {
+        arguments.remove(position);
+        if position < arguments.len() {
+            repos.push(PathBuf::from(arguments.remove(position)));
+        }
+    }
+    repos
+}
+
+fn create(
+    database_path: &Path,
+    session_id: &str,
+    json_file: &Path,
+    required: &BTreeSet<String>,
+) -> Result<String, String> {
     let json = fs::read_to_string(json_file)
         .map_err(|error| format!("{} nicht lesbar: {error}", json_file.display()))?;
     let input: CreateInput =
@@ -135,6 +163,7 @@ fn create(database_path: &Path, session_id: &str, json_file: &Path) -> Result<St
         check_vars("vars", vars)?;
     }
     validate(&input.phases, &[], &check_context(&input.phases))?;
+    required_vars::check(None, &vars_of(input.vars.as_ref()), &input.phases, required)?;
     let database = Database::open(database_path).map_err(|error| error.to_string())?;
     let id = database
         .with(|connection| {
@@ -274,6 +303,7 @@ fn set_phases(
     database_path: &Path,
     implementation_id: &str,
     json_file: &Path,
+    required: &BTreeSet<String>,
 ) -> Result<String, String> {
     let json = fs::read_to_string(json_file)
         .map_err(|error| format!("{} nicht lesbar: {error}", json_file.display()))?;
@@ -287,12 +317,13 @@ fn set_phases(
         &check_context(&input.phases),
     )?;
     let summary = changes::diff(&before, &input.phases)?;
+    required_vars::check(Some(&before), &before.vars, &input.phases, required)?;
     let is_proposal: bool = before.phases.iter().any(changes::is_begun);
     let record = is_proposal.then(|| changes::Record {
         session_id: PROBE_SESSION.to_owned(),
         summary: summary.clone(),
     });
-    let plan = changes::plan_change(&before, &input.phases, record.as_ref());
+    let plan = changes::plan_change(&before, &input.phases, record.as_ref(), required);
     database
         .with(|connection| {
             implementations::replace_upcoming_phases(

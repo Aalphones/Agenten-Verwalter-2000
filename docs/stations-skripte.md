@@ -14,6 +14,7 @@ Ein Repository legt unter `.verwalter/stationen.json` fest, was der Verwalter be
 |---|---|
 | `version` | Pflicht, genau `1` |
 | `start`, `gate`, `abschluss` | optional, Liste von Schritten, je höchstens 12 |
+| `required_vars` | optional, Liste von Schlüsseln nach dem Muster der `vars`; siehe „Pflicht-Werte“ |
 | `name` | Pflicht, 1–60 Zeichen, eindeutig je Hook-Punkt |
 | `run` | Liste: Programm, dann Argumente (1–40 Einträge); genau eins von `run` und `mcp` |
 | `mcp` | `server` (Name wie in `~/.claude.json`/`.mcp.json`), `tool` (Name ohne Präfix), `arguments` (JSON-Objekt, Vorgabe `{}`) |
@@ -37,6 +38,16 @@ In jedem String von `run` und `mcp.arguments` (rekursiv):
 - `{{` und `}}` stehen für wörtliche Klammern.
 
 Fehlt ein Wert (Var nicht gesetzt, leerer `bericht`), wird der Schritt übersprungen und als übersprungen gemeldet. So kann der Agent per leerem `bericht` die Abschluss-Schritte selbst übernehmen. Damit eine fehlende Var nicht erst beim Lauf auffällt, hängen `implementation_create` und `implementation_set_phases` eine Warnung an ihre Antwort, sobald eine genannte Phase für eine ihrer Stufen eine `{vars.…}` nicht setzt, die ein passender Schritt braucht (Umsetzung, darüber bisherige und genannte Vars der Phase).
+
+## Pflicht-Werte
+
+`"required_vars": ["goal", "task", "repo"]` auf oberster Ebene verlangt diese Werte für jede Phase ([ADR 101](decisions/101-pflicht-werte-im-manifest.md)). Ohne das Feld gilt nur die Warnung oben.
+
+- `implementation_create` und `implementation_set_phases` speichern nichts, wenn einer Phase ein Pflicht-Wert fehlt (Umsetzung, darüber Phase; leer zählt als fehlend); die Abweisung nennt Phase und Werte.
+- Eine angehängte Phase `3b` übernimmt fehlende Pflicht-Werte von der vorhandenen Phase `3`.
+- Eine begonnene Phase bekommt Werte über `implementation_set_phases` nachgetragen, zusammen mit ihren noch offenen Stationen.
+- Bei mehreren Repositories gilt die Vereinigung aller Listen. Ein ungültiges Manifest zählt nicht.
+- 🔴 Erst den Verwalter aktualisieren, dann das Feld eintragen: Das Manifest wird mit `deny_unknown_fields` gelesen, ein älterer Verwalter lehnt die ganze Datei ab.
 
 ## Umgebung der `run`-Schritte
 

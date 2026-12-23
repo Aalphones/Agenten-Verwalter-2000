@@ -5,6 +5,7 @@ pub mod changes;
 pub mod hooks;
 pub mod model;
 pub mod report;
+pub mod required_vars;
 pub mod schedule;
 pub mod start;
 pub mod tools;

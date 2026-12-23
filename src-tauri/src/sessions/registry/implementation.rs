@@ -176,6 +176,7 @@ impl SessionRegistry {
                 title,
                 description,
                 phase.fix_model.as_ref(),
+                &phase.vars,
             )
         })?;
         self.implementation_view(&view.id)

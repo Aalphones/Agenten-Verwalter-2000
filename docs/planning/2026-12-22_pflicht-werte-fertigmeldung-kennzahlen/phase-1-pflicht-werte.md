@@ -27,14 +27,22 @@ Zweck des Bestands, verstanden: Die Warnung in `vars_warning` sollte fehlende We
 
 ## Checkliste
 
-- [ ] `manifest.rs`: `required_vars: Vec<String>` in `RawManifest` (serde-Vorgabe leer) und `Manifest`; Prüfung der Einträge in `load`.
-- [ ] Prüf-Funktion neben `vars_warning`: liefert je Phase die fehlenden Pflicht-Werte aus denselben Manifesten, die `vars_warning` auswertet (Konfidenz 3 der README im Report-Back beantworten).
-- [ ] `implementation_create` und `implementation_set_phases`: Fehler statt Warnung für Pflicht-Werte, vor jedem Speichern.
-- [ ] Erben: in `plan_change`, vor `phase_rows`, fehlende Pflicht-Werte einer neuen Phase aus der Phase mit dem Ziffern-Präfix ihres Schlüssels übernehmen.
-- [ ] `BegunPhaseChange` und `update_phase_head` um `vars` erweitern; Text der Warnung bleibt damit wahr.
-- [ ] `src-tauri/examples/station-hooks-probe.rs`: liest ein Manifest mit dem neuen Feld (Lauf `gate --dry` gegen ein Wegwerf-Manifest im Scratchpad, Ausgabe in den Report-Back).
-- [ ] `docs/stations-skripte.md`: Abschnitt „Pflicht-Werte“, Hinweis auf `deny_unknown_fields` und die Reihenfolge „erst Verwalter aktualisieren, dann Feld eintragen“.
-- [ ] `docs/decisions/101-pflicht-werte-im-manifest.md`: Kontext, Optionen (jeder Platzhalter Pflicht; Liste im Manifest; nur Warnung), Entscheidung, Folgen.
-- [ ] Code-Map und Glossar; `scripts/check.ps1` grün.
+- [x] `manifest.rs`: `required_vars: Vec<String>` in `RawManifest` (serde-Vorgabe leer) und `Manifest`; Prüfung der Einträge in `load`.
+- [x] Prüf-Funktion neben `vars_warning`: liefert je Phase die fehlenden Pflicht-Werte aus denselben Manifesten, die `vars_warning` auswertet (Konfidenz 3 der README im Report-Back beantworten).
+- [x] `implementation_create` und `implementation_set_phases`: Fehler statt Warnung für Pflicht-Werte, vor jedem Speichern.
+- [x] Erben: in `plan_change`, vor `phase_rows`, fehlende Pflicht-Werte einer neuen Phase aus der Phase mit dem Ziffern-Präfix ihres Schlüssels übernehmen.
+- [x] `BegunPhaseChange` und `update_phase_head` um `vars` erweitern; Text der Warnung bleibt damit wahr.
+- [x] `src-tauri/examples/station-hooks-probe.rs`: liest ein Manifest mit dem neuen Feld (Lauf `gate --dry` gegen ein Wegwerf-Manifest im Scratchpad, Ausgabe in den Report-Back).
+- [x] `docs/stations-skripte.md`: Abschnitt „Pflicht-Werte“, Hinweis auf `deny_unknown_fields` und die Reihenfolge „erst Verwalter aktualisieren, dann Feld eintragen“.
+- [x] `docs/decisions/101-pflicht-werte-im-manifest.md`: Kontext, Optionen (jeder Platzhalter Pflicht; Liste im Manifest; nur Warnung), Entscheidung, Folgen.
+- [x] Code-Map und Glossar; `scripts/check.ps1` grün.
 
 ## Report-Back
+
+- Umgesetzt wie geplant; neu `implementation/required_vars.rs` (Prüfung und Erben). Prüfkette `exit 0`, `cargo test` 85 bestanden.
+- Geprüfte Manifeste (Konfidenz 3): die Haupt-Checkouts aller Repositories des Vorhabens aus `changes_input(…, ChangesReach::Project)` → `needs::manifests_of`, dieselbe Quelle wie `vars_warning`; beide gehen jetzt über `project_manifests` in `implementation/tools.rs`.
+- `station-hooks-probe <Wegwerf-Repo> gate --dry --var goal=G --var repo=R` mit `"required_vars":["goal","task","repo"]`: `["echo","G","R"]`, `failed=false`, `required_vars=goal, repo, task`. Eintrag `Repo-Name`: `Manifest ungültig: .verwalter/stationen.json: Feld required_vars: „Repo-Name“ muss ^[a-z][a-z0-9_]{0,31}$ entsprechen`.
+- `implementation-probe --repo` gegen eine Datenbank-Kopie: `create` ohne Werte scheitert mit `- Phase 3: {vars.repo}, {vars.task}`; `3b` ohne Werte erbt `repo` und `task` von `3` und speichert sie; neue Phase `7` wird abgewiesen, die Zeilen bleiben unverändert; begonnene Phase `3b` übernimmt `repo=NEU` und behält `task`.
+- Geprüft werden bei `implementation_set_phases` nur die genannten Phasen, auch eine begonnene mit leerer Stationsliste.
+- 🟡 Laufzeit ungeprüft: die Abweisung über den MCP-Zugang der App und das Auflösen der nachgetragenen Werte durch die nächste Station (am Code: `implementation/hooks.rs` liest `phase.vars` zur Laufzeit).
+- 🟡 Ein ungültiges Manifest schaltet seine Pflicht-Werte still ab (ADR 101, Konsequenzen).

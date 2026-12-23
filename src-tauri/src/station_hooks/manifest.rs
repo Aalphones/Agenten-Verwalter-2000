@@ -25,6 +25,8 @@ const MAX_MAX_CHARS: usize = 20_000;
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
 pub struct Manifest {
+    /// Werte, die jede Phase einer Umsetzung tragen muss (ADR 101).
+    pub required_vars: Vec<String>,
     pub start: Vec<Step>,
     pub gate: Vec<Step>,
     pub abschluss: Vec<Step>,
@@ -77,6 +79,8 @@ impl Step {
 #[serde(deny_unknown_fields)]
 struct RawManifest {
     version: u64,
+    #[serde(default)]
+    required_vars: Vec<String>,
     start: Option<Vec<Value>>,
     gate: Option<Vec<Value>>,
     abschluss: Option<Vec<Value>>,
@@ -128,10 +132,23 @@ fn parse(text: &str) -> Result<Manifest, String> {
         ));
     }
     Ok(Manifest {
+        required_vars: checked_required_vars(raw.required_vars)?,
         start: steps_of(HookPoint::Start, raw.start)?,
         gate: steps_of(HookPoint::Gate, raw.gate)?,
         abschluss: steps_of(HookPoint::Abschluss, raw.abschluss)?,
     })
+}
+
+fn checked_required_vars(names: Vec<String>) -> Result<Vec<String>, String> {
+    if let Some(name) = names
+        .iter()
+        .find(|name: &&String| !placeholders::is_var_key(name))
+    {
+        return Err(format!(
+            "Feld required_vars: „{name}“ muss ^[a-z][a-z0-9_]{{0,31}}$ entsprechen"
+        ));
+    }
+    Ok(names)
 }
 
 fn steps_of(point: HookPoint, raw: Option<Vec<Value>>) -> Result<Vec<Step>, String> {

@@ -13,13 +13,14 @@ use super::model::{
     MAX_VARS, PhaseInput, PhaseView, StationCheckContext, StationInput, check_length, check_vars,
     validate, vars_of,
 };
-use super::{IMPLEMENTATION_CHANGED_EVENT, changes};
+use super::{IMPLEMENTATION_CHANGED_EVENT, changes, required_vars};
 use crate::agents::availability::AvailabilityService;
 use crate::changes::model::ChangesReach;
 use crate::codex::models::{CodexModel, CodexModels, CodexService};
 use crate::mcp_access::tools::{ToolCall, ToolResult, ToolSet, ToolSpec};
 use crate::report;
 use crate::sessions::registry::SessionRegistry;
+use crate::station_hooks::manifest::Manifest;
 use crate::station_hooks::needs;
 
 const CREATE: &str = "implementation_create";
@@ -97,7 +98,8 @@ impl ToolSet for ImplementationTools {
                               Eine begonnene Phase darf vorn stehen: ihre stations ersetzen nur \
                               die noch nicht gestarteten Stationen (leer = alle streichen); \
                               gestartete und fertige bleiben. Nicht genannte begonnene Phasen \
-                              bleiben unverändert.",
+                              bleiben unverändert. vars einer begonnenen Phase ergänzen ihre \
+                              bisherigen, die einer nicht begonnenen ersetzen sie.",
                 input_schema: json!({
                     "type": "object",
                     "properties": { "phases": phases_schema(0) },
@@ -184,7 +186,7 @@ impl ToolSet for ImplementationTools {
             DESCRIBE_PHASE => describe_phase(call, &registry),
             COMPLETE_STATION => complete_station(call, &registry),
             CANCEL => cancel(call, &registry),
-            SET_PHASES => set_phases(call),
+            SET_PHASES => set_phases(call, &registry),
             other => Err(format!("Unbekanntes Werkzeug: {other}")),
         };
         outcome.unwrap_or_else(ToolResult::Err)
@@ -299,13 +301,19 @@ fn context_in_app(app: &AppHandle, phases: &[PhaseInput]) -> StationCheckContext
     }
 }
 
-fn set_phases(call: &ToolCall) -> Result<ToolResult, String> {
+fn set_phases(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolResult, String> {
     let arguments: SetPhasesArguments = parse(call.arguments)?;
     let context: StationCheckContext = context_in_app(call.app, &arguments.phases);
-    let mut text = changes::propose(call.app, call.session_id, &arguments.phases, &context)?;
-    if let Some(registry) = call.app.try_state::<SessionRegistry>()
-        && let Ok(view) = registry.require_implementation_of_session(call.session_id)
-        && let Some(warning) = vars_warning(&registry, call.session_id, &view, &arguments.phases)
+    let required = needs::required_vars(&project_manifests(registry, call.session_id));
+    let mut text = changes::propose(
+        call.app,
+        call.session_id,
+        &arguments.phases,
+        &context,
+        &required,
+    )?;
+    if let Ok(view) = registry.require_implementation_of_session(call.session_id)
+        && let Some(warning) = vars_warning(registry, call.session_id, &view, &arguments.phases)
     {
         text.push_str("\n\n");
         text.push_str(&warning);
@@ -314,6 +322,20 @@ fn set_phases(call: &ToolCall) -> Result<ToolResult, String> {
         text,
         structured: None,
     })
+}
+
+/// Die gültigen Manifeste aller Repositories des Vorhabens, aus den Haupt-Checkouts; keine, wenn
+/// die Repositories nicht zu ermitteln sind.
+fn project_manifests(registry: &SessionRegistry, session_id: &str) -> Vec<Manifest> {
+    let Ok(input) = registry.changes_input(session_id, ChangesReach::Project) else {
+        return Vec::new();
+    };
+    let repos: Vec<PathBuf> = input
+        .repositories
+        .iter()
+        .map(|repository| repository.repository_path.clone())
+        .collect();
+    needs::manifests_of(&repos)
 }
 
 /// Warnt, wenn eine genannte Phase einen `{vars.…}`-Wert nicht setzt, den die Stations-Skripte des
@@ -325,15 +347,7 @@ fn vars_warning(
     view: &ImplementationView,
     phases: &[PhaseInput],
 ) -> Option<String> {
-    let input = registry
-        .changes_input(session_id, ChangesReach::Project)
-        .ok()?;
-    let repos: Vec<PathBuf> = input
-        .repositories
-        .iter()
-        .map(|repository| repository.repository_path.clone())
-        .collect();
-    let manifests = needs::manifests_of(&repos);
+    let manifests = project_manifests(registry, session_id);
     if manifests.is_empty() {
         return None;
     }
@@ -399,6 +413,12 @@ fn create(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolResult, Str
         &arguments.phases,
         &[],
         &context_in_app(call.app, &arguments.phases),
+    )?;
+    required_vars::check(
+        None,
+        &vars_of(arguments.vars.as_ref()),
+        &arguments.phases,
+        &needs::required_vars(&project_manifests(registry, call.session_id)),
     )?;
     let view = registry
         .create_implementation(

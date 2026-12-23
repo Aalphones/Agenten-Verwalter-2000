@@ -2,7 +2,7 @@
 //! Phasen und die noch nicht gestarteten Stationen genannter begonnener Phasen. Die Liste gilt
 //! sofort, ohne Freigabe; war schon eine Station begonnen, steht sie danach als Karte „Plan
 //! geändert“ im Verlauf.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use tauri::{AppHandle, Manager};
 
@@ -10,7 +10,7 @@ use super::model::{
     ChangeSummary, ImplementationView, PhaseInput, PhaseMark, PhaseView, StationCheckContext,
     StationInput, StationState, StationView, validate,
 };
-use super::{announce, now_ms, phase_rows, start, station_rows};
+use super::{announce, now_ms, phase_rows, required_vars, start, station_rows};
 use crate::db::implementations::{BegunPhaseChange, ChangeRow, PhaseRow, StationRow};
 use crate::error::CommandError;
 use crate::sessions::registry::SessionRegistry;
@@ -216,6 +216,7 @@ pub fn propose(
     session_id: &str,
     inputs: &[PhaseInput],
     context: &StationCheckContext,
+    required: &BTreeSet<String>,
 ) -> Result<String, String> {
     let registry = app.state::<SessionRegistry>();
     let view = registry
@@ -226,8 +227,9 @@ pub fn propose(
         return Err(IS_FINISHED.to_owned());
     }
     let summary = diff(&view, inputs)?;
+    required_vars::check(Some(&view), &view.vars, inputs, required)?;
     if !view.phases.iter().any(is_begun) {
-        apply(app, &registry, &view, inputs, None)
+        apply(app, &registry, &view, inputs, None, required)
             .map_err(|error: CommandError| error.to_string())?;
         return Ok(APPLIED.to_owned());
     }
@@ -235,7 +237,7 @@ pub fn propose(
         session_id: session_id.to_owned(),
         summary: summary.clone(),
     };
-    apply(app, &registry, &view, inputs, Some(record))
+    apply(app, &registry, &view, inputs, Some(record), required)
         .map_err(|error: CommandError| error.to_string())?;
     Ok(format!("Übernommen: {}.", describe(&summary)))
 }
@@ -259,11 +261,13 @@ pub struct PlanChange {
 
 /// Rechnet die Übernahme aus, ohne etwas zu schreiben: nicht begonnene Phasen ersetzt der
 /// Vorschlag ganz, genannte begonnene nur in ihren noch nicht gestarteten Stationen, nicht
-/// genannte begonnene bleiben unberührt.
+/// genannte begonnene bleiben unberührt. Eine angehängte Phase erbt fehlende Pflicht-Werte
+/// (`required`) von ihrer Stammphase.
 pub fn plan_change(
     view: &ImplementationView,
     inputs: &[PhaseInput],
     record: Option<&Record>,
+    required: &BTreeSet<String>,
 ) -> PlanChange {
     let named = named_begun(view, inputs);
     let named_keys: HashSet<&str> = named
@@ -281,6 +285,9 @@ pub fn plan_change(
         .cloned()
         .collect();
     let (mut phases, mut stations) = phase_rows(&view.id, &upcoming_inputs, 0);
+    for (phase, input) in phases.iter_mut().zip(&upcoming_inputs) {
+        phase.vars = required_vars::stored_vars(Some(view), inputs, input, required);
+    }
     keep_known_ids(&removed, &mut phases, &mut stations);
     set_marks(&removed, record, &mut phases);
     let begun: Vec<BegunPhaseChange> = named
@@ -296,6 +303,7 @@ pub fn plan_change(
                     .trim()
                     .to_owned(),
                 fix_model: input.fix_model_id(),
+                vars: required_vars::stored_vars(Some(view), inputs, input, required),
                 removed_station_ids: upcoming_stations(phase)
                     .map(|station: &StationView| station.id.clone())
                     .collect(),
@@ -341,8 +349,9 @@ fn apply(
     view: &ImplementationView,
     inputs: &[PhaseInput],
     record: Option<Record>,
+    required: &BTreeSet<String>,
 ) -> Result<(), CommandError> {
-    let plan = plan_change(view, inputs, record.as_ref());
+    let plan = plan_change(view, inputs, record.as_ref(), required);
     for station_id in &plan.dropped_station_ids {
         let _ = registry.cancel_countdown(station_id);
     }

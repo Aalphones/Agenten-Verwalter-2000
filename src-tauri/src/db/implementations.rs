@@ -423,22 +423,24 @@ impl StoredStation {
     }
 }
 
-/// Titel, Beschreibung und Fix-Modell einer Phase.
+/// Titel, Beschreibung, Fix-Modell und Werte einer Phase.
 pub fn update_phase_head(
     connection: &Connection,
     phase_id: &str,
     title: &str,
     description: &str,
     fix_model: Option<&ModelId>,
+    vars: &BTreeMap<String, String>,
 ) -> Result<(), CommandError> {
     connection.execute(
-        "UPDATE implementation_phases SET title = ?2, description = ?3, fix_model = ?4 \
-         WHERE id = ?1",
+        "UPDATE implementation_phases SET title = ?2, description = ?3, fix_model = ?4, \
+             vars = ?5 WHERE id = ?1",
         params![
             phase_id,
             title,
             description,
-            fix_model.map(enum_to_text).transpose()?
+            fix_model.map(enum_to_text).transpose()?,
+            vars_to_text(vars)
         ],
     )?;
     Ok(())
@@ -685,13 +687,14 @@ pub struct BegunPhaseChange {
     pub title: String,
     pub description: String,
     pub fix_model: Option<ModelId>,
+    pub vars: BTreeMap<String, String>,
     pub removed_station_ids: Vec<String>,
     /// Positionen ab 0; `replace_upcoming_phases` setzt sie hinter die verbleibenden Stationen.
     pub stations: Vec<StationRow>,
 }
 
 /// Ersetzt die kommenden Phasen: löscht `removed_phase_ids` samt ihren Stationen, ersetzt in jeder
-/// Phase aus `begun` die noch nicht gestarteten Stationen und übernimmt Titel und Beschreibung,
+/// Phase aus `begun` die noch nicht gestarteten Stationen und übernimmt Titel, Beschreibung und Werte,
 /// legt `phases`/`stations` neu an (die Positionen der Phasen zählen ab 0 und werden hinter die
 /// verbleibenden gesetzt), verwirft einen offenen Vorschlag und hält die Änderung fest. Alles oder
 /// nichts: hat eine zu löschende Station inzwischen begonnen, bleibt die Datenbank unverändert.
@@ -759,6 +762,7 @@ fn replace_upcoming_stations(
         &phase.title,
         &phase.description,
         phase.fix_model.as_ref(),
+        &phase.vars,
     )?;
     let first_position: u32 = connection.query_row(
         "SELECT COALESCE(MAX(position) + 1, 0) FROM implementation_stations WHERE phase_id = ?1",

@@ -131,7 +131,7 @@ fn parse_parameterised(name: &str) -> Result<Placeholder, String> {
     Err(format!("Unbekannter Platzhalter {{{name}}}"))
 }
 
-fn is_var_key(key: &str) -> bool {
+pub(super) fn is_var_key(key: &str) -> bool {
     let mut chars = key.chars();
     chars
         .next()

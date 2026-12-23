@@ -14,7 +14,7 @@ use std::process::ExitCode;
 
 use verwalter_lib::db::{Database, station_hook_runs};
 use verwalter_lib::implementation::now_ms;
-use verwalter_lib::station_hooks::{self, HookContext, HookPoint, RunOptions};
+use verwalter_lib::station_hooks::{self, HookContext, HookPoint, RunOptions, needs};
 
 const MS_PER_DAY: f64 = 86_400_000.0;
 
@@ -69,6 +69,13 @@ fn main() -> ExitCode {
         println!("{}", report.text);
     }
     println!("failed={}", report.failed);
+    let required = needs::required_vars(&needs::manifests_of(std::slice::from_ref(
+        &arguments.folder,
+    )));
+    if !required.is_empty() {
+        let names: Vec<String> = required.into_iter().collect();
+        println!("required_vars={}", names.join(", "));
+    }
     if !report.bericht_steps.is_empty() {
         println!("bericht_steps={}", report.bericht_steps.join(", "));
     }
