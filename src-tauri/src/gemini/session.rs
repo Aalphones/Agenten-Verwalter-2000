@@ -1,4 +1,4 @@
-use super::{options::Options, tokens::Tokens, tools::GeminiTools};
+use super::{SentPackage, mcp, options::Options, tokens::Tokens, tools::GeminiTools};
 use crate::acp::{
     self,
     permissions::{self, Cards},
@@ -7,7 +7,6 @@ use crate::acp::{
 };
 use crate::standalone::{
     args::AgentArgs,
-    home_dir,
     output::{self, Output},
     session::skill_root,
 };
@@ -15,11 +14,19 @@ use crate::translator::{
     control::{self, Control, Line},
     files::{self, Stdin},
     input::{self, Part},
-    mcp::McpStatus,
+    mcp::{McpStatus, State},
     rpc::{Incoming, Peer, RpcClient},
 };
 use serde_json::{Value, json};
-use std::{collections::VecDeque, env, path::PathBuf, sync::mpsc};
+use std::{
+    collections::{HashMap, VecDeque},
+    env,
+    path::PathBuf,
+    sync::mpsc,
+};
+
+/// Antwort auf Steueranfragen des MCP-Dialogs, die `agy` nicht anbietet.
+const NOT_IN_GEMINI: &str = "In Gemini nicht verfügbar.";
 
 enum Event {
     Client(Stdin),
@@ -43,6 +50,8 @@ struct Session<'a> {
     options: Options,
     rules: Vec<String>,
     tools: GeminiTools,
+    mcp: McpStatus,
+    sent_package: Option<SentPackage>,
     home: PathBuf,
     roots: Vec<(String, PathBuf)>,
     queue: VecDeque<Value>,
@@ -61,20 +70,15 @@ pub fn run(args: AgentArgs, peer: &Peer) -> Result<(), String> {
     .map_err(|e| format!("Gemini startet nicht: {e}"))?;
     let result = (|| {
         acp::initialize(&rpc)?;
-        let (id, remote, config) = super::open(&rpc, &args, &cwd)?;
+        let home = super::home_folder();
+        let servers = mcp::load(&home, &cwd, &args);
+        let super::Opened {
+            id,
+            remote,
+            config,
+            sent_package,
+        } = super::open(&rpc, &args, &cwd, &home, &servers)?;
         let options = Options::start(&rpc, &remote, &args, config)?;
-        let home = home_dir().unwrap_or_default();
-        let tools = if env::var_os(super::PROBE_DIR).is_some() {
-            GeminiTools::default()
-        } else {
-            GeminiTools::from_mcp(&McpStatus::load(
-                &home,
-                &cwd,
-                &args,
-                super::MCP_ACCESS_VARIABLE,
-                super::MCP_OFF_VARIABLE,
-            ))
-        };
         files::spawn_stdin_reader("gemini", move |line| tx.send(Event::Client(line)).is_ok())
             .map_err(|e| e.to_string())?;
         let output = Output::default();
@@ -99,7 +103,9 @@ pub fn run(args: AgentArgs, peer: &Peer) -> Result<(), String> {
             cwd,
             options,
             rules: args.allowed_rules,
-            tools,
+            tools: GeminiTools::from_mcp(&servers),
+            mcp: servers,
+            sent_package,
             home,
             roots,
             queue: VecDeque::new(),
@@ -190,9 +196,10 @@ impl Session<'_> {
                 return Err("Ungültige Gemini-Einstellung".into());
             }
             Control::ContextUsage => return self.tokens.context(&self.options.model),
-            Control::McpStatus => return Ok(json!({"mcpServers":[]})),
+            // `agy` nennt weder Stand noch Werkzeuge der Server.
+            Control::McpStatus => return Ok(self.mcp.reply(&HashMap::new())),
             Control::McpToggle | Control::McpReconnect | Control::McpAuthenticate(_) => {
-                return Err("MCP-Steuerung in Gemini nicht verfügbar".into());
+                return Err(NOT_IN_GEMINI.into());
             }
             Control::Unknown(name) => return Err(format!("Nicht unterstützt: {name}")),
         }
@@ -253,8 +260,29 @@ impl Session<'_> {
             self.emit(output::assistant(&self.id, vec![], 0, 0));
             return;
         }
+        if matches!(
+            update["sessionUpdate"].as_str(),
+            Some("tool_call" | "tool_call_update")
+        ) {
+            // Vor `receive`: danach ist der Aufruf nicht mehr offen.
+            let call = turn.updates.complete_call(update);
+            if call["status"] == "completed"
+                && let Some(server) = self.tools.server_of(&call)
+            {
+                self.mcp.set_state(server, State::Connected);
+            }
+        }
         for line in turn.updates.receive(&self.id, update, &self.tools) {
             self.emit(line);
+        }
+    }
+
+    fn remember_package(&mut self) {
+        let Some(package) = self.sent_package.take() else {
+            return;
+        };
+        if let Err(error) = package.remember(&self.remote) {
+            eprintln!("{error}");
         }
     }
 
@@ -354,6 +382,9 @@ impl Session<'_> {
             return;
         };
         self.cancel_cards();
+        if result.is_ok() {
+            self.remember_package();
+        }
         if turn.aborted {
             return;
         }

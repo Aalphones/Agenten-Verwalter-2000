@@ -14,7 +14,11 @@ use verwalter_lib::{gemini, standalone::SCRATCHPAD_VARIABLE};
 
 #[derive(Deserialize)]
 struct Message {
+    /// Ohne Inhalt geht nur `control` hinaus, ohne Modellaufruf.
+    #[serde(default)]
     content: Value,
+    /// Steueranfrage (`request` der Zeile), vor der Nachricht gesendet.
+    control: Option<Value>,
     #[serde(default)]
     answers: Vec<String>,
     #[serde(default)]
@@ -32,11 +36,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some("--deny") => false,
         _ => return Err("--allow oder --deny fehlt".into()),
     };
-    let start = match args.next().as_deref() {
-        Some("--resume") => "--resume",
-        None => "--session-id",
-        _ => return Err("Unbekannte Option".into()),
+    let mut extra: Vec<String> = args.collect();
+    let start = if extra.first().is_some_and(|first| first == "--resume") {
+        extra.remove(0);
+        "--resume"
+    } else {
+        "--session-id"
     };
+    match extra.first().map(String::as_str) {
+        None => {}
+        Some("--") => {
+            extra.remove(0);
+        }
+        Some(_) => return Err("Unbekannte Option".into()),
+    }
     fs::create_dir_all(&folder)?;
     let folder = std::path::absolute(folder)?;
     let exe = env::current_exe()?
@@ -45,7 +58,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("Build-Ordner fehlt")?
         .join(format!("verwalter{}", env::consts::EXE_SUFFIX));
     let timer = Instant::now();
-    let mut child = Command::new(exe)
+    let mut command = Command::new(exe);
+    command
         .args([
             gemini::SUBCOMMAND,
             start,
@@ -57,12 +71,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "--permission-mode",
             "default",
         ])
+        .args(&extra)
         .env(gemini::PROBE_DIR, &folder)
         .env(SCRATCHPAD_VARIABLE, &folder)
+        .env_remove(gemini::MCP_OFF_VARIABLE)
         .current_dir(&folder)
         .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
+        .stdout(Stdio::piped());
+    // Nur ein Zugang aus dem Probe-Ordner: nie der einer laufenden Session.
+    let access = folder.join("access.json");
+    if access.is_file() {
+        command.env(gemini::MCP_ACCESS_VARIABLE, access);
+    } else {
+        command.env_remove(gemini::MCP_ACCESS_VARIABLE);
+    }
+    let mut child = command.spawn()?;
     let mut writer = child.stdin.take().ok_or("stdin fehlt")?;
     let reader = BufReader::new(child.stdout.take().ok_or("stdout fehlt")?);
     let (tx, rx) = mpsc::channel();
@@ -104,6 +127,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         break;
                     }
                 }
+            }
+            if let Some(control) = &message.control {
+                send(json!({"type":"control_request","request_id":"probe","request":control}))?;
+                while next()?["response"]["request_id"] != "probe" {}
+            }
+            if message.content.is_null() {
+                continue;
             }
             send(json!({"type":"user","message":{"content":message.content}}))?;
             let mut answers = message.answers.iter();

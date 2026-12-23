@@ -30,3 +30,10 @@ Beide Spalten werden umbenannt. Zeilen mit einer anderen Betriebsart als `codex`
 - Eine Session merkt sich ihr Codex-Modell nicht mehr, wenn sie vor dem ersten Start auf Claude und zurück gestellt wird; dann gilt das Standardmodell. Dasselbe gilt für den Standard in den Einstellungen.
 - Ein Hilfslauf über den Übersetzer greift nur noch auf das Modell aus den Einstellungen zurück, wenn es dort für dieselbe Betriebsart gilt; sonst nimmt er das Standardmodell des Agenten.
 - Nach Migration 037 öffnet eine ältere App die Datenbank nicht mehr (wie nach jeder Migration).
+
+## Anweisungen und MCP
+
+- **Gemini bekommt das Paket als Zusatz zum Systemprompt** (`_meta.antigravity.systemPrompt.append`): Ausgabestil, Skill-Liste, `CLAUDE.md` samt Einbindungen, Hinweis zu den Werkzeugen, Zusatz des Verwalters (ADR 079). Die `AGENTS.md` fehlt, weil `agy` sie selbst lädt; über 24 000 Bytes nennt das Paket den Pfad zum Nachlesen.
+- **Der Hash des Pakets steht in der Sitzungsdatei.** Gleich: Fortsetzen ohne Zusatz. Anders: das neue Paket mit dem Satz, dass es die früheren ersetzt, denn `agy` behält den alten Text. Gemerkt wird der Hash erst nach einem beantworteten Turn; im Zweifel geht das Paket doppelt hinaus statt gar nicht.
+- **MCP-Server verbindet `agy`**, aus derselben Quelle wie bei Codex. Nur der Zugang des Verwalters steht in `eagerMcpServers`. `agy` meldet keinen Stand: eingeschaltete Server stehen auf `pending`, nach dem ersten erfolgreichen Aufruf auf `connected`. Neu verbinden, Anmelden und Umschalten zur Laufzeit gibt es nicht; Schalten wirkt über die Aus-Liste mit dem Neustart bei der nächsten Nachricht.
+- **Fehlersätze von `session/new` und `session/resume`** werden vor der Weitergabe von den Werten aus `env` und Headern befreit.

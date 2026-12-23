@@ -1,8 +1,8 @@
 # STATE
 
 **Aktiver Plan:** [Gemini als Betriebsart](docs/planning/2026-12-23_gemini/README.md)
-**Phase:** 3/8 — [Gemini-Übersetzer](docs/planning/2026-12-23_gemini/phase-3-gemini-uebersetzer.md#report-back) complete. Neun Nachrichten über den Unterbefehl, Prüfkette und 85 Tests grün. 🟡 App nicht gestartet. Freigaben in Ticket-Worktrees, Auto und Planen nur am Code geprüft.
-**Nächster Schritt:** Phase 4 — [Anweisungen, Skills und MCP-Server](docs/planning/2026-12-23_gemini/phase-4-anweisungen-mcp.md)
+**Phase:** 4/8 — [Anweisungen, Skills und MCP-Server](docs/planning/2026-12-23_gemini/phase-4-anweisungen-mcp.md#report-back) complete. Vier Nachrichten über den Unterbefehl, Prüfkette und 85 Tests grün. 🟡 App nicht gestartet; `/mcp` und Aus-Liste in der Oberfläche ungeprüft.
+**Nächster Schritt:** Phase 5 — [Hooks](docs/planning/2026-12-23_gemini/phase-5-hooks.md)
 
 **Zuletzt archiviert (Bibliothek: Suchhinweis und Bausteine in der Mini-Retro):** [docs/archive/2026-12/2026-12-23_bibliothek-suchhinweis-bausteine.md](docs/archive/2026-12/2026-12-23_bibliothek-suchhinweis-bausteine.md) (kein ADR, keine Migration), Release `v1.6.0` — Phase complete, Prüfkette und 85 Tests (`cargo test --lib`) grün. 🟡 Nicht in der laufenden App gelaufen; ob Agenten wegen des Hinweises suchen, zeigt erst der Betrieb. `cargo test` ohne `--lib` bricht lokal beim Bauen der Proben ab (Follow-ups).
 

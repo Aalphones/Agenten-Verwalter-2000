@@ -166,8 +166,8 @@ impl LoadedConfig {
         hasher.finish()
     }
 
-    /// Wie `fingerprint`, aber mit den Aus-Listen des Workspace. Für Codex: er liest sie nur beim
-    /// Start, ein geänderter Schalter braucht also einen Neustart.
+    /// Wie `fingerprint`, aber mit den Aus-Listen des Workspace. Für die Übersetzer: sie lesen sie
+    /// nur beim Start, ein geänderter Schalter braucht also einen Neustart.
     pub fn fingerprint_with_off_lists(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
         self.fingerprint().hash(&mut hasher);

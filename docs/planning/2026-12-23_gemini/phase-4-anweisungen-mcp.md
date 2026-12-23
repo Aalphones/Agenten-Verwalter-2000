@@ -26,10 +26,24 @@
 
 ## Checkliste
 
-- [ ] `gemini/instructions.rs`, `gemini/mcp.rs`; Umgebungsvariablen aus dem Kontrakt in `process.rs` setzen oder entfernen.
-- [ ] MCP-Fingerabdruck und Aus-Listen in `registry/mcp.rs` für jede Übersetzer-Betriebsart.
-- [ ] Probe erweitern, Zeile in `docs/probes.md` nachziehen.
-- [ ] `docs/knowledge/agy-acp.md` um die neuen Messwerte ergänzen; ADR 103 um „Anweisungen und MCP“.
-- [ ] `scripts/check.ps1`.
+- [x] `gemini/instructions.rs`, `gemini/mcp.rs`; Umgebungsvariablen aus dem Kontrakt in `process.rs` setzen oder entfernen.
+- [x] MCP-Fingerabdruck und Aus-Listen in `registry/mcp.rs` für jede Übersetzer-Betriebsart.
+- [x] Probe erweitern, Zeile in `docs/probes.md` nachziehen.
+- [x] `docs/knowledge/agy-acp.md` um die neuen Messwerte ergänzen; ADR 103 um „Anweisungen und MCP“.
+- [x] `scripts/check.ps1`.
 
 ## Report-Back
+
+Umgesetzt wie entschieden. Neu: `gemini/instructions.rs` und `gemini/mcp.rs`. Die Variablen in `process.rs` und Fingerabdruck samt Aus-Listen in `registry/mcp.rs` waren seit Phase 1 und 3 für jede Übersetzer-Betriebsart da; dort war nichts zu ändern.
+
+**Belege** (vier Nachrichten, `gemini-helium`, `low`; Wochenkontingent von 75 auf 72 % Rest; `scripts/check.ps1` `exit 0`, 85 Tests grün):
+
+1. `codex-instructions-probe --agent gemini`: 32 874 Bytes, ohne `AGENTS.md`-Abschnitt; Codex für denselben Ordner 45 540 Bytes mit ihm.
+2. Der Agent nannte den Stil `pruefstil` und den Satz aus der `AGENTS.md` des Zusatzordners. Fortsetzen: Mitschnitt „Zusatz: keiner“, Antwort weiter `pruefstil`. Mit geändertem Stil: Kopfzeile im Zusatz, Antwort `zweitstil`.
+3. stdio-Server antwortete mit dem Wort, das er nur mit gesetzter Umgebungsvariable nennt, HTTP-Server mit dem, das den Header voraussetzt.
+4. `.mcp.json` mit eigenem Server `verwalter`: der Aufruf ging an den Zugang (HTTP), ohne Freigabekarte.
+5. Ausgabe und stderr aller Läufe ohne die Probe-Zugangsdaten.
+
+**Über den Plan hinaus:** Der Hinweis zu den Werkzeugen übersetzt auch `mcp__<server>__<tool>`. Fehlersätze von `session/new` und `session/resume` werden von den Werten aus `env` und Headern befreit (nicht ausgelöst). Die Probe nimmt `<Ordner>\home` als Benutzerordner.
+
+🟡 **Laufzeit ungeprüft:** `/mcp` in der App, Aus-Liste samt Neustart, die Notiz zu einer `AGENTS.md` über 24 000 Bytes, ein `command` wie `npx`, der Zusatz nach einem Zusammenfassen.

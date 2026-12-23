@@ -1,3 +1,4 @@
+use super::mcp::ACCESS_SERVER;
 use crate::acp::updates::{Tool, Tools, path};
 use crate::translator::mcp::McpStatus;
 use serde_json::{Value, json};
@@ -15,8 +16,13 @@ impl GeminiTools {
                 .enabled_servers()
                 .map(|server| server.name.clone())
                 .collect(),
-            has_access: mcp.is_access_server("verwalter"),
+            has_access: mcp.is_access_server(ACCESS_SERVER),
         }
+    }
+
+    /// Der MCP-Server, dessen Werkzeug der Aufruf nutzt.
+    pub fn server_of<'a>(&'a self, call: &'a Value) -> Option<&'a str> {
+        self.mcp(call).map(|(server, _)| server)
     }
 
     fn mcp<'a>(&'a self, call: &'a Value) -> Option<(&'a str, &'a str)> {
@@ -38,8 +44,8 @@ impl GeminiTools {
     pub fn is_verwalter(&self, call: &Value) -> bool {
         self.has_access
             && self
-                .mcp(call)
-                .is_some_and(|(server, _)| server == "verwalter")
+                .server_of(call)
+                .is_some_and(|server| server == ACCESS_SERVER)
     }
 }
 

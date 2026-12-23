@@ -78,3 +78,12 @@ Der erste Turn einer leeren Session liest rund 12 500 Tokens. 24 kurze Nachricht
 - Nach einem weiteren Neustart nannte Gemini die Prüfmarke aus der ersten Nachricht. Nach dem Wechsel zu `accept-edits` kam für den Befehl weiter eine Freigabekarte.
 - Beim Abbruch an der offenen Befehlskarte kamen Karte und `aborted_streaming` im selben Millisekundenintervall. Die unmittelbar folgende Bildnachricht wurde beantwortet.
 - Drei gleichzeitig gestartete Prozesse mit identischer Textnachricht lieferten die angeforderte Antwort nach 3,250 s, 3,468 s und 3,314 s ab Prozessstart. Die 180-s-Grenze gilt ausschließlich für die Probe.
+
+## Anweisungen und MCP über den Übersetzer (Phase 4)
+
+- Nach `session/resume` ohne Zusatz galt der Ausgabestil aus `session/new` weiter. Ein Fortsetzen mit neuem Paket und der Kopfzeile „Diese Vorgaben ersetzen alle früheren Vorgaben …“ ergab auf die Frage nach dem Stil den neuen Namen.
+- Ein Satz aus der `AGENTS.md` eines Zusatzordners war ohne Werkzeugaufruf bekannt, ohne dass er im Paket stand.
+- Ein stdio-Server bekam die Variablen aus `env`, ein HTTP-Server die `headers`, beide in der Listenform `[{ name, value }]`.
+- Ein stdio-Server mit unbekanntem `command` ließ `session/new` und `session/resume` gelingen; auf stderr kam nichts.
+- Ein Werkzeug des Servers aus `eagerMcpServers` und eines ohne Eintrag liefen beide. Der Stand eines Servers kommt in keiner Meldung vor.
+- Nicht gemessen: ob `agy` ein `command` wie `npx` (`.cmd`) findet, ob der Zusatz ein Zusammenfassen übersteht, und ab wann `agy` einen neuen Zusatz speichert, wenn danach kein Turn folgt.

@@ -13,7 +13,7 @@ Ziel: Sessions und Stationen laufen mit Gemini und dem Google-Konto des Benutzer
 | 1 | Modellwahl neutral machen (Codex läuft danach unverändert) | [phase-1-neutrale-modellwahl.md](phase-1-neutrale-modellwahl.md) | heikel | complete |
 | 2 | Gemeinsamer Rahmen der Übersetzer | [phase-2-uebersetzer-rahmen.md](phase-2-uebersetzer-rahmen.md) | standard | complete |
 | 3 | Gemini-Übersetzer: Chat, Werkzeuge, Freigaben, Modi | [phase-3-gemini-uebersetzer.md](phase-3-gemini-uebersetzer.md) | heikel | complete |
-| 4 | Anweisungen, Skills und MCP-Server | [phase-4-anweisungen-mcp.md](phase-4-anweisungen-mcp.md) | standard | pending |
+| 4 | Anweisungen, Skills und MCP-Server | [phase-4-anweisungen-mcp.md](phase-4-anweisungen-mcp.md) | standard | complete |
 | 5 | Hooks | [phase-5-hooks.md](phase-5-hooks.md) | heikel | pending |
 | 6 | Konto, Modelle, Kontingent und Aktualisierung im Core | [phase-6-konto-kontingent-update.md](phase-6-konto-kontingent-update.md) | standard | pending |
 | 7 | Oberfläche: Modellmenü, Einstellungen mit Update-Knöpfen, Kontingent | [phase-7-oberflaeche.md](phase-7-oberflaeche.md) | standard | pending |
