@@ -4805,7 +4805,7 @@ fn start_process(
             seq,
             at: None,
             title: "Verlauf nicht übernommen".to_owned(),
-            text: "Diese Session lief bisher in einer anderen Betriebsart. Der Agent kennt den 
+            text: "Diese Session lief bisher in einer anderen Betriebsart. Der Agent kennt den \
                    bisherigen Verlauf nicht — schreib ihm kurz, worum es geht."
                 .to_owned(),
         });
