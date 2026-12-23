@@ -51,10 +51,24 @@ Erzeugte Kopie: `src-tauri/src/artifacts/viewers/mermaid-core.js`, legt dieselbe
 
 ## Summary
 
+Abgeschlossen am 2026-12-23, Release `v1.5.0`. Aufräumen, Ausbessern und Zeichnen liegen in `src/lib/mermaidCore.ts`; die Mermaid- und Markdown-Betrachter nutzen eine daraus erzeugte Kopie und zeigen wie der Bericht, was ausgebessert wurde. Finale Abnahmekriterien am Code geprüft, Prüfkette grün, beide Proben ohne Abweichung. Nicht in der laufenden App angesehen.
+
 ## Files touched
+
+`src/lib/mermaidCore.ts`, `src/features/report/`, `src-tauri/src/artifacts/viewers/`, `src-tauri/src/report/` (Fallliste, Kommentare der Prüfung), `src-tauri/examples/mermaid-probe.rs`, `scripts/gen-viewer-mermaid.mjs`, `scripts/mermaid-probe.mjs`, `package.json`, `eslint.config.js`, `.github/workflows/check.yml`, ADR 077, Code-Map, Konventionen, `AGENTS.md`, `docs/probes.md`.
 
 ## Commits
 
+- `5f8c127e` refactor(report): Mermaid-Verarbeitung in einen gemeinsamen Kern ziehen
+- `378da731` feat(artifacts): Mermaid-Betrachter bessern kaputte Schaubilder aus
+- `8e0c9ba9` test(report): gemeinsame Mermaid-Fallliste mit zwei Proben
+
 ## Deviations from plan
 
+- Auch das Gesamtbild des Fazits (`ReportSummaryPicture.tsx`) zeigt den Ausbesserungs-Hinweis.
+- Der Fall „Schaubild aus dem Screenshot“ ist nachgebaut; das Original lag nicht vor.
+
 ## Follow-ups
+
+- Ein `;` in einer Blockbeschriftung eines Sequenzdiagramms (`alt x; y`) macht das Schaubild unlesbar; Einreich-Prüfung und Ausbesserung fangen das nicht. Ein Fix muss `alt x; A->>B: y` (gültig) stehen lassen.
+- Betrachter und Hinweis in der laufenden App ansehen (bisher nur headless).
