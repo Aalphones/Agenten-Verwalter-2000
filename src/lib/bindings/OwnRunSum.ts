@@ -5,6 +5,6 @@
  */
 export type OwnRunSum = { purpose: string, model: string, runs: number, tokens: number, 
 /**
- * `None` bei Läufen ohne Claude-Betrag (Codex, LM Studio).
+ * `None` bei Läufen ohne Claude-Betrag (Codex, Gemini, LM Studio).
  */
 usd: number | null, };

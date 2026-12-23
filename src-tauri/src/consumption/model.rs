@@ -123,7 +123,7 @@ pub struct OwnRunSum {
     pub model: String,
     pub runs: u32,
     pub tokens: u32,
-    /// `None` bei Läufen ohne Claude-Betrag (Codex, LM Studio).
+    /// `None` bei Läufen ohne Claude-Betrag (Codex, Gemini, LM Studio).
     pub usd: Option<f64>,
 }
 

@@ -11,6 +11,7 @@ fn station(stage: &str, model: ModelId, skill: &str) -> StationView {
         stage: stage.to_owned(),
         tier: None,
         recommended_model: None,
+        recommended_gemini_effort: None,
         operating_mode: None,
         model: Some(model),
         agent_model: None,

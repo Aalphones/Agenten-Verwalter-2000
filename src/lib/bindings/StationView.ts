@@ -8,6 +8,10 @@ import type { StationTier } from "./StationTier";
 
 export type StationView = { id: string, position: number, stage: string, tier: StationTier | null, recommendedModel: ModelId | null, 
 /**
+ * Denkaufwand der Stufe unter Gemini (ADR 103); gilt nur ohne eigene Angabe.
+ */
+recommendedGeminiEffort: Effort | null, 
+/**
  * Geplante Betriebsart; `None`: die Station erbt sie beim Start (ADR 079).
  */
 operatingMode: OperatingMode | null, 

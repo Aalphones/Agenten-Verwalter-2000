@@ -150,6 +150,8 @@ pub struct StationView {
     pub stage: String,
     pub tier: Option<StationTier>,
     pub recommended_model: Option<ModelId>,
+    /// Denkaufwand der Stufe unter Gemini (ADR 103); gilt nur ohne eigene Angabe.
+    pub recommended_gemini_effort: Option<Effort>,
     /// Geplante Betriebsart; `None`: die Station erbt sie beim Start (ADR 079).
     pub operating_mode: Option<OperatingMode>,
     /// Geplantes Claude-Modell.

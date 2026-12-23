@@ -16,7 +16,7 @@ Neben dem Claude-Modell (`model`) und dem Modell in LM Studio (`local_model`) tr
 - **`agent_model` ersetzt `codex_model`** in `sessions`, `implementation_stations`, den Typen und der Oberfläche, `default_agent_model` die Einstellung `default_codex_model` (Migration 037). `NULL` bzw. leer heißt: Standardmodell des Agenten. Die Kennung bedeutet nur in der Betriebsart derselben Zeile etwas.
 - **Betriebsart und Agenten-Modell werden zusammen gesetzt**, damit nie eine Kennung neben der falschen Betriebsart steht: `session_set_agent { session_id, operating_mode, agent_model }` und `SettingsChange::DefaultAgent { operating_mode, agent_model }`. Ein Wechsel zu Claude oder einer lokalen Betriebsart leert das Feld.
 - **Eine Station erbt das Agenten-Modell nur von einer Session derselben Betriebsart.** Reihenfolge beim Start: geplantes Modell, Empfehlung der Stufe, geerbtes Modell, Standardmodell des Agenten. Core (`implementation/start.rs`) und Vorschau des Chips (`stationState.ts`) rechnen gleich.
-- **Was eine Betriebsart kann, sagt sie selbst:** `OperatingMode::translator()`, `has_effort()`, `is_local()`. Wo es nur um Codex geht (Programm finden, Umgebungsvariablen, mitgelieferte Befehle, Modellfamilie einer Stufe), steht ein vollständiges `match` ohne Auffangzweig; eine neue Betriebsart übersetzt erst, wenn jede dieser Stellen entschieden ist. Ausgenommen sind die Prüfungen geplanter Codex-Stationen in `implementation/model.rs` und `implementation/tools.rs`, die auf `Codex` vergleichen.
+- **Was eine Betriebsart kann, sagt sie selbst:** `OperatingMode::translator()`, `has_effort()`, `is_local()`. Wo es nur um Codex geht (Programm finden, Umgebungsvariablen, mitgelieferte Befehle, Modellfamilie einer Stufe), steht ein vollständiges `match` ohne Auffangzweig; eine neue Betriebsart übersetzt erst, wenn jede dieser Stellen entschieden ist. Ausgenommen sind die Verfügbarkeits- und Modelllisten-Prüfungen geplanter Stationen in `implementation/model.rs` und `implementation/tools.rs`, die Codex und Gemini einzeln nennen.
 - **Ein Prozessstart trägt sein Ziel als Ganzes:** `SpawnOptions.translator: Option<TranslatorTarget>` (`agent`, `exe`, `model`, `mcp_off`) statt dreier einzelner Codex-Felder.
 - **Eine Modellliste für alle:** Command `agent_models { operating_mode }` mit den Typen `AgentModel` und `AgentModels`.
 
@@ -37,6 +37,12 @@ Beide Spalten werden umbenannt. Zeilen mit einer anderen Betriebsart als `codex`
 - **Der Hash des Pakets steht in der Sitzungsdatei.** Gleich: Fortsetzen ohne Zusatz. Anders: das neue Paket mit dem Satz, dass es die früheren ersetzt, denn `agy` behält den alten Text. Gemerkt wird der Hash erst nach einem beantworteten Turn; im Zweifel geht das Paket doppelt hinaus statt gar nicht.
 - **MCP-Server verbindet `agy`**, aus derselben Quelle wie bei Codex. Nur der Zugang des Verwalters steht in `eagerMcpServers`. `agy` meldet keinen Stand: eingeschaltete Server stehen auf `pending`, nach dem ersten erfolgreichen Aufruf auf `connected`. Neu verbinden, Anmelden und Umschalten zur Laufzeit gibt es nicht; Schalten wirkt über die Aus-Liste mit dem Neustart bei der nächsten Nachricht.
 - **Fehlersätze von `session/new` und `session/resume`** werden vor der Weitergabe von den Werten aus `env` und Headern befreit.
+
+## Stationen
+
+- **Planen:** `operating_mode: gemini`, `model` aus der Liste von `agy` (nicht abrufbar: jede nicht leere Kennung), `effort` wie bei Codex. Ohne nutzbares Gemini wird die Station beim Anlegen und vor dem Start abgelehnt.
+- **Ausstattung:** Stil `station`, Werkzeuge des Verwalters und bei eingeschaltetem Review-Bericht dessen Anleitung. Automatisches Zusammenfassen und die schlanke Werkzeugliste bleiben Claude vorbehalten.
+- **Denkaufwand der Stufe:** Der Core liefert ihn in `StationView.recommended_gemini_effort`; Start und Vorschau des Chips lesen denselben Wert.
 
 ## Konto, Kontingent, Version
 

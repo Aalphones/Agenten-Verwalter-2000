@@ -12,8 +12,9 @@
 //! `--repo <Ordner>` (mehrfach) prüft bei `create` und `set-phases` die Pflicht-Werte aus den
 //! Manifesten dieser Ordner wie die App (`required_vars`).
 //! Die JSON-Datei hat die Form der Eingabe von `implementation_create` (`name`, `source`, `phases`).
-//! Geprüft wird wie in der App: ob Codex nutzbar ist, und — nennt eine Station ein Codex-Modell —
-//! gegen die Modellliste von Codex. `create` druckt zusätzlich Betriebsart und Modell je Station.
+//! Geprüft wird wie in der App: ob Codex bzw. Gemini nutzbar ist, und — nennt eine Station ein
+//! Modell einer dieser Betriebsarten — gegen deren Modellliste. `create` druckt zusätzlich
+//! Betriebsart und Modell je Station.
 //! Druckt den Lagebericht; Stationen gelten als nicht gestartet, weil keine Session läuft. Fehler
 //! als `FEHLER: <Satz>`.
 use std::collections::{BTreeSet, HashMap};

@@ -145,6 +145,11 @@ export function startingAgent(
   if (isTranslatorMode(agent.operatingMode)) {
     return {
       ...agent,
+      effort:
+        // Wie `apply_plan` im Core: unter Gemini trägt die Stufe auch den Denkaufwand.
+        station.effort ??
+        (agent.operatingMode === 'gemini' ? station.recommendedGeminiEffort : null) ??
+        agent.effort,
       agentModel:
         station.agentModel ??
         recommendedAgentModel(agentModels, station.tier)?.id ??

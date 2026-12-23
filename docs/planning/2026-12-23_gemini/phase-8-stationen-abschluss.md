@@ -23,10 +23,16 @@
 
 ## Checkliste
 
-- [ ] Schema und Beschreibungen in `implementation/tools.rs`, Prüfung in `model.rs`, Start in `start.rs`, TypeScript-Typ in `StationInput`.
-- [ ] `retro/model.rs`, `consumption/`: Bezeichnung.
-- [ ] Doku: `AGENTS.md` (Tabelle: `VERWALTER_GEMINI_PATH`), `docs/PROJECT.md` (Scope), Glossar („Betriebsart“, „Modellmenü“, „Mitgelieferter Befehl“, „Anweisungspaket“), Code-Map, ADR 103 abschließen.
-- [ ] Außerhalb des Repositories: im Skill `mode-planning` des Benutzers, Abschnitt „Betriebsart je Station“, `gemini` in die Liste der Werte aufnehmen; vorher die dortige Regel zum Ändern von Regeldateien lesen.
-- [ ] Plan archivieren, `STATE.md` nachziehen, Release mit `scripts/release.ps1` (nächste Minor-Version).
+- [x] Schema und Beschreibungen in `implementation/tools.rs`, Prüfung in `model.rs`, Start in `start.rs`, TypeScript-Typ in `StationInput`.
+- [x] `retro/model.rs`, `consumption/`: Bezeichnung.
+- [x] Doku: `AGENTS.md` (Tabelle: `VERWALTER_GEMINI_PATH`), `docs/PROJECT.md` (Scope), Glossar („Betriebsart“, „Modellmenü“, „Mitgelieferter Befehl“, „Anweisungspaket“), Code-Map, ADR 103 abschließen.
+- [x] Außerhalb des Repositories: im Skill `mode-planning` des Benutzers, Abschnitt „Betriebsart je Station“, `gemini` in die Liste der Werte aufnehmen; vorher die dortige Regel zum Ändern von Regeldateien lesen.
+- [x] Plan archivieren, `STATE.md` nachziehen, Release mit `scripts/release.ps1` (nächste Minor-Version).
 
 ## Report-Back
+
+- Verfügbarkeit, Modellprüfung, Start, Ausstattung und Retro-Bezeichnung für Gemini-Stationen standen schon aus den Phasen 3 bis 6. Neu: `gemini` im Werkzeugschema von `implementation_create`/`set_phases` (ohne den Wert ließ sich keine Gemini-Station planen) und der Denkaufwand der Stufe in der Vorschau des Stations-Chips (`StationView.recommended_gemini_effort`, eine Quelle für Core und Oberfläche).
+- AK 1 an einer Datenbank-Kopie: unbekanntes Modell → „unbekanntes Gemini-Modell … (gemini-helium, gemini-4-hydrogen)“; ohne auffindbares `agy` → „Gemini ist auf diesem Rechner nicht eingerichtet“; `gemini-helium` → angelegt und gedruckt. Kein Modellaufruf.
+- AK 2: `session_model_label` und der Kommentar in `consumption/model.rs`; Beträge entstehen nur aus Claude-Verläufen. Durch Lesen geprüft.
+- AK 4: `scripts/check.ps1` `exit 0`, `cargo check --release` `exit 0`, `cargo test --lib` 85 grün.
+- **Laufzeit ungeprüft:** Start, Arbeit und Fertigmeldung einer echten Gemini-Station; die Vorschau des Chips in der App.

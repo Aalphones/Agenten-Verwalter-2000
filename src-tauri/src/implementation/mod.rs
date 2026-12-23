@@ -544,6 +544,9 @@ fn station_view(
         stage: station.stage.clone(),
         tier: station.tier,
         recommended_model: station.tier.map(StationTier::claude_model),
+        recommended_gemini_effort: station
+            .tier
+            .map(|tier: StationTier| tier.gemini_recommendation().1),
         // Ein geplantes Claude-Modell legt Claude fest: sonst erbte die Station die Betriebsart der
         // Vorgängerin, und ein dort auf Codex umgestellter Lauf schleppte alle Folgestationen mit.
         operating_mode: station

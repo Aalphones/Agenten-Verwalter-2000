@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 
 use super::brake;
 use super::hooks::{self, HookTexts};
-use super::model::{ImplementationView, PhaseView, StationState, StationTier, StationView};
+use super::model::{ImplementationView, PhaseView, StationState, StationView};
 use super::{START_DELAY, StationRef, announce, find_station, now_ms, schedule};
 use crate::agents::availability::AvailabilityService;
 use crate::agents::claude::local;
@@ -488,12 +488,9 @@ fn apply_plan(
         logged(registry, id, "Modell", outcome)?;
     }
     // Bei Gemini trägt die Stufe auch den Denkaufwand, aber nur ohne eigene Angabe der Station.
-    let planned_effort: Option<Effort> = station.effort.or_else(|| {
-        station
-            .tier
-            .filter(|_| mode == OperatingMode::Gemini)
-            .map(|tier: StationTier| tier.gemini_recommendation().1)
-    });
+    let planned_effort: Option<Effort> = station.effort.or(station
+        .recommended_gemini_effort
+        .filter(|_| mode == OperatingMode::Gemini));
     if let Some(effort) = planned_effort
         && effort != created.effort
         && mode.has_effort()
