@@ -1,0 +1,43 @@
+=== diff-marker mit doppelpunkt | kern: durch | zeichnen: kaputt
+flowchart LR
++ A["Quelle: mermaidCore.ts"] --> B[Bericht]
+- C[Alt: mermaidRepair.ts] --> B
+~ B --> D[Ziel]
+=== gequotete texte | kern: durch | zeichnen: lesbar
+flowchart LR
+  A["vault.ts (Baum)"] -->|"liest (live)"| B["Liste [neu] | {alt}"]
+=== sequenz alt mit semikolon | kern: durch | zeichnen: kaputt
+sequenceDiagram
+  alt Treffer; sonst leer
+    A->>B: Ergebnis
+  end
+=== End grossgeschrieben | kern: durch | zeichnen: lesbar
+flowchart LR
+  Start --> End
+=== codeblock-zaun | kern: abgewiesen | zeichnen: lesbar
+```mermaid
+flowchart LR
+  A --> B
+```
+=== init-kopf | kern: abgewiesen | zeichnen: lesbar
+%%{init: {'theme': 'forest'}}%%
+flowchart LR
+  A --> B
+=== klammer im knotentext | kern: abgewiesen | zeichnen: ausgebessert
+flowchart LR
+  A[vault.ts (Baum)] --> B
+=== klammer im kantentext | kern: abgewiesen | zeichnen: ausgebessert
+flowchart LR
+  A -->|liest (live)| B
+=== end als knoten | kern: abgewiesen | zeichnen: ausgebessert
+flowchart LR
+  A --> end
+=== semikolon in sequenz-nachricht | kern: abgewiesen | zeichnen: ausgebessert
+sequenceDiagram
+  A->>B: erst lesen; dann schreiben
+=== semikolon im knotentext | kern: durch | zeichnen: lesbar
+flowchart LR
+  A[erst lesen; dann schreiben] --> B
+=== senkrechter strich im knotentext | kern: abgewiesen | zeichnen: ausgebessert
+flowchart LR
+  A[ja | nein] --> B
