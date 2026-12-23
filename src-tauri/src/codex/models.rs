@@ -5,11 +5,11 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::helper::with_server;
-use super::rpc::RpcClient;
 use crate::agents::event::Effort;
 use crate::agents::models::{AgentModel, AgentModels};
 use crate::implementation::model::StationTier;
 use crate::standalone::args::effort_from_cli;
+use crate::translator::rpc::RpcClient;
 
 const LIST_TIMEOUT: Duration = Duration::from_secs(20);
 const CACHE_LIFETIME: Duration = Duration::from_secs(10 * 60);

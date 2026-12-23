@@ -3,18 +3,12 @@
 //! Repositories, die Codex selbst nicht findet, und der Zusatz des Verwalters (ADR 079).
 use std::path::{Path, PathBuf};
 
-use crate::skills;
-use crate::skills::model::{SkillInfo, SkillKind};
 use crate::standalone::args::AgentArgs;
-use crate::standalone::session::skill_root;
-use crate::standalone::{memory, style};
+use crate::standalone::memory;
+use crate::translator::instructions::{self, SECTION_SEPARATOR};
 
 /// Größere Dateien lässt Codex selbst lesen, statt sie in jeden Thread-Start zu packen.
 const MAX_AGENTS_BYTES: u64 = 32 * 1024;
-const SECTION_SEPARATOR: &str = "\n\n";
-/// Codex hat kein Werkzeug `Skill`; das Modell liest die Datei deshalb selbst.
-const SKILL_LIST_HEADING: &str =
-    "The following skills are available. When one matches the task, read its file and follow it:";
 
 /// Die Anweisungsdateien nennen das Werkzeug von Claude Code. Die asynchrone Variante von Codex
 /// zeigt der Verwalter nur als Text.
@@ -62,15 +56,9 @@ pub fn developer_instructions(args: &AgentArgs, cwd: &Path, home: &Path) -> Opti
 /// allein.
 pub fn sections(args: &AgentArgs, cwd: &Path, home: &Path) -> Vec<String> {
     let mut sections: Vec<String> = Vec::new();
-    if let Some((name, text)) = output_style(args, cwd, home) {
-        sections.push(format!("# Output style: {name}\n\n{text}"));
-    }
-    sections.extend(skill_list(&args.add_dirs, home));
-    sections.extend(
-        memory::collect(home, cwd, &args.add_dirs)
-            .into_iter()
-            .map(|(path, text)| format!("Contents of {}:\n\n{text}", path.display())),
-    );
+    sections.extend(instructions::output_style(args, cwd, home));
+    sections.extend(instructions::skill_list(&args.add_dirs, home));
+    sections.extend(instructions::memory_files(args, cwd, home));
     sections.extend(
         args.add_dirs
             .iter()
@@ -79,48 +67,8 @@ pub fn sections(args: &AgentArgs, cwd: &Path, home: &Path) -> Vec<String> {
     );
     sections.push(QUESTION_TOOL_NOTE.to_owned());
     sections.push(TOOLS_NOTE.to_owned());
-    let appendix = args
-        .append_system_prompt
-        .as_deref()
-        .map(str::trim)
-        .filter(|text: &&str| !text.is_empty());
-    sections.extend(appendix.map(str::to_owned));
+    sections.extend(instructions::appendix(args));
     sections
-}
-
-/// Ein beim Start genannter Stil (Station) gilt statt des Stils aus den Einstellungen.
-fn output_style(args: &AgentArgs, cwd: &Path, home: &Path) -> Option<(String, String)> {
-    match args.output_style.as_deref() {
-        Some(name) => style::load_named(home, name),
-        None => style::load(home, cwd, &args.add_dirs),
-    }
-}
-
-/// Nur Skills; Befehle ruft der Benutzer mit `/name` auf.
-fn skill_list(add_dirs: &[PathBuf], home: &Path) -> Option<String> {
-    let roots: Vec<(String, PathBuf)> = add_dirs
-        .iter()
-        .map(|folder: &PathBuf| skill_root(folder))
-        .collect();
-    let entries: Vec<String> = skills::collect_with_files(home, &roots)
-        .into_iter()
-        .filter(|(skill, _): &(SkillInfo, PathBuf)| skill.kind == SkillKind::Skill)
-        .map(|(skill, file): (SkillInfo, PathBuf)| {
-            format!(
-                "- {}: {} ({})",
-                skill.name,
-                skill.description,
-                file.display()
-            )
-        })
-        .collect();
-    if entries.is_empty() {
-        return None;
-    }
-    Some(format!(
-        "{SKILL_LIST_HEADING}{SECTION_SEPARATOR}{}",
-        entries.join("\n")
-    ))
 }
 
 #[cfg(test)]

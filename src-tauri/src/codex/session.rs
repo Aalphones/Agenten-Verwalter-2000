@@ -5,33 +5,32 @@
 //! eintreffen, warten in der Schlange und werden danach je als eigener Turn verarbeitet.
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::env;
-use std::ffi::OsString;
-use std::fs;
-use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, Sender};
-use std::thread;
+use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
+use super::app_server;
 use super::approvals::{self, Answer, Approvals};
 use super::hook_registration::{self, HookRegistration};
 use super::limits::{self, LimitWindows};
-use super::mcp::{self, McpStatus};
+use super::mcp;
 use super::models;
-use super::rpc::{Incoming, RpcClient};
 use super::tokens::{self, TokenCount};
 use super::{input, instructions, items, policy, thread_file};
 use crate::agents::event::{Effort, Mode};
 use crate::agents::models::AgentModel;
-use crate::standalone::args::{self, AgentArgs, Start};
+use crate::standalone::args::{AgentArgs, Start};
 use crate::standalone::output::{self, Output};
 use crate::standalone::session::skill_root;
-use crate::standalone::{EXIT_START_FAILED, SCRATCHPAD_VARIABLE, fallback_scratchpad, home_dir};
+use crate::standalone::{EXIT_START_FAILED, home_dir};
+use crate::translator::control::{self, Control, Line};
+use crate::translator::files::{self, Stdin};
+use crate::translator::mcp::McpStatus;
+use crate::translator::rpc::{Incoming, RpcClient};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
-const BYTE_ORDER_MARK: char = '\u{feff}';
 /// Steht statt eines Fehlersatzes, wenn Codex einen Turn ohne Begründung scheitern lässt.
 const UNKNOWN_FAILURE: &str = "Codex hat den Turn ohne Fehlermeldung abgebrochen.";
 const CODEX_CLOSED: &str = "Codex wurde beendet.";
@@ -159,7 +158,7 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
     };
     let (sender, receiver) = mpsc::channel::<Input>();
     let codex_sender = sender.clone();
-    let rpc = match RpcClient::start(exe, &cwd, move |message: Incoming| {
+    let rpc = match RpcClient::start(&app_server::peer(exe), &cwd, move |message: Incoming| {
         let _ = codex_sender.send(Input::Codex(message));
     }) {
         Ok(rpc) => rpc,
@@ -170,8 +169,8 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
     };
     let home = home_dir().unwrap_or_default();
     // Was Codex beim Start der Server meldet, wartet im Kanal, bis die Hauptschleife läuft.
-    let mcp = McpStatus::load(&home, &cwd, &args);
-    let started = rpc.initialize().and_then(|()| {
+    let mcp = mcp::load(&home, &cwd, &args);
+    let started = app_server::initialize(&rpc).and_then(|()| {
         let hooks = HookRegistration::prepare(&rpc, &home, &cwd, &args.add_dirs);
         let opened = open_thread(&rpc, &args, &cwd, &mcp, &hooks)?;
         Ok((opened, hooks))
@@ -188,7 +187,14 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
     if let Some(warning) = &hook_warning {
         eprintln!("{warning}");
     }
-    if let Err(error) = spawn_stdin_reader(sender) {
+    let stdin_reader = files::spawn_stdin_reader("codex", move |read: Stdin| {
+        let input = match read {
+            Stdin::Line(line) => Input::Line(line),
+            Stdin::Closed => Input::StdinClosed,
+        };
+        sender.send(input).is_ok()
+    });
+    if let Err(error) = stdin_reader {
         eprintln!("Lese-Thread startet nicht: {error}");
         rpc.shutdown();
         return EXIT_START_FAILED;
@@ -198,7 +204,7 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
         Vec::new()
     });
     let output = Output::default();
-    let scratchpad = scratchpad(&session_id);
+    let scratchpad = files::scratchpad(&session_id);
     output.line(&output::init(&session_id, &model, &cwd, &[], &scratchpad));
     // Der Arbeitsordner zuletzt: dort liegen die mitgelieferten Skills.
     let skill_roots: Vec<(String, PathBuf)> = args
@@ -276,7 +282,7 @@ fn open_thread(
                 .and_then(Value::as_str)
                 .ok_or("thread/start: Antwort ohne thread.id")?
                 .to_owned();
-            write_thread_file(&file, &thread_id)?;
+            files::write_session_file(&file, &json!({ "threadId": thread_id }))?;
             Ok((session_id.clone(), thread_id, model_of(&result)))
         }
         Start::Resume(session_id) => {
@@ -316,7 +322,7 @@ fn add_config(params: &mut Value, mcp: &McpStatus, hooks: &HookRegistration) {
         "tools".to_owned(),
         json!({ "update_plan": { "enabled": true } }),
     );
-    if let Some(servers) = mcp.servers_config() {
+    if let Some(servers) = mcp::servers_config(mcp) {
         config.insert("mcp_servers".to_owned(), servers);
     }
     if let Some(hooks) = hooks.config() {
@@ -333,51 +339,12 @@ fn model_of(result: &Value) -> String {
         .to_owned()
 }
 
-fn write_thread_file(file: &Path, thread_id: &str) -> Result<(), String> {
-    if let Some(dir) = file.parent() {
-        fs::create_dir_all(dir).map_err(|error: io::Error| {
-            format!("Ordner {} nicht anlegbar: {error}", dir.display())
-        })?;
-    }
-    fs::write(file, json!({ "threadId": thread_id }).to_string())
-        .map_err(|error: io::Error| format!("{} nicht schreibbar: {error}", file.display()))
-}
-
 fn read_thread_file(file: &Path) -> Result<String, String> {
-    let text = fs::read_to_string(file)
-        .map_err(|error: io::Error| format!("{} nicht lesbar: {error}", file.display()))?;
-    serde_json::from_str::<Value>(&text)
-        .ok()
-        .and_then(|value: Value| value.get("threadId")?.as_str().map(str::to_owned))
+    files::read_session_file(file)?
+        .get("threadId")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
         .ok_or_else(|| format!("{} enthält keine threadId", file.display()))
-}
-
-/// Der Ordner, den der Verwalter vorgibt, sonst der Ersatz unter `.verwalter\agent`. Steht in
-/// der `init`-Zeile; Codex bekommt ihn über den Systemprompt-Zusatz (`developerInstructions`).
-fn scratchpad(session_id: &str) -> PathBuf {
-    env::var_os(SCRATCHPAD_VARIABLE)
-        .filter(|value: &OsString| !value.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| fallback_scratchpad(session_id))
-        .unwrap_or_default()
-}
-
-/// Liest bis Dateiende; danach kommt genau ein `StdinClosed`.
-fn spawn_stdin_reader(sender: Sender<Input>) -> io::Result<()> {
-    thread::Builder::new()
-        .name("codex-stdin".to_owned())
-        .spawn(move || {
-            for line in io::stdin().lock().lines() {
-                let Ok(line) = line else {
-                    break;
-                };
-                if !line.trim().is_empty() && sender.send(Input::Line(line)).is_err() {
-                    return;
-                }
-            }
-            let _ = sender.send(Input::StdinClosed);
-        })?;
-    Ok(())
 }
 
 impl Session {
@@ -394,6 +361,8 @@ impl Session {
                 Input::Codex(Incoming::Request { id, method, params }) => {
                     self.handle_request(&id, &method, &params);
                 }
+                // Codex beantwortet jede Anfrage sofort; alle laufen über `call`.
+                Input::Codex(Incoming::Response { .. }) => {}
                 Input::Codex(Incoming::Closed) => {
                     self.fail_turn(CODEX_CLOSED);
                     eprintln!("{CODEX_CLOSED}");
@@ -410,93 +379,58 @@ impl Session {
     }
 
     fn handle_line(&mut self, line: &str) {
-        // Manche Aufrufer (.NET-`Process`) schreiben ein Byte-Order-Mark vor die erste Zeile.
-        let line = line.trim_start_matches(BYTE_ORDER_MARK);
-        let Ok(value) = serde_json::from_str::<Value>(line) else {
-            eprintln!("Zeile ist kein JSON, überlesen");
-            return;
-        };
-        match value.get("type").and_then(Value::as_str) {
-            Some("user") => match value.pointer("/message/content") {
-                Some(content) => self.queue.push_back(content.clone()),
-                None => eprintln!("user-Zeile ohne message.content, überlesen"),
-            },
-            Some("control_request") => self.handle_control(&value),
-            Some("control_response") => self.handle_answer(&value),
-            other => eprintln!("Unbekannte Zeile, überlesen: {other:?}"),
+        match control::parse(line) {
+            Some(Line::User(content)) => self.queue.push_back(content),
+            Some(Line::Control { id, control }) => self.handle_control(&id, control),
+            Some(Line::Answer { id, response }) => self.handle_answer(&id, &response),
+            None => {}
         }
     }
 
-    fn handle_control(&mut self, value: &Value) {
-        let request_id = value
-            .get("request_id")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let request = value.get("request").unwrap_or(&Value::Null);
-        let subtype = request
-            .get("subtype")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        match subtype {
-            "interrupt" => {
+    fn handle_control(&mut self, request_id: &str, control: Control) {
+        match control {
+            Control::Interrupt => {
                 self.reply_success(request_id);
                 self.interrupt();
             }
-            "set_permission_mode" => {
-                match request
-                    .get("mode")
-                    .and_then(Value::as_str)
-                    .and_then(args::mode_from_cli)
-                {
-                    Some(mode) => {
-                        self.mode = mode;
-                        self.reply_success(request_id);
-                    }
-                    None => self.reply_error(request_id, "unbekannter Modus"),
-                }
+            Control::SetMode(Some(mode)) => {
+                self.mode = mode;
+                self.reply_success(request_id);
             }
-            "set_model" => match request.get("model").and_then(Value::as_str) {
-                Some(model) => {
-                    self.requested_model =
-                        Some(model.to_owned()).filter(|id: &String| !id.is_empty());
-                    self.reply_success(request_id);
-                }
-                None => self.reply_error(request_id, "model fehlt"),
-            },
-            "set_effort" => {
-                match request
-                    .get("effort")
-                    .and_then(Value::as_str)
-                    .and_then(args::effort_from_cli)
-                {
-                    Some(effort) => {
-                        self.requested_effort = Some(effort);
-                        self.reply_success(request_id);
-                    }
-                    None => self.reply_error(request_id, "unbekannter Denkaufwand"),
-                }
+            Control::SetMode(None) => self.reply_error(request_id, "unbekannter Modus"),
+            Control::SetModel(Some(model)) => {
+                self.requested_model = Some(model).filter(|id: &String| !id.is_empty());
+                self.reply_success(request_id);
             }
-            "get_context_usage" => match self.tokens {
+            Control::SetModel(None) => self.reply_error(request_id, "model fehlt"),
+            Control::SetEffort(Some(effort)) => {
+                self.requested_effort = Some(effort);
+                self.reply_success(request_id);
+            }
+            Control::SetEffort(None) => self.reply_error(request_id, "unbekannter Denkaufwand"),
+            Control::ContextUsage => match self.tokens {
                 Some(count) => self.output.line(&output::control_success(
                     request_id,
                     count.context_usage(&self.model),
                 )),
                 None => self.reply_error(request_id, "Codex hat noch keine Token gezählt"),
             },
-            "mcp_status" => {
+            Control::McpStatus => {
                 let tools = self.mcp_tools();
                 self.output
                     .line(&output::control_success(request_id, self.mcp.reply(&tools)));
             }
             // Codex lädt alle Server neu, einzelne kann er nicht neu verbinden.
-            "mcp_reconnect" => match self.reload_mcp() {
+            Control::McpReconnect => match self.reload_mcp() {
                 Ok(()) => self.reply_success(request_id),
                 Err(error) => self.reply_error(request_id, &error),
             },
-            "mcp_authenticate" => self.authenticate_mcp(request_id, request),
+            Control::McpAuthenticate(name) => self.authenticate_mcp(request_id, name.as_deref()),
             // Codex liest die Aus-Listen nur beim Start: der Verwalter schaltet über die Datei.
-            "mcp_toggle" => self.reply_error(request_id, NOT_IN_CODEX),
-            other => self.reply_error(request_id, &format!("nicht unterstützt: {other}")),
+            Control::McpToggle => self.reply_error(request_id, NOT_IN_CODEX),
+            Control::Unknown(subtype) => {
+                self.reply_error(request_id, &format!("nicht unterstützt: {subtype}"));
+            }
         }
     }
 
@@ -528,8 +462,8 @@ impl Session {
             .map(|_: Value| ())
     }
 
-    fn authenticate_mcp(&self, request_id: &str, request: &Value) {
-        let Some(name) = request.get("serverName").and_then(Value::as_str) else {
+    fn authenticate_mcp(&self, request_id: &str, server_name: Option<&str>) {
+        let Some(name) = server_name else {
             self.reply_error(request_id, "serverName fehlt");
             return;
         };
@@ -605,22 +539,8 @@ impl Session {
     }
 
     /// Die Antwort des Verwalters auf eine Rückfrage geht an Codex weiter.
-    fn handle_answer(&mut self, value: &Value) {
-        let Some(response) = value.get("response") else {
-            return;
-        };
-        let request_id = response
-            .get("request_id")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let is_success = response.get("subtype").and_then(Value::as_str) == Some("success");
-        // Eine Antwort mit Fehler gilt als Absage: Codex soll weiterarbeiten können.
-        let body = if is_success {
-            response.get("response").cloned().unwrap_or(Value::Null)
-        } else {
-            Value::Null
-        };
-        match self.approvals.answer(request_id, &body) {
+    fn handle_answer(&mut self, request_id: &str, body: &Value) {
+        match self.approvals.answer(request_id, body) {
             Some(answer) => self.send_answer(&answer),
             None => eprintln!("Antwort auf unbekannte Rückfrage, überlesen: {request_id}"),
         }
@@ -749,7 +669,7 @@ impl Session {
         if method == mcp::STATUS_NOTIFICATION
             && thread_id.is_none_or(|id: &str| id == self.thread_id)
         {
-            self.mcp.update(params);
+            mcp::apply_startup_status(&mut self.mcp, params);
             self.mcp_tool_names = None;
             return;
         }

@@ -8,10 +8,11 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::rpc::{Incoming, RpcClient};
+use super::app_server;
 use crate::standalone::EXIT_START_FAILED;
 use crate::standalone::args::AgentArgs;
 use crate::standalone::output::{self, Output};
+use crate::translator::rpc::{Incoming, RpcClient};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
 /// Der Verwalter beendet den Prozess nach seinem eigenen Zeitlimit; diese Zeit schützt nur davor,
@@ -66,7 +67,7 @@ fn answer(
     input: &str,
 ) -> Result<(String, Value), String> {
     let (sender, receiver) = mpsc::channel::<Incoming>();
-    let rpc = RpcClient::start(exe, cwd, move |message: Incoming| {
+    let rpc = RpcClient::start(&app_server::peer(exe), cwd, move |message: Incoming| {
         let _ = sender.send(message);
     })
     .map_err(|error: io::Error| format!("Codex startet nicht ({}): {error}", exe.display()))?;
@@ -87,7 +88,7 @@ fn ask(
     schema: &Value,
     input: &str,
 ) -> Result<String, String> {
-    rpc.initialize()?;
+    app_server::initialize(rpc)?;
     let mut thread_params = json!({
         "cwd": cwd.to_string_lossy(),
         "ephemeral": true,
@@ -141,6 +142,8 @@ fn wait_for_answer(receiver: &Receiver<Incoming>, thread_id: &str) -> Result<Str
                 eprintln!("Anfrage von Codex im Druckmodus überlesen: {method}");
                 continue;
             }
+            // Alle Anfragen hier laufen über `call`.
+            Incoming::Response { .. } => continue,
             Incoming::Closed => return Err("Codex wurde beendet".to_owned()),
         };
         if params.get("threadId").and_then(Value::as_str) != Some(thread_id) {

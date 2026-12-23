@@ -1,16 +1,11 @@
-//! Die Eingabe eines Turns: aus `message.content` der `user`-Zeile werden die Einträge für
-//! `turn/start` — Text, `/name`-Aufrufe von Skills und Befehlen, Bilder.
+//! Die Eingabe eines Turns in der Schreibweise von `turn/start` und die Befehle, die der
+//! Übersetzer selbst umsetzt.
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use crate::skills;
-use crate::skills::model::SkillInfo;
-use crate::standalone::invocation;
+use crate::translator::input::{self, Attachment, Part};
 
-const TEXT_BLOCK: &str = "text";
-const IMAGE_BLOCK: &str = "image";
-const DOCUMENT_BLOCK: &str = "document";
 /// Codex nimmt nur Bilder an; die PDF-Blöcke des Verwalters würden sonst stumm verschwinden.
 const DOCUMENT_NOTE: &str = "[PDF-Anhang nicht übertragen: Codex nimmt nur Bilder an.]";
 
@@ -29,27 +24,13 @@ pub enum Command {
 /// Erkennt `/compact` und `/codex-review` im ersten Textblock; alles andere (auch `/compactx`) ist
 /// keiner und geht den üblichen Weg.
 pub fn command(content: &Value) -> Option<Command> {
-    let blocks = blocks_of(content);
-    let first_text = blocks
-        .iter()
-        .find(|block: &&Value| block.get("type").and_then(Value::as_str) == Some(TEXT_BLOCK))?
-        .get("text")
-        .and_then(Value::as_str)?
-        .trim_start();
-    if after_command(first_text, COMPACT_COMMAND).is_some() {
+    let text = input::first_text(content)?;
+    let first_text = text.trim_start();
+    if input::after_command(first_text, COMPACT_COMMAND).is_some() {
         return Some(Command::Compact);
     }
-    after_command(first_text, REVIEW_COMMAND)
+    input::after_command(first_text, REVIEW_COMMAND)
         .map(|rest: &str| Command::Review(rest.trim().to_owned()))
-}
-
-/// Der Rest nach `name`, wenn der Text genau mit dem Befehl beginnt: danach Ende oder Leerraum.
-fn after_command<'a>(text: &'a str, name: &str) -> Option<&'a str> {
-    let rest = text.strip_prefix(name)?;
-    if rest.is_empty() || rest.starts_with(char::is_whitespace) {
-        return Some(rest);
-    }
-    None
 }
 
 /// Die Anweisung für `review/start`: Codex prüft per `target: custom`, weil der Arbeitsordner der
@@ -70,84 +51,26 @@ pub fn review_instructions(add_dirs: &[PathBuf], extra: &str) -> String {
     text
 }
 
-/// Einträge für `turn/start`. Ist der erste Text ein `/name …`, tritt an seine Stelle der gerenderte
-/// Text des Skills bzw. Befehls samt Argumenten. Einen `skill`-Eintrag schickt der Übersetzer nicht:
-/// Codex nimmt ihn nur aus seinem eigenen Katalog an und verwirft jeden anderen Pfad ohne Meldung.
-/// Leere Textblöcke entfallen.
+/// Einträge für `turn/start`. Ein `/name …` steht darin als gerenderter Text: einen
+/// `skill`-Eintrag schickt der Übersetzer nicht, Codex nimmt ihn nur aus seinem eigenen Katalog an
+/// und verwirft jeden anderen Pfad ohne Meldung.
 pub fn user_input(content: &Value, home: &Path, roots: &[(String, PathBuf)]) -> Vec<Value> {
-    let mut entries: Vec<Value> = Vec::new();
-    let mut is_first_text = true;
-    for block in blocks_of(content) {
-        match block.get("type").and_then(Value::as_str) {
-            Some(TEXT_BLOCK) => {
-                let text = block
-                    .get("text")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                if is_first_text {
-                    is_first_text = false;
-                    entries.extend(invocation_entries(text, home, roots));
-                } else if !text.trim().is_empty() {
-                    entries.push(text_entry(text));
-                }
-            }
-            Some(IMAGE_BLOCK) => entries.extend(image_entry(&block)),
-            Some(DOCUMENT_BLOCK) => entries.push(text_entry(DOCUMENT_NOTE)),
-            _ => {}
-        }
-    }
-    entries
+    input::parts(content, home, roots)
+        .into_iter()
+        .map(entry)
+        .collect()
 }
 
-/// Die Blöcke der Nachricht; eine einfache Zeichenkette gilt als ein Textblock.
-fn blocks_of(content: &Value) -> Vec<Value> {
-    match content {
-        Value::String(text) => vec![json!({ "type": TEXT_BLOCK, "text": text })],
-        Value::Array(blocks) => blocks.clone(),
-        _ => Vec::new(),
+fn entry(part: Part) -> Value {
+    match part {
+        Part::Text(text) => text_entry(&text),
+        Part::Image(Attachment { media_type, data }) => {
+            json!({ "type": "image", "url": format!("data:{media_type};base64,{data}") })
+        }
+        Part::Document(_) => text_entry(DOCUMENT_NOTE),
     }
 }
 
 fn text_entry(text: &str) -> Value {
     json!({ "type": "text", "text": text })
-}
-
-/// `data:<media_type>;base64,<data>` aus einem Bildblock des Verwalters.
-fn image_entry(block: &Value) -> Option<Value> {
-    let source = block.get("source")?;
-    let media_type = source.get("media_type").and_then(Value::as_str)?;
-    let data = source.get("data").and_then(Value::as_str)?;
-    Some(json!({ "type": "image", "url": format!("data:{media_type};base64,{data}") }))
-}
-
-fn invocation_entries(text: &str, home: &Path, roots: &[(String, PathBuf)]) -> Vec<Value> {
-    let plain = || {
-        if text.trim().is_empty() {
-            Vec::new()
-        } else {
-            vec![text_entry(text)]
-        }
-    };
-    if !text.trim_start().starts_with('/') {
-        return plain();
-    }
-    let known: Vec<SkillInfo> = skills::collect(home, roots);
-    let Some(invoked) = skills::match_invocation(text, &known) else {
-        return plain();
-    };
-    let Some((kind, file)) = skills::find_file(home, roots, &invoked.name) else {
-        return plain();
-    };
-    let args = text
-        .trim_start()
-        .strip_prefix('/')
-        .and_then(|invocation: &str| invocation.strip_prefix(invoked.name.as_str()))
-        .unwrap_or_default();
-    match invocation::render(kind, &file, args) {
-        Ok(rendered) => vec![text_entry(&rendered)],
-        Err(error) => {
-            eprintln!("{} nicht geladen: {error}", invoked.name);
-            plain()
-        }
-    }
 }

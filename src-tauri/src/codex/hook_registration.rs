@@ -10,8 +10,8 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 
 use super::hook_adapter;
-use super::rpc::RpcClient;
 use crate::standalone::hooks::Hooks;
+use crate::translator::rpc::RpcClient;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
 const EVENT_NAME: &str = "PreToolUse";

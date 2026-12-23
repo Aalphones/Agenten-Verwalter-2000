@@ -2,8 +2,8 @@
 use serde_json::{Value, json};
 
 use super::helper::{QUICK_TIME_LIMIT, with_server};
-use super::rpc::RpcClient;
 use crate::standalone::prompt::civil_from_days;
+use crate::translator::rpc::RpcClient;
 use crate::usage::model::{UsageLimit, UsageSnapshot};
 
 const PERCENT_MAX: i64 = 100;

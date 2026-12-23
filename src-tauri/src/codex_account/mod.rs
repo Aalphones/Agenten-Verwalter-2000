@@ -12,7 +12,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::account::model::{AccountInfo, AccountStatus};
 use crate::agents::availability::AvailabilityService;
 use crate::codex::helper::{QUICK_TIME_LIMIT, with_listening_server, with_server};
-use crate::codex::rpc::{Incoming, RpcClient};
+use crate::translator::rpc::{Incoming, RpcClient};
 use crate::usage::UsageService;
 use crate::usage::model::UsageProvider;
 

@@ -52,6 +52,7 @@ pub mod standalone;
 pub mod station_hooks;
 pub mod terminal;
 pub mod tldr;
+pub mod translator;
 pub mod usage;
 pub mod vault;
 pub mod voice;
