@@ -2,7 +2,7 @@
 
 | Phase | Inhalt | Rating | Status |
 |---|---|---|---|
-| 1 | Server-Anweisung der Vault-Werkzeuge, Rubrik „Wiederverwendbare Bausteine“ in der Mini-Retro, Doku, Release | standard | pending |
+| 1 | Server-Anweisung der Vault-Werkzeuge, Rubrik „Wiederverwendbare Bausteine“ in der Mini-Retro, Doku, Release | standard | complete |
 
 ## Anlass
 
@@ -66,13 +66,13 @@ Die finalen Akzeptanzkriterien 1 bis 8 oben.
 
 **Hinweis**
 
-- [ ] `src-tauri/src/vault/tools.rs`: nach `GET_DESCRIPTION` die Konstante einfügen, mit Doc-Kommentar „Steht in den Server-Anweisungen des MCP-Zugangs (`initialize`).“:
+- [x] `src-tauri/src/vault/tools.rs`: nach `GET_DESCRIPTION` die Konstante einfügen, mit Doc-Kommentar „Steht in den Server-Anweisungen des MCP-Zugangs (`initialize`).“:
 
   ```rust
   const VAULT_INSTRUCTIONS: &str = "Bibliothek: Suche einmal mit vault_search (under: \"_vault\"), bevor du (1) etwas planst oder baust, das es als Snippet, Rezept, Vorlage, Skript oder Entwurf schon geben könnte, (2) einen Fehler untersuchst, der nach einer Falle von Werkzeug, Sprache oder Umgebung aussieht. Treffer gezielt mit vault_get laden, anpassen statt blind kopieren und den Pfad im Ergebnis nennen. Kein Treffer: ohne weiterarbeiten.";
   ```
 
-- [ ] Im `impl ToolSet for VaultTools` zwischen `offered` und `unavailable_message` einfügen:
+- [x] Im `impl ToolSet for VaultTools` zwischen `offered` und `unavailable_message` einfügen:
 
   ```rust
   fn instructions(&self) -> Option<&'static str> {
@@ -82,38 +82,60 @@ Die finalen Akzeptanzkriterien 1 bis 8 oben.
 
 **Rubrik**
 
-- [ ] `src-tauri/src/retro/prompt.rs`, `SESSION_SYSTEM_PROMPT`: direkt hinter dem Satz, der mit „fact = der Fakt, ein Satz.“ endet, einfügen: ` patterns: wiederverwendbare Bausteine, die in der Sitzung entstanden sind oder angewandt wurden und in einem anderen Projekt wieder taugen — ein Entwurfsmuster, eine Schrittfolge für ein wiederkehrendes Problem, ein Skript, ein Snippet oder eine Vorlage; pattern = was der Baustein löst, ein Satz, ohne projektspezifische Namen. Gewöhnlicher Projektcode und einmalige Handgriffe gehören nicht dazu.`
-- [ ] `src-tauri/src/retro/prompt.rs`, `SESSION_SCHEMA`: in `properties` hinter `facts` einfügen `"patterns":{"type":"array","items":{"type":"object","properties":{"pattern":{"type":"string"},"quote":{"type":"string"}},"required":["pattern","quote"],"additionalProperties":false}}` und in der obersten `required`-Liste `"patterns"` hinter `"facts"`.
-- [ ] `src-tauri/src/retro/model.rs`: in `SessionFindings` hinter `facts` das Feld `#[serde(default)] pub patterns: Vec<Pattern>,`; hinter der Definition von `Fact` den Typ `Pattern` mit denselben Ableitungen wie `Fact` und den Feldern `pub pattern: String` und `pub quote: String`.
-- [ ] `src-tauri/src/retro/findings.rs`: `Pattern` in die `use`-Zeile aufnehmen; zwischen dem Block „Neue technische Fakten“ und „Offen geblieben“ einen `push_rubric`-Aufruf mit der Überschrift `"Wiederverwendbare Bausteine"`, der Liste `&findings.patterns` und der Darstellung `format!("{} · „{}“", one_line(&item.pattern), one_line(&item.quote))`.
+- [x] `src-tauri/src/retro/prompt.rs`, `SESSION_SYSTEM_PROMPT`: direkt hinter dem Satz, der mit „fact = der Fakt, ein Satz.“ endet, einfügen: ` patterns: wiederverwendbare Bausteine, die in der Sitzung entstanden sind oder angewandt wurden und in einem anderen Projekt wieder taugen — ein Entwurfsmuster, eine Schrittfolge für ein wiederkehrendes Problem, ein Skript, ein Snippet oder eine Vorlage; pattern = was der Baustein löst, ein Satz, ohne projektspezifische Namen. Gewöhnlicher Projektcode und einmalige Handgriffe gehören nicht dazu.`
+- [x] `src-tauri/src/retro/prompt.rs`, `SESSION_SCHEMA`: in `properties` hinter `facts` einfügen `"patterns":{"type":"array","items":{"type":"object","properties":{"pattern":{"type":"string"},"quote":{"type":"string"}},"required":["pattern","quote"],"additionalProperties":false}}` und in der obersten `required`-Liste `"patterns"` hinter `"facts"`.
+- [x] `src-tauri/src/retro/model.rs`: in `SessionFindings` hinter `facts` das Feld `#[serde(default)] pub patterns: Vec<Pattern>,`; hinter der Definition von `Fact` den Typ `Pattern` mit denselben Ableitungen wie `Fact` und den Feldern `pub pattern: String` und `pub quote: String`.
+- [x] `src-tauri/src/retro/findings.rs`: `Pattern` in die `use`-Zeile aufnehmen; zwischen dem Block „Neue technische Fakten“ und „Offen geblieben“ einen `push_rubric`-Aufruf mit der Überschrift `"Wiederverwendbare Bausteine"`, der Liste `&findings.patterns` und der Darstellung `format!("{} · „{}“", one_line(&item.pattern), one_line(&item.quote))`.
 
 **Prüfen**
 
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -LogPath <Scratchpad>\check.log` → `exit 0`.
-- [ ] `cargo check --release --manifest-path src-tauri/Cargo.toml` → ohne Fehler (Fehlerklasse Release-only).
-- [ ] AK 1 bis 6 je mit Fundstelle `datei:zeile` im Report-Back belegen; für AK 3 die Schema-Konstante mit einem JSON-Parser prüfen (z. B. den Inhalt der Konstante in eine Datei im Scratchpad kopieren und mit `node -e` einlesen), nicht nur lesen.
+- [x] `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -LogPath <Scratchpad>\check.log` → `exit 0`.
+- [x] `cargo check --release --manifest-path src-tauri/Cargo.toml` → ohne Fehler (Fehlerklasse Release-only).
+- [x] AK 1 bis 6 je mit Fundstelle `datei:zeile` im Report-Back belegen; für AK 3 die Schema-Konstante mit einem JSON-Parser prüfen (z. B. den Inhalt der Konstante in eine Datei im Scratchpad kopieren und mit `node -e` einlesen), nicht nur lesen.
 
 **Doku**
 
-- [ ] `docs/glossary.md`, Zeile **Vault-Werkzeuge**: anhängen „Sind sie angeboten, steht in den Server-Anweisungen des MCP-Zugangs der Hinweis, vor dem Planen, Bauen und bei der Fehlersuche einmal unter `_vault` zu suchen.“
-- [ ] `docs/glossary.md`, Zeile **Mini-Retro**: anhängen „Rubriken: Korrekturen, Fehlversuche, wirksame Regeln, Behauptungen ohne Beleg, neue technische Fakten, wiederverwendbare Bausteine, Offenes, Verbrauch.“
-- [ ] `docs/konzept-vault.md`, Abschnitt 20, Punkt 4 („D — Wissenskandidaten aus Retros“): anhängen „**Zulieferung vorgezogen:** die Mini-Retro sammelt je Session wiederverwendbare Bausteine (`patterns`), der Skill `session-review` legt sie nach Rückfrage in `inbox/` ab; die Vorschlagsliste im Verwalter bleibt offen.“
-- [ ] `docs/code-map.md`: nur ändern, falls eine Zeile die Rubriken der Mini-Retro oder die Server-Anweisungen aufzählt (Suche nach `instructions` und `befunde`); sonst unverändert lassen und das im Report-Back sagen.
+- [x] `docs/glossary.md`, Zeile **Vault-Werkzeuge**: anhängen „Sind sie angeboten, steht in den Server-Anweisungen des MCP-Zugangs der Hinweis, vor dem Planen, Bauen und bei der Fehlersuche einmal unter `_vault` zu suchen.“
+- [x] `docs/glossary.md`, Zeile **Mini-Retro**: anhängen „Rubriken: Korrekturen, Fehlversuche, wirksame Regeln, Behauptungen ohne Beleg, neue technische Fakten, wiederverwendbare Bausteine, Offenes, Verbrauch.“
+- [x] `docs/konzept-vault.md`, Abschnitt 20, Punkt 4 („D — Wissenskandidaten aus Retros“): anhängen „**Zulieferung vorgezogen:** die Mini-Retro sammelt je Session wiederverwendbare Bausteine (`patterns`), der Skill `session-review` legt sie nach Rückfrage in `inbox/` ab; die Vorschlagsliste im Verwalter bleibt offen.“
+- [x] `docs/code-map.md`: nur ändern, falls eine Zeile die Rubriken der Mini-Retro oder die Server-Anweisungen aufzählt (Suche nach `instructions` und `befunde`); sonst unverändert lassen und das im Report-Back sagen.
 
 **Abschluss**
 
-- [ ] Commit(s) nach `docs/conventions/commits.md`: Code und Doku in einem `feat`-Commit.
-- [ ] Bottom-Sektionen füllen, Plan nach `docs/archive/2026-12/` verschieben, `STATE.md` nachziehen.
-- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Version <nächste Minor-Version nach docs/conventions/releases.md>`.
+- [x] Commit(s) nach `docs/conventions/commits.md`: Code und Doku in einem `feat`-Commit.
+- [x] Bottom-Sektionen füllen, Plan nach `docs/archive/2026-12/` verschieben, `STATE.md` nachziehen.
+- [x] `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Version <nächste Minor-Version nach docs/conventions/releases.md>`.
 
 ### Report-Back
 
+Prüfungen vom 23.12.2026: `scripts/check.ps1` `exit 0`, `cargo check --release` `exit 0`, `cargo test --lib` 85 bestanden, 0 fehlgeschlagen (außerhalb der Bibliothek gibt es keine Tests). 🟡 Laufzeit ungeprüft: die App wurde nicht gestartet, AK 1 und 2 sind nur am Code belegt.
+
+| AK | Beleg |
+|---|---|
+| 1 | `src-tauri/src/vault/tools.rs:30` (Text), `:113` (Methode); `src-tauri/src/mcp_access/rpc.rs:87` nimmt nur Texte angebotener Sätze, `vault/tools.rs:104` entscheidet über das Angebot |
+| 2 | `src-tauri/src/design/tools.rs:137` unverändert; `src-tauri/src/mcp_access/rpc.rs:90` verbindet mit Leerzeile |
+| 3 | `src-tauri/src/retro/prompt.rs:14`; Schema mit `JSON.parse` eingelesen: `patterns` steht in `properties` und `required`, Objekte mit genau `pattern` und `quote` |
+| 4 | `src-tauri/src/retro/prompt.rs:12`, zwischen `facts` und `open` |
+| 5 | `src-tauri/src/retro/findings.rs:117`, Leertext über `push_rubric` |
+| 6 | `src-tauri/src/retro/model.rs:64` (`#[serde(default)]`) |
+
 ## Summary
+
+Sind die Vault-Werkzeuge angeboten, trägt der MCP-Zugang den Suchhinweis in den Server-Anweisungen. Die Mini-Retro sammelt wiederverwendbare Bausteine und zeigt sie in `befunde.md` als eigene Rubrik. Keine Migration, kein ADR.
 
 ## Files touched
 
+`src-tauri/src/vault/tools.rs`, `src-tauri/src/retro/{prompt,model,findings}.rs`, `docs/glossary.md`, `docs/konzept-vault.md`. `docs/code-map.md` unverändert: keine Zeile zählt Rubriken oder Server-Anweisungen auf, und an der Struktur ändert sich nichts.
+
 ## Commits
+
+`46bb1e78` feat(vault): Suchhinweis an jede Session, Bausteine in der Mini-Retro
 
 ## Deviations from plan
 
+Keine in Code und Doku. Zur Prüfung: `cargo test` ohne `--lib` baut zusätzlich die Proben und bricht auf diesem Rechner mit E0460/E0463 ab (`verwalter_lib` nicht gefunden, unterschiedliche Stände von Abhängigkeiten im Target-Ordner); die Tests liefen deshalb mit `--lib`.
+
 ## Follow-ups
+
+- Nach einiger Zeit im Betrieb in `werkzeuge.md` die Aufrufe von `vault_search` außerhalb von Entwurfs-Sessions zählen — erst das zeigt, ob der Hinweis wirkt.
+- 🟡 `cargo test` ohne `--lib` schlägt lokal fehl (siehe oben); Ursache nicht untersucht, `cargo clippy --all-targets` baut dieselben Proben fehlerfrei.
