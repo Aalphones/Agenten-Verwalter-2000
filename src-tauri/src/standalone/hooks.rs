@@ -101,13 +101,13 @@ impl Hooks {
         Self::load_settings(home, cwd, add_dirs, false)
     }
 
-    pub fn load_codex(home: &Path, cwd: &Path, add_dirs: &[PathBuf]) -> Hooks {
+    pub fn load_translator(home: &Path, cwd: &Path, add_dirs: &[PathBuf]) -> Hooks {
         Self::load_settings(home, cwd, add_dirs, true)
     }
 
-    fn load_settings(home: &Path, cwd: &Path, add_dirs: &[PathBuf], codex: bool) -> Hooks {
+    fn load_settings(home: &Path, cwd: &Path, add_dirs: &[PathBuf], translator: bool) -> Hooks {
         let mut hooks = Hooks::default();
-        let approvals = if codex && home.is_absolute() {
+        let approvals = if translator && home.is_absolute() {
             settings::read(&home.join(".claude/verwalter-hook-freigaben.json"))
         } else {
             None
@@ -116,7 +116,7 @@ impl Hooks {
         for file in settings::files(home, cwd, add_dirs) {
             if let Some(content) = settings::read(&file) {
                 for event in [EVENT_NAME, "PostToolUse"] {
-                    if !codex && event != EVENT_NAME {
+                    if !translator && event != EVENT_NAME {
                         continue;
                     }
                     let Some(groups) = content
@@ -126,7 +126,7 @@ impl Hooks {
                         continue;
                     };
                     for group in groups {
-                        if codex && !(home.is_absolute() && file.parent() == Some(&user_dir)) {
+                        if translator && !(home.is_absolute() && file.parent() == Some(&user_dir)) {
                             let allowed = approvals.as_ref().and_then(Value::as_array).is_some_and(
                                 |entries| {
                                     entries.iter().any(|entry| {
@@ -214,10 +214,10 @@ impl Hooks {
 
     /// Befehl und Zeitlimit jedes Hooks, dessen Matcher `Bash` oder `PowerShell` trifft. Ein Befehl,
     /// der in mehreren Gruppen steht, zählt einmal.
-    pub fn shell_hooks(&self) -> Vec<(&str, Duration)> {
+    pub fn shell_hooks(&self, event: &str) -> Vec<(&str, Duration)> {
         let mut commands: Vec<(&str, Duration)> = Vec::new();
         for entry in &self.entries {
-            if entry.event != EVENT_NAME {
+            if entry.event != event {
                 continue;
             }
             let is_shell_hook =

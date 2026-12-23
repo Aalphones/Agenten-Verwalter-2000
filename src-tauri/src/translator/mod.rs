@@ -4,6 +4,7 @@
 pub mod control;
 pub mod files;
 pub mod helper;
+pub mod hooks;
 pub mod input;
 pub mod instructions;
 pub mod mcp;

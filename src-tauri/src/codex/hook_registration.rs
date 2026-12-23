@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json};
 
 use super::hook_adapter;
 use crate::standalone::hooks::Hooks;
+use crate::translator::hooks::agent_timeout;
 use crate::translator::rpc::RpcClient;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -49,9 +50,9 @@ impl HookRegistration {
             config: None,
             problem: None,
         };
-        let hooks = Hooks::load_codex(home, cwd, add_dirs);
+        let hooks = Hooks::load_translator(home, cwd, add_dirs);
         registration.pending_groups = hooks.pending_groups;
-        let shell_hooks = hooks.shell_hooks();
+        let shell_hooks = hooks.shell_hooks(EVENT_NAME);
         let edit_hooks = hooks.edit_hooks();
         if shell_hooks.is_empty() && edit_hooks.is_empty() {
             return registration;
@@ -69,7 +70,7 @@ impl HookRegistration {
                 event: EVENT_NAME.into(),
                 matcher: SHELL_MATCHER,
                 command_line: hook_adapter::command_line(&exe, command, timeout, ""),
-                timeout_secs: hook_adapter::codex_timeout(timeout),
+                timeout_secs: agent_timeout(timeout),
             })
             .collect();
         for (event, command, timeout, names) in edit_hooks {
@@ -77,7 +78,7 @@ impl HookRegistration {
                 event: event.into(),
                 matcher: "^apply_patch$",
                 command_line: hook_adapter::command_line(&exe, command, timeout, &names),
-                timeout_secs: hook_adapter::codex_timeout(timeout),
+                timeout_secs: agent_timeout(timeout),
             });
         }
         match registration.trusted_config(rpc, cwd) {
