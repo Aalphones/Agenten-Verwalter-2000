@@ -7,5 +7,6 @@ pub mod helper;
 pub mod hooks;
 pub mod input;
 pub mod instructions;
+pub mod limits;
 pub mod mcp;
 pub mod rpc;

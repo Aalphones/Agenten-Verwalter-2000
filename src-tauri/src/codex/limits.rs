@@ -1,7 +1,9 @@
 //! Limit-Stopp unter Codex (ADR 063, ADR 079): merkt sich die Fenster des Kontingents und meldet
 //! einen am Limit gescheiterten Turn wie die Claude-Kommandozeile, damit der Verwalter ihn genauso
 //! behandelt.
-use serde_json::{Value, json};
+use serde_json::Value;
+
+use crate::translator::limits::{Failure, rejected_line};
 
 /// Trägt keine `threadId`: das Kontingent gilt dem Konto.
 pub const UPDATE_NOTIFICATION: &str = "account/rateLimits/updated";
@@ -68,19 +70,7 @@ pub fn limit_line(turn: &Value, windows: &LimitWindows) -> Option<Value> {
         RATE_LIMIT => None,
         _ => return None,
     };
-    let mut info = json!({ "status": "rejected", "rateLimitType": LIMIT_TYPE });
-    if let Some(seconds) = resets_at {
-        info["resetsAt"] = json!(seconds);
-    }
-    Some(json!({ "type": "rate_limit_event", "rate_limit_info": info }))
-}
-
-/// Was der Übersetzer zu einem gescheiterten Turn meldet.
-pub struct Failure {
-    /// Steht vor der Fehlerzeile.
-    pub limit_line: Option<Value>,
-    /// Text der Fehlerzeile.
-    pub text: String,
+    Some(rejected_line(LIMIT_TYPE, resets_at))
 }
 
 /// `message` ist der Fehlersatz von Codex.

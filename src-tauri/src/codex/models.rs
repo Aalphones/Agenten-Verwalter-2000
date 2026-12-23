@@ -1,18 +1,16 @@
 //! Die Modelle von Codex (`model/list`) und der Zwischenspeicher, aus dem die Oberfläche sie liest.
-use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::Value;
 
 use super::helper::with_server;
 use crate::agents::event::Effort;
-use crate::agents::models::{AgentModel, AgentModels};
+use crate::agents::models::{AgentModel, AgentModels, ModelCache, recommend};
 use crate::implementation::model::StationTier;
 use crate::standalone::args::effort_from_cli;
 use crate::translator::rpc::RpcClient;
 
 const LIST_TIMEOUT: Duration = Duration::from_secs(20);
-const CACHE_LIFETIME: Duration = Duration::from_secs(10 * 60);
 
 /// Fragt ein laufendes `codex app-server` nach den sichtbaren Modellen. Es gibt nur eine Seite:
 /// `nextCursor` war bei allen Proben `null`.
@@ -27,16 +25,9 @@ fn parse(result: &Value) -> Vec<AgentModel> {
     };
     let mut models: Vec<AgentModel> = entries.iter().filter_map(parse_model).collect();
     for tier in StationTier::ALL {
-        let newest = models
-            .iter_mut()
-            .filter_map(|model| {
-                let version = model_version(&model.id, tier.codex_family())?;
-                Some((version, model))
-            })
-            .max_by(|(left, _), (right, _)| left.cmp(right));
-        if let Some((_, model)) = newest {
-            model.recommended_for.push(tier);
-        }
+        recommend(&mut models, tier, |id: &str| {
+            model_version(id, tier.codex_family())
+        });
     }
     models
 }
@@ -87,11 +78,10 @@ fn parse_model(entry: &Value) -> Option<AgentModel> {
     })
 }
 
-/// Hält die Modellliste zehn Minuten vor: jede Abfrage startet sonst einen eigenen `codex
-/// app-server` (gut eine Sekunde).
+/// Die Liste über einen kurz gestarteten `codex app-server`, zwischengespeichert.
 #[derive(Default)]
 pub struct CodexService {
-    cache: Mutex<Option<(Instant, Vec<AgentModel>)>>,
+    cache: ModelCache,
 }
 
 impl CodexService {
@@ -101,39 +91,11 @@ impl CodexService {
 
     /// Blockiert, solange ein frischer Start nötig ist — vom Aufrufer auf einem Arbeits-Thread.
     pub fn models(&self) -> AgentModels {
-        if let Some(models) = self.cached() {
-            return AgentModels {
-                models,
-                error: None,
-            };
-        }
-        match with_server(list) {
-            Ok(models) => {
-                *self.lock() = Some((Instant::now(), models.clone()));
-                AgentModels {
-                    models,
-                    error: None,
-                }
-            }
-            Err(error) => AgentModels {
-                models: Vec::new(),
-                error: Some(error),
-            },
-        }
+        self.cache.models(|| with_server(list))
     }
 
     /// Verwirft die gemerkte Liste: nach einer Aktualisierung von Codex gilt sie nicht mehr.
     pub fn invalidate(&self) {
-        *self.lock() = None;
-    }
-
-    fn cached(&self) -> Option<Vec<AgentModel>> {
-        let cache = self.lock();
-        let (fetched_at, models) = cache.as_ref()?;
-        (fetched_at.elapsed() < CACHE_LIFETIME).then(|| models.clone())
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Option<(Instant, Vec<AgentModel>)>> {
-        self.cache.lock().unwrap_or_else(PoisonError::into_inner)
+        self.cache.invalidate();
     }
 }

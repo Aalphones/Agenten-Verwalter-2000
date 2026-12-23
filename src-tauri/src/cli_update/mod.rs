@@ -224,8 +224,17 @@ pub(crate) fn run_program(
     timeout: Duration,
 ) -> Result<Finished, String> {
     let mut command = Command::new(exe);
+    command.args(args);
+    run_command(command, name, timeout)
+}
+
+/// Wie `run_program` für einen vorbereiteten Aufruf, etwa mit eigener Umgebung.
+pub(crate) fn run_command(
+    mut command: Command,
+    name: &str,
+    timeout: Duration,
+) -> Result<Finished, String> {
     command
-        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
