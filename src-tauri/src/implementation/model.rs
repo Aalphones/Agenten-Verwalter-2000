@@ -48,7 +48,8 @@ pub enum StationState {
     Starting,
     Running,
     /// Antwort abgegeben, ein Hintergrund-Befehl (etwa der Testlauf) läuft noch; der Agent setzt
-    /// fort, sobald er endet. Der Benutzer muss nichts tun.
+    /// fort, sobald er endet. Auch bei vorgemerkter Fertigmeldung, solange das Gate läuft
+    /// (ADR 102). Der Benutzer muss nichts tun.
     WaitsForScript,
     /// Vom Kontingent-Limit gestoppt; läuft zur Reset-Zeit von selbst weiter (ADR 063).
     WaitsForLimit,
@@ -159,6 +160,8 @@ pub struct StationView {
     pub started_at: Option<f64>,
     #[ts(type = "number | null")]
     pub completed_at: Option<f64>,
+    /// Die Fertigmeldung ist vorgemerkt, das Gate läuft noch (ADR 102).
+    pub completion_queued: bool,
     pub result: Option<String>,
     /// Zeitpunkt des automatischen Weiterschickens, ms seit der Epoche; nur bei `WaitsForLimit`.
     #[ts(type = "number | null")]

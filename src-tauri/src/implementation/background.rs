@@ -1,14 +1,23 @@
 //! Stations-Skripte der Fertigmeldung im Hintergrund (ADR 094). Skript-Schritte dürfen Minuten
 //! laufen (etwa bis die Pipelines grün sind), der Aufruf des Agenten an den MCP-Zugang bricht aber
 //! nach 60 s ab. Gate und Abschluss laufen deshalb je Station einmal in einem eigenen Thread; die
-//! Meldung wartet bis `deadline(start)` und antwortet sonst mit „läuft noch“. Eine spätere Meldung
-//! holt das Ergebnis ab. Die Threads speichern nie etwas an der Station.
+//! Meldung wartet bis `deadline(start)`.
+//!
+//! Läuft das Gate dann noch, wird die Meldung vorgemerkt (ADR 102): der Slot trägt `parked`, und
+//! der Gate-Thread schließt die Station am Ende selbst ab (`on_parked`). Ohne Vormerkung legt er
+//! sein Ergebnis nur ab und speichert nichts. Ob das Gate noch läuft, das Speichern der Vormerkung
+//! und `parked` stehen unter derselben Sperre wie das Ende des Laufs: entweder die Meldung sieht
+//! das fertige Ergebnis, oder der Thread sieht die Vormerkung.
+//!
+//! Sperren: unter der Sperre der Slots wird die Datenbank benutzt, nie umgekehrt. `on_parked` läuft
+//! ohne Sperre.
 use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::error::CommandError;
 use crate::station_hooks::HookReport;
 
 /// Claude Code bricht einen Aufruf an den MCP-Zugang nach 60 s ab (gemessen am 2026-12-09); die
@@ -43,9 +52,20 @@ pub enum RunState<T> {
 }
 
 enum Slot<T> {
-    Running { started: Instant },
-    Finished { result: T, finished: Instant },
+    Running {
+        started: Instant,
+        /// Die Meldung ist vorgemerkt: das Ergebnis verarbeitet der Thread, niemand holt es ab.
+        parked: bool,
+    },
+    Finished {
+        result: T,
+        finished: Instant,
+    },
 }
+
+/// Was der Thread nach einer Vormerkung noch tut, sobald der Slot frei ist: eine Meldung der
+/// Session, die darauf antwortet, darf den alten Lauf nicht mehr finden.
+pub type AfterRelease = Box<dyn FnOnce() + Send>;
 
 pub struct HookRuns<T> {
     shared: Arc<Shared<T>>,
@@ -79,20 +99,90 @@ impl<T: Send + 'static> HookRuns<T> {
         run: impl FnOnce() -> T + Send + 'static,
     ) -> RunState<T> {
         let mut slots = self.shared.lock();
-        if !has_usable_slot(&slots, key, max_age) {
-            slots.insert(
-                key.to_owned(),
-                Slot::Running {
-                    started: Instant::now(),
-                },
-            );
-            if let Err(error) = self.spawn(key, run) {
-                slots.remove(key);
-                eprintln!("Stations-Skripte für {key} starten nicht: {error}");
-                return RunState::Gone;
-            }
+        if !has_usable_slot(&slots, key, max_age)
+            && !self.start(&mut slots, key, false, run, |_| None)
+        {
+            return RunState::Gone;
         }
-        self.wait_for(slots, key, deadline)
+        self.wait_for(slots, key, deadline).0
+    }
+
+    /// Wie `collect_or_start`; läuft der Lauf bei `deadline` noch, speichert `park` die Vormerkung,
+    /// und der Thread ruft am Ende `on_parked` mit dem Ergebnis (`None` nach einer Panik). Ein schon
+    /// vorgemerkter Lauf antwortet sofort mit `Running`, ohne `park`. Scheitert `park`, ist nichts
+    /// vorgemerkt.
+    pub fn collect_or_park(
+        &self,
+        key: &str,
+        deadline: Instant,
+        max_age: Duration,
+        run: impl FnOnce() -> T + Send + 'static,
+        on_parked: impl FnOnce(Option<T>) -> Option<AfterRelease> + Send + 'static,
+        park: impl FnOnce() -> Result<(), CommandError>,
+    ) -> Result<RunState<T>, CommandError> {
+        let mut slots = self.shared.lock();
+        if !has_usable_slot(&slots, key, max_age)
+            && !self.start(&mut slots, key, false, run, on_parked)
+        {
+            return Ok(RunState::Gone);
+        }
+        // Die Sperre bleibt vom letzten Blick auf den Slot bis nach dem Vormerken gehalten.
+        let (state, mut slots) = self.wait_for(slots, key, deadline);
+        if let RunState::Running { .. } = state
+            && let Some(Slot::Running { parked, .. }) = slots.get_mut(key)
+            && !*parked
+        {
+            park()?;
+            *parked = true;
+            self.shared.changed.notify_all();
+        }
+        Ok(state)
+    }
+
+    /// Startet einen schon vorgemerkten Lauf (nach einem Neustart der App); läuft für `key` bereits
+    /// einer, passiert nichts.
+    pub fn start_parked(
+        &self,
+        key: &str,
+        run: impl FnOnce() -> T + Send + 'static,
+        on_parked: impl FnOnce(Option<T>) -> Option<AfterRelease> + Send + 'static,
+    ) {
+        let mut slots = self.shared.lock();
+        if !matches!(slots.get(key), Some(Slot::Running { .. })) {
+            self.start(&mut slots, key, true, run, on_parked);
+        }
+    }
+
+    /// Wie lange der Lauf für `key` schon läuft; `None`, wenn keiner läuft.
+    pub fn running_for(&self, key: &str) -> Option<Duration> {
+        match self.shared.lock().get(key) {
+            Some(Slot::Running { started, .. }) => Some(started.elapsed()),
+            _ => None,
+        }
+    }
+
+    /// `false`, wenn kein Thread entstand; der Slot ist dann wieder frei.
+    fn start(
+        &self,
+        slots: &mut HashMap<String, Slot<T>>,
+        key: &str,
+        parked: bool,
+        run: impl FnOnce() -> T + Send + 'static,
+        on_parked: impl FnOnce(Option<T>) -> Option<AfterRelease> + Send + 'static,
+    ) -> bool {
+        slots.insert(
+            key.to_owned(),
+            Slot::Running {
+                started: Instant::now(),
+                parked,
+            },
+        );
+        if let Err(error) = self.spawn(key, run, on_parked) {
+            slots.remove(key);
+            eprintln!("Stations-Skripte für {key} starten nicht: {error}");
+            return false;
+        }
+        true
     }
 
     /// Wie `collect_or_start`, startet aber nichts; `None`, wenn es für `key` keinen Lauf gibt.
@@ -101,31 +191,32 @@ impl<T: Send + 'static> HookRuns<T> {
         if !slots.contains_key(key) {
             return None;
         }
-        Some(self.wait_for(slots, key, deadline))
+        Some(self.wait_for(slots, key, deadline).0)
     }
 
-    fn wait_for(
-        &self,
-        mut slots: MutexGuard<'_, HashMap<String, Slot<T>>>,
+    /// Gibt die Sperre mit zurück, damit der Aufrufer auf den gesehenen Stand reagieren kann.
+    fn wait_for<'a>(
+        &'a self,
+        mut slots: SlotsGuard<'a, T>,
         key: &str,
         deadline: Instant,
-    ) -> RunState<T> {
+    ) -> (RunState<T>, SlotsGuard<'a, T>) {
         loop {
-            let started = match slots.get(key) {
-                None => return RunState::Gone,
+            let (started, parked) = match slots.get(key) {
+                None => return (RunState::Gone, slots),
                 Some(Slot::Finished { .. }) => {
-                    return match slots.remove(key) {
+                    let state = match slots.remove(key) {
                         Some(Slot::Finished { result, .. }) => RunState::Finished(result),
                         _ => RunState::Gone,
                     };
+                    return (state, slots);
                 }
-                Some(Slot::Running { started }) => *started,
+                Some(Slot::Running { started, parked }) => (*started, *parked),
             };
             let now = Instant::now();
-            if now >= deadline {
-                return RunState::Running {
-                    elapsed: now.duration_since(started),
-                };
+            if parked || now >= deadline {
+                let elapsed = now.duration_since(started);
+                return (RunState::Running { elapsed }, slots);
             }
             slots = self
                 .shared
@@ -136,38 +227,66 @@ impl<T: Send + 'static> HookRuns<T> {
         }
     }
 
-    fn spawn(&self, key: &str, run: impl FnOnce() -> T + Send + 'static) -> std::io::Result<()> {
+    fn spawn(
+        &self,
+        key: &str,
+        run: impl FnOnce() -> T + Send + 'static,
+        on_parked: impl FnOnce(Option<T>) -> Option<AfterRelease> + Send + 'static,
+    ) -> std::io::Result<()> {
         let shared = Arc::clone(&self.shared);
         let key = key.to_owned();
         thread::Builder::new()
             .name(THREAD_NAME.to_owned())
             .spawn(move || {
-                let outcome = panic::catch_unwind(AssertUnwindSafe(run));
-                let mut slots = shared.lock();
-                match outcome {
-                    Ok(result) => {
-                        slots.insert(
-                            key,
-                            Slot::Finished {
-                                result,
-                                finished: Instant::now(),
-                            },
-                        );
-                    }
-                    // Ohne Eintrag startet der nächste Aufruf neu, statt ewig zu warten.
-                    Err(_) => {
-                        slots.remove(&key);
-                    }
-                }
+                let outcome: Option<T> = panic::catch_unwind(AssertUnwindSafe(run)).ok();
+                let Some(outcome) = shared.finish_unparked(&key, outcome) else {
+                    return;
+                };
+                // Der Slot bleibt belegt, bis die Vormerkung verarbeitet ist: ein Aufruf in dieser
+                // Zeit startet kein zweites Gate. Nach einer Panik steht sie noch in der Datenbank;
+                // die nächste Meldung oder der nächste App-Start lässt das Gate neu laufen.
+                let after = panic::catch_unwind(AssertUnwindSafe(|| on_parked(outcome)));
+                shared.lock().remove(&key);
                 shared.changed.notify_all();
+                if let Ok(Some(after)) = after {
+                    after();
+                }
             })
             .map(|_| ())
     }
 }
 
+type SlotsGuard<'a, T> = MutexGuard<'a, HashMap<String, Slot<T>>>;
+
 impl<T> Shared<T> {
-    fn lock(&self) -> MutexGuard<'_, HashMap<String, Slot<T>>> {
+    fn lock(&self) -> SlotsGuard<'_, T> {
         self.slots.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Legt das Ergebnis zum Abholen ab. Ist die Meldung vorgemerkt, kommt es zurück und der Slot
+    /// bleibt unverändert: dann verarbeitet es der Thread.
+    fn finish_unparked(&self, key: &str, outcome: Option<T>) -> Option<Option<T>> {
+        let mut slots = self.lock();
+        if matches!(slots.get(key), Some(Slot::Running { parked: true, .. })) {
+            return Some(outcome);
+        }
+        match outcome {
+            Some(result) => {
+                slots.insert(
+                    key.to_owned(),
+                    Slot::Finished {
+                        result,
+                        finished: Instant::now(),
+                    },
+                );
+            }
+            // Ohne Eintrag startet der nächste Aufruf neu, statt ewig zu warten.
+            None => {
+                slots.remove(key);
+            }
+        }
+        self.changed.notify_all();
+        None
     }
 }
 
@@ -180,13 +299,21 @@ fn has_usable_slot<T>(slots: &HashMap<String, Slot<T>>, key: &str, max_age: Dura
     }
 }
 
-/// Antwort an den Agenten, solange das Gate noch läuft.
-pub fn gate_running_text(elapsed: Duration) -> String {
+/// Antwort an den Agenten, wenn seine Meldung vorgemerkt ist.
+pub fn queued_text(elapsed: Duration) -> String {
     format!(
-        "Die Gate-Schritte der Stations-Skripte laufen seit {} s und sind noch nicht fertig; \
-         gespeichert ist nichts. Melde in einer Minute mit demselben Aufruf erneut fertig, dann \
-         wird ihr Ergebnis abgeholt.",
+        "Vorgemerkt: Die Gate-Schritte laufen noch (seit {} s). Der Verwalter schließt die Station \
+         ab, sobald sie grün sind. Schlagen sie fehl, bekommst du ihre Ausgabe als Nachricht. \
+         Melde nicht erneut fertig.",
         elapsed.as_secs()
+    )
+}
+
+/// Nachricht an die Session, wenn das Gate einer vorgemerkten Meldung scheitert.
+pub fn gate_red_text(output: &str) -> String {
+    format!(
+        "Gate rot, die Station ist nicht abgeschlossen:\n\n{output}\n\nBehebe die Ursache und melde \
+         erneut fertig."
     )
 }
 

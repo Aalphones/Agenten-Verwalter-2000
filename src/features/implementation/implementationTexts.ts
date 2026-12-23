@@ -245,6 +245,9 @@ export function stateText(station: StationView, now: number): string {
         ? `läuft seit ${durationText(runningFor(station, now))}`
         : `läuft ${span}`;
     case 'waitsForScript':
+      if (station.completionQueued) {
+        return 'Fertigmeldung vorgemerkt, Gate läuft';
+      }
       return 'wartet auf einen Hintergrund-Befehl, etwa den Testlauf';
     case 'waitsForLimit':
       return limitText(station);

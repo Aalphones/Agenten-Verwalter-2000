@@ -2,6 +2,7 @@ use tauri::AppHandle;
 
 use crate::agents::event::{Effort, ModelId};
 use crate::error::CommandError;
+use crate::implementation::completion::Completion;
 use crate::implementation::model::{
     ImplementationView, InquiryCreated, PhaseView, StationDetail, StationPlan, StationState,
     StationView,
@@ -294,6 +295,10 @@ pub async fn implementation_complete_station(
             "Diese Station meldet der Agent selbst.".to_owned(),
         ));
     }
-    implementation::complete_station(&app, &id, &station_id, &result, false, None, Vec::new())?;
+    let completion = Completion {
+        result,
+        ..Completion::default()
+    };
+    implementation::completion::complete_station(&app, &id, &station_id, completion)?;
     Ok(())
 }

@@ -485,7 +485,7 @@ fn apply_plan(
                 Some(error) => format!("Modellliste nicht abrufbar ({error})"),
                 None => format!("kein Modell der Familie {}", tier.codex_family()),
             };
-            registry.note_station_start(
+            registry.note_info(
                 app,
                 id,
                 format!(

@@ -304,26 +304,47 @@ fn note(station: &Station<'_>) -> Result<u32, String> {
     store(station, entry, |_, _| Ok(()))
 }
 
-/// Die Notizen der Fertigmeldung, alle geprüft, noch nichts gespeichert. Jeder fehlerhafte
-/// Eintrag steht als `notes[<i>]: <Satz>` in der Meldung.
+/// Geprüfte Notizen und je Anpassung eine Zeile für die Antwort (`Notiz <n>: <Satz>`).
+pub struct PreparedNotes {
+    pub entries: Vec<NewEntry>,
+    pub adjustments: Vec<String>,
+}
+
+/// Die Notizen der Fertigmeldung, alle geprüft, noch nichts gespeichert. Formfehler werden
+/// angepasst, weil eine abgewiesene Fertigmeldung teurer ist als eine Notiz ohne Ort (ADR 102);
+/// was sich nicht retten lässt (Text leer oder zu lang, Eintrag nicht lesbar), steht als
+/// `notes[<i>]: <Satz>` in der Ablehnung.
 pub fn prepare_completion_notes(
     call: &ToolCall<'_>,
     notes: &[Value],
-) -> Result<Vec<NewEntry>, String> {
+) -> Result<PreparedNotes, String> {
     if notes.is_empty() || notes.len() > MAX_COMPLETION_NOTES {
         return Err(format!("notes: 1 bis {MAX_COMPLETION_NOTES} Einträge"));
     }
     let station = station_of(call)?;
     let mut entries: Vec<NewEntry> = Vec::with_capacity(notes.len());
+    let mut adjustments: Vec<String> = Vec::new();
     let mut problems: Vec<String> = Vec::new();
     for (index, note) in notes.iter().enumerate() {
-        match parse::<NoteArguments>(note).and_then(|arguments| note_entry(&station, arguments)) {
-            Ok(entry) => entries.push(entry),
+        let adjusted = parse::<NoteArguments>(note)
+            .and_then(|arguments: NoteArguments| adjusted_note_entry(&station, arguments));
+        match adjusted {
+            Ok((entry, remarks)) => {
+                entries.push(entry);
+                adjustments.extend(
+                    remarks
+                        .iter()
+                        .map(|remark: &String| format!("Notiz {}: {remark}", index + 1)),
+                );
+            }
             Err(message) => problems.push(format!("notes[{index}]: {message}")),
         }
     }
     if problems.is_empty() {
-        Ok(entries)
+        Ok(PreparedNotes {
+            entries,
+            adjustments,
+        })
     } else {
         Err(problems.join("\n"))
     }
@@ -347,14 +368,8 @@ pub fn store_completion_notes(
 
 fn note_entry(station: &Station<'_>, arguments: NoteArguments) -> Result<NewEntry, String> {
     let headline = checked_headline(&arguments.headline)?;
-    let text = arguments.text.trim().to_owned();
-    check_length("text", &text, 1, MAX_TEXT_CHARS)?;
-    let kind = match arguments.kind.as_deref() {
-        None | Some("why") => ReportNoteKind::Why,
-        Some("risk") => ReportNoteKind::Risk,
-        Some("finding") => ReportNoteKind::Finding,
-        Some(other) => return Err(format!("kind: why, risk oder finding, nicht „{other}“")),
-    };
+    let text = checked_text(&arguments.text)?;
+    let kind = checked_kind(arguments.kind.as_deref())?;
     let severity = checked_severity(kind, arguments.severity.as_deref())?;
     let resolves = arguments
         .resolves
@@ -374,6 +389,115 @@ fn note_entry(station: &Station<'_>, arguments: NoteArguments) -> Result<NewEntr
         Place::None => {}
     }
     Ok(entry)
+}
+
+/// Wie `note_entry` für die Fertigmeldung: nur der Text lehnt ab, jeder andere Formfehler wird
+/// angepasst. Die Sätze dazu stehen hinter dem Eintrag.
+fn adjusted_note_entry(
+    station: &Station<'_>,
+    arguments: NoteArguments,
+) -> Result<(NewEntry, Vec<String>), String> {
+    let mut remarks: Vec<String> = Vec::new();
+    let mut entry = new_entry(station, EntryTool::Note);
+    entry.text = checked_text(&arguments.text)?;
+    entry.headline = Some(checked_headline(&arguments.headline).unwrap_or_else(|_| {
+        remarks.push("Schlagzeile aus dem Text gebildet.".to_owned());
+        headline_of_text(&entry.text)
+    }));
+    let kind = checked_kind(arguments.kind.as_deref()).unwrap_or_else(|_| {
+        remarks.push("Unbekannte Art, als why gespeichert.".to_owned());
+        ReportNoteKind::Why
+    });
+    entry.note_kind = Some(kind);
+    entry.severity =
+        checked_severity(kind, arguments.severity.as_deref()).unwrap_or_else(|problem: String| {
+            remarks.push(format!("Ohne Schwere gespeichert ({problem})"));
+            None
+        });
+    if let Some(given) = arguments.resolves.as_deref() {
+        match resolved_finding(station, given) {
+            Ok(number) => entry.resolves = Some(number),
+            Err(_) => remarks.push(format!(
+                "Befund „{given}“ unbekannt, ohne Zuordnung gespeichert."
+            )),
+        }
+    }
+    let at = arguments
+        .at
+        .as_deref()
+        .map(str::trim)
+        .filter(|at: &&str| !at.is_empty());
+    match (place_of(station, at), at) {
+        (Ok(Place::Anchored(anchor)), _) => anchor.apply(&mut entry),
+        (_, Some(at)) => {
+            entry.text = with_reported_place(&entry.text, at);
+            remarks.push(format!(
+                "Stelle „{at}“ nicht zugeordnet, ohne Code-Ort gespeichert."
+            ));
+        }
+        (_, None) => {}
+    }
+    Ok((entry, remarks))
+}
+
+fn with_reported_place(text: &str, at: &str) -> String {
+    // Hinter einem Codeblock-Zaun hielte die Stelle den Block offen.
+    let line_break = if text.ends_with("```") { "\n" } else { "" };
+    format!("{text}{line_break} (Stelle laut Meldung: {at})")
+}
+
+/// Der erste Satz des Textes auf einer Zeile, an einer Wortgrenze auf `MAX_HEADLINE_CHARS` gekürzt.
+fn headline_of_text(text: &str) -> String {
+    let first_line = text
+        .lines()
+        .map(without_block_mark)
+        .find(|line: &&str| !line.is_empty())
+        .unwrap_or(text);
+    let mut headline = String::new();
+    let mut words = first_line.split_whitespace().peekable();
+    while let Some(word) = words.next() {
+        let separator = usize::from(!headline.is_empty());
+        if headline.chars().count() + separator + word.chars().count() > MAX_HEADLINE_CHARS {
+            break;
+        }
+        if separator > 0 {
+            headline.push(' ');
+        }
+        headline.push_str(word);
+        if ends_sentence(word, words.peek().copied()) {
+            break;
+        }
+    }
+    if headline.is_empty() {
+        // Ein einziges Wort ohne Wortgrenze, etwa ein langer Pfad.
+        return first_line.chars().take(MAX_HEADLINE_CHARS).collect();
+    }
+    headline
+}
+
+/// Die Zeile ohne Zeichen für Überschrift, Zitat oder Liste.
+fn without_block_mark(line: &str) -> &str {
+    let line = line.trim_start_matches(['#', '>', ' ', '\t']).trim();
+    line.strip_prefix("- ")
+        .or_else(|| line.strip_prefix("* "))
+        .unwrap_or(line)
+        .trim_start()
+}
+
+/// Ein Punkt hinter ein oder zwei Zeichen („z.“, „B.“, „3.“) gehört zu Abkürzung oder Zahl, nicht
+/// zum Satzende; auch vor einem kleinen Anfangsbuchstaben („bzw. die“) geht der Satz weiter.
+fn ends_sentence(word: &str, next: Option<&str>) -> bool {
+    const MIN_LAST_WORD_CHARS: usize = 3;
+    if word.ends_with(['!', '?']) {
+        return true;
+    }
+    let Some(stem) = word.strip_suffix('.') else {
+        return false;
+    };
+    let continues = next
+        .and_then(|next: &str| next.chars().next())
+        .is_some_and(char::is_lowercase);
+    stem.chars().count() >= MIN_LAST_WORD_CHARS && !continues
 }
 
 /// Wo eine Notiz steht. Ohne Code-Ort steht `at` im Text (ADR 092), damit kein Pfad gespeichert
@@ -423,6 +547,21 @@ fn checked_headline(given: &str) -> Result<String, String> {
         return Err(HEADLINE_MISSING.to_owned());
     }
     Ok(line)
+}
+
+fn checked_text(given: &str) -> Result<String, String> {
+    let text = given.trim().to_owned();
+    check_length("text", &text, 1, MAX_TEXT_CHARS)?;
+    Ok(text)
+}
+
+fn checked_kind(given: Option<&str>) -> Result<ReportNoteKind, String> {
+    match given {
+        None | Some("why") => Ok(ReportNoteKind::Why),
+        Some("risk") => Ok(ReportNoteKind::Risk),
+        Some("finding") => Ok(ReportNoteKind::Finding),
+        Some(other) => Err(format!("kind: why, risk oder finding, nicht „{other}“")),
+    }
 }
 
 /// Pflicht bei einem Befund, bei jeder anderen Art verboten.

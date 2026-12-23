@@ -2,6 +2,7 @@
 pub mod background;
 pub mod brake;
 pub mod changes;
+pub mod completion;
 pub mod hooks;
 pub mod model;
 pub mod report;
@@ -14,23 +15,19 @@ pub mod tools;
 mod tests;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 use crate::agents::event::ModelId;
 use crate::db::implementations::{
     ChangeRow, ImplementationRow, PhaseRow, StationRow, StoredImplementation,
 };
-use crate::db::report::NewEntry;
 use crate::error::CommandError;
 use crate::sessions::model::SessionStatus;
 use crate::sessions::registry::SessionRegistry;
 use crate::settings::model::OperatingMode;
-use crate::station_hooks::{HookPoint, HookReport};
-use background::{RunState, StationClosings, StationGates};
 use brake::HoldReason;
-use hooks::HookTexts;
 use model::{
     ChangeSummary, ChangeView, ImplementationChangedEvent, ImplementationRemovedEvent,
     ImplementationView, OpenQuestion, PendingCancel, PhaseInput, PhaseView, StationInput,
@@ -235,189 +232,6 @@ pub fn announce_removed(app: &AppHandle, id: &str) {
         IMPLEMENTATION_REMOVED_EVENT,
         ImplementationRemovedEvent { id: id.to_owned() },
     );
-}
-
-/// Meldet die Station fertig, hängt bei `fix_needed` Fix-Runde und zweites Review an und plant
-/// die Stationen, die danach starten dürfen. Läuft im MCP-Thread oder im Tauri-Befehl, ohne dass
-/// eine Sperre gehalten wird: die Registry nimmt Datenbank-, Vorhaben- und Session-Sperren selbst,
-/// nacheinander.
-pub fn complete_station(
-    app: &AppHandle,
-    implementation_id: &str,
-    station_id: &str,
-    result: &str,
-    fix_needed: bool,
-    bericht: Option<&str>,
-    notes: Vec<NewEntry>,
-) -> Result<CompleteOutcome, CommandError> {
-    let deadline = background::deadline(Instant::now());
-    let registry = app.state::<SessionRegistry>();
-    let view = registry.implementation_view(implementation_id)?;
-    let (followups, hint) =
-        plan_completion(&view, station_id, fix_needed).map_err(CommandError::Implementation)?;
-    // Der Agent liest den Satz als Fehler seines Werkzeug-Aufrufs; gespeichert ist noch nichts.
-    // Mit Notizen ist die Lücke geschlossen.
-    if notes.is_empty()
-        && let Some(hint) = crate::report::completion_gap(app, &view, station_id)
-    {
-        return Err(CommandError::Implementation(hint.to_owned()));
-    }
-    // Jedes Gate lehnt ab, solange es scheitert (anders als die einmalige Berichtslücke).
-    let gate = match collect_gate(app, &view, station_id, deadline) {
-        RunState::Finished(gate) => gate,
-        RunState::Running { elapsed } => {
-            return Err(CommandError::Implementation(background::gate_running_text(
-                elapsed,
-            )));
-        }
-        RunState::Gone => {
-            return Err(CommandError::Implementation(
-                background::GATE_GONE_TEXT.to_owned(),
-            ));
-        }
-    };
-    if let Some(gate) = gate
-        && gate.failed
-    {
-        return Err(CommandError::Implementation(gate.text));
-    }
-    let stored_bericht: Option<&str> = bericht
-        .map(str::trim)
-        .filter(|text: &&str| !text.is_empty());
-    registry.store_station_completion(station_id, result.trim(), stored_bericht, &followups)?;
-    let notes_hint =
-        (!notes.is_empty()).then(|| {
-            match crate::report::tools::store_completion_notes(app, implementation_id, notes) {
-                Ok(numbers) => {
-                    let names: Vec<String> = numbers
-                        .iter()
-                        .map(|number: &u32| format!("n{number}"))
-                        .collect();
-                    format!("Notizen angehängt: {}.", names.join(", "))
-                }
-                Err(error) => {
-                    eprintln!("Notizen der Station {station_id} nicht gespeichert: {error}");
-                    format!("Notizen nicht gespeichert: {error}")
-                }
-            }
-        });
-    let closing = ClosingTexts {
-        result: result.trim().to_owned(),
-        bericht: bericht
-            .filter(|text: &&str| !text.trim().is_empty())
-            .map(str::to_owned),
-    };
-    let closing_hint = match collect_closing(app, &view, station_id, closing, deadline) {
-        RunState::Finished(report) => report.map(|report: HookReport| report.text),
-        RunState::Running { .. } => Some(background::CLOSING_RUNNING_HINT.to_owned()),
-        RunState::Gone => Some(background::CLOSING_GONE_HINT.to_owned()),
-    };
-    crate::report::on_station_completed(app, implementation_id, station_id);
-    let mut outcome = after_completion(app, &registry, implementation_id)?;
-    outcome.hint = join_hints(join_hints(hint, notes_hint), closing_hint);
-    Ok(outcome)
-}
-
-/// Ergebnis der Abschluss-Schritte, die bei der Fertigmeldung noch liefen; `None`, wenn es für die
-/// Station keine solchen gibt oder sie wieder offen ist (ADR 094).
-pub fn pending_closing(
-    app: &AppHandle,
-    implementation_id: &str,
-    station_id: &str,
-) -> Option<String> {
-    let view = app
-        .state::<SessionRegistry>()
-        .implementation_view(implementation_id)
-        .ok()?;
-    let (_, station) = find_station(&view, station_id)?;
-    // Eine wieder aktive Station meldet neu fertig; ein altes Ergebnis darf das nicht abfangen.
-    station.completed_at?;
-    let closings = app.state::<StationClosings>();
-    closings
-        .0
-        .collect(station_id, background::deadline(Instant::now()))
-        .map(background::closing_text)
-}
-
-/// Texte für die Abschluss-Schritte, die der Hintergrund-Thread besitzen muss.
-struct ClosingTexts {
-    result: String,
-    bericht: Option<String>,
-}
-
-/// Abschluss-Schritte nach dem Speichern im Hintergrund (ADR 094): warten bis `deadline`.
-fn collect_closing(
-    app: &AppHandle,
-    view: &ImplementationView,
-    station_id: &str,
-    texts: ClosingTexts,
-    deadline: Instant,
-) -> RunState<Option<HookReport>> {
-    let closings = app.state::<StationClosings>();
-    let app = app.clone();
-    let view = view.clone();
-    let id = station_id.to_owned();
-    // Alter null: ein liegengebliebenes Ergebnis einer früheren Meldung zählt nie.
-    closings
-        .0
-        .collect_or_start(station_id, deadline, Duration::ZERO, move || {
-            let registry = app.state::<SessionRegistry>();
-            let texts = HookTexts {
-                result: Some(&texts.result),
-                bericht: texts.bericht.as_deref(),
-            };
-            run_station_hook(&registry, &view, &id, HookPoint::Abschluss, texts)
-        })
-}
-
-/// Gate-Schritte der Station im Hintergrund (ADR 094): ein Ergebnis abholen oder bis `deadline`
-/// warten.
-fn collect_gate(
-    app: &AppHandle,
-    view: &ImplementationView,
-    station_id: &str,
-    deadline: Instant,
-) -> RunState<Option<HookReport>> {
-    let gates = app.state::<StationGates>();
-    let app = app.clone();
-    let view = view.clone();
-    let id = station_id.to_owned();
-    gates
-        .0
-        .collect_or_start(station_id, deadline, background::GATE_MAX_AGE, move || {
-            let registry = app.state::<SessionRegistry>();
-            run_station_hook(&registry, &view, &id, HookPoint::Gate, HookTexts::default())
-        })
-}
-
-/// Stations-Skripte nur für Stationen des Agenten mit Session; die des Benutzers (Merge) lösen
-/// keine aus.
-fn run_station_hook(
-    registry: &SessionRegistry,
-    view: &ImplementationView,
-    station_id: &str,
-    point: HookPoint,
-    texts: HookTexts<'_>,
-) -> Option<HookReport> {
-    let (phase, station) = find_station(view, station_id)?;
-    if station.by_user {
-        return None;
-    }
-    let session_id = station.session_id.as_deref()?;
-    hooks::run_for_station(registry, point, view, phase, station, session_id, texts)
-}
-
-/// Hinweis des Plans und Ausgabe-Block der Abschluss-Schritte, durch eine Leerzeile getrennt.
-fn join_hints(hint: Option<String>, closing: Option<String>) -> Option<String> {
-    let parts: Vec<String> = [hint, closing]
-        .into_iter()
-        .flatten()
-        .filter(|text: &String| !text.is_empty())
-        .collect();
-    if parts.is_empty() {
-        return None;
-    }
-    Some(parts.join("\n\n"))
 }
 
 /// Prüft die Fertigmeldung und liefert die Stationen, die dahinter einzuhängen sind (Fix-Runde und
@@ -625,7 +439,10 @@ pub fn build_view(
                 .stations
                 .iter()
                 .filter(|station: &&StationRow| station.phase_id == phase.id)
-                .map(|station: &StationRow| station_view(station, live))
+                .map(|station: &StationRow| {
+                    let is_queued = stored.queued_completions.contains(&station.id);
+                    station_view(station, live, is_queued)
+                })
                 .collect(),
         })
         .collect();
@@ -699,7 +516,11 @@ pub fn build_view(
     }
 }
 
-fn station_view(station: &StationRow, live: &HashMap<String, SessionLive>) -> StationView {
+fn station_view(
+    station: &StationRow,
+    live: &HashMap<String, SessionLive>,
+    completion_queued: bool,
+) -> StationView {
     let session = station
         .session_id
         .as_ref()
@@ -710,6 +531,11 @@ fn station_view(station: &StationRow, live: &HashMap<String, SessionLive>) -> St
     let state = match (station.completed_at, live_state) {
         (Some(_), Some(live)) if is_active(live) => live,
         (Some(_), _) => StationState::Done,
+        // Vorgemerkt (ADR 102): die Antwort ist zu Ende, die Station wartet aufs Gate, nicht auf
+        // den Benutzer.
+        (None, Some(StationState::WaitsForYou)) if completion_queued => {
+            StationState::WaitsForScript
+        }
         (None, live) => live.unwrap_or(StationState::Pending),
     };
     StationView {
@@ -736,6 +562,7 @@ fn station_view(station: &StationRow, live: &HashMap<String, SessionLive>) -> St
         starts_at: None,
         started_at: station.started_at,
         completed_at: station.completed_at,
+        completion_queued,
         result: station.result.clone(),
         resumes_at: session
             .filter(|_| state == StationState::WaitsForLimit)

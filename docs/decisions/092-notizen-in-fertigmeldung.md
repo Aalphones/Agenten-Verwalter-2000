@@ -1,5 +1,7 @@
 # 092 — Notizen direkt in der Fertigmeldung einer Station
 
+**Status:** angenommen · Formfehler in `notes` werden seit [ADR 102](102-fertigmeldung-vormerken.md) angepasst statt abgelehnt; für `report_note` gilt diese Entscheidung unverändert.
+
 **Kontext:** Die Retro des Vorhabens „Token-Einsparung bei Design-Sessions“ zählte 3 bis 7 Aufrufe `report_note` je Station vor der Fertigmeldung; 22 von 49 scheiterten (Schema nicht geladen, falsches Format in `at`, Datei in keinem Repository der Session, Zeile hinter dem Dateiende), 4 Fertigmeldungen gingen mit „nichts im Review-Bericht erklärt“ zurück.
 
 **Optionen:** Notizen in der Fertigmeldung · nur die Fehlersätze verbessern · `report_note` ersetzen.

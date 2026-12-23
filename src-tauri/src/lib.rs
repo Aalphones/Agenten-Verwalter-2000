@@ -191,6 +191,8 @@ pub fn run() {
             app.manage(recovery::RecoveryState::default());
             recovery::watch(app.handle());
             diagnostics::start_watchdog(app.handle().clone());
+            // Zuletzt: ein Gate-Ende braucht alle Dienste oben, auch den MCP-Zugang für die Agenten.
+            implementation::completion::resume_queued(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

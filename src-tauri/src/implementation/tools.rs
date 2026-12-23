@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager};
 
+use super::completion::{self, Completion};
 use super::model::{
     ImplementationChangedEvent, ImplementationView, MAX_CANCEL_REASON_CHARS, MAX_DESCRIPTION_CHARS,
     MAX_MODEL_CHARS, MAX_NAME_CHARS, MAX_SOURCE_CHARS, MAX_TITLE_CHARS, MAX_VAR_VALUE_CHARS,
@@ -17,6 +18,7 @@ use super::{IMPLEMENTATION_CHANGED_EVENT, changes, required_vars};
 use crate::agents::availability::AvailabilityService;
 use crate::changes::model::ChangesReach;
 use crate::codex::models::{CodexModel, CodexModels, CodexService};
+use crate::db::station_completions::{CallOutcome, CallReason};
 use crate::mcp_access::tools::{ToolCall, ToolResult, ToolSet, ToolSpec};
 use crate::report;
 use crate::sessions::registry::SessionRegistry;
@@ -494,55 +496,77 @@ struct CompleteArguments {
     notes: Option<Vec<Value>>,
 }
 
-/// Die Station wird über die aufrufende Session gefunden, nie über eine Angabe des Agenten.
+/// Die Station wird über die aufrufende Session gefunden, nie über eine Angabe des Agenten. Jeder
+/// Ausgang wird gezählt (ADR 102): die vor dem Kern hier, die übrigen in `completion`.
 fn complete_station(call: &ToolCall, registry: &SessionRegistry) -> Result<ToolResult, String> {
-    let arguments: CompleteArguments = parse(call.arguments)?;
-    check_length("result", arguments.result.trim(), 1, MAX_RESULT_CHARS)?;
-    if let Some(bericht) = &arguments.bericht {
-        check_length("bericht", bericht, 0, MAX_BERICHT_CHARS)?;
-    }
     let Some((implementation_id, station_id)) = registry
         .station_of_session(call.session_id)
         .map_err(|error| error.to_string())?
     else {
         return Err(NOT_A_STATION.to_owned());
     };
+    let count = |outcome: CallOutcome, reason: CallReason| {
+        completion::record_call(call.app, &station_id, outcome, Some(reason));
+    };
+    let refuse = |reason: CallReason, message: String| {
+        count(CallOutcome::Rejected, reason);
+        message
+    };
+    if let Some(reply) = completion::queued_answer(call.app, &implementation_id, &station_id) {
+        count(CallOutcome::Queued, CallReason::GateRunning);
+        return Ok(text_result(reply.text()));
+    }
+    let arguments: CompleteArguments =
+        parse(call.arguments).map_err(|message| refuse(CallReason::Other, message))?;
+    check_length("result", arguments.result.trim(), 1, MAX_RESULT_CHARS)
+        .map_err(|message| refuse(CallReason::Result, message))?;
+    if let Some(bericht) = &arguments.bericht {
+        check_length("bericht", bericht, 0, MAX_BERICHT_CHARS)
+            .map_err(|message| refuse(CallReason::Other, message))?;
+    }
     // Liefen die Abschluss-Schritte bei der Fertigmeldung noch, holt dieser Aufruf ihr Ergebnis ab.
-    if let Some(text) = super::pending_closing(call.app, &implementation_id, &station_id) {
-        return Ok(ToolResult::Ok {
-            text,
-            structured: None,
-        });
+    if let Some(text) = completion::pending_closing(call.app, &implementation_id, &station_id) {
+        count(CallOutcome::Ok, CallReason::AlreadyDone);
+        return Ok(text_result(text));
     }
     // Ist der Bericht aus, geht die Meldung durch und die Notizen entfallen.
-    let mut discarded: Option<&str> = None;
+    let mut remarks: Vec<String> = Vec::new();
     let mut notes = Vec::new();
     if let Some(given) = &arguments.notes {
         if report::is_switched_off(call.app) {
-            discarded = Some(NOTES_DISCARDED);
+            remarks.push(NOTES_DISCARDED.to_owned());
         } else {
-            notes = report::tools::prepare_completion_notes(call, given)?;
+            let prepared = report::tools::prepare_completion_notes(call, given)
+                .map_err(|message| refuse(CallReason::Notes, message))?;
+            notes = prepared.entries;
+            remarks = prepared.adjustments;
         }
     }
-    let outcome = super::complete_station(
+    let reply = completion::complete_station(
         call.app,
         &implementation_id,
         &station_id,
-        &arguments.result,
-        arguments.fix_needed,
-        arguments.bericht.as_deref(),
-        notes,
+        Completion {
+            result: arguments.result,
+            fix_needed: arguments.fix_needed,
+            bericht: arguments.bericht,
+            notes,
+        },
     )
     .map_err(|error| error.to_string())?;
-    let mut text = outcome.text();
-    if let Some(sentence) = discarded {
-        text.push(' ');
-        text.push_str(sentence);
+    let mut text = reply.text();
+    for remark in remarks {
+        text.push('\n');
+        text.push_str(&remark);
     }
-    Ok(ToolResult::Ok {
+    Ok(text_result(text))
+}
+
+fn text_result(text: String) -> ToolResult {
+    ToolResult::Ok {
         text,
         structured: None,
-    })
+    }
 }
 
 #[derive(Deserialize)]

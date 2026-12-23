@@ -18,8 +18,9 @@ pub enum EntryTool {
     Screen,
 }
 
-/// Ein neuer Eintrag; ID und Nummer vergibt `insert_entry`.
-#[derive(Debug, Clone)]
+/// Ein neuer Eintrag; ID und Nummer vergibt `insert_entry`. Als JSON Teil einer vorgemerkten
+/// Fertigmeldung (ADR 102).
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NewEntry {
     pub implementation_id: String,
     pub phase_id: String,

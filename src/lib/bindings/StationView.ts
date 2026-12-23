@@ -18,7 +18,11 @@ model: ModelId | null, codexModel: string | null, localModel: string | null, eff
 /**
  * Ende des Countdowns, ms seit der Epoche.
  */
-startsAt: number | null, startedAt: number | null, completedAt: number | null, result: string | null, 
+startsAt: number | null, startedAt: number | null, completedAt: number | null, 
+/**
+ * Die Fertigmeldung ist vorgemerkt, das Gate läuft noch (ADR 102).
+ */
+completionQueued: boolean, result: string | null, 
 /**
  * Zeitpunkt des automatischen Weiterschickens, ms seit der Epoche; nur bei `WaitsForLimit`.
  */

@@ -27,6 +27,7 @@ fn station(stage: &str, model: ModelId, skill: &str) -> StationView {
         resume_held: false,
         started_at: None,
         completed_at: Some(1.0),
+        completion_queued: false,
         result: None,
         open_question: None,
         running_ms: 0.0,

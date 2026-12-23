@@ -1,6 +1,6 @@
 # 094 — Stations-Skripte der Fertigmeldung im Hintergrund
 
-**Status:** angenommen · **Datum:** 2026-12-09
+**Status:** angenommen · **Datum:** 2026-12-09 · die Ablehnung bei laufendem Gate ist ersetzt durch [ADR 102](102-fertigmeldung-vormerken.md)
 
 ## Kontext
 

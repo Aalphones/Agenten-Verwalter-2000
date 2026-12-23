@@ -223,8 +223,8 @@ impl SessionRegistry {
         }
     }
 
-    /// Hält einen Hinweis zum Stationsstart im Chatverlauf fest.
-    pub fn note_station_start(
+    /// Hält einen Hinweis des Verwalters im Chatverlauf fest, ohne den Agenten zu wecken.
+    pub fn note_info(
         &self,
         app: &AppHandle,
         session_id: &str,

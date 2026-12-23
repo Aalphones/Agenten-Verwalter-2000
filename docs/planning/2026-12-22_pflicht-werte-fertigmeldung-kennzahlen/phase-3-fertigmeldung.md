@@ -38,16 +38,36 @@ Vormerken:
 
 ## Checkliste
 
-- [ ] Migration `<nächste Nummer>_pending_station_completions.sql` mit beiden Tabellen des Kontrakts; Modul `src-tauri/src/db/` nach dem Namensschema der Code-Map.
-- [ ] `prepare_completion_notes`: Anpassen statt Abbrechen für die Fälle 1–3, Rückgabe der Anpassungen; die Ablehnungen aus 5 bleiben.
-- [ ] Kern: `complete_station` in zwei Teile schneiden, „bis zum Gate“ und „ab `store_station_completion`“; der zweite Teil ist die eine Funktion, die der direkte Aufruf und das Gate-Ende benutzen.
-- [ ] Vormerken unter derselben Sperre wie die Slots in `StationGates`; nach dem Speichern den Slot erneut lesen und ein inzwischen fertiges Gate sofort auswerten (Konfidenz 1 der README, Stelle im Report-Back nennen).
-- [ ] Gate-Thread: nach dem Ende eine vorhandene Vormerkung auswerten (7 oder 8). Kopfkommentar von `background.rs` an die neue Zusage anpassen.
-- [ ] Start der App: Vormerkungen lesen, Gate neu starten.
-- [ ] Lagebericht (`implementation_get`): eine vorgemerkte Station trägt den Zusatz „Fertigmeldung vorgemerkt, Gate läuft“.
-- [ ] `station_completion_calls` an jedem Ausgang von `complete_station` (Werkzeug und Tauri-Befehl `src-tauri/src/commands/implementation.rs` ≈ 295) schreiben.
-- [ ] Die mitgelieferten Skills des Verwalters, die den Satz zur erneuten Meldung „in einer Minute“ enthalten, per Grep finden und an die Vormerkung anpassen.
-- [ ] `docs/decisions/102-fertigmeldung-vormerken.md`: Kontext (Zahlen aus der README), Optionen (weiter abweisen; länger im Aufruf warten; vormerken), Entscheidung, Folgen (der Hintergrund-Thread schließt jetzt ab). `docs/stations-skripte.md`, Glossar, Code-Map.
-- [ ] `src-tauri/src/implementation/tests.rs` übersetzt und läuft; `scripts/check.ps1` grün. Im Report-Back „Laufzeit ungeprüft“ für 7, 8 und 10 mit dem Weg, wie sie sich im Betrieb zeigen.
+- [x] Migration `<nächste Nummer>_pending_station_completions.sql` mit beiden Tabellen des Kontrakts; Modul `src-tauri/src/db/` nach dem Namensschema der Code-Map.
+- [x] `prepare_completion_notes`: Anpassen statt Abbrechen für die Fälle 1–3, Rückgabe der Anpassungen; die Ablehnungen aus 5 bleiben.
+- [x] Kern: `complete_station` in zwei Teile schneiden, „bis zum Gate“ und „ab `store_station_completion`“; der zweite Teil ist die eine Funktion, die der direkte Aufruf und das Gate-Ende benutzen.
+- [x] Vormerken unter derselben Sperre wie die Slots in `StationGates`; nach dem Speichern den Slot erneut lesen und ein inzwischen fertiges Gate sofort auswerten (Konfidenz 1 der README, Stelle im Report-Back nennen).
+- [x] Gate-Thread: nach dem Ende eine vorhandene Vormerkung auswerten (7 oder 8). Kopfkommentar von `background.rs` an die neue Zusage anpassen.
+- [x] Start der App: Vormerkungen lesen, Gate neu starten.
+- [x] Lagebericht (`implementation_get`): eine vorgemerkte Station trägt den Zusatz „Fertigmeldung vorgemerkt, Gate läuft“.
+- [x] `station_completion_calls` an jedem Ausgang von `complete_station` (Werkzeug und Tauri-Befehl `src-tauri/src/commands/implementation.rs` ≈ 295) schreiben.
+- [x] Die mitgelieferten Skills des Verwalters, die den Satz zur erneuten Meldung „in einer Minute“ enthalten, per Grep finden und an die Vormerkung anpassen.
+- [x] `docs/decisions/102-fertigmeldung-vormerken.md`: Kontext (Zahlen aus der README), Optionen (weiter abweisen; länger im Aufruf warten; vormerken), Entscheidung, Folgen (der Hintergrund-Thread schließt jetzt ab). `docs/stations-skripte.md`, Glossar, Code-Map.
+- [x] `src-tauri/src/implementation/tests.rs` übersetzt und läuft; `scripts/check.ps1` grün. Im Report-Back „Laufzeit ungeprüft“ für 7, 8 und 10 mit dem Weg, wie sie sich im Betrieb zeigen.
 
 ## Report-Back
+
+Umgesetzt: Migration 036, `db/station_completions.rs`, neues Modul `implementation/completion.rs` (Kern der Fertigmeldung aus `mod.rs` dorthin geschnitten), Vormerken in `implementation/background.rs`, Anpassen der Notizen in `report/tools.rs`, Lagebericht, ADR 102.
+
+Konfidenz 1 (Vormerken und Gate-Ende überholen sich): `HookRuns::collect_or_park` hält die Sperre der Slots vom letzten Blick auf den Lauf bis nach dem Speichern der Vormerkung; der Thread legt sein Ende in `finish_unparked` unter derselben Sperre ab. Das zweite Lesen nach dem Speichern entfällt damit: unter der gehaltenen Sperre kann sich der Slot nicht ändern. Mit einem vorübergehenden Test belegt: 400 Läufe, deren Ende mit der Frist zusammenfiel, jeder genau einmal verarbeitet (360 direkt, 40 vorgemerkt).
+
+Belegt: Prüfkette `exit 0`, 85 bestehende Rust-Tests grün; Migration auf einer Datenbank-Kopie ab Schema 34, dort Vormerken, zweites Vormerken ohne Änderung und Löschen beim Abschluss. AK 1–6, 9, 11 und 12 am Code gelesen.
+
+Abweichungen vom Plan:
+
+- Auch unbekanntes `kind` und fehlende oder überzählige `severity` lehnen in `notes` nicht mehr ab (finales AK 3 verlangt es, die Fälle 1–3 nennen es nicht). Ein Befund ohne gültige Schwere wird ohne Schwere gespeichert. Ein nicht lesbarer Eintrag, etwa mit unbekanntem Feld, lehnt weiter ab.
+- Eine vorgemerkte Station steht auf „wartet auf Skript“ statt „wartet auf dich“; die Karte nennt die Vormerkung.
+- Nach grünem Gate steht das Ergebnis samt Ausgabe der Abschluss-Schritte als Zeile im Chat, sonst ginge ein gescheiterter Abschluss-Schritt verloren.
+- Vormerkungen archivierter Vorhaben bleiben beim Start liegen, statt ungeprüft als grün zu gelten.
+- Kein mitgelieferter Skill enthielt den Satz „in einer Minute“; dort war nichts zu ändern.
+
+Laufzeit ungeprüft, so zeigt es sich im Betrieb:
+
+- AK 7: Eine Station mit einem Gate über 40 s antwortet „Vorgemerkt …“; danach erscheint im Chat „Gate grün. Station fertig gemeldet. …“, und die nächste Station zählt herunter. In `station_completion_calls` stehen `queued` und `queued_ok`.
+- AK 8: Bei rotem Gate erscheint im Chat die Nachricht „Gate rot, die Station ist nicht abgeschlossen:“; in der Tabelle steht `queued_failed` mit `gate_failed`.
+- AK 10: Verwalter beenden, während eine Station „Fertigmeldung vorgemerkt, Gate läuft“ zeigt, und neu starten; danach gilt AK 7 oder 8.

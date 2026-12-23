@@ -1,12 +1,12 @@
 //! Tabellen `implementations`, `implementation_phases`, `implementation_stations` und
 //! `implementation_changes` (ADR 048). Der Zustand einer Station steht hier nicht: er folgt aus
 //! ihrer Session.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::agents::event::{Effort, ModelId};
-use crate::db::{enum_from_text, enum_to_text};
+use crate::db::{enum_from_text, enum_to_text, station_completions};
 use crate::error::CommandError;
 use crate::implementation::model::{PendingCancel, PhaseMark, StationPlan, StationTier};
 use crate::settings::model::OperatingMode;
@@ -101,6 +101,8 @@ pub struct StoredImplementation {
     pub phases: Vec<PhaseRow>,
     pub stations: Vec<StationRow>,
     pub changes: Vec<ChangeRow>,
+    /// Stationen, deren Fertigmeldung vorgemerkt ist (ADR 102).
+    pub queued_completions: HashSet<String>,
 }
 
 const IMPLEMENTATION_COLUMNS: &str = "id, project_id, name, source, created_by_session_id, \
@@ -315,11 +317,13 @@ fn load_parts(
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
+    let queued_completions = station_completions::queued_of_implementation(connection, &row.id)?;
     Ok(StoredImplementation {
         row,
         phases,
         stations,
         changes,
+        queued_completions,
     })
 }
 
@@ -546,7 +550,8 @@ pub fn complete_station(
 }
 
 /// Meldet die Station fertig und hängt `followups` direkt dahinter in dieselbe Phase (Fix-Runde
-/// und zweites Review); alles in einem Zug. Die Stationen dahinter rücken nach.
+/// und zweites Review); eine Vormerkung der Meldung endet damit. Alles in einem Zug. Die Stationen
+/// dahinter rücken nach.
 pub fn complete_station_with_followups(
     connection: &mut Connection,
     station_id: &str,
@@ -557,6 +562,7 @@ pub fn complete_station_with_followups(
 ) -> Result<(), CommandError> {
     let transaction = connection.transaction()?;
     complete_station(&transaction, station_id, completed_at, result, bericht)?;
+    station_completions::delete_queued(&transaction, station_id)?;
     if !followups.is_empty() {
         let (phase_id, position): (String, u32) = transaction.query_row(
             "SELECT phase_id, position FROM implementation_stations WHERE id = ?1",

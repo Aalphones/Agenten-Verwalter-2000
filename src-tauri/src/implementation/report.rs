@@ -11,6 +11,7 @@ use crate::file_links::{self, LinkRoots};
 
 const INQUIRY_LINE: &str =
     "Diese Session ist eine Rückfrage: lesen, erklären, umplanen; keinen Code ändern.";
+const QUEUED_SUFFIX: &str = " · Fertigmeldung vorgemerkt, Gate läuft";
 const INDENT: &str = "  ";
 const SEPARATOR: &str = " · ";
 const GOAL_FILE: &str = "README.md";
@@ -211,8 +212,13 @@ fn now_lines(view: &ImplementationView) -> Vec<String> {
             StationState::Error => "Fehler",
             _ => continue,
         };
+        let queued = if station.completion_queued {
+            QUEUED_SUFFIX
+        } else {
+            ""
+        };
         entries.push(format!(
-            "Phase {} · {}{} {label}",
+            "Phase {} · {}{} {label}{queued}",
             phase.key,
             station_description(station),
             number_in_brackets(station)
