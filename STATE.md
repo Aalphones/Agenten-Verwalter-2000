@@ -1,6 +1,6 @@
 # STATE
 
-**Aktiver Plan:** keiner. Geparkt: [Gemini als Betriebsart](docs/planning/2026-12-23_gemini/README.md), noch nicht begonnen.
+**Aktiver Plan:** keiner. Geparkt: [Gemini als Betriebsart](docs/planning/2026-12-23_gemini/README.md), noch nicht begonnen; [Bibliothek: Suchhinweis und Bausteine in der Mini-Retro](docs/planning/2026-12-23_bibliothek-suchhinweis-bausteine.md), eine Phase, noch nicht begonnen.
 
 **Zuletzt archiviert (Mermaid: ein Kern für Bericht und Betrachter):** [docs/archive/2026-12/2026-11-29_mermaid-ein-kern/README.md](docs/archive/2026-12/2026-11-29_mermaid-ein-kern/README.md) (ADR 077, keine Migration), Release `v1.5.0` — alle drei Phasen complete, Prüfkette und beide Mermaid-Proben grün. 🟡 Nicht in der laufenden App angesehen; `alt x; y` im Sequenzdiagramm bleibt unlesbar (Follow-ups).
 
