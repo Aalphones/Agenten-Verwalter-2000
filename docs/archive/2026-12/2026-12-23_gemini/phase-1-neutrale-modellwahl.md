@@ -5,7 +5,7 @@ Reiner Umbau ohne neue Funktion. Danach gibt es kein Feld mehr, das `codex_model
 ## Kontext
 
 - README dieses Plans, Abschnitt „Kontrakt“.
-- [ADR 079](../../decisions/079-betriebsart-je-session.md): Abschnitte „Betriebsart an der Session“, „Stationen“, „Oberfläche“.
+- [ADR 079](../../../decisions/079-betriebsart-je-session.md): Abschnitte „Betriebsart an der Session“, „Stationen“, „Oberfläche“.
 - Zweck des heutigen Felds: `codex_model` hält neben dem Claude-Modell die Codex-Kennung, damit ein Wechsel der Betriebsart die Wahl der anderen nicht überschreibt. Das Claude-Modell (`model`) und `local_model` bleiben deshalb eigene Felder.
 - Core: `settings/model.rs`, `settings/mod.rs` (`KEY_DEFAULT_CODEX_MODEL`), `sessions/registry.rs` (`set_codex_model`, `set_operating_mode`, `create_project`, `start_process`), `sessions/registry/{mcp,retro,side}.rs`, `sessions/model.rs`, `agents/claude/{process,print}.rs`, `db/sessions.rs`, `db/implementations.rs`, `implementation/{mod,model,start,tools,tests}.rs`, `retro/model.rs`, `codex/models.rs`, `commands/{codex,sessions,projects,implementation}.rs`, `lib.rs`.
 - Oberfläche: `src/lib/{agentChoice,sessions,projects,implementation,codex}.ts`, `src/components/ModelPicker.tsx`, `src/features/codex/`, `src/features/settings/DefaultModelRow.tsx`, `src/features/sessions/NewSession.tsx`, `src/features/chat/Composer.tsx`, `src/features/implementation/{StationCard,StationModelChip}.tsx`, `stationState.ts`, `implementationTexts.ts`, `src/features/sessions-overview/SessionCard.tsx`.
@@ -34,7 +34,7 @@ Reiner Umbau ohne neue Funktion. Danach gibt es kein Feld mehr, das `codex_model
 
 ## Report-Back
 
-**Ergebnis:** `agent_model` ersetzt `codex_model` in Datenbank, Core und Oberfläche; Betriebsart und Modell einer Übersetzer-Betriebsart werden zusammen gesetzt. Migration 037, [ADR 103](../../decisions/103-neutrales-agenten-modell.md).
+**Ergebnis:** `agent_model` ersetzt `codex_model` in Datenbank, Core und Oberfläche; Betriebsart und Modell einer Übersetzer-Betriebsart werden zusammen gesetzt. Migration 037, [ADR 103](../../../decisions/103-neutrales-agenten-modell.md).
 
 **Abnahmekriterien**
 

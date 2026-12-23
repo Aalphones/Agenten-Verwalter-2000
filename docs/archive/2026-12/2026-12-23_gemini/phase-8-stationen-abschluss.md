@@ -4,7 +4,7 @@
 
 - ADR 079, Abschnitt „Stationen“; ADR 083 (Stufe je Station), ADR 095 (Modell der Fix-Runde), ADR 073 (Review-Bericht).
 - `implementation/{tools,model,start,mod}.rs`, `StationInput`, `StationCheckContext`, `sessions/registry.rs` (`start_process`: `station_style`, `report`, `lean_tools`, `auto_compact_window`).
-- [docs/conventions/releases.md](../../conventions/releases.md).
+- [docs/conventions/releases.md](../../../conventions/releases.md).
 
 ## Entscheidungen
 

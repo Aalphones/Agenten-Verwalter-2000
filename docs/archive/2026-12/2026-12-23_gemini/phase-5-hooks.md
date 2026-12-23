@@ -43,7 +43,7 @@ Vor jedem weiteren Code: Release-Bau der exe (`pnpm tauri build --no-bundle`), d
 
 **Messung vor der Umsetzung.** `pnpm tauri build --no-bundle` erzeugte die fensterlose Release-exe. Über `cmd.exe /d /s /c`, `codex-hook` mit zehn Sekunden Zeitlimit, JSON auf stdin und `| findstr "^"` lieferte der Hook nach zwei Sekunden Schlaf und Exit 2 nach insgesamt 2 296 ms `permissionDecision: "deny"` mit `MESSUNG_GESPERRT`. Die Pipeline endete mit Exit 0. Ein Konsolenprogramm war nicht nötig.
 
-**Wirkung.** Vor einem neuen und einem fortgesetzten Verlauf schreibt der Übersetzer die passenden Benutzer-Hooks und genehmigten Projektgruppen in den Workspace. Bei fehlenden Freigaben oder Einrichtungsfehlern erscheint ein gemeinsamer Hinweis. Der Adapter sperrt eigene Fehler über die JSON-Antwort. Rückmeldungen nach einem Aufruf ergänzt er über `overwriteResult` ([ADR 103](../../decisions/103-neutrales-agenten-modell.md#hooks)).
+**Wirkung.** Vor einem neuen und einem fortgesetzten Verlauf schreibt der Übersetzer die passenden Benutzer-Hooks und genehmigten Projektgruppen in den Workspace. Bei fehlenden Freigaben oder Einrichtungsfehlern erscheint ein gemeinsamer Hinweis. Der Adapter sperrt eigene Fehler über die JSON-Antwort. Rückmeldungen nach einem Aufruf ergänzt er über `overwriteResult` ([ADR 103](../../../decisions/103-neutrales-agenten-modell.md#hooks)).
 
 **Release-Probe.** Vier Nachrichten mit `gemini-probe`, `agy` 1.6.3, `gemini-helium` und `low` bei 73,2 % Wochenrest vor der Probe. Der im Debug-Profil gebaute Probentreiber startete eine per Hash verglichene Kopie der Release-exe im Scratchpad. Nur dort lagen Prüfeinstellungen und Testdatei.
 

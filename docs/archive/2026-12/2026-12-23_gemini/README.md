@@ -2,7 +2,7 @@
 
 Ziel: Sessions und Stationen laufen mit Gemini und dem Google-Konto des Benutzers so wie heute mit Claude oder Codex: Chat, Werkzeug-Anzeige, Freigaben, Rückfragen, Modell und Denkaufwand, Kontext, Kontingent, Anmeldung und Aktualisierung in den Einstellungen, dieselben Anweisungen, Skills, MCP-Server und Hooks.
 
-**Weg:** Google bedient Privatkonten seit dem 18.06.2026 nicht mehr über die Gemini CLI, sondern über die Antigravity CLI (`agy`). Sie bietet mit `agy acp` eine Schnittstelle für fremde Oberflächen (Agent Client Protocol, JSON-RPC über stdio). Wie bei Codex ([ADR 031](../../decisions/031-codex.md)) steht davor ein Übersetzer in `verwalter.exe`, der zum Verwalter hin das Zeilenprotokoll der Claude-Kommandozeile spricht. Vorher werden die Stellen, die heute fest „Codex“ sagen, neutral gemacht, damit Gemini kein drittes Feld neben `model`, `codex_model` und `local_model` braucht.
+**Weg:** Google bedient Privatkonten seit dem 18.06.2026 nicht mehr über die Gemini CLI, sondern über die Antigravity CLI (`agy`). Sie bietet mit `agy acp` eine Schnittstelle für fremde Oberflächen (Agent Client Protocol, JSON-RPC über stdio). Wie bei Codex ([ADR 031](../../../decisions/031-codex.md)) steht davor ein Übersetzer in `verwalter.exe`, der zum Verwalter hin das Zeilenprotokoll der Claude-Kommandozeile spricht. Vorher werden die Stellen, die heute fest „Codex“ sagen, neutral gemacht, damit Gemini kein drittes Feld neben `model`, `codex_model` und `local_model` braucht.
 
 **Messgrundlage:** `agy` 1.6.3 unter Windows, 23.12.2026: [artifacts/agy-acp-messung.md](artifacts/agy-acp-messung.md). Was dort nicht steht, ist nicht gemessen.
 
@@ -19,7 +19,7 @@ Ziel: Sessions und Stationen laufen mit Gemini und dem Google-Konto des Benutzer
 | 7 | Oberfläche: Modellmenü, Einstellungen mit Update-Knöpfen, Kontingent | [phase-7-oberflaeche.md](phase-7-oberflaeche.md) | standard | complete |
 | 8 | Stationen, Doku und Release | [phase-8-stationen-abschluss.md](phase-8-stationen-abschluss.md) | standard | complete |
 
-Reihenfolge: 1 bis 8 nacheinander. Phase 1 beginnt erst, wenn der Plan [Pflicht-Werte, Fertigmeldung, Kennzahlen](../../archive/2026-12/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md) abgeschlossen ist: beide ändern `implementation/model.rs`, `implementation/tools.rs` und `db/implementations.rs`.
+Reihenfolge: 1 bis 8 nacheinander. Phase 1 beginnt erst, wenn der Plan [Pflicht-Werte, Fertigmeldung, Kennzahlen](../2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md) abgeschlossen ist: beide ändern `implementation/model.rs`, `implementation/tools.rs` und `db/implementations.rs`.
 
 ## Für jede Phase
 
@@ -96,10 +96,46 @@ Namen sind verbindlich.
 
 ## Summary
 
+Abgeschlossen am 23.12.2026, Release `v1.7.0`. Gemini ist eine eigene Betriebsart für Sessions und Stationen: Übersetzer für `agy acp` in `verwalter.exe`, Anweisungen, Skills, MCP-Server und Hooks wie bei Claude, Konto, Kontingent und Aktualisierung in den Einstellungen. Die Modellwahl ist neutral (`agent_model`, Migration 037, [ADR 103](../../../decisions/103-neutrales-agenten-modell.md)). Die App wurde in keiner Phase gestartet.
+
+Finale Abnahmekriterien am Code:
+
+| AK | Stand | Beleg |
+|---|---|---|
+| 1 Session: Freigaben, Rückfragen, Abbrechen, Fortsetzen | im Code, Protokollweg mit `gemini-probe` belegt | [Phase 3](phase-3-gemini-uebersetzer.md#report-back); in der App ungeprüft |
+| 2 Stil, `CLAUDE.md`, Skills, `AGENTS.md`, MCP, sperrender Hook | mit Proben belegt | [Phase 4](phase-4-anweisungen-mcp.md#report-back), [Phase 5](phase-5-hooks.md#report-back) |
+| 3 Einstellungen „Gemini-Konto“ und „Gemini-Version“ mit ⓘ | im Code | in der App ungeprüft |
+| 4 Kontingent-Abschnitt „Gemini“ | im Code | in der App ungeprüft |
+| 5 Station planen, starten, fertigmelden | Planen mit `implementation-probe` belegt, Start und Meldung im Code | [Phase 8](phase-8-stationen-abschluss.md#report-back); Lauf ungeprüft |
+| 6 Codex wie vorher, Codex-Modelle bleiben | Migration an einer Datenbank-Kopie belegt | voller Codex-Turn ungeprüft (Kontingent leer) |
+| 7 Prüfkette und `cargo check --release` | erfüllt | `exit 0` |
+
 ## Files touched
+
+`src-tauri/src/{acp,gemini,gemini_account,gemini_update,translator,codex,agents,implementation,sessions,settings,db}/`, `src/` (Modellmenü, Einstellungen, Kontingent, Stationskarte), `docs/`. Rund 160 Dateien unter `src/` und `src-tauri/` seit `v1.6.0`.
 
 ## Commits
 
+`16c5f427`, `f2dc005b`, `4c8889b9`, `3b9e4bc0`, `28448bf0`, `bb146d4a`, `ef6e1cf7`, `6225f773`, `6299c005`, `2ff57576`, `9bec1c2b`, `fe5a05e3`.
+
 ## Deviations from plan
 
+Je Phase im Report-Back. Phase 8: Der Core liefert den Denkaufwand der Stufe als `StationView.recommended_gemini_effort`, damit die Vorschau die Zuordnung nicht doppelt führt.
+
 ## Follow-ups
+
+**Laufzeit ungeprüft** (zeigt erst der Betrieb):
+
+- Session in der App: Chat, Werkzeug-Anzeige, Freigaben je Modus, Rückfrage-Karte, Abbrechen, Fortsetzen nach Neustart; Ticket-Worktrees, Plan- und Auto-Modus, PDF, `/compact`, mehrere Änderungen je Aufruf.
+- `/mcp`, Aus-Liste samt Neustart, Notiz zu einer `AGENTS.md` über 24 000 Bytes, MCP-Server mit `command` wie `npx`, Zusatz nach einem Zusammenfassen.
+- Einstellungen: Anmelden, Kontowechsel, `agy update`, gesperrter Zustand ohne `agy`; Breite der vier Reiter im Modellmenü bei 340 px.
+- Kontingent-Fenster mit echten Werten, Limit-Erkennung in einer echten Session.
+- Gemini-Station: Start mit Modell und Denkaufwand, Review-Bericht, `implementation_complete_station`; Vorschau auf Stationskarte und Chip.
+- Codex nach dem Umbau: Antworttext und Werkzeuge eines Turns, Token-Stand, Abbrechen, Bilder, Fortsetzen, Druckmodus, Konto und Modellliste.
+- Hooks: Chatbild, gleichzeitige Starts im selben Workspace, andere Betriebssysteme.
+
+**Risiken:**
+
+- 🟡 Wie `agy usage --json` ein leeres Fenster meldet, ist nicht gemessen; fehlt `remaining_fraction`, wird das Limit nicht erkannt ([Phase 6](phase-6-konto-kontingent-update.md#report-back)).
+- 🟡 Scheitert der Hook-Adapter erst nach der Einrichtung, kann `agy` die Aktion durchlassen ([Phase 5](phase-5-hooks.md#report-back)).
+- 🟡 Das kostenlose Google-Kontingent reicht nicht für Stationen.

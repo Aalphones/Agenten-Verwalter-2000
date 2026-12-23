@@ -1,8 +1,9 @@
 # STATE
 
-**Aktiver Plan:** [Gemini als Betriebsart](docs/planning/2026-12-23_gemini/README.md)
-**Phase:** 7/8 — [Oberfläche](docs/planning/2026-12-23_gemini/phase-7-oberflaeche.md#report-back) complete. Modellmenü, Einstellungen, Kontingent-Fenster, `/mcp` und Stationsempfehlung für Gemini, Prüfkette grün. 🟡 App nicht gestartet; die Oberfläche ist nur durch Lesen geprüft.
-**Nächster Schritt:** Phase 8 — [Stationen, Doku und Release](docs/planning/2026-12-23_gemini/phase-8-stationen-abschluss.md)
+**Aktiver Plan:** keiner
+**Nächster Schritt:** nächsten Plan wählen (Folgepläne unten)
+
+**Zuletzt archiviert (Gemini als Betriebsart):** [docs/archive/2026-12/2026-12-23_gemini/README.md](docs/archive/2026-12/2026-12-23_gemini/README.md) (ADR 103, Migration 037), Release `v1.7.0` — alle acht Phasen complete, Prüfkette, `cargo check --release` und 85 Tests grün. 🟡 Nicht in der laufenden App gelaufen; Sessions, Stationen und der umgebaute Codex-Weg zeigen sich erst im Betrieb (Follow-ups).
 
 **Zuletzt archiviert (Bibliothek: Suchhinweis und Bausteine in der Mini-Retro):** [docs/archive/2026-12/2026-12-23_bibliothek-suchhinweis-bausteine.md](docs/archive/2026-12/2026-12-23_bibliothek-suchhinweis-bausteine.md) (kein ADR, keine Migration), Release `v1.6.0` — Phase complete, Prüfkette und 85 Tests (`cargo test --lib`) grün. 🟡 Nicht in der laufenden App gelaufen; ob Agenten wegen des Hinweises suchen, zeigt erst der Betrieb. `cargo test` ohne `--lib` bricht lokal beim Bauen der Proben ab (Follow-ups).
 

@@ -5,7 +5,7 @@ Verschiebt aus `src-tauri/src/codex/`, was Gemini unverändert braucht, nach `sr
 ## Kontext
 
 - `codex/rpc.rs`, `codex/helper.rs`, `codex/instructions.rs`, `codex/mcp.rs`, `codex/input.rs`, `codex/session.rs` (`handle_line`, `handle_control`, `spawn_stdin_reader`, `write_thread_file`, `read_thread_file`, `scratchpad`), `codex/mod.rs`.
-- [docs/conventions/rust.md](../../conventions/rust.md).
+- [docs/conventions/rust.md](../../../conventions/rust.md).
 - Bleibt bei Codex, weil es an dessen Protokoll hängt: `items`, `approvals`, `policy`, `limits`, `rate_limits`, `tokens`, `patch`, `hook_registration`, `print`, `review_instructions`, `turn/…`-Aufrufe.
 
 ## Abnahmekriterien

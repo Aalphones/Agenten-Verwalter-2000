@@ -4,11 +4,11 @@ Kein neuer Bildschirm: Gemini bekommt überall den Platz, den Codex schon hat, i
 
 ## Kontext
 
-- Entwurf des Modellmenüs, verbindlich: [entwurf-modellwahl.html](../../archive/2026-12/2026-11-30_modellwahl-je-session/artifacts/entwurf-modellwahl.html).
+- Entwurf des Modellmenüs, verbindlich: [entwurf-modellwahl.html](../2026-11-30_modellwahl-je-session/artifacts/entwurf-modellwahl.html).
 - `src/components/ModelPicker.tsx`, `ModelPickerTabs`, `modelMenuVersions.ts`, `src/lib/agentChoice.ts`.
 - `src/features/cliupdate/CodexVersionRow.tsx`, `useVersionStatus.ts`; `src/features/codexaccount/`; `src/features/account/AccountRowView.tsx`.
 - `src/features/settings/{settingsCatalog.ts,SettingsView.tsx}`; `src/features/usage/`.
-- [docs/conventions/react.md](../../conventions/react.md), [tailwind.md](../../conventions/tailwind.md).
+- [docs/conventions/react.md](../../../conventions/react.md), [tailwind.md](../../../conventions/tailwind.md).
 
 ## Abnahmekriterien
 
