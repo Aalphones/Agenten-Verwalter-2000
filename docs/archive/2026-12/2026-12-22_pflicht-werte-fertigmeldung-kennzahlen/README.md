@@ -66,10 +66,24 @@ Namen sind verbindlich; spätere Phasen bauen darauf.
 
 ## Summary
 
+Abgeschlossen am 23.12.2026, alle vier Phasen `complete`, Release `v1.4.0`. Fehlende Pflicht-Werte lehnen das Anlegen ab, das erneute Review kann ein eigenes Modell bekommen, eine Fertigmeldung bei laufendem Gate wird vorgemerkt, `quota_history` und `context_probe` antworten, `consumption_kpis` ist neu.
+
+Finale Abnahmekriterien: 1–3 am Code gelesen (Laufzeit ungeprüft, Einzelheiten in den Report-Backs), 4 gegen eine Datenbank-Kopie ohne MCP-Zugang der App belegt, 5 Prüfkette `exit 0` und 85 Tests grün.
+
 ## Files touched
+
+`src-tauri/src/implementation/` (neu `required_vars.rs`, `completion.rs`), `src-tauri/src/station_hooks/`, `src-tauri/src/report/tools.rs`, `src-tauri/src/mcp_access/`, `src-tauri/src/consumption/` (neu `kpis.rs`), `src-tauri/src/db/` (neu `station_completions.rs`, `consumption_kpis.rs`, Migrationen 035 und 036), Proben unter `src-tauri/examples/`, ADR 101 und 102, Code-Map, Glossar, `docs/probes.md`.
 
 ## Commits
 
+`b8b63f66` (Phase 1), `5df86a07` (Phase 2), `28121187` (Phase 3), `a7595e0e` und `573df7d6` (Phase 4).
+
 ## Deviations from plan
 
+Je Phase im Report-Back; die wichtigste in Phase 4: statt der MCP-Probe gegen die laufende App fragt `mcp-probe names` die Weiche ohne App.
+
 ## Follow-ups
+
+- Laufzeit in der App ungeprüft: alle vier Phasen. Wege zur Prüfung in den Report-Backs.
+- Die Folgearbeit außerhalb dieses Repos (Abschnitt oben) ist offen.
+- Die Spalte „Limit“ von `quota_history` zeigt „ja“ auch bei Vorwarnungen.

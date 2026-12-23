@@ -1,10 +1,8 @@
 # STATE
 
-**Aktiver Plan:** [Pflicht-Werte, Fertigmeldung, Kennzahlen](docs/planning/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md)
+**Aktiver Plan:** keiner. Geparkt: [Gemini als Betriebsart](docs/planning/2026-12-23_gemini/README.md), noch nicht begonnen.
 
-**Phase:** 3/4 — Fertigmeldung: Notizen retten, bei laufendem Gate vormerken (complete; Laufzeit ungeprüft, Phasen 1 und 2 ebenso)
-
-**Nächster Schritt:** Phase 4 „Werkzeug-Weiche reparieren, Kennzahlen-Werkzeug“
+**Zuletzt archiviert (Pflicht-Werte, Fertigmeldung, Kennzahlen):** [docs/archive/2026-12/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md](docs/archive/2026-12/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md) (ADR 101, 102, Migrationen 035, 036), Release `v1.4.0` — alle vier Phasen complete, Prüfkette und 85 Tests grün. 🟡 Nicht in der laufenden App gelaufen; Prüfwege in den Report-Backs.
 
 **Zuletzt archiviert (Dynamische Claude-Modellliste):** [docs/archive/2026-12/2026-12-22_claude-modellliste.md](docs/archive/2026-12/2026-12-22_claude-modellliste.md), Release `v1.3.0` — alle drei Phasen complete, Prüfkette grün. 🟡 Auf Wunsch abgeschlossen; Wiederaufnahme einer Session mit konkreter Version und gemeldete Kontextgröße einer älteren Version sind ungeprüft.
 

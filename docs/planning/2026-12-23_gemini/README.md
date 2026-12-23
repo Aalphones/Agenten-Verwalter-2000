@@ -19,7 +19,7 @@ Ziel: Sessions und Stationen laufen mit Gemini und dem Google-Konto des Benutzer
 | 7 | Oberfläche: Modellmenü, Einstellungen mit Update-Knöpfen, Kontingent | [phase-7-oberflaeche.md](phase-7-oberflaeche.md) | standard | pending |
 | 8 | Stationen, Doku und Release | [phase-8-stationen-abschluss.md](phase-8-stationen-abschluss.md) | standard | pending |
 
-Reihenfolge: 1 bis 8 nacheinander. Phase 1 beginnt erst, wenn der Plan [Pflicht-Werte, Fertigmeldung, Kennzahlen](../2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md) abgeschlossen ist: beide ändern `implementation/model.rs`, `implementation/tools.rs` und `db/implementations.rs`.
+Reihenfolge: 1 bis 8 nacheinander. Phase 1 beginnt erst, wenn der Plan [Pflicht-Werte, Fertigmeldung, Kennzahlen](../../archive/2026-12/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md) abgeschlossen ist: beide ändern `implementation/model.rs`, `implementation/tools.rs` und `db/implementations.rs`.
 
 ## Für jede Phase
 
