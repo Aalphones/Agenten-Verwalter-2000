@@ -365,11 +365,14 @@ export const CHIP_EFFORT_TITLE = 'Denkaufwand';
 export function recommendationText(
   tier: StationTier,
   claude: ModelId,
-  codex: AgentModel | null,
+  others: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[],
 ): string {
-  const text = `${tier} · empfohlen: ${modelName(claude, claudeModels)}`;
-  return codex === null ? text : `${text} · ${codex.displayName}`;
+  const names: string[] = [
+    modelName(claude, claudeModels),
+    ...others.map((model: AgentModel) => model.displayName),
+  ];
+  return `${tier} · empfohlen: ${names.join(' · ')}`;
 }
 
 export function recommendationTitle(tier: StationTier): string {

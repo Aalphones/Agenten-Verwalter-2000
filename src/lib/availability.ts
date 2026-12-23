@@ -10,7 +10,7 @@ export function loadAvailability(refresh: boolean): Promise<AgentAvailability> {
   return invoke<AgentAvailability>('agents_availability', { refresh });
 }
 
-/** Meldet, wenn Codex oder LM Studio hinzukommt oder wegfällt; danach `loadAvailability` neu laden. */
+/** Meldet, wenn Codex, Gemini oder LM Studio hinzukommt oder wegfällt; danach `loadAvailability` neu laden. */
 export function onAvailabilityChanged(callback: () => void): Promise<UnlistenFn> {
   return listen(AVAILABILITY_CHANGED_EVENT, (): void => {
     callback();

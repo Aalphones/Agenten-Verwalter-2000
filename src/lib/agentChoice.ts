@@ -63,10 +63,10 @@ export function tabOf(mode: OperatingMode): AgentTab {
   return isLocalMode(mode) ? 'lokal' : mode;
 }
 
-/** Claude ist immer da; Codex und die lokalen Modelle nur, wenn der Core sie nutzbar meldet. */
+/** Claude ist immer da; Codex, Gemini und die lokalen Modelle nur, wenn der Core sie nutzbar meldet. */
 export function isTabAvailable(tab: AgentTab, availability: AgentAvailability): boolean {
   if (tab === 'gemini') {
-    return false;
+    return availability.gemini;
   }
   if (tab === 'codex') {
     return availability.codex;

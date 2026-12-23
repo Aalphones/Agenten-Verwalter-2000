@@ -28,8 +28,13 @@ export interface SessionMcpState {
 /** Der MCP-Stand der Session, solange ihr Dialog offen ist: beim Öffnen wird der Agent um eine frische
  *  Liste gebeten, danach lädt jedes `mcp://changed` dieser Session Stand und Konfiguration nach. Solange
  *  ein Server noch verbindet, eine Aktion läuft oder eine Anmeldung offen ist, fragt der Hook alle 2 s
- *  nach — die Kommandozeile meldet den Wechsel nicht von selbst. */
-export function useSessionMcp(sessionId: string, isOpen: boolean): SessionMcpState {
+ *  nach — die Kommandozeile meldet den Wechsel nicht von selbst. Mit `reportsOnFirstCall` (Gemini)
+ *  bleibt ein Server bis zum ersten Aufruf offen; dafür allein wird nicht nachgefragt. */
+export function useSessionMcp(
+  sessionId: string,
+  isOpen: boolean,
+  reportsOnFirstCall: boolean,
+): SessionMcpState {
   const [loaded, setLoaded] = useState<Loaded<SessionMcp> | null>(null);
   const [loadedConfig, setLoadedConfig] = useState<Loaded<McpConfigView> | null>(null);
   const [failure, setFailure] = useState<Loaded<string> | null>(null);
@@ -114,7 +119,8 @@ export function useSessionMcp(sessionId: string, isOpen: boolean): SessionMcpSta
     (current.servers === null ||
       current.busy.length > 0 ||
       current.auth !== null ||
-      current.servers.some((server: McpServer) => server.status === 'pending'));
+      (!reportsOnFirstCall &&
+        current.servers.some((server: McpServer) => server.status === 'pending')));
 
   useEffect(() => {
     if (!needsPolling) {

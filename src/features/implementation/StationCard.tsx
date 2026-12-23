@@ -103,13 +103,17 @@ export function StationCard({
   const planned: StationAgent | null = base === null ? null : plannedAgent(station, base);
   const availability: AgentAvailability = useAgentAvailability(planned?.operatingMode ?? 'claude');
   const translatorMode: TranslatorMode | null = translatorModeOf(planned, session);
-  const hasCodexRecommendation: boolean =
-    !station.byUser && station.tier !== null && availability.codex;
-  const agentModels = useAgentModels(
-    translatorMode ?? 'codex',
-    translatorMode !== null || hasCodexRecommendation,
-  );
-  const modelList: AgentModel[] = agentModels.models?.models ?? [];
+  const hasRecommendation: boolean = !station.byUser && station.tier !== null;
+  // Zwei Listen: die Empfehlung nennt Codex und Gemini nebeneinander.
+  const codexList: AgentModel[] =
+    useAgentModels('codex', translatorMode === 'codex' || (hasRecommendation && availability.codex))
+      .models?.models ?? [];
+  const geminiList: AgentModel[] =
+    useAgentModels(
+      'gemini',
+      translatorMode === 'gemini' || (hasRecommendation && availability.gemini),
+    ).models?.models ?? [];
+  const modelList: AgentModel[] = translatorMode === 'gemini' ? geminiList : codexList;
   const claudeModels = useClaudeModelCatalog();
   const missingMode: OperatingMode | null = blockingMode(station, planned, availability);
   const tone: StationTone = missingMode === null ? stateTone(station.state) : 'wait';
@@ -119,12 +123,13 @@ export function StationCard({
     if (station.byUser || tier === null || recommendedModel === null) {
       return null;
     }
-    const agentModel: AgentModel | null = availability.codex
-      ? recommendedAgentModel(modelList, tier)
-      : null;
+    const agentRecommendations: AgentModel[] = [
+      availability.codex ? recommendedAgentModel(codexList, tier) : null,
+      availability.gemini ? recommendedAgentModel(geminiList, tier) : null,
+    ].filter((model: AgentModel | null): model is AgentModel => model !== null);
     return (
       <p className="station-card__recommendation" title={recommendationTitle(tier)}>
-        {recommendationText(tier, recommendedModel, agentModel, claudeModels)}
+        {recommendationText(tier, recommendedModel, agentRecommendations, claudeModels)}
       </p>
     );
   }

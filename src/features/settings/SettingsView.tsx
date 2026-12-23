@@ -10,6 +10,8 @@ import { AppVersionRow } from '@/features/appupdate/AppVersionRow';
 import { CodexAccountRow } from '@/features/codexaccount/CodexAccountRow';
 import { CliVersionRow } from '@/features/cliupdate/CliVersionRow';
 import { CodexVersionRow } from '@/features/cliupdate/CodexVersionRow';
+import { GeminiAccountRow } from '@/features/geminiaccount/GeminiAccountRow';
+import { GeminiVersionRow } from '@/features/cliupdate/GeminiVersionRow';
 import { RetentionPreviewLine } from '@/features/retention/RetentionPreviewLine';
 import { agentModelEfforts, selectedAgentModel } from '@/features/agentmodels/agentModels';
 import { useAgentModels } from '@/features/agentmodels/useAgentModels';
@@ -120,7 +122,10 @@ export function SettingsView({
   const defaultMode: OperatingMode = settings?.defaultOperatingMode ?? 'claude';
   const agentModels = useAgentModels(defaultMode, isTranslatorMode(defaultMode));
   const availability: AgentAvailability = useAgentAvailability(defaultMode);
-  const shownContext: ShownContext = { hasCodex: availability.codex };
+  const shownContext: ShownContext = {
+    hasCodex: availability.codex,
+    hasGemini: availability.geminiInstalled,
+  };
   const terms: string[] = useMemo(() => searchTerms(query), [query]);
   const isSearching: boolean = terms.length > 0;
   const hits: SettingEntry[] = searchEntries(
@@ -295,6 +300,8 @@ export function SettingsView({
         return <AccountRow />;
       case 'codexAccount':
         return <CodexAccountRow />;
+      case 'geminiAccount':
+        return <GeminiAccountRow isInstalled={availability.geminiInstalled} />;
       case 'colorScheme':
         return (
           <SettingRow id={id}>
@@ -453,6 +460,8 @@ export function SettingsView({
         return <CliVersionRow />;
       case 'codexVersion':
         return <CodexVersionRow />;
+      case 'geminiVersion':
+        return <GeminiVersionRow />;
       case 'libraryDir':
         return (
           <LibraryDirRow

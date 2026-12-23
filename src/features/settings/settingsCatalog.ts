@@ -18,7 +18,7 @@ export interface SettingsCategory {
 /** In der Reihenfolge der Leiste. */
 export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: 'general', label: 'Allgemein', summary: 'Konto · Darstellung' },
-  { id: 'agent', label: 'Agent', summary: 'Modelle · Modus · Claude Code · Codex' },
+  { id: 'agent', label: 'Agent', summary: 'Modelle · Modus · Claude Code · Codex · Gemini' },
   { id: 'skills', label: 'Bibliothek', summary: 'Ordner · Abgleich · Suche' },
   { id: 'skins', label: 'Skins', summary: 'Figuren · Stil · Pakete' },
   { id: 'app', label: 'App', summary: 'Version · Ordner · Rechte · Aufräumen · Speicher' },
@@ -40,6 +40,8 @@ interface EntryData {
 export interface ShownContext {
   /** Codex ist auf diesem Rechner gefunden und angemeldet. */
   hasCodex: boolean;
+  /** Die Antigravity CLI (`agy`) ist gefunden; angemeldet muss sie dafür nicht sein. */
+  hasGemini: boolean;
 }
 
 function hasLibraryDir(settings: Settings): boolean {
@@ -59,6 +61,12 @@ const ENTRY_DATA = {
     section: 'Konto',
     label: 'Codex-Konto',
     info: 'Meldet Codex mit deinem ChatGPT-Konto an. Erst dann bietet der Verwalter Codex in der Modellwahl an.',
+  },
+  geminiAccount: {
+    category: 'general',
+    section: 'Konto',
+    label: 'Gemini-Konto',
+    info: 'Meldet Gemini über die Antigravity CLI (agy) mit deinem Google-Konto an, in einem eigenen Fenster und im Browser. ‚Konto wechseln‘ meldet das bisherige Konto zuerst ab, auch für agy im Terminal. Erst nach der Anmeldung bietet der Verwalter Gemini in der Modellwahl an.',
   },
   colorScheme: {
     category: 'general',
@@ -83,7 +91,7 @@ const ENTRY_DATA = {
     section: 'Agent',
     label: 'Standardmodell',
     info: 'Mit dieser Betriebsart und diesem Modell startet die erste Session eines neuen Vorhabens; weitere Sessions übernehmen den Stand der letzten. In der Session vor dem Start über die Eingabeleiste änderbar.',
-    keywords: 'Betriebsart Claude Codex LM Studio Autark lokal',
+    keywords: 'Betriebsart Claude Codex Gemini LM Studio Autark lokal',
   },
   defaultMode: {
     category: 'agent',
@@ -101,7 +109,7 @@ const ENTRY_DATA = {
     category: 'agent',
     section: 'Umsetzungen',
     label: 'Automatisch zusammenfassen',
-    info: 'Fasst den Verlauf einer Station automatisch zusammen, sobald ihr Kontext die Schwelle erreicht; danach arbeitet sie mit einer Kurzfassung weiter. Spart Kontingent, weil jeder weitere Schritt weniger Verlauf mitliest. Gilt nur für Stationen einer Umsetzung unter Claude, nie für einzelne Sessions und nie für Stationen unter Codex oder LM Studio — in einer Session fasst du mit /compact selbst zusammen. Wirkt ab dem nächsten Start einer Station.',
+    info: 'Fasst den Verlauf einer Station automatisch zusammen, sobald ihr Kontext die Schwelle erreicht; danach arbeitet sie mit einer Kurzfassung weiter. Spart Kontingent, weil jeder weitere Schritt weniger Verlauf mitliest. Gilt nur für Stationen einer Umsetzung unter Claude, nie für einzelne Sessions und nie für Stationen unter Codex, Gemini oder LM Studio —in einer Session fasst du mit /compact selbst zusammen. Wirkt ab dem nächsten Start einer Station.',
   },
   autoCompactThreshold: {
     category: 'agent',
@@ -142,6 +150,14 @@ const ENTRY_DATA = {
     info: 'Die Version der Codex-Erweiterung in VS Code, aus der der Verwalter Codex startet. Die Zeile steht nur da, wenn Codex auf diesem Rechner gefunden und angemeldet ist. „Aktualisieren“ führt code --install-extension openai.chatgpt aus; neue Modelle erscheinen danach in der Modellwahl. Laufende Sessions behalten ihre alte Version bis zu ihrem nächsten Start. Liegt Codex nicht in der Erweiterung (eigener Pfad), kann der Verwalter es nicht aktualisieren.',
     keywords: 'GPT Astra Sol Luna Modelle Update',
     isShown: (_settings: Settings, context: ShownContext): boolean => context.hasCodex,
+  },
+  geminiVersion: {
+    category: 'agent',
+    section: 'Gemini',
+    label: 'Gemini-Version',
+    info: 'Die Version der Antigravity CLI (agy), mit der der Verwalter Gemini startet. ‚Aktualisieren‘ führt agy update aus; neue Modelle erscheinen danach in der Modellwahl. Laufende Sessions behalten ihre Version bis zu ihrem nächsten Start. Von selbst aktualisiert sich agy im Verwalter nicht.',
+    keywords: 'Antigravity agy Google Update',
+    isShown: (_settings: Settings, context: ShownContext): boolean => context.hasGemini,
   },
   libraryDir: {
     category: 'skills',

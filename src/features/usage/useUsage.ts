@@ -14,11 +14,12 @@ function requestRefresh(provider: UsageProvider): void {
 
 /** Die Kontingente: beim Einhängen geladen, bei jedem `usage://changed` nachgeladen. Das von Claude
  *  wird beim Einhängen, beim Öffnen des Fensters und alle 5 Minuten (nur bei sichtbarem Fenster)
- *  angefragt, das von Codex nur bei offenem Fenster und nutzbarem Codex. */
+ *  angefragt, die von Codex und Gemini nur bei offenem Fenster und nutzbarer Betriebsart. */
 export function useUsage(isOpen: boolean): UsageOverview | null {
   const [overview, setOverview] = useState<UsageOverview | null>(null);
   const requestRef = useRef<number>(0);
   const hasCodex: boolean = overview !== null && overview.codex !== null;
+  const hasGemini: boolean = overview !== null && overview.gemini !== null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,6 +86,12 @@ export function useUsage(isOpen: boolean): UsageOverview | null {
       requestRefresh('codex');
     }
   }, [isOpen, hasCodex]);
+
+  useEffect(() => {
+    if (isOpen && hasGemini) {
+      requestRefresh('gemini');
+    }
+  }, [isOpen, hasGemini]);
 
   return overview;
 }

@@ -67,7 +67,13 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
   const [revealKey, setRevealKey] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const shouldFocusCloseRef = useRef<boolean>(false);
-  const { mcp, config, configFailure, reloadConfig } = useSessionMcp(session.id, true);
+  // `agy` meldet den Stand eines Servers erst beim ersten Aufruf; bis dahin steht er auf `pending`.
+  const reportsOnFirstCall: boolean = session.operatingMode === 'gemini';
+  const { mcp, config, configFailure, reloadConfig } = useSessionMcp(
+    session.id,
+    true,
+    reportsOnFirstCall,
+  );
   const removal = useUndoableRemoval(reloadConfig, setActionFailure);
 
   const sessionLabel = `Session #${String(session.number)} ${session.name}`;
@@ -392,7 +398,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
           editRow(row);
         }}
         position={position}
-        status={rowStatus(row, position, isAgentRunning, live !== null)}
+        status={rowStatus(row, position, isAgentRunning, live !== null, reportsOnFirstCall)}
         isExpanded={expanded === row.key}
         isBusy={mcp?.busy.includes(row.name) ?? false}
         isAgentRunning={isAgentRunning}
@@ -418,7 +424,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
 
   function footSummary(loadedConfig: McpConfigView): string {
     if (live !== null) {
-      return summaryText(live);
+      return summaryText(live, reportsOnFirstCall);
     }
     const enabled: number = rows.filter(
       (row: McpRow) => switchPosition(row, loadedConfig.disabledEverywhere) === 'on',

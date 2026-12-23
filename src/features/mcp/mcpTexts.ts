@@ -44,8 +44,9 @@ export interface McpRowGroup {
 /** Stellung des dreistufigen Schalters: überall aus, aus in diesem Vorhaben, an. */
 export type McpSwitchPosition = 'all' | 'here' | 'on';
 
+/** `unprobed`: Der Agent meldet den Stand erst beim ersten Aufruf des Servers (Gemini). */
 export type McpRowStatus =
-  McpServerStatus | 'off' | 'offAll' | 'idle' | 'fresh' | 'shadowed' | 'loading';
+  McpServerStatus | 'off' | 'offAll' | 'idle' | 'fresh' | 'shadowed' | 'loading' | 'unprobed';
 
 const FIXED_GROUP_ID = 'fixed';
 
@@ -73,6 +74,11 @@ const ROW_STATUS_TEXTS: Readonly<Record<McpRowStatus, string>> = {
   fresh: 'Ab nächster Nachricht',
   shadowed: 'Überdeckt',
   loading: 'Lädt …',
+  unprobed: 'Stand unbekannt',
+};
+
+const ROW_STATUS_TITLES: Readonly<Partial<Record<McpRowStatus, string>>> = {
+  unprobed: 'agy meldet den Stand erst beim ersten Aufruf.',
 };
 
 const TRANSPORT_TEXTS: Readonly<Record<McpTransport, string>> = {
@@ -259,6 +265,7 @@ export function rowStatus(
   position: McpSwitchPosition,
   isAgentRunning: boolean,
   isLiveLoaded: boolean,
+  reportsOnFirstCall: boolean,
 ): McpRowStatus {
   if (position === 'all') {
     return 'offAll';
@@ -278,11 +285,19 @@ export function rowStatus(
   if (row.live === null) {
     return 'fresh';
   }
+  if (reportsOnFirstCall && row.live.status === 'pending') {
+    return 'unprobed';
+  }
   return row.live.status;
 }
 
 export function rowStatusText(status: McpRowStatus): string {
   return ROW_STATUS_TEXTS[status];
+}
+
+/** Tooltip des Stands; wo nichts zu erklären ist, sein Wort. */
+export function rowStatusTitle(status: McpRowStatus): string {
+  return ROW_STATUS_TITLES[status] ?? rowStatusText(status);
 }
 
 /** Zweite Zeile unter dem Namen: Art · Host oder Befehl (fest: Herkunft) · Werkzeuganzahl · Überdeckung. */
@@ -326,9 +341,14 @@ export function toolsTitle(count: number): string {
   return `Werkzeuge (${String(count)})`;
 }
 
-/** „2 von 5 verbunden“, dahinter nur, was vorkommt: fehlgeschlagen, Anmeldung nötig, aus. */
-export function summaryText(servers: readonly McpServer[]): string {
+/** „2 von 5 verbunden“, dahinter nur, was vorkommt: Stand unbekannt (nur `reportsOnFirstCall`),
+ *  fehlgeschlagen, Anmeldung nötig, aus. */
+export function summaryText(servers: readonly McpServer[], reportsOnFirstCall: boolean): string {
   let text = `${String(countWithStatus(servers, 'connected'))} von ${String(servers.length)} verbunden`;
+  const unprobed: number = reportsOnFirstCall ? countWithStatus(servers, 'pending') : 0;
+  if (unprobed > 0) {
+    text += ` · ${String(unprobed)} Stand unbekannt`;
+  }
   const failed: number = countWithStatus(servers, 'failed');
   const needsAuth: number = countWithStatus(servers, 'needsAuth');
   const disabled: number = countWithStatus(servers, 'disabled');

@@ -34,7 +34,7 @@ export interface BehaviorText {
   explanation: string | null;
 }
 
-/** Bezeichnung eines Kontingents; mit Fensterdauer (Codex) heißt es nach ihr, ein unbekannter
+/** Bezeichnung eines Kontingents; mit Fensterdauer (Codex, Gemini) heißt es nach ihr, ein unbekannter
  *  `kind` bleibt, wie er ist. */
 export function limitLabel(kind: string, windowMinutes: number | null): string {
   if (windowMinutes !== null) {

@@ -30,6 +30,7 @@ const SKILL_EXPLANATION =
 const CLAUDE_NO_LIMITS_TEXT =
   'Für dieses Konto meldet Claude kein Kontingent (zum Beispiel bei Anmeldung per API-Schlüssel).';
 const CODEX_NO_LIMITS_TEXT = 'Für dieses Konto meldet Codex kein Kontingent.';
+const GEMINI_NO_LIMITS_TEXT = 'Für dieses Konto meldet Gemini kein Kontingent.';
 
 interface UsagePopoverProps {
   overview: UsageOverview | null;
@@ -43,16 +44,35 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
   const [now] = useState<number>(() => Date.now());
   const claude: UsageStatus | null = overview?.claude ?? null;
   const codex: UsageStatus | null = overview?.codex ?? null;
-  const isLoading: boolean = claude?.isLoading === true || codex?.isLoading === true;
-  const fetchedAt: number | null = oldestFetch([claude, codex]);
+  const gemini: UsageStatus | null = overview?.gemini ?? null;
+  const isLoading: boolean =
+    claude?.isLoading === true || codex?.isLoading === true || gemini?.isLoading === true;
+  const fetchedAt: number | null = oldestFetch([claude, codex, gemini]);
 
   function refresh(): void {
-    const providers: UsageProvider[] = codex === null ? ['claude'] : ['claude', 'codex'];
-    for (const provider of providers) {
-      refreshUsage(true, provider).catch((reason: unknown) => {
-        console.error('Kontingent nicht abrufbar', reason);
-      });
+    refreshProvider('claude');
+    if (codex !== null) {
+      refreshProvider('codex');
     }
+    if (gemini !== null) {
+      refreshProvider('gemini');
+    }
+  }
+
+  function renderGeminiRefresh(status: UsageStatus): ReactElement {
+    return (
+      <button
+        type="button"
+        className="usage-popover__refresh usage-popover__refresh--provider"
+        aria-label="Gemini-Kontingent aktualisieren"
+        disabled={status.isLoading}
+        onClick={(): void => {
+          refreshProvider('gemini');
+        }}
+      >
+        {status.isLoading ? 'Lädt …' : 'Aktualisieren'}
+      </button>
+    );
   }
 
   function openCompare(): void {
@@ -119,6 +139,16 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
             now={now}
           />
         )}
+        {gemini !== null && (
+          <UsageProviderSection
+            name="Gemini"
+            status={gemini}
+            noLimitsText={GEMINI_NO_LIMITS_TEXT}
+            now={now}
+          >
+            {renderGeminiRefresh(gemini)}
+          </UsageProviderSection>
+        )}
         <div className="usage-popover__foot">
           <span className="usage-popover__foot-start">
             <button
@@ -143,6 +173,12 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
       </div>
     </Popover>
   );
+}
+
+function refreshProvider(provider: UsageProvider): void {
+  refreshUsage(true, provider).catch((reason: unknown) => {
+    console.error('Kontingent nicht abrufbar', reason);
+  });
 }
 
 /** Der ältere der gezeigten Stände: keine Zahl im Fenster ist älter. `null` ohne Stand. */

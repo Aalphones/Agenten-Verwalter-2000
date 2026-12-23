@@ -31,7 +31,7 @@ import './SidebarTiles.css';
 
 const SESSION_LIMIT_KIND = 'session';
 const FULL_PERCENT = 100;
-const QUOTA_TITLE = 'Claude-Kontingent (5-Stunden-Fenster) — Klick zeigt Claude und Codex';
+const QUOTA_TITLE = 'Claude-Kontingent (5-Stunden-Fenster) — Klick zeigt Claude, Codex und Gemini';
 
 interface SidebarTilesProps {
   projects: readonly ProjectSummary[];

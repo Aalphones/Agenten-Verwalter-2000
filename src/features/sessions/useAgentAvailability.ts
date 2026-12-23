@@ -22,7 +22,7 @@ export function useAvailabilityPrimer(): void {
         });
     }
 
-    // Die Codex-Prüfung des Core läuft beim Start noch; ihr Ergebnis meldet er als Änderung.
+    // Die Prüfung von Codex und Gemini läuft im Core beim Start noch; ihr Ergebnis meldet er als Änderung.
     const subscription: Promise<UnlistenFn> = onAvailabilityChanged(remember);
     subscription.catch((reason: unknown) => {
       console.error('Verfügbarkeits-Ereignis nicht abonnierbar', reason);

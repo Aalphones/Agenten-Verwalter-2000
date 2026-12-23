@@ -24,13 +24,29 @@ Kein neuer Bildschirm: Gemini bekommt überall den Platz, den Codex schon hat, i
 
 ## Checkliste
 
-- [ ] `AgentTab`, `ENGINE_LABELS`, `TAB_LABELS`, `ALL_TABS`, `tabOf`, `isTabAvailable`, `missingModeLead` um Gemini ergänzen; `modelMenuVersions.ts`: Gemini-Namen tragen keine verlässliche Versionsnummer, alle Modelle bleiben sichtbar.
-- [ ] Die gemeinsame Darstellung aus `CodexVersionRow.tsx` nach `VersionRowView.tsx` ziehen; `CodexVersionRow` und `GeminiVersionRow` reichen Quelle, Katalog-Id und Hinweistext hinein.
-- [ ] `src/lib/{geminiAccount,geminiUpdate}.ts`, `src/features/geminiaccount/`, `src/features/cliupdate/{GeminiVersionRow.tsx,useGeminiVersion.ts}`.
-- [ ] `ShownContext.hasGemini` aus `availability.geminiInstalled`; Kategorie-Text „Modelle · Modus · Claude Code · Codex · Gemini“; Suchwörter des Standardmodells um Gemini ergänzen.
-- [ ] `UsagePopover`, `useUsage`, `SidebarTiles` (Titel „Klick zeigt Claude, Codex und Gemini“).
-- [ ] `/`-Menü und Eingabeleiste: dieselben Einträge ausblenden wie bei Codex (`/chrome`, Browser-Schalter, `/codex-review`).
-- [ ] ⓘ-Texte, die Codex nennen (`autoCompactStations`, `cliVersion`), auf Gemini prüfen.
-- [ ] `scripts/check.ps1`; Code-Map-Zeilen für Konto, Version und Kontingent.
+- [x] `AgentTab`, `ENGINE_LABELS`, `TAB_LABELS`, `ALL_TABS`, `tabOf`, `isTabAvailable`, `missingModeLead` um Gemini ergänzen; `modelMenuVersions.ts`: Gemini-Namen tragen keine verlässliche Versionsnummer, alle Modelle bleiben sichtbar.
+- [x] Die gemeinsame Darstellung aus `CodexVersionRow.tsx` nach `VersionRowView.tsx` ziehen; `CodexVersionRow` und `GeminiVersionRow` reichen Quelle, Katalog-Id und Hinweistext hinein.
+- [x] `src/lib/{geminiAccount,geminiUpdate}.ts`, `src/features/geminiaccount/`, `src/features/cliupdate/{GeminiVersionRow.tsx,useGeminiVersion.ts}`.
+- [x] `ShownContext.hasGemini` aus `availability.geminiInstalled`; Kategorie-Text „Modelle · Modus · Claude Code · Codex · Gemini“; Suchwörter des Standardmodells um Gemini ergänzen.
+- [x] `UsagePopover`, `useUsage`, `SidebarTiles` (Titel „Klick zeigt Claude, Codex und Gemini“).
+- [x] `/`-Menü und Eingabeleiste: dieselben Einträge ausblenden wie bei Codex (`/chrome`, Browser-Schalter, `/codex-review`).
+- [x] ⓘ-Texte, die Codex nennen (`autoCompactStations`, `cliVersion`), auf Gemini prüfen.
+- [x] `scripts/check.ps1`; Code-Map-Zeilen für Konto, Version und Kontingent.
 
 ## Report-Back
+
+Alle neun Abnahmekriterien sind im Code umgesetzt und durch Lesen abgeglichen; `scripts/check.ps1` endet mit `exit 0`. Rust ist unverändert, `cargo test` lief nicht.
+
+**Schon vorhanden, ohne Änderung:** Reiterfolge, Modellzeilen und Denkaufwand-Punkte im Modellmenü, „Gemini fehlt hier.“, die Anzeige „Gemini · <Modell>“, das Ausblenden von `/chrome`, Browser-Schalter und `/codex-review`, das Benennen des Wochenfensters nach seiner Dauer. Im Menü fehlte nur die Freigabe in `isTabAvailable`.
+
+**Entscheidungen:**
+- Der Gemini-Abschnitt hat ein eigenes „Aktualisieren“; der Knopf im Fuß lädt weiterhin alle gezeigten Anbieter, jetzt auch Gemini.
+- Die Zusammenfassung unter `/mcp` zählt bei Gemini zusätzlich „n Stand unbekannt“, und ein offener Stand allein löst kein Nachfragen alle 2 s mehr aus.
+- Die Stationskarte lädt für die Empfehlung beide Modelllisten (aus den Findings für Phase 8 vorgezogen, wegen Kriterium 9).
+
+**Laufzeit ungeprüft** (App nicht gestartet, keine Nachricht an Google):
+- Breite der vier Reiter bei 340 px (nur gerechnet, mit Schloss-Symbolen rund 290 px).
+- Einstellungszeilen „Gemini-Konto“ und „Gemini-Version“: Anmelden, Kontowechsel, `agy update`, gesperrter Zustand ohne `agy`.
+- Kontingent-Abschnitt mit echten Werten, `/mcp` in einer Gemini-Session, Empfehlung und Modellmenü auf der Stationskarte.
+
+**Offen für Phase 8:** Die Vorschau auf Stationskarte und Chip rechnet den Denkaufwand der Stufe bei Gemini noch nicht mit.

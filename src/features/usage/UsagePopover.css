@@ -252,4 +252,8 @@
       color: var(--color-fg-muted);
     }
   }
+
+  &__refresh--provider {
+    align-self: flex-end;
+  }
 }

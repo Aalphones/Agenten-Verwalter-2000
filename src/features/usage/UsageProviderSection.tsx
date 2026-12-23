@@ -12,14 +12,14 @@ import type { Severity } from '@/lib/severity';
 const FULL_PERCENT = 100;
 
 interface UsageProviderSectionProps {
-  /** „Claude“ oder „Codex“. */
+  /** „Claude“, „Codex“ oder „Gemini“. */
   name: string;
   status: UsageStatus | null;
   /** Für ein Abo, das keine Fenster meldet. */
   noLimitsText: string;
   /** Zeitpunkt, gegen den die Rücksetzzeiten gelesen werden. */
   now: number;
-  /** Steht zwischen den Fenstern und einem Fehler. */
+  /** Steht zwischen den Fenstern und einem Fehler, z. B. Treiber oder ein eigenes „Aktualisieren“. */
   children?: ReactNode;
 }
 

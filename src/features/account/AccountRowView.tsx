@@ -12,6 +12,8 @@ interface AccountRowViewProps {
   errorPrefix: string;
   /** Hinweis unter der Zeile, solange die Anmeldung läuft. */
   loginHint: string;
+  /** Warum es hier nichts anzumelden gibt: steht statt des Kontos, der Knopf ist gesperrt. */
+  unavailableText?: string | null;
   /** `null`, bis der erste Lesevorgang zurück ist. */
   status: AccountStatus | null;
   onLogin: () => void;
@@ -22,6 +24,7 @@ export function AccountRowView({
   settingId,
   errorPrefix,
   loginHint,
+  unavailableText = null,
   status,
   onLogin,
 }: AccountRowViewProps): ReactElement {
@@ -44,6 +47,13 @@ export function AccountRowView({
   }
 
   function renderState(loaded: AccountStatus | null): ReactElement {
+    if (unavailableText !== null) {
+      return (
+        <span className="account-row__plain" role="status">
+          {unavailableText}
+        </span>
+      );
+    }
     if (loaded === null) {
       return <span className="account-row__plain">Lädt …</span>;
     }
@@ -77,7 +87,7 @@ export function AccountRowView({
           <button
             type="button"
             className="settings-view__button"
-            disabled={isLoggingIn}
+            disabled={isLoggingIn || unavailableText !== null}
             onClick={onLogin}
           >
             {buttonLabel()}

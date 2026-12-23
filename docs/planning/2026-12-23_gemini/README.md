@@ -16,7 +16,7 @@ Ziel: Sessions und Stationen laufen mit Gemini und dem Google-Konto des Benutzer
 | 4 | Anweisungen, Skills und MCP-Server | [phase-4-anweisungen-mcp.md](phase-4-anweisungen-mcp.md) | standard | complete |
 | 5 | Hooks | [phase-5-hooks.md](phase-5-hooks.md) | heikel | complete |
 | 6 | Konto, Modelle, Kontingent und Aktualisierung im Core | [phase-6-konto-kontingent-update.md](phase-6-konto-kontingent-update.md) | standard | complete |
-| 7 | Oberfläche: Modellmenü, Einstellungen mit Update-Knöpfen, Kontingent | [phase-7-oberflaeche.md](phase-7-oberflaeche.md) | standard | pending |
+| 7 | Oberfläche: Modellmenü, Einstellungen mit Update-Knöpfen, Kontingent | [phase-7-oberflaeche.md](phase-7-oberflaeche.md) | standard | complete |
 | 8 | Stationen, Doku und Release | [phase-8-stationen-abschluss.md](phase-8-stationen-abschluss.md) | standard | pending |
 
 Reihenfolge: 1 bis 8 nacheinander. Phase 1 beginnt erst, wenn der Plan [Pflicht-Werte, Fertigmeldung, Kennzahlen](../../archive/2026-12/2026-12-22_pflicht-werte-fertigmeldung-kennzahlen/README.md) abgeschlossen ist: beide ändern `implementation/model.rs`, `implementation/tools.rs` und `db/implementations.rs`.

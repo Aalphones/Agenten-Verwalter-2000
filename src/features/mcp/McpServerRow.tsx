@@ -14,6 +14,7 @@ import {
   REMOVE_LABEL,
   rowMeta,
   rowStatusText,
+  rowStatusTitle,
 } from '@/features/mcp/mcpTexts';
 import type { McpRow, McpRowGroup, McpRowStatus, McpSwitchPosition } from '@/features/mcp/mcpTexts';
 import './McpServerRow.css';
@@ -134,14 +135,20 @@ export function McpServerRow({
           <span className="mcp-server__text">
             <span className="mcp-server__name">{row.name}</span>
             <span className="mcp-server__sub">
-              <span className={`mcp-server__sub-status mcp-server__tone--${status}`}>
+              <span
+                className={`mcp-server__sub-status mcp-server__tone--${status}`}
+                title={rowStatusTitle(status)}
+              >
                 {statusWord} ·{' '}
               </span>
               {rowMeta(row, status)}
             </span>
           </span>
         </button>
-        <span className={`mcp-server__status mcp-server__tone--${status}`} title={statusWord}>
+        <span
+          className={`mcp-server__status mcp-server__tone--${status}`}
+          title={rowStatusTitle(status)}
+        >
           {statusWord}
         </span>
         <span className="mcp-server__actions">
