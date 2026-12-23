@@ -35,6 +35,7 @@ import type { Settings } from '@/lib/bindings/Settings';
 import { discardAttachment } from '@/lib/attachments';
 import {
   CODEX_NOT_FOUND_MESSAGE,
+  GEMINI_NOT_FOUND_MESSAGE,
   effortLabel,
   modeOption,
   repositoryCountLabel,
@@ -438,6 +439,8 @@ function describeStartError(reason: unknown): string {
     switch (reason.kind) {
       case 'claudeNotFound':
         return CLAUDE_NOT_FOUND_MESSAGE;
+      case 'geminiNotFound':
+        return GEMINI_NOT_FOUND_MESSAGE;
       case 'codexNotFound':
         return CODEX_NOT_FOUND_MESSAGE;
       case 'gitNotFound':

@@ -14,6 +14,7 @@ const SETTINGS_KEY: &str = "claude_slash_commands";
 const STANDALONE_COMMANDS: [&str; 1] = ["compact"];
 /// Was der Verwalter in Codex selbst umsetzt.
 const CODEX_COMMANDS: [&str; 2] = ["codex-review", "compact"];
+const GEMINI_COMMANDS: [&str; 1] = ["compact"];
 
 /// Namen aus der Liste der Kommandozeile, die das Menü nie zeigt.
 const HIDDEN: [&str; 11] = [
@@ -132,6 +133,7 @@ fn names_for(database: &Database, mode: OperatingMode) -> Vec<String> {
         }
         OperatingMode::Standalone => owned(&STANDALONE_COMMANDS),
         OperatingMode::Codex => owned(&CODEX_COMMANDS),
+        OperatingMode::Gemini => owned(&GEMINI_COMMANDS),
     }
 }
 
@@ -155,7 +157,7 @@ pub fn menu_entries(
         OperatingMode::Claude | OperatingMode::ClaudeCodeLocal => builtins
             .retain(|name: &String| !files.iter().any(|file: &SkillInfo| &file.name == name)),
         // Der Verwalter fängt den Befehl vor der Suche in den Dateien ab; die Datei würde nie erreicht.
-        OperatingMode::Standalone | OperatingMode::Codex => {
+        OperatingMode::Standalone | OperatingMode::Codex | OperatingMode::Gemini => {
             files.retain(|file: &SkillInfo| !builtins.contains(&file.name))
         }
     }

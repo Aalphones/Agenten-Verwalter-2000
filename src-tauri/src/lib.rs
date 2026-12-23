@@ -1,4 +1,5 @@
 pub mod account;
+mod acp;
 pub mod agents;
 pub mod app_update;
 pub mod archive;
@@ -21,6 +22,7 @@ pub mod error;
 pub mod file_links;
 pub mod files;
 pub mod filesystem;
+pub mod gemini;
 pub mod git;
 pub mod implementation;
 pub mod keep_awake;

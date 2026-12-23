@@ -58,9 +58,12 @@ function compareVersions(left: readonly number[], right: readonly number[]): num
 /** Die Anbieterreihenfolge bleibt innerhalb beider Gruppen erhalten. */
 export function groupModelOptions(
   options: readonly ModelOption[],
-  provider: 'claude' | 'codex',
+  provider: 'claude' | 'codex' | 'gemini',
   alwaysVisible: ReadonlySet<string>,
 ): ModelGroups {
+  if (provider === 'gemini') {
+    return { current: [...options], older: [] };
+  }
   const readVersion = provider === 'claude' ? claudeVersion : codexVersion;
   const versions = options.map((option: ModelOption) => ({
     option,

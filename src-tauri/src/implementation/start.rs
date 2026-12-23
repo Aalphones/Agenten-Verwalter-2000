@@ -414,6 +414,7 @@ fn startable_mode(
         .or(inherited_local_model.as_deref());
     let obstacle: Option<String> = match mode {
         OperatingMode::Claude => None,
+        OperatingMode::Gemini => Some("Gemini ist noch nicht verfügbar.".to_owned()),
         OperatingMode::Codex => (!app.state::<AvailabilityService>().is_codex_usable())
             .then(|| CODEX_UNAVAILABLE.to_owned()),
         OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
@@ -513,6 +514,7 @@ fn planned_agent_model(
         return Ok(inherited);
     };
     let (list, name, family): (AgentModels, &str, &str) = match agent {
+        TranslatorAgent::Gemini => return Ok(inherited),
         TranslatorAgent::Codex => (
             app.state::<CodexService>().models(),
             "Codex",

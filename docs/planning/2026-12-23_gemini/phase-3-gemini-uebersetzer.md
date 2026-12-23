@@ -38,13 +38,30 @@
 
 ## Checkliste
 
-- [ ] `OperatingMode::Gemini`, `TranslatorAgent::Gemini`; jede dadurch offene Verzweigung in Rust und TypeScript bewusst entscheiden, Vorgabe „wie Codex“.
-- [ ] `agents/gemini.rs`, `main.rs` (Unterbefehl), `lib.rs`, `error.rs`, `src/lib/labels.ts` (`GEMINI_NOT_FOUND_MESSAGE`).
-- [ ] `acp/`: `updates.rs` (Meldungen → Zeilen, mit einer Zuordnung der Werkzeugnamen als Parameter), `permissions.rs`, `questions.rs`.
-- [ ] `gemini/`: `mod.rs`, `session.rs` (Hauptschleife), `tools.rs` (Werkzeugnamen von `agy`), `options.rs` (Modell, Denkaufwand, Modus), `tokens.rs`.
-- [ ] `agy.exe` in `is_orphan_image` und `AGENT_NAMES`; Sitzungsdatei in `retention/purge.rs`; `GEMINI_COMMANDS = ["compact"]` in `skills/builtin.rs`; `side.rs` lehnt Nebenfragen ab.
-- [ ] Probe samt Zeile in `docs/probes.md`.
-- [ ] Messung nach `docs/knowledge/agy-acp.md` überführen, neue Messwerte ergänzen, Zeile in `docs/knowledge/INDEX.md`.
-- [ ] `scripts/check.ps1`, Code-Map, Glossar („Gemini“, „Übersetzer“).
+- [x] `OperatingMode::Gemini`, `TranslatorAgent::Gemini`; jede dadurch offene Verzweigung in Rust und TypeScript bewusst entscheiden, Vorgabe „wie Codex“.
+- [x] `agents/gemini.rs`, `main.rs` (Unterbefehl), `lib.rs`, `error.rs`, `src/lib/labels.ts` (`GEMINI_NOT_FOUND_MESSAGE`).
+- [x] `acp/`: `updates.rs` (Meldungen → Zeilen, mit einer Zuordnung der Werkzeugnamen als Parameter), `permissions.rs`, `questions.rs`.
+- [x] `gemini/`: `mod.rs`, `session.rs` (Hauptschleife), `tools.rs` (Werkzeugnamen von `agy`), `options.rs` (Modell, Denkaufwand, Modus), `tokens.rs`.
+- [x] `agy.exe` in `is_orphan_image` und `AGENT_NAMES`; Sitzungsdatei in `retention/purge.rs`; `GEMINI_COMMANDS = ["compact"]` in `skills/builtin.rs`; `side.rs` lehnt Nebenfragen ab.
+- [x] Probe samt Zeile in `docs/probes.md`.
+- [x] Messung nach `docs/knowledge/agy-acp.md` überführen, neue Messwerte ergänzen, Zeile in `docs/knowledge/INDEX.md`.
+- [x] `scripts/check.ps1`, Code-Map, Glossar („Gemini“, „Übersetzer“).
 
 ## Report-Back
+
+**Status complete.** `scripts/check.ps1` endete mit `exit 0`. Bei `cargo test --lib` bestanden alle 85 Tests. `pnpm bindings` erzeugte die Typen neu. `git diff --check` meldet das vom Generator geschriebene Leerzeichen am Zeilenende von `StationInput.ts` bei `operating_mode`. Der Generator setzt es auch im bisherigen Typ.
+
+Der Unterbefehl `gemini` startet `agy acp`, merkt sich die ACP-Sitzung und übersetzt Chat, Werkzeugaufrufe, Freigaben, Rückfragen, Abbruch, Modus, Modell, Denkaufwand und Kontext. Gemini bleibt im Modellmenü und für Stationen gesperrt, bis Verfügbarkeit und Konto angebunden sind.
+
+**Laufzeit mit agy 1.6.3 unter Windows.** Neun Nachrichten über `gemini-probe`, alle mit `gemini-helium` und `low`. `agy usage --json` meldete vor der ersten Nachricht 82,44 % und vor der neunten 75,68 % Wochenkontingent. Die Probe hält die Zuordnungsdatei im jeweiligen Scratchpad-Ordner. Die App wurde nicht gestartet.
+
+- `Write-Output` lieferte „OK17“ mit Exitcode 0. `exit 3` ergab ein fehlerhaftes Werkzeugergebnis. Bei leerer Ausgabe fehlt die Überschrift „Command output“ von agy. Nach Korrektur und erneutem Lauf steht „Exit code 3“ genau einmal vor „No output from the command.“.
+- Schreiben legte `farbe.txt` mit „rot“ an, Ändern ersetzte „rot“ durch „blau“. Sowohl das Werkzeug Lesen als auch die unabhängige Kontrolle der Datei zeigten „blau“.
+- Der zweite Prozess übernahm 12 662 belegte Token und lehnte einen Befehl per Karte ab. Der Aufruf endete als Fehler, der Turn ohne weiteren Antworttext. Ein weiterer Prozess bestätigte den Wechsel zu `accept-edits`, fragte beim Befehl weiter nach und gab die Prüfmarke der ersten Nachricht korrekt wieder.
+- Eine Karte mit zwei Fragen führte zur Antwort „A1: Blau“ (zweite Option) und „A2: Ulm“ (Freitext). Beim Abbruch an der offenen Befehlskarte kamen Karte und `aborted_streaming` bei 3,373 s. Die direkt folgende Nachricht mit dem 32-Pixel-Projektbild erhielt nach insgesamt 12,020 s eine Bildbeschreibung.
+- Drei gleichzeitige Prozesse mit demselben Text lieferten alle „PARALLEL17“. Die Zeiten vom Start bis zur Ergebniszeile betrugen 3,250 s, 3,468 s und 3,314 s bei einer Frist von 180 s je Probe. Der Übersetzer selbst setzt dem Turn keine Frist.
+- Ohne nutzbare Anmeldung in der Sandbox endete der Start mit dem vorgegebenen Hinweis auf „Gemini-Konto“. Es wurde keine Nachricht geschickt und das Konto blieb angemeldet.
+
+**Am Code geprüft.** Unbekannte Meldungen werden überlesen. Unbekannte Anfragen beantwortet `Session::request` über `RpcClient::respond_error` mit `-32601`. Der Diff von `agents/claude/process.rs` erhält die drei Codex-Umgebungsvariablen und die Behandlung fehlender MCP-Zugänge. Der Claude-Zweig und `start_process` in der Registry blieben unverändert. `registry/side.rs` schließt über `translator()` auch Gemini aus.
+
+🟡 **Laufzeit ungeprüft** für Ticket-Worktrees, Plan- und Auto-Modus, PDF, `/compact`, mehrere Änderungen je Aufruf, unbekannte ACP-Methoden und die Desktop-Oberfläche. Anweisungen und Übergabe der MCP-Server folgen in Phase 4. Die bisherige Sitzungsdatei enthält für `instructionsHash` den Wert `null`.

@@ -28,14 +28,14 @@ pub struct LocalBackend {
     pub has_vision: bool,
 }
 
-/// `Ok(None)` in den Betriebsarten Claude und Codex. Fragt LM Studio (höchstens 3 s) — nie unter einer
+/// `Ok(None)` bei Claude, Codex und Gemini. Fragt LM Studio (höchstens 3 s) — nie unter einer
 /// Session-Sperre aufrufen.
 pub fn resolve(
     mode: OperatingMode,
     local_model: Option<&str>,
 ) -> Result<Option<LocalBackend>, CommandError> {
     let program = match mode {
-        OperatingMode::Claude | OperatingMode::Codex => return Ok(None),
+        OperatingMode::Claude | OperatingMode::Codex | OperatingMode::Gemini => return Ok(None),
         OperatingMode::ClaudeCodeLocal => LocalProgram::ClaudeCode,
         OperatingMode::Standalone => LocalProgram::Standalone,
     };

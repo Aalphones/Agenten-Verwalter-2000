@@ -16,7 +16,7 @@ pub async fn agent_models(
 ) -> Result<AgentModels, CommandError> {
     Ok(match operating_mode.translator() {
         Some(TranslatorAgent::Codex) => codex.models(),
-        None => AgentModels {
+        Some(TranslatorAgent::Gemini) | None => AgentModels {
             models: Vec::new(),
             error: Some(NO_AGENT_MODELS.to_owned()),
         },

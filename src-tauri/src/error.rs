@@ -16,6 +16,10 @@ pub enum CommandError {
         "Codex nicht gefunden — installiere die Codex-Erweiterung für VS Code oder setze VERWALTER_CODEX_PATH."
     )]
     CodexNotFound,
+    #[error(
+        "Gemini nicht gefunden — installiere die Antigravity CLI (agy) oder setze VERWALTER_GEMINI_PATH."
+    )]
+    GeminiNotFound,
     #[error("Session ist abgebrochen")]
     SessionClosed,
     #[error("Agent läuft nicht")]

@@ -34,8 +34,13 @@ import './ModelPicker.css';
 
 const MODEL_PICKER_WIDTH = 340;
 
-const TAB_LABELS: Record<AgentTab, string> = { claude: 'Claude', codex: 'Codex', lokal: 'Lokal' };
-const ALL_TABS: readonly AgentTab[] = ['claude', 'codex', 'lokal'];
+const TAB_LABELS: Record<AgentTab, string> = {
+  claude: 'Claude',
+  codex: 'Codex',
+  gemini: 'Gemini',
+  lokal: 'Lokal',
+};
+const ALL_TABS: readonly AgentTab[] = ['claude', 'codex', 'gemini', 'lokal'];
 
 /** Wo das Menü steht; danach richtet sich seine Überschrift. */
 export type ModelPickerPlace = 'session' | 'new' | 'station' | 'settings';

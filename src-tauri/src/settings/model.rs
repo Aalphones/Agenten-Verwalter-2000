@@ -69,7 +69,7 @@ pub struct PanelWidths {
 /// Woher die Modellanfragen der Agenten kommen (ADR 016). `ClaudeCodeLocal` startet dieselbe
 /// Claude-Kommandozeile, schickt die Anfragen aber an LM Studio. `Standalone` („Autark“, ADR 017)
 /// startet statt der Claude-Kommandozeile den eigenen Agenten des Verwalters. `Codex` (ADR 031)
-/// startet den Übersetzer des Verwalters vor `codex app-server`.
+/// startet den Übersetzer vor `codex app-server`, Gemini den vor `agy acp`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum OperatingMode {
@@ -77,6 +77,7 @@ pub enum OperatingMode {
     ClaudeCodeLocal,
     Standalone,
     Codex,
+    Gemini,
 }
 
 /// Der Agent hinter einer Übersetzer-Betriebsart (ADR 103): Der Verwalter startet sich selbst als
@@ -84,6 +85,7 @@ pub enum OperatingMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TranslatorAgent {
     Codex,
+    Gemini,
 }
 
 impl OperatingMode {
@@ -91,6 +93,7 @@ impl OperatingMode {
     pub fn translator(self) -> Option<TranslatorAgent> {
         match self {
             OperatingMode::Codex => Some(TranslatorAgent::Codex),
+            OperatingMode::Gemini => Some(TranslatorAgent::Gemini),
             OperatingMode::Claude | OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
                 None
             }
@@ -112,7 +115,7 @@ impl OperatingMode {
     pub fn is_local(self) -> bool {
         match self {
             OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => true,
-            OperatingMode::Claude | OperatingMode::Codex => false,
+            OperatingMode::Claude | OperatingMode::Codex | OperatingMode::Gemini => false,
         }
     }
 

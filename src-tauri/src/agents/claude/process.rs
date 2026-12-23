@@ -13,7 +13,7 @@ use crate::agents::event::{Effort, Mode, ModelId};
 use crate::agents::translator::TranslatorTarget;
 use crate::processes::hide_console;
 use crate::settings::model::TranslatorAgent;
-use crate::{codex, memory, standalone};
+use crate::{codex, gemini, memory, standalone};
 
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// Die Texte stehen auf der Kommandozeile, und Windows fasst dort nur 32 767 Zeichen.
@@ -217,20 +217,25 @@ pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission
         }
     }
     if let Some(target) = &opts.translator {
-        match target.agent {
-            TranslatorAgent::Codex => {
-                command.env(codex::EXE_VARIABLE, &target.exe);
-                // Immer gesetzt oder entfernt: sonst gälte ein Wert aus der Umgebung des Verwalters.
-                match &opts.verwalter_mcp {
-                    Some(file) => command.env(codex::MCP_ACCESS_VARIABLE, file),
-                    None => command.env_remove(codex::MCP_ACCESS_VARIABLE),
-                };
-                command.env(
-                    codex::MCP_OFF_VARIABLE,
-                    Value::from(target.mcp_off.as_slice()).to_string(),
-                );
-            }
-        }
+        let (exe, access, off) = match target.agent {
+            TranslatorAgent::Codex => (
+                codex::EXE_VARIABLE,
+                codex::MCP_ACCESS_VARIABLE,
+                codex::MCP_OFF_VARIABLE,
+            ),
+            TranslatorAgent::Gemini => (
+                gemini::EXE_VARIABLE,
+                gemini::MCP_ACCESS_VARIABLE,
+                gemini::MCP_OFF_VARIABLE,
+            ),
+        };
+        command.env(exe, &target.exe);
+        // Immer gesetzt oder entfernt: sonst gälte ein Wert aus der Umgebung des Verwalters.
+        match &opts.verwalter_mcp {
+            Some(file) => command.env(access, file),
+            None => command.env_remove(access),
+        };
+        command.env(off, Value::from(target.mcp_off.as_slice()).to_string());
         if let Some(dir) = &opts.scratchpad {
             command.env(standalone::SCRATCHPAD_VARIABLE, dir);
         }

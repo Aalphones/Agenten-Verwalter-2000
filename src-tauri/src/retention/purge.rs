@@ -265,6 +265,7 @@ fn outside_paths(data_dir: &Path, files: &ProjectFiles) -> Vec<PathBuf> {
     {
         paths.push(mcp_access::session_config_path(data_dir, &session.id));
         paths.extend(codex::thread_file(&session.id));
+        paths.extend(crate::gemini::session_file(&session.id));
         paths.extend(standalone::transcript_path(&session.id));
         paths.extend(
             session

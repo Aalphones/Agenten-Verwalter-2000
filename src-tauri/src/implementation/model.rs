@@ -388,11 +388,11 @@ pub struct StationInput {
     )]
     #[ts(
         optional,
-        type = "'claude' | 'codex' | 'claudeCodeLocal' | 'standalone'"
+        type = "'claude' | 'codex' | 'gemini' | 'claudeCodeLocal' | 'standalone'"
     )]
     pub operating_mode: Option<String>,
     /// Modell in der Betriebsart der Station: ohne `operating_mode` und bei `claude` ein
-    /// Claude-Name, sonst die Kennung von Codex oder LM Studio. Als Text, damit `validate` einen
+    /// Claude-Name, sonst die Kennung von Codex, Gemini oder LM Studio. Als Text, damit `validate` einen
     /// unbekannten Namen mit seinem Feld meldet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "string")]
@@ -580,11 +580,16 @@ fn validate_station(
         && station.operating_mode().is_none()
     {
         return Err(format!(
-            "{field}.operating_mode: unbekannte Betriebsart „{name}“ (claude, codex, \
+            "{field}.operating_mode: unbekannte Betriebsart „{name}“ (claude, codex, gemini, \
              claudeCodeLocal, standalone)"
         ));
     }
     let operating_mode: Option<OperatingMode> = station.operating_mode();
+    if operating_mode == Some(OperatingMode::Gemini) {
+        return Err(format!(
+            "{field}.operating_mode: Gemini ist noch nicht verfügbar"
+        ));
+    }
     if operating_mode == Some(OperatingMode::Codex) && !context.codex_available {
         return Err(format!(
             "{field}.operating_mode: Codex ist auf diesem Rechner nicht eingerichtet"
@@ -655,7 +660,9 @@ fn check_model(
                 ));
             }
         }
-        Some(OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone) => {
+        Some(
+            OperatingMode::Gemini | OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone,
+        ) => {
             check_length(field, model.trim(), 1, MAX_MODEL_CHARS)?;
         }
     }

@@ -4,6 +4,6 @@
  * Woher die Modellanfragen der Agenten kommen (ADR 016). `ClaudeCodeLocal` startet dieselbe
  * Claude-Kommandozeile, schickt die Anfragen aber an LM Studio. `Standalone` („Autark“, ADR 017)
  * startet statt der Claude-Kommandozeile den eigenen Agenten des Verwalters. `Codex` (ADR 031)
- * startet den Übersetzer des Verwalters vor `codex app-server`.
+ * startet den Übersetzer vor `codex app-server`, Gemini den vor `agy acp`.
  */
-export type OperatingMode = "claude" | "claudeCodeLocal" | "standalone" | "codex";
+export type OperatingMode = "claude" | "claudeCodeLocal" | "standalone" | "codex" | "gemini";

@@ -93,8 +93,8 @@ pub struct PrintProgram {
 /// Fragt LM Studio (höchstens 3 s), wenn die Session ein lokales Modell nutzt — nie unter einer
 /// Session- oder Vorhaben-Sperre aufrufen.
 ///
-/// Eine Codex-Session schickt ihre Hilfsläufe über `claude.exe` (Haiku, Claude-Kontingent), damit
-/// sie nicht am Codex-Limit der Session enden; nur ohne gefundene `claude.exe` läuft der Hilfslauf
+/// Gemini schickt Hilfsläufe immer über Claude. Codex nutzt ebenfalls Claude, damit die Hilfsläufe
+/// das Codex-Kontingent der Session schonen. Nur ohne gefundene `claude.exe` läuft der Hilfslauf
 /// über Codex (ADR 031, ADR 079). Ist Claude gefunden, aber nicht angemeldet, gibt es keinen
 /// Rückfall auf Codex — der Fehlersatz der Kommandozeile erscheint wie bei jeder Claude-Session.
 pub fn print_program(app: &AppHandle, session_id: &str) -> Result<PrintProgram, CommandError> {
@@ -111,6 +111,9 @@ pub fn print_program(app: &AppHandle, session_id: &str) -> Result<PrintProgram, 
                 backend: None,
                 translator: None,
             });
+        }
+        if agent == TranslatorAgent::Gemini {
+            return Err(CommandError::ClaudeNotFound);
         }
         let model: Option<String> = agent_model_or_default(app, operating_mode, agent_model)?;
         return Ok(PrintProgram {
@@ -366,6 +369,7 @@ fn print_command(exe: &Path, cwd: &Path, request: &PrintRequest<'_>) -> Command 
                 TranslatorAgent::Codex => {
                     command.env(crate::codex::EXE_VARIABLE, &target.exe);
                 }
+                TranslatorAgent::Gemini => unreachable!("Gemini-Hilfsläufe gehen immer an Claude"),
             }
             // Der Übersetzer verlangt die Option, auch wenn sie leer ist.
             command.arg("--model").arg(target.model_arg());

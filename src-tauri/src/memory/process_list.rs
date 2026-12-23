@@ -133,7 +133,7 @@ fn is_orphan_image(
     by_pid: &HashMap<u32, usize>,
 ) -> bool {
     let image = process.image.to_ascii_lowercase();
-    if image == "claude.exe" || image == "codex.exe" {
+    if matches!(image.as_str(), "claude.exe" | "codex.exe" | "agy.exe") {
         return true;
     }
     image == "node.exe"

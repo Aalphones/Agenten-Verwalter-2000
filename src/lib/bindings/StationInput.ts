@@ -5,10 +5,10 @@ export type StationInput = { stage: string, tier?: StationTier,
 /**
  * Wie `model` als Text. Heißt in den Werkzeugen wie `fix_needed` mit Unterstrich.
  */
-operating_mode?: 'claude' | 'codex' | 'claudeCodeLocal' | 'standalone', 
+operating_mode?: 'claude' | 'codex' | 'gemini' | 'claudeCodeLocal' | 'standalone', 
 /**
  * Modell in der Betriebsart der Station: ohne `operating_mode` und bei `claude` ein
- * Claude-Name, sonst die Kennung von Codex oder LM Studio. Als Text, damit `validate` einen
+ * Claude-Name, sonst die Kennung von Codex, Gemini oder LM Studio. Als Text, damit `validate` einen
  * unbekannten Namen mit seinem Feld meldet.
  */
 model?: string, 

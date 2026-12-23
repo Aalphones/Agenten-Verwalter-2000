@@ -33,7 +33,13 @@ import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import { choiceOf, choiceParts, isLocalMode, isTranslatorMode } from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
 import { sendMessage } from '@/lib/chat';
-import { CODEX_NOT_FOUND_MESSAGE, MODE_OPTIONS, effortLabel, modeOption } from '@/lib/labels';
+import {
+  CODEX_NOT_FOUND_MESSAGE,
+  GEMINI_NOT_FOUND_MESSAGE,
+  MODE_OPTIONS,
+  effortLabel,
+  modeOption,
+} from '@/lib/labels';
 import type { ModeOption } from '@/lib/labels';
 import {
   applyAgentChoice,
@@ -541,6 +547,9 @@ function describeError(reason: unknown): string {
     }
     if (reason.kind === 'claudeNotFound') {
       return 'Claude-Kommandozeile nicht gefunden.';
+    }
+    if (reason.kind === 'geminiNotFound') {
+      return GEMINI_NOT_FOUND_MESSAGE;
     }
     if (reason.kind === 'codexNotFound') {
       return CODEX_NOT_FOUND_MESSAGE;

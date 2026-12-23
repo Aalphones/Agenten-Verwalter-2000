@@ -43,6 +43,9 @@ impl TranslatorTarget {
 pub fn find_exe(agent: TranslatorAgent) -> Result<PathBuf, CommandError> {
     match agent {
         TranslatorAgent::Codex => codex::find_codex().ok_or(CommandError::CodexNotFound),
+        TranslatorAgent::Gemini => {
+            crate::agents::gemini::find_agy().ok_or(CommandError::GeminiNotFound)
+        }
     }
 }
 
@@ -54,6 +57,7 @@ pub fn program() -> Result<PathBuf, CommandError> {
 pub fn leading_args(agent: TranslatorAgent) -> Vec<String> {
     match agent {
         TranslatorAgent::Codex => vec![crate::codex::SUBCOMMAND.to_owned()],
+        TranslatorAgent::Gemini => vec![crate::gemini::SUBCOMMAND.to_owned()],
     }
 }
 
@@ -61,5 +65,8 @@ pub fn leading_args(agent: TranslatorAgent) -> Vec<String> {
 pub fn has_history(agent: TranslatorAgent, session_id: &str) -> bool {
     match agent {
         TranslatorAgent::Codex => codex::has_thread(session_id),
+        TranslatorAgent::Gemini => {
+            crate::gemini::session_file(session_id).is_some_and(|file| file.is_file())
+        }
     }
 }

@@ -27,6 +27,9 @@ export interface EffortOption {
 export const CODEX_NOT_FOUND_MESSAGE =
   'Codex nicht gefunden — installiere die Codex-Erweiterung für VS Code oder setze VERWALTER_CODEX_PATH.';
 
+export const GEMINI_NOT_FOUND_MESSAGE =
+  'Gemini nicht gefunden — installiere die Antigravity CLI (agy) oder setze VERWALTER_GEMINI_PATH.';
+
 export const MODEL_OPTIONS: readonly ModelOption[] = [
   { id: 'fable', name: 'Fable 5.2', hint: 'Am stärksten, für Planung und Architektur' },
   { id: 'opus', name: 'Opus 5.6', hint: 'Gründlich, für schwierige Umsetzung' },

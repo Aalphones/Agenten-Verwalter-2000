@@ -6,7 +6,7 @@ import type { ModelOption } from '@/lib/labels';
 
 interface ModelMenuOptionsProps {
   options: readonly ModelOption[];
-  provider: 'claude' | 'codex';
+  provider: 'claude' | 'codex' | 'gemini';
   alwaysVisible: ReadonlySet<string>;
   selected: string | null;
   recommended: string | null;

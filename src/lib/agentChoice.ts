@@ -20,7 +20,7 @@ export interface AgentChoice {
 }
 
 /** Betriebsarten, vor deren Agent ein Übersetzer in `verwalter.exe` steht (ADR 031, ADR 103). */
-export type TranslatorMode = Extract<OperatingMode, 'codex'>;
+export type TranslatorMode = Extract<OperatingMode, 'codex' | 'gemini'>;
 
 /** Reiter des Modellmenüs; „lokal“ fasst beide Betriebsarten mit LM Studio zusammen. */
 export type AgentTab = 'claude' | TranslatorMode | 'lokal';
@@ -41,6 +41,7 @@ const UNKNOWN_DEFAULT_MODEL = 'Standard';
 export const ENGINE_LABELS: Record<OperatingMode, string> = {
   claude: 'Claude',
   codex: 'Codex',
+  gemini: 'Gemini',
   claudeCodeLocal: 'LM Studio',
   standalone: 'Autark',
 };
@@ -55,7 +56,7 @@ export function isLocalMode(mode: OperatingMode): mode is LocalAgentMode {
 
 /** Entspricht `OperatingMode::translator` im Core. */
 export function isTranslatorMode(mode: OperatingMode): mode is TranslatorMode {
-  return mode === 'codex';
+  return mode === 'codex' || mode === 'gemini';
 }
 
 export function tabOf(mode: OperatingMode): AgentTab {
@@ -64,6 +65,9 @@ export function tabOf(mode: OperatingMode): AgentTab {
 
 /** Claude ist immer da; Codex und die lokalen Modelle nur, wenn der Core sie nutzbar meldet. */
 export function isTabAvailable(tab: AgentTab, availability: AgentAvailability): boolean {
+  if (tab === 'gemini') {
+    return false;
+  }
   if (tab === 'codex') {
     return availability.codex;
   }

@@ -17,6 +17,7 @@ pub fn session_model_label(
     match mode {
         OperatingMode::Claude => claude.cli_id().to_owned(),
         OperatingMode::Codex => named(agent_model, "Codex-Standardmodell"),
+        OperatingMode::Gemini => named(agent_model, "Gemini-Standardmodell"),
         OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
             named(local, "LM-Studio-Modell")
         }

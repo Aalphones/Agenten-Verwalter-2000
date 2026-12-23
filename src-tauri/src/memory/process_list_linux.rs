@@ -15,7 +15,7 @@ const INIT_PID: u32 = 1;
 const SERVICE_MANAGER: &str = "systemd";
 /// Node benennt seinen Haupt-Thread um, `stat` nennt dann nicht das Programm.
 const NODE_THREAD_SUFFIX: &str = "MainThread";
-const AGENT_NAMES: [&str; 2] = ["claude", "codex"];
+const AGENT_NAMES: [&str; 3] = ["claude", "codex", "agy"];
 /// Programm und erstes Argument: bei `node …/claude` steht der Agent an zweiter Stelle.
 const COMMAND_ENTRIES: usize = 2;
 
@@ -23,7 +23,7 @@ pub fn list() -> Vec<ProcessRecord> {
     stat_linux::pids().into_iter().filter_map(record).collect()
 }
 
-/// `claude` oder `codex`, wenn `process` eine vom Verwalter gestartete Kommandozeile ist, deren
+/// `claude`, `codex` oder `agy`, wenn `process` eine vom Verwalter gestartete Kommandozeile ist, deren
 /// Elternprozess nicht mehr lebt. Linux hängt Waisen sofort um, deshalb zählt der neue
 /// Elternprozess; die Umgebungsvariable hält selbst eingerichtete Dienste des Benutzers heraus.
 pub fn orphan_name(
