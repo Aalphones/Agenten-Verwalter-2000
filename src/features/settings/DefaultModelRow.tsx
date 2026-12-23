@@ -2,9 +2,9 @@ import type { ReactElement } from 'react';
 import { SelectButton } from '@/features/settings/SelectButton';
 import { SettingRow } from '@/features/settings/SettingRow';
 import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
-import { choiceParts, tabOf } from '@/lib/agentChoice';
+import { choiceParts, isLocalMode, isTranslatorMode } from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { Settings } from '@/lib/bindings/Settings';
 import type { SettingsChange } from '@/lib/bindings/SettingsChange';
 import { useClaudeModelCatalog } from '@/stores/claudeModels';
@@ -13,8 +13,8 @@ const PICKER_NOTE = 'Gilt für neue Vorhaben; weitere Sessions übernehmen den S
 
 interface DefaultModelRowProps {
   settings: Settings;
-  /** Für den Namen des Codex-Modells auf dem Knopf. */
-  codexModels: readonly CodexModel[];
+  /** Für den Namen des Agenten-Modells auf dem Knopf. */
+  agentModels: readonly AgentModel[];
   isOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
@@ -25,7 +25,7 @@ interface DefaultModelRowProps {
 /** Betriebsart und Modell, mit denen die erste Session eines neuen Vorhabens startet. */
 export function DefaultModelRow({
   settings,
-  codexModels,
+  agentModels,
   isOpen,
   onToggle,
   onClose,
@@ -34,15 +34,24 @@ export function DefaultModelRow({
   const choice: AgentChoice = {
     operatingMode: settings.defaultOperatingMode,
     model: settings.defaultModel,
-    codexModel: settings.defaultCodexModel,
+    agentModel: settings.defaultAgentModel,
     localModel: settings.defaultLocalModel,
   };
   const claudeModels = useClaudeModelCatalog();
-  const { engine, model } = choiceParts(choice, codexModels, claudeModels);
+  const { engine, model } = choiceParts(choice, agentModels, claudeModels);
 
-  /** Das Modell zuerst: scheitert es, bleibt die Betriebsart. Die Betriebsart geht auch
-   *  unverändert mit, sonst überholt eine noch laufende frühere Wahl die letzte. */
+  /** Eine Übersetzer-Betriebsart geht mit ihrem Modell zusammen. Sonst das Modell zuerst: scheitert
+   *  es, bleibt die Betriebsart. Die Betriebsart geht auch unverändert mit, sonst überholt eine
+   *  noch laufende frühere Wahl die letzte. */
   async function saveChoice(next: AgentChoice): Promise<void> {
+    if (isTranslatorMode(next.operatingMode)) {
+      await save({
+        kind: 'defaultAgent',
+        operatingMode: next.operatingMode,
+        agentModel: next.agentModel,
+      });
+      return;
+    }
     const modelChange: SettingsChange | null = defaultModelChange(next);
     if (modelChange !== null && !(await save(modelChange))) {
       return;
@@ -76,16 +85,12 @@ export function DefaultModelRow({
   );
 }
 
+/** Nur für Claude und die lokalen Betriebsarten. */
 function defaultModelChange(choice: AgentChoice): SettingsChange | null {
-  switch (tabOf(choice.operatingMode)) {
-    case 'claude':
-      return { kind: 'defaultModel', value: choice.model };
-    case 'codex':
-      return { kind: 'defaultCodexModel', value: choice.codexModel };
-    case 'lokal':
-      if (choice.localModel === null) {
-        return null;
-      }
-      return { kind: 'defaultLocalModel', value: choice.localModel };
+  if (!isLocalMode(choice.operatingMode)) {
+    return { kind: 'defaultModel', value: choice.model };
   }
+  return choice.localModel === null
+    ? null
+    : { kind: 'defaultLocalModel', value: choice.localModel };
 }

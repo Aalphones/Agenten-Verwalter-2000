@@ -10,7 +10,7 @@ Ziel: Sessions und Stationen laufen mit Gemini und dem Google-Konto des Benutzer
 
 | # | Phase | Datei | Rating | Status |
 |---|---|---|---|---|
-| 1 | Modellwahl neutral machen (Codex läuft danach unverändert) | [phase-1-neutrale-modellwahl.md](phase-1-neutrale-modellwahl.md) | heikel | pending |
+| 1 | Modellwahl neutral machen (Codex läuft danach unverändert) | [phase-1-neutrale-modellwahl.md](phase-1-neutrale-modellwahl.md) | heikel | complete |
 | 2 | Gemeinsamer Rahmen der Übersetzer | [phase-2-uebersetzer-rahmen.md](phase-2-uebersetzer-rahmen.md) | standard | pending |
 | 3 | Gemini-Übersetzer: Chat, Werkzeuge, Freigaben, Modi | [phase-3-gemini-uebersetzer.md](phase-3-gemini-uebersetzer.md) | heikel | pending |
 | 4 | Anweisungen, Skills und MCP-Server | [phase-4-anweisungen-mcp.md](phase-4-anweisungen-mcp.md) | standard | pending |

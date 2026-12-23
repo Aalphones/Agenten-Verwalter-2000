@@ -14,7 +14,11 @@ operatingMode: OperatingMode | null,
 /**
  * Geplantes Claude-Modell.
  */
-model: ModelId | null, codexModel: string | null, localModel: string | null, effort: Effort | null, byUser: boolean, skill: string | null, brief: string, sessionId: string | null, sessionNumber: number | null, state: StationState, 
+model: ModelId | null, 
+/**
+ * Geplantes Modell einer Übersetzer-Betriebsart; gilt nur für die eigene `operating_mode`.
+ */
+agentModel: string | null, localModel: string | null, effort: Effort | null, byUser: boolean, skill: string | null, brief: string, sessionId: string | null, sessionNumber: number | null, state: StationState, 
 /**
  * Ende des Countdowns, ms seit der Epoche.
  */

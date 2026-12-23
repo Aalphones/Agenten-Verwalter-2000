@@ -355,7 +355,7 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
         model: plan.model,
         effort: plan.effort,
         operating_mode: plan.operating_mode,
-        codex_model: plan.codex_model,
+        agent_model: plan.agent_model,
         local_model: plan.local_model,
         by_user: false,
         skill,
@@ -383,11 +383,11 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
     ]
 }
 
-/// Setzt das Claude-Modell samt Betriebsart: ein geerbtes Codex-Modell machte es sonst wirkungslos.
+/// Setzt das Claude-Modell samt Betriebsart: eine geerbte andere Betriebsart machte es sonst wirkungslos.
 fn force_claude_model(plan: &mut StationPlan, model: ModelId) {
     plan.model = Some(model);
     plan.operating_mode = Some(OperatingMode::Claude);
-    plan.codex_model = None;
+    plan.agent_model = None;
     plan.local_model = None;
 }
 
@@ -550,7 +550,7 @@ fn station_view(
             .operating_mode
             .or(station.model.as_ref().map(|_| OperatingMode::Claude)),
         model: station.model.clone(),
-        codex_model: station.codex_model.clone(),
+        agent_model: station.agent_model.clone(),
         local_model: station.local_model.clone(),
         effort: station.effort,
         by_user: station.by_user,
@@ -753,7 +753,7 @@ pub fn station_rows(phase_id: &str, inputs: &[StationInput]) -> Vec<StationRow> 
                 model: plan.model,
                 effort: plan.effort,
                 operating_mode: plan.operating_mode,
-                codex_model: plan.codex_model,
+                agent_model: plan.agent_model,
                 local_model: plan.local_model,
                 by_user: station.is_by_user(),
                 skill: station.skill_name(),

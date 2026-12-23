@@ -2,55 +2,30 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use ts_rs::TS;
 
 use super::helper::with_server;
 use super::rpc::RpcClient;
 use crate::agents::event::Effort;
+use crate::agents::models::{AgentModel, AgentModels};
 use crate::implementation::model::StationTier;
 use crate::standalone::args::effort_from_cli;
 
 const LIST_TIMEOUT: Duration = Duration::from_secs(20);
 const CACHE_LIFETIME: Duration = Duration::from_secs(10 * 60);
 
-/// Ein Modell, das Codex für das Konto anbietet.
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct CodexModel {
-    pub id: String,
-    pub display_name: String,
-    /// Der Satz, mit dem Codex das Modell beschreibt; leer, wenn er fehlt.
-    pub description: String,
-    /// Die Denkaufwand-Stufen, die das Modell kennt und der Verwalter anbietet (`ultra` fehlt hier).
-    pub efforts: Vec<Effort>,
-    pub default_effort: Effort,
-    pub is_default: bool,
-    #[serde(default)]
-    pub recommended_for: Vec<StationTier>,
-}
-
-/// Was die Menüs zeigen. Ein Fehler steht in `error`, kein Command-Fehler (wie bei `LocalModels`).
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct CodexModels {
-    pub models: Vec<CodexModel>,
-    pub error: Option<String>,
-}
-
 /// Fragt ein laufendes `codex app-server` nach den sichtbaren Modellen. Es gibt nur eine Seite:
 /// `nextCursor` war bei allen Proben `null`.
-pub fn list(rpc: &RpcClient) -> Result<Vec<CodexModel>, String> {
+pub fn list(rpc: &RpcClient) -> Result<Vec<AgentModel>, String> {
     let result = rpc.call("model/list", serde_json::json!({}), LIST_TIMEOUT)?;
     Ok(parse(&result))
 }
 
-fn parse(result: &Value) -> Vec<CodexModel> {
+fn parse(result: &Value) -> Vec<AgentModel> {
     let Some(entries) = result.get("data").and_then(Value::as_array) else {
         return Vec::new();
     };
-    let mut models: Vec<CodexModel> = entries.iter().filter_map(parse_model).collect();
+    let mut models: Vec<AgentModel> = entries.iter().filter_map(parse_model).collect();
     for tier in StationTier::ALL {
         let newest = models
             .iter_mut()
@@ -74,7 +49,7 @@ fn model_version(id: &str, family: &str) -> Option<Vec<u32>> {
     version.split('.').map(|part| part.parse().ok()).collect()
 }
 
-fn parse_model(entry: &Value) -> Option<CodexModel> {
+fn parse_model(entry: &Value) -> Option<AgentModel> {
     if entry.get("hidden").and_then(Value::as_bool) == Some(true) {
         return None;
     }
@@ -93,7 +68,7 @@ fn parse_model(entry: &Value) -> Option<CodexModel> {
         .and_then(Value::as_str)
         .and_then(effort_from_cli)
         .unwrap_or(Effort::Medium);
-    Some(CodexModel {
+    Some(AgentModel {
         id: id.to_owned(),
         display_name: entry
             .get("displayName")
@@ -116,7 +91,7 @@ fn parse_model(entry: &Value) -> Option<CodexModel> {
 /// app-server` (gut eine Sekunde).
 #[derive(Default)]
 pub struct CodexService {
-    cache: Mutex<Option<(Instant, Vec<CodexModel>)>>,
+    cache: Mutex<Option<(Instant, Vec<AgentModel>)>>,
 }
 
 impl CodexService {
@@ -125,9 +100,9 @@ impl CodexService {
     }
 
     /// Blockiert, solange ein frischer Start nötig ist — vom Aufrufer auf einem Arbeits-Thread.
-    pub fn models(&self) -> CodexModels {
+    pub fn models(&self) -> AgentModels {
         if let Some(models) = self.cached() {
-            return CodexModels {
+            return AgentModels {
                 models,
                 error: None,
             };
@@ -135,12 +110,12 @@ impl CodexService {
         match with_server(list) {
             Ok(models) => {
                 *self.lock() = Some((Instant::now(), models.clone()));
-                CodexModels {
+                AgentModels {
                     models,
                     error: None,
                 }
             }
-            Err(error) => CodexModels {
+            Err(error) => AgentModels {
                 models: Vec::new(),
                 error: Some(error),
             },
@@ -152,13 +127,13 @@ impl CodexService {
         *self.lock() = None;
     }
 
-    fn cached(&self) -> Option<Vec<CodexModel>> {
+    fn cached(&self) -> Option<Vec<AgentModel>> {
         let cache = self.lock();
         let (fetched_at, models) = cache.as_ref()?;
         (fetched_at.elapsed() < CACHE_LIFETIME).then(|| models.clone())
     }
 
-    fn lock(&self) -> MutexGuard<'_, Option<(Instant, Vec<CodexModel>)>> {
+    fn lock(&self) -> MutexGuard<'_, Option<(Instant, Vec<AgentModel>)>> {
         self.cache.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

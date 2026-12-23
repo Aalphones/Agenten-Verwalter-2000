@@ -9,16 +9,23 @@ import { ModelPickerTabs } from '@/components/ModelPickerTabs';
 import type { ModelPickerTab } from '@/components/ModelPickerTabs';
 import { Popover } from '@/components/Popover';
 import {
-  codexModelOptions,
-  recommendedCodexModel,
-  selectedCodexModel,
-} from '@/features/codex/codexModels';
-import { useCodexModels } from '@/features/codex/useCodexModels';
-import { choiceLabel, isTabAvailable, missingModeLead, tabOf } from '@/lib/agentChoice';
-import type { AgentChoice, AgentTab, LocalAgentMode } from '@/lib/agentChoice';
+  agentModelOptions,
+  recommendedAgentModel,
+  selectedAgentModel,
+} from '@/features/agentmodels/agentModels';
+import { useAgentModels } from '@/features/agentmodels/useAgentModels';
+import {
+  choiceLabel,
+  ENGINE_LABELS,
+  isTabAvailable,
+  isTranslatorMode,
+  missingModeLead,
+  tabOf,
+} from '@/lib/agentChoice';
+import type { AgentChoice, AgentTab, LocalAgentMode, TranslatorMode } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
-import type { CodexModels } from '@/lib/bindings/CodexModels';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
+import type { AgentModels } from '@/lib/bindings/AgentModels';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { StationView } from '@/lib/bindings/StationView';
@@ -79,37 +86,38 @@ export function ModelPicker({
   const shownTab: AgentTab = pickedTab !== null && tabs.includes(pickedTab) ? pickedTab : startTab;
   const lockedTab: AgentTab | null = lockedMode === null ? null : tabOf(lockedMode);
   const hasTabs: boolean = tabs.length > 1;
-  // Auch ohne offenen Codex-Reiter: der Hinweiskasten nennt das gewählte Modell beim Namen.
-  const codex = useCodexModels(shownTab === 'codex' || value.operatingMode === 'codex');
-  const codexList: CodexModel[] = codex.models?.models ?? [];
+  // Ohne offenen Übersetzer-Reiter die Liste der Wahl: der Hinweiskasten nennt ihr Modell beim Namen.
+  const listedMode: OperatingMode = isTranslatorTab(shownTab) ? shownTab : value.operatingMode;
+  const agentModels = useAgentModels(listedMode, isTranslatorMode(listedMode));
+  const modelList: AgentModel[] = agentModels.models?.models ?? [];
   const missing: MissingNotice | null = tabs.includes(currentTab)
     ? null
-    : missingNotice(value, lockedMode, codexList);
+    : missingNotice(value, lockedMode, listedMode === value.operatingMode ? modelList : []);
 
-  function renderCodexRows(): ReactElement {
-    if (codexList.length === 0) {
-      return <div className="model-menu__empty">{codexEmptyText(codex.models)}</div>;
+  function renderTranslatorRows(mode: TranslatorMode): ReactElement {
+    if (modelList.length === 0) {
+      return <div className="model-menu__empty">{emptyListText(agentModels.models)}</div>;
     }
     const checkedId: string | null =
-      value.operatingMode === 'codex'
-        ? (selectedCodexModel(codexList, value.codexModel)?.id ?? null)
+      value.operatingMode === mode
+        ? (selectedAgentModel(modelList, value.agentModel)?.id ?? null)
         : null;
     const recommendedId =
-      recommendedCodexModel(codexList, recommendation?.tier ?? null)?.id ?? null;
+      recommendedAgentModel(modelList, recommendation?.tier ?? null)?.id ?? null;
     const alwaysVisible = new Set(
-      codexList
-        .filter((model: CodexModel) => model.isDefault || model.recommendedFor.length > 0)
-        .map((model: CodexModel) => model.id),
+      modelList
+        .filter((model: AgentModel) => model.isDefault || model.recommendedFor.length > 0)
+        .map((model: AgentModel) => model.id),
     );
     return (
       <ModelMenuOptions
-        options={codexModelOptions(codexList)}
-        provider="codex"
+        options={agentModelOptions(modelList, ENGINE_LABELS[mode])}
+        provider={mode}
         alwaysVisible={alwaysVisible}
         selected={checkedId}
         recommended={recommendedId}
         onPick={(id: string): void => {
-          onChange({ ...value, operatingMode: 'codex', codexModel: id });
+          onChange({ ...value, operatingMode: mode, agentModel: id });
         }}
       />
     );
@@ -120,8 +128,8 @@ export function ModelPicker({
     if (lockedTab !== null && lockedTab !== shownTab) {
       return null;
     }
-    if (shownTab === 'codex') {
-      return renderCodexRows();
+    if (isTranslatorTab(shownTab)) {
+      return renderTranslatorRows(shownTab);
     }
     if (shownTab === 'lokal') {
       return (
@@ -129,7 +137,7 @@ export function ModelPicker({
           value={value}
           lockedMode={lockedMode}
           onPick={(operatingMode: LocalAgentMode, localModel: string): void => {
-            onChange({ ...value, operatingMode, localModel });
+            onChange({ ...value, operatingMode, agentModel: null, localModel });
           }}
         />
       );
@@ -139,7 +147,7 @@ export function ModelPicker({
         selected={value.operatingMode === 'claude' ? value.model : null}
         recommended={recommendation?.recommendedModel ?? null}
         onPick={(model: ModelId): void => {
-          onChange({ ...value, operatingMode: 'claude', model });
+          onChange({ ...value, operatingMode: 'claude', agentModel: null, model });
         }}
       />
     );
@@ -197,6 +205,10 @@ export function ModelPicker({
   );
 }
 
+function isTranslatorTab(tab: AgentTab): tab is TranslatorMode {
+  return tab !== 'lokal' && isTranslatorMode(tab);
+}
+
 function headText(place: ModelPickerPlace, lockedMode: OperatingMode | null): string {
   if (place === 'settings') {
     return 'Standardmodell für neue Vorhaben';
@@ -211,12 +223,12 @@ function headText(place: ModelPickerPlace, lockedMode: OperatingMode | null): st
 function missingNotice(
   value: AgentChoice,
   lockedMode: OperatingMode | null,
-  codexList: readonly CodexModel[],
+  modelList: readonly AgentModel[],
 ): MissingNotice {
-  const chosen = `Gewählt war ${choiceLabel(value, codexList)}.`;
+  const chosen = `Gewählt war ${choiceLabel(value, modelList)}.`;
   const isLocked: boolean = lockedMode !== null;
   const lead = `${missingModeLead(value.operatingMode)}.`;
-  if (value.operatingMode === 'codex') {
+  if (isTranslatorMode(value.operatingMode)) {
     const advice: string = isLocked
       ? 'Die Betriebsart ist seit dem Start fest.'
       : 'Wähle eine andere Betriebsart.';
@@ -228,7 +240,7 @@ function missingNotice(
   return { lead, text: `${chosen} ${advice}` };
 }
 
-function codexEmptyText(models: CodexModels | null): string {
+function emptyListText(models: AgentModels | null): string {
   if (models === null) {
     return 'Modelle werden geladen …';
   }

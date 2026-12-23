@@ -16,12 +16,14 @@ use super::model::{
 };
 use super::{IMPLEMENTATION_CHANGED_EVENT, changes, required_vars};
 use crate::agents::availability::AvailabilityService;
+use crate::agents::models::{AgentModel, AgentModels};
 use crate::changes::model::ChangesReach;
-use crate::codex::models::{CodexModel, CodexModels, CodexService};
+use crate::codex::models::CodexService;
 use crate::db::station_completions::{CallOutcome, CallReason};
 use crate::mcp_access::tools::{ToolCall, ToolResult, ToolSet, ToolSpec};
 use crate::report;
 use crate::sessions::registry::SessionRegistry;
+use crate::settings::model::OperatingMode;
 use crate::station_hooks::manifest::Manifest;
 use crate::station_hooks::needs;
 
@@ -268,22 +270,25 @@ pub fn check_context(
     codex_available: bool,
     codex: &CodexService,
 ) -> StationCheckContext {
-    let names_codex_model: bool = phases
+    let names_codex_id: bool = phases
         .iter()
         .flat_map(|phase: &PhaseInput| phase.stations.iter())
-        .any(|station: &StationInput| station.codex_model().is_some());
-    let codex_models: Option<Vec<String>> = (codex_available && names_codex_model)
+        .any(|station: &StationInput| {
+            station.operating_mode() == Some(OperatingMode::Codex)
+                && station.agent_model().is_some()
+        });
+    let codex_ids: Option<Vec<String>> = (codex_available && names_codex_id)
         .then(|| codex.models())
-        .filter(|list: &CodexModels| list.error.is_none() && !list.models.is_empty())
-        .map(|list: CodexModels| {
+        .filter(|list: &AgentModels| list.error.is_none() && !list.models.is_empty())
+        .map(|list: AgentModels| {
             list.models
                 .into_iter()
-                .map(|model: CodexModel| model.id)
+                .map(|model: AgentModel| model.id)
                 .collect()
         });
     StationCheckContext {
         codex_available,
-        codex_models,
+        codex_ids,
     }
 }
 
@@ -295,7 +300,7 @@ fn context_in_app(app: &AppHandle, phases: &[PhaseInput]) -> StationCheckContext
         Some(codex) => check_context(phases, codex_available, &codex),
         None => StationCheckContext {
             codex_available,
-            codex_models: None,
+            codex_ids: None,
         },
     }
 }

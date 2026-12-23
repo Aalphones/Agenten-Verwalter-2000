@@ -41,10 +41,7 @@ impl SessionRegistry {
         let session = self.get(session_id)?;
         // Vor jeder Sperre: fragt LM Studio bis zu 3 s.
         let (operating_mode, backend) = self.agent_backend_for(&session)?;
-        if matches!(
-            operating_mode,
-            OperatingMode::Standalone | OperatingMode::Codex
-        ) {
+        if operating_mode == OperatingMode::Standalone || operating_mode.translator().is_some() {
             return Err(CommandError::Internal(UNSUPPORTED_MODE.to_owned()));
         }
         let exe = find_claude().ok_or(CommandError::ClaudeNotFound)?;
@@ -123,7 +120,6 @@ impl SessionRegistry {
                     session_id: session.id.clone(),
                     resume: true,
                     model: state.model.clone(),
-                    codex_model: None,
                     effort,
                     mode: state.mode,
                     add_dirs,
@@ -132,7 +128,7 @@ impl SessionRegistry {
                     scratchpad: scratchpad_dir,
                     artifacts: artifacts_dir,
                     chrome,
-                    codex_exe: None,
+                    translator: None,
                     verwalter_mcp,
                     // Nebenfragen fassen nie zusammen.
                     auto_compact_window: None,
@@ -142,7 +138,6 @@ impl SessionRegistry {
                     lean_tools,
                     // Gleiche Anweisung wie die Station, sonst verfehlt die Frage deren Cache (ADR 044).
                     report,
-                    codex_mcp_off: Vec::new(),
                 },
                 prompt: prompt(question, quote.as_deref()),
                 timeout,

@@ -1,0 +1,32 @@
+# ADR 103 — Ein neutrales Modell-Feld für alle Übersetzer-Betriebsarten
+
+**Status:** angenommen · **Datum:** 2026-12-23 · ändert in [ADR 031](031-codex.md) „Modell je Session“ und „Druckmodus“, in [ADR 079](079-betriebsart-je-session.md) „Stationen“
+
+## Kontext
+
+Neben dem Claude-Modell (`model`) und dem Modell in LM Studio (`local_model`) trug jede Session und jede Station ein `codex_model`, dazu gab es die Einstellung `default_codex_model`. Mit Gemini kommt eine zweite Betriebsart dazu, vor der wie bei Codex ein Übersetzer in `verwalter.exe` steht. Der Name steckte in 49 Dateien, und viele Vergleiche auf „Codex“ meinten nur „läuft über einen Übersetzer“.
+
+## Optionen
+
+- **(a) Drittes Feld `gemini_model` neben `codex_model`** — verworfen: Jede weitere Betriebsart brauchte neue Spalten in zwei Tabellen, eine Einstellung, einen Befehl und einen Zweig in jeder Ansicht. Vorteil gewesen wäre, dass sich jede Betriebsart ihr zuletzt gewähltes Modell merkt.
+- **(b) Ein neutrales Feld `agent_model`, das nur für die Betriebsart daneben gilt** — gewählt.
+
+## Entscheidung
+
+- **`agent_model` ersetzt `codex_model`** in `sessions`, `implementation_stations`, den Typen und der Oberfläche, `default_agent_model` die Einstellung `default_codex_model` (Migration 037). `NULL` bzw. leer heißt: Standardmodell des Agenten. Die Kennung bedeutet nur in der Betriebsart derselben Zeile etwas.
+- **Betriebsart und Agenten-Modell werden zusammen gesetzt**, damit nie eine Kennung neben der falschen Betriebsart steht: `session_set_agent { session_id, operating_mode, agent_model }` und `SettingsChange::DefaultAgent { operating_mode, agent_model }`. Ein Wechsel zu Claude oder einer lokalen Betriebsart leert das Feld.
+- **Eine Station erbt das Agenten-Modell nur von einer Session derselben Betriebsart.** Reihenfolge beim Start: geplantes Modell, Empfehlung der Stufe, geerbtes Modell, Standardmodell des Agenten. Core (`implementation/start.rs`) und Vorschau des Chips (`stationState.ts`) rechnen gleich.
+- **Was eine Betriebsart kann, sagt sie selbst:** `OperatingMode::translator()`, `has_effort()`, `is_local()`. Wo es nur um Codex geht (Programm finden, Umgebungsvariablen, mitgelieferte Befehle, Modellfamilie einer Stufe), steht ein vollständiges `match` ohne Auffangzweig; eine neue Betriebsart übersetzt erst, wenn jede dieser Stellen entschieden ist. Ausgenommen sind die Prüfungen geplanter Codex-Stationen in `implementation/model.rs` und `implementation/tools.rs`, die auf `Codex` vergleichen.
+- **Ein Prozessstart trägt sein Ziel als Ganzes:** `SpawnOptions.translator: Option<TranslatorTarget>` (`agent`, `exe`, `model`, `mcp_off`) statt dreier einzelner Codex-Felder.
+- **Eine Modellliste für alle:** Command `agent_models { operating_mode }` mit den Typen `AgentModel` und `AgentModels`.
+
+## Migration 037
+
+Beide Spalten werden umbenannt. Zeilen mit einer anderen Betriebsart als `codex` verlieren ihr Agenten-Modell; bei Stationen ohne eigene Betriebsart bleibt es stehen, weil sie die Betriebsart erst beim Start erben. Der Schlüssel der Einstellung wird umbenannt; `settings::load` liefert den Wert nur, wenn die Standard-Betriebsart eine Übersetzer-Betriebsart ist.
+
+## Folgen
+
+- Eine weitere Übersetzer-Betriebsart braucht keine Spalte, keine Einstellung und keinen eigenen Befehl zum Setzen.
+- Eine Session merkt sich ihr Codex-Modell nicht mehr, wenn sie vor dem ersten Start auf Claude und zurück gestellt wird; dann gilt das Standardmodell. Dasselbe gilt für den Standard in den Einstellungen.
+- Ein Hilfslauf über den Übersetzer greift nur noch auf das Modell aus den Einstellungen zurück, wenn es dort für dieselbe Betriebsart gilt; sonst nimmt er das Standardmodell des Agenten.
+- Nach Migration 037 öffnet eine ältere App die Datenbank nicht mehr (wie nach jeder Migration).

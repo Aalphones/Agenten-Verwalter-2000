@@ -24,12 +24,12 @@ use crate::agents::claude::protocol::{
     user_message_content,
 };
 use crate::agents::claude::translate::Translator;
-use crate::agents::codex::{self, find_codex};
 use crate::agents::event::{
     AgentEvent, Attachment, ChatEntry, Effort, Mode, ModelId, Question, QuestionAnswer,
     QuestionKind, RateLimitInfo, TaskEnd, TaskKind, TodoItem, ToolDetail, ToolState, TurnEnd,
 };
 use crate::agents::standalone;
+use crate::agents::translator::{self, TranslatorTarget};
 use crate::attachments;
 use crate::background::model::{
     BackgroundChangedEvent, BackgroundItem, BackgroundKind, BackgroundState, SessionBackground,
@@ -215,12 +215,12 @@ impl ProjectState {
     }
 }
 
-/// Betriebsart, lokales Backend und Codex-Modell, mit denen ein Einmal-Aufruf zu einer Session
+/// Betriebsart, lokales Backend und Agenten-Modell, mit denen ein Einmal-Aufruf zu einer Session
 /// läuft.
 pub(crate) struct PrintTarget {
     pub operating_mode: OperatingMode,
     pub backend: Option<LocalBackend>,
-    pub codex_model: Option<String>,
+    pub agent_model: Option<String>,
 }
 
 pub struct Session {
@@ -255,9 +255,10 @@ struct SessionState {
     name_auto: bool,
     status: SessionStatus,
     model: ModelId,
-    /// Modell in der Betriebsart Codex; `None` = Standardmodell von Codex. Das Claude-Modell darüber
-    /// bleibt davon unberührt und gilt nach dem Zurückschalten.
-    codex_model: Option<String>,
+    /// Modell der Übersetzer-Betriebsart in `operating_mode` (ADR 103); `None` = deren
+    /// Standardmodell, in jeder anderen Betriebsart immer `None`. Das Claude-Modell darüber bleibt
+    /// davon unberührt und gilt nach dem Zurückschalten.
+    agent_model: Option<String>,
     /// Gewählte Betriebsart (ADR 079); die des laufenden Prozesses steht in `process_mode`.
     operating_mode: OperatingMode,
     /// Modell in LM Studio für die lokalen Betriebsarten; was der laufende Prozess nutzt, steht in
@@ -272,8 +273,9 @@ struct SessionState {
     chrome: bool,
     /// Modell-Backend, mit dem der laufende Prozess gestartet wurde; `None` = Claude.
     process_backend: Option<LocalBackend>,
-    /// Betriebsart, in der der laufende Prozess gestartet wurde — Claude und Codex haben beide kein
-    /// lokales Backend, ein Wechsel zwischen ihnen zeigt sich nur hier.
+    /// Betriebsart, in der der laufende Prozess gestartet wurde — Claude und die
+    /// Übersetzer-Betriebsarten haben kein lokales Backend, ein Wechsel zwischen ihnen zeigt sich
+    /// nur hier.
     process_mode: OperatingMode,
     /// Anzahl Repositories, mit denen der laufende Prozess gestartet wurde — `--add-dir` gibt es
     /// nur beim Start, ein angehängtes Repository braucht einen neuen Prozess.
@@ -419,8 +421,8 @@ pub struct NewSession<'a> {
     pub attachment_ids: &'a [String],
     pub repository_ids: &'a [String],
     pub model: ModelId,
-    /// Modell in der Betriebsart Codex; `None` = Standardmodell von Codex.
-    pub codex_model: Option<String>,
+    /// Modell der Übersetzer-Betriebsart in `operating_mode`; `None` = deren Standardmodell.
+    pub agent_model: Option<String>,
     pub operating_mode: OperatingMode,
     /// Modell in LM Studio für die lokalen Betriebsarten.
     pub local_model: Option<String>,
@@ -614,11 +616,11 @@ impl SessionRegistry {
     pub(crate) fn print_target_of(&self, session_id: &str) -> Result<PrintTarget, CommandError> {
         let session = self.get(session_id)?;
         let (operating_mode, backend) = self.agent_backend_for(&session)?;
-        let codex_model: Option<String> = session.lock().codex_model.clone();
+        let agent_model: Option<String> = session.lock().agent_model.clone();
         Ok(PrintTarget {
             operating_mode,
             backend,
-            codex_model,
+            agent_model,
         })
     }
 
@@ -653,7 +655,7 @@ impl SessionRegistry {
             attachment_ids,
             repository_ids,
             model,
-            codex_model,
+            agent_model,
             operating_mode,
             local_model,
             effort,
@@ -661,8 +663,8 @@ impl SessionRegistry {
         } = request;
         // Vor dem Workspace: ein Fehler (LM Studio aus) lässt nichts zurück.
         let backend = local::resolve(operating_mode, local_model.as_deref())?;
-        if operating_mode == OperatingMode::Codex {
-            find_codex().ok_or(CommandError::CodexNotFound)?;
+        if let Some(agent) = operating_mode.translator() {
+            translator::find_exe(agent)?;
         } else if !is_standalone(backend.as_ref()) {
             find_claude().ok_or(CommandError::ClaudeNotFound)?;
         }
@@ -697,7 +699,7 @@ impl SessionRegistry {
         });
         let mut state = SessionState::new(name.clone(), model, effort, mode);
         state.name_auto = true;
-        state.codex_model = codex_model;
+        state.agent_model = agent_model.filter(|_| operating_mode.translator().is_some());
         state.operating_mode = operating_mode;
         state.local_model = local_model;
         state.ticket_roots = worktrees::ticket_roots(&repositories);
@@ -811,11 +813,11 @@ impl SessionRegistry {
         project_id: &str,
     ) -> Result<SessionSummary, CommandError> {
         let latest: Arc<Session> = self.latest_in_project(project_id)?;
-        let (model, codex_model, operating_mode, local_model, effort, mode) = {
+        let (model, agent_model, operating_mode, local_model, effort, mode) = {
             let state = latest.lock();
             (
                 state.model.clone(),
-                state.codex_model.clone(),
+                state.agent_model.clone(),
                 state.operating_mode,
                 state.local_model.clone(),
                 state.effort,
@@ -825,7 +827,7 @@ impl SessionRegistry {
         let number = latest.number + 1;
         let id = uuid::Uuid::new_v4().to_string();
         let mut state = SessionState::new(format!("Session {number}"), model, effort, mode);
-        state.codex_model = codex_model;
+        state.agent_model = agent_model;
         state.operating_mode = operating_mode;
         state.local_model = local_model;
         state.status = SessionStatus::New;
@@ -1446,11 +1448,11 @@ impl SessionRegistry {
         // Text, dort hätte ein Anhang keinen Platz.
         let is_answering: bool = !session.lock().pending.is_empty();
         // Vor `update`: liest `~/.claude.json` und die `.mcp.json`-Dateien, nie unter der Sperre.
-        let is_codex_mode: bool = backend_result.as_ref().is_ok_and(
-            |(mode, _): &(OperatingMode, Option<LocalBackend>)| *mode == OperatingMode::Codex,
+        let has_translator: bool = backend_result.as_ref().is_ok_and(
+            |(mode, _): &(OperatingMode, Option<LocalBackend>)| mode.translator().is_some(),
         );
         let current_mcp_fingerprint: Option<u64> =
-            mcp::mcp_fingerprint(&session, &session.repositories(), is_codex_mode);
+            mcp::mcp_fingerprint(&session, &session.repositories(), has_translator);
         let report_update: Option<ReportUpdate> = if is_answering {
             None
         } else {
@@ -1900,9 +1902,9 @@ impl SessionRegistry {
 
                 state.fallback_model = None;
                 outbox.summary_dirty = true;
-                // Das Claude-Modell gilt in „Codex“ erst nach dem Zurückschalten; der Übersetzer
-                // kennt die Kennung nicht.
-                if state.process_mode == OperatingMode::Codex {
+                // Das Claude-Modell gilt in einer Übersetzer-Betriebsart erst nach dem
+                // Zurückschalten; der Übersetzer kennt die Kennung nicht.
+                if state.process_mode.translator().is_some() {
                     return Ok(());
                 }
                 let recache_tokens: Option<u32> = state
@@ -1932,39 +1934,46 @@ impl SessionRegistry {
         )
     }
 
-    /// `None` wählt das Standardmodell von Codex. Ein laufender Übersetzer bekommt die Wahl für den
-    /// nächsten Turn; ein Prozess einer anderen Betriebsart kennt die Kennung nicht.
-    pub fn set_codex_model(
+    /// Wählt eine Übersetzer-Betriebsart samt ihrem Modell (ADR 103); `None` ist das
+    /// Standardmodell des Agenten. Für einen Wechsel der Betriebsart gilt, was `set_operating_mode`
+    /// verlangt. Ein laufender Übersetzer derselben Betriebsart bekommt die Wahl für den nächsten
+    /// Turn; ein Prozess einer anderen kennt die Kennung nicht.
+    pub fn set_agent(
         &self,
         app: &AppHandle,
         session_id: &str,
-        codex_model: Option<String>,
+        operating_mode: OperatingMode,
+        agent_model: Option<String>,
     ) -> Result<(), CommandError> {
+        operating_mode.require_translator()?;
         let session = self.get(session_id)?;
         update(
             app,
             &session,
             |state: &mut SessionState, outbox: &mut Outbox| {
-                state.codex_model = codex_model.clone();
+                if state.operating_mode != operating_mode {
+                    state.require_open_mode()?;
+                }
+                state.operating_mode = operating_mode;
+                state.agent_model = agent_model.clone();
                 outbox.summary_dirty = true;
-                if state.process_mode != OperatingMode::Codex {
+                if state.process_mode != operating_mode {
                     return Ok(());
                 }
                 state.send_control(
                     outbox,
                     json!({
                         "subtype": "set_model",
-                        "model": codex_model.as_deref().unwrap_or_default(),
+                        "model": agent_model.as_deref().unwrap_or_default(),
                     }),
                 )
             },
         )
     }
 
-    /// Nur ohne Agenten-Verlauf (ADR 079): Claude, Codex und der autarke Agent führen getrennte
-    /// Verläufe, ein späterer Wechsel verlöre ihn. Ein arbeitender Agent zählt schon dazu, weil
-    /// `has_agent_history` erst mit seiner Bereit-Meldung wahr wird. Wirkt mit dem nächsten Start
-    /// des Agenten.
+    /// Für Claude und die lokalen Betriebsarten; eine Übersetzer-Betriebsart setzt `set_agent`.
+    /// Verwirft das Agenten-Modell, weil dessen Kennung nur in der bisherigen Betriebsart galt.
+    /// Nur ohne Agenten-Verlauf (`require_open_mode`); wirkt mit dem nächsten Start des Agenten.
     pub fn set_operating_mode(
         &self,
         app: &AppHandle,
@@ -1976,10 +1985,9 @@ impl SessionRegistry {
             app,
             &session,
             |state: &mut SessionState, outbox: &mut Outbox| {
-                if state.has_agent_history || !state.is_resting() {
-                    return Err(CommandError::Internal(OPERATING_MODE_FIXED.to_owned()));
-                }
+                state.require_open_mode()?;
                 state.operating_mode = operating_mode;
+                state.agent_model = None;
                 outbox.summary_dirty = true;
                 Ok(())
             },
@@ -2028,7 +2036,7 @@ impl SessionRegistry {
     }
 
     /// Wirkt in „Claude“ erst mit dem nächsten Prozessstart — die Kommandozeile kennt keine
-    /// Steueranfrage dafür. Der Übersetzer von „Codex“ nimmt sie ab dem nächsten Turn an.
+    /// Steueranfrage dafür. Ein Übersetzer nimmt sie ab dem nächsten Turn an.
     pub fn set_effort(
         &self,
         app: &AppHandle,
@@ -2042,7 +2050,7 @@ impl SessionRegistry {
             |state: &mut SessionState, outbox: &mut Outbox| {
                 state.effort = effort;
                 outbox.summary_dirty = true;
-                if state.process_mode != OperatingMode::Codex {
+                if state.process_mode.translator().is_none() {
                     return Ok(());
                 }
                 // Kein Neustart nötig: der Übersetzer hat den neuen Wert.
@@ -2787,7 +2795,7 @@ impl SessionState {
             name_auto: false,
             status: SessionStatus::Starting,
             model,
-            codex_model: None,
+            agent_model: None,
             operating_mode: OperatingMode::Claude,
             local_model: None,
             effort,
@@ -2891,7 +2899,7 @@ impl SessionState {
         state.name_auto = row.name_auto;
         state.has_agent_history = row.has_agent_history;
         state.chrome = row.chrome;
-        state.codex_model = row.codex_model.clone();
+        state.agent_model = row.agent_model.clone();
         state.operating_mode = row.operating_mode;
         state.local_model = row.local_model.clone();
         state.process_chrome = row.chrome;
@@ -3013,9 +3021,9 @@ impl SessionState {
     }
 
     /// Ein Limit-Stopp lässt die Session aufs Kontingent warten (ADR 063): beim Claude-Abo und
-    /// unter Codex.
+    /// in den Übersetzer-Betriebsarten.
     fn has_limit_resume(&self) -> bool {
-        self.is_claude_process() || self.process_mode == OperatingMode::Codex
+        self.is_claude_process() || self.process_mode.translator().is_some()
     }
 
     /// Hält fest, wann der Cache zuletzt beschrieben oder gelesen wurde. Eine Antwort kommt in
@@ -3252,6 +3260,16 @@ impl SessionState {
 
     fn has_running_background(&self) -> bool {
         self.background.iter().any(BackgroundItem::is_running)
+    }
+
+    /// Die Betriebsart lässt sich nur ohne Agenten-Verlauf wechseln (ADR 079): Jeder Agent führt
+    /// seinen eigenen, ein späterer Wechsel verlöre ihn. Ein arbeitender Agent zählt schon dazu,
+    /// weil `has_agent_history` erst mit seiner Bereit-Meldung wahr wird.
+    fn require_open_mode(&self) -> Result<(), CommandError> {
+        if self.has_agent_history || !self.is_resting() {
+            return Err(CommandError::Internal(OPERATING_MODE_FIXED.to_owned()));
+        }
+        Ok(())
     }
 
     /// Weder der Agent noch etwas im Hintergrund arbeitet: ein Neustart des Prozesses unterbricht nichts.
@@ -4536,7 +4554,7 @@ fn row_of(session: &Session, state: &SessionState) -> SessionRow {
         name_auto: state.name_auto,
         status: state.status,
         model: state.model.clone(),
-        codex_model: state.codex_model.clone(),
+        agent_model: state.agent_model.clone(),
         operating_mode: state.operating_mode,
         local_model: state.local_model.clone(),
         prompt_cache: state.prompt_cache.clone(),
@@ -4696,7 +4714,7 @@ fn summarize(session: &Session, state: &SessionState) -> SessionSummary {
         },
         awaiting_subagent,
         model: state.model.clone(),
-        codex_model: state.codex_model.clone(),
+        agent_model: state.agent_model.clone(),
         operating_mode: state.operating_mode,
         local_model: state.local_model.clone(),
         has_agent_history: state.has_agent_history,
@@ -4759,16 +4777,15 @@ fn start_process(
     operating_mode: OperatingMode,
     backend: Option<&LocalBackend>,
 ) -> Result<(), CommandError> {
-    let codex_exe: Option<PathBuf> = if operating_mode == OperatingMode::Codex {
-        Some(find_codex().ok_or(CommandError::CodexNotFound)?)
-    } else {
-        None
+    let mut translator_target: Option<TranslatorTarget> = match operating_mode.translator() {
+        Some(agent) => Some(TranslatorTarget::locate(agent, state.agent_model.clone())?),
+        None => None,
     };
-    let (exe, leading_args, has_transcript) = if codex_exe.is_some() {
+    let (exe, leading_args, has_transcript) = if let Some(target) = &translator_target {
         (
-            codex::program()?,
-            codex::leading_args(),
-            codex::has_thread(&session.id),
+            translator::program()?,
+            translator::leading_args(target.agent),
+            translator::has_history(target.agent, &session.id),
         )
     } else if is_standalone(backend) {
         let has_transcript = crate::standalone::transcript_path(&session.id)
@@ -4826,7 +4843,7 @@ fn start_process(
         .and_then(|access| access.config_for(&session.id));
     // Nur Stationen fassen automatisch zusammen (ADR 058); Einzel-Sessions steuert der Benutzer.
     let auto_compact_window =
-        if state.station_of.is_some() && backend.is_none() && codex_exe.is_none() {
+        if state.station_of.is_some() && backend.is_none() && translator_target.is_none() {
             settings::load(&session.database)
                 .ok()
                 .and_then(|loaded: Settings| settings::auto_compact_window(&loaded))
@@ -4836,8 +4853,8 @@ fn start_process(
     let station_style =
         state.station_of.is_some() && backend.is_none() && locate::station_style_installed();
     // Nur Stationen sperren selten genutzte Werkzeuge (ADR 061).
-    let lean_tools = state.station_of.is_some() && backend.is_none() && codex_exe.is_none();
-    // Den Review-Bericht schreiben Stationen unter Claude und Codex.
+    let lean_tools = state.station_of.is_some() && backend.is_none() && translator_target.is_none();
+    // Den Review-Bericht schreiben Stationen unter Claude und in den Übersetzer-Betriebsarten.
     let report = state.station_of.is_some()
         && backend.is_none()
         && settings::load(&session.database).is_ok_and(|loaded: Settings| loaded.report_enabled);
@@ -4846,15 +4863,14 @@ fn start_process(
     let callback_app = app.clone();
     let callback_session = Arc::clone(session);
     // Vor dem Start gelesen: eine Änderung während des Starts zählt damit als Abweichung.
-    let process_mcp_fingerprint = mcp::mcp_fingerprint(session, &repositories, codex_exe.is_some());
-    // Für Codex schreibt der Verwalter nichts in `~/.claude.json`: die Liste geht dem
-    // Übersetzer direkt zu.
-    let codex_mcp_off = if codex_exe.is_some() {
-        mcp::disabled_everywhere(session)
-    } else {
-        mcp::apply_disabled_everywhere(session);
-        Vec::new()
-    };
+    let process_mcp_fingerprint =
+        mcp::mcp_fingerprint(session, &repositories, translator_target.is_some());
+    // Für einen Übersetzer schreibt der Verwalter nichts in `~/.claude.json`: die Liste geht ihm
+    // direkt zu.
+    match &mut translator_target {
+        Some(target) => target.mcp_off = mcp::disabled_everywhere(session),
+        None => mcp::apply_disabled_everywhere(session),
+    }
     let process = spawn(
         SpawnOptions {
             exe,
@@ -4863,7 +4879,6 @@ fn start_process(
             session_id: session.id.clone(),
             resume,
             model: state.model.clone(),
-            codex_model: state.codex_model.clone(),
             effort: state.effort,
             mode: state.mode,
             add_dirs,
@@ -4872,13 +4887,12 @@ fn start_process(
             scratchpad: scratchpad_dir,
             artifacts: artifacts_dir,
             chrome: state.chrome,
-            codex_exe,
+            translator: translator_target,
             verwalter_mcp,
             auto_compact_window,
             station_style,
             lean_tools,
             report,
-            codex_mcp_off,
         },
         move |output: ProcessOutput| {
             handle_output(&callback_app, &callback_session, generation, output);

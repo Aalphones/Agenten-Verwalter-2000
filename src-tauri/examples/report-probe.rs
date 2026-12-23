@@ -235,7 +235,7 @@ fn tidy_of(
         input: &input,
         local: None,
         leading_args: &[],
-        codex: None,
+        translator: None,
         cancel: None,
     };
     let response = run_print(&exe, cwd, &request, tidy::TIDY_TIMEOUT)?;
@@ -588,7 +588,7 @@ fn summary_of(
         input: &input,
         local: None,
         leading_args: &[],
-        codex: None,
+        translator: None,
         cancel: None,
     };
     let started = Instant::now();

@@ -1,25 +1,29 @@
-import { selectedCodexModel } from '@/features/codex/codexModels';
+import { selectedAgentModel } from '@/features/agentmodels/agentModels';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { ClaudeModel } from '@/lib/bindings/ClaudeModel';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionStatus } from '@/lib/bindings/SessionStatus';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import { localModelLabel, modelName } from '@/lib/labels';
 
-/** Eine Wahl im Modellmenü (ADR 079). Neben dem Modell der gewählten Betriebsart bleiben die der
- *  anderen stehen, damit ein Wechsel zurück sie wiederfindet. */
+/** Eine Wahl im Modellmenü (ADR 079). Claude- und LM-Studio-Modell bleiben bei einem Wechsel der
+ *  Betriebsart stehen, damit ein Wechsel zurück sie wiederfindet; das Agenten-Modell gilt nur für
+ *  die Betriebsart daneben (ADR 103). */
 export interface AgentChoice {
   operatingMode: OperatingMode;
   model: ModelId;
-  /** `null` = Standardmodell von Codex. */
-  codexModel: string | null;
+  /** Modell einer Übersetzer-Betriebsart; `null` = deren Standardmodell. */
+  agentModel: string | null;
   localModel: string | null;
 }
 
+/** Betriebsarten, vor deren Agent ein Übersetzer in `verwalter.exe` steht (ADR 031, ADR 103). */
+export type TranslatorMode = Extract<OperatingMode, 'codex'>;
+
 /** Reiter des Modellmenüs; „lokal“ fasst beide Betriebsarten mit LM Studio zusammen. */
-export type AgentTab = 'claude' | 'codex' | 'lokal';
+export type AgentTab = 'claude' | TranslatorMode | 'lokal';
 
 export type LocalAgentMode = Extract<OperatingMode, 'claudeCodeLocal' | 'standalone'>;
 
@@ -29,12 +33,12 @@ export const NOTE_AFTER_START =
   'Betriebsart seit dem Start fest. Das Modell gilt ab der nächsten Nachricht.';
 export const NOTE_STATION_AFTER_START =
   'Wirkt auf die laufende Session. Betriebsart seit dem Start fest.';
-/** Steht dort, wo bei Claude und Codex die Punkte des Denkaufwands stehen. */
+/** Steht dort, wo bei den anderen Betriebsarten die Punkte des Denkaufwands stehen. */
 export const EFFORT_LOCAL_NOTE = 'entfällt bei lokalen Modellen';
 
-const UNKNOWN_CODEX_DEFAULT = 'Standard';
+const UNKNOWN_DEFAULT_MODEL = 'Standard';
 
-const ENGINE_LABELS: Record<OperatingMode, string> = {
+export const ENGINE_LABELS: Record<OperatingMode, string> = {
   claude: 'Claude',
   codex: 'Codex',
   claudeCodeLocal: 'LM Studio',
@@ -49,11 +53,13 @@ export function isLocalMode(mode: OperatingMode): mode is LocalAgentMode {
   return mode === 'claudeCodeLocal' || mode === 'standalone';
 }
 
+/** Entspricht `OperatingMode::translator` im Core. */
+export function isTranslatorMode(mode: OperatingMode): mode is TranslatorMode {
+  return mode === 'codex';
+}
+
 export function tabOf(mode: OperatingMode): AgentTab {
-  if (isLocalMode(mode)) {
-    return 'lokal';
-  }
-  return mode === 'codex' ? 'codex' : 'claude';
+  return isLocalMode(mode) ? 'lokal' : mode;
 }
 
 /** Claude ist immer da; Codex und die lokalen Modelle nur, wenn der Core sie nutzbar meldet. */
@@ -69,23 +75,23 @@ export function isTabAvailable(tab: AgentTab, availability: AgentAvailability): 
 
 /** Was fehlt, wenn die Betriebsart `mode` hier nicht nutzbar ist — ohne Satzzeichen. */
 export function missingModeLead(mode: OperatingMode): string {
-  return mode === 'codex' ? 'Codex fehlt hier' : 'LM Studio läuft nicht';
+  return isTranslatorMode(mode) ? `${ENGINE_LABELS[mode]} fehlt hier` : 'LM Studio läuft nicht';
 }
 
 /** Betriebsart und Modell getrennt, weil die Knöpfe sie verschieden einfärben. Fehlt ein
- *  Codex-Modell in `codexModels` (Liste lädt noch), steht seine Kennung da. */
+ *  Agenten-Modell in `agentModels` (Liste lädt noch), steht seine Kennung da. */
 export function choiceParts(
   choice: Readonly<AgentChoice>,
-  codexModels: readonly CodexModel[],
+  agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[] = [],
 ): { engine: string; model: string } {
   const engine: string = ENGINE_LABELS[choice.operatingMode];
   if (choice.operatingMode === 'claude') {
     return { engine, model: modelName(choice.model, claudeModels) };
   }
-  if (choice.operatingMode === 'codex') {
-    const known: CodexModel | null = selectedCodexModel(codexModels, choice.codexModel);
-    return { engine, model: known?.displayName ?? choice.codexModel ?? UNKNOWN_CODEX_DEFAULT };
+  if (isTranslatorMode(choice.operatingMode)) {
+    const known: AgentModel | null = selectedAgentModel(agentModels, choice.agentModel);
+    return { engine, model: known?.displayName ?? choice.agentModel ?? UNKNOWN_DEFAULT_MODEL };
   }
   return { engine, model: localModelLabel(choice.localModel) };
 }
@@ -93,10 +99,10 @@ export function choiceParts(
 /** „Claude · Sonnet 5.5“, „Codex · GPT-6-Luna“, „LM Studio · gemma-4-12b-qat“, „Autark · …“. */
 export function choiceLabel(
   choice: Readonly<AgentChoice>,
-  codexModels: readonly CodexModel[],
+  agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[] = [],
 ): string {
-  const { engine, model } = choiceParts(choice, codexModels, claudeModels);
+  const { engine, model } = choiceParts(choice, agentModels, claudeModels);
   return `${engine} · ${model}`;
 }
 
@@ -104,7 +110,7 @@ export function choiceOf(session: Readonly<SessionSummary>): AgentChoice {
   return {
     operatingMode: session.operatingMode,
     model: session.model,
-    codexModel: session.codexModel,
+    agentModel: session.agentModel,
     localModel: session.localModel,
   };
 }

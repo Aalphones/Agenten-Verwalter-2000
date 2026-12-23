@@ -247,7 +247,7 @@ fn prepare_session(
         let model = session_model_label(
             state.operating_mode,
             state.model.clone(),
-            state.codex_model.as_deref(),
+            state.agent_model.as_deref(),
             state.local_model.as_deref(),
         );
         (state.name.clone(), state.status, model)

@@ -205,7 +205,7 @@ impl SessionRegistry {
     /// nimmt den Namen in die Liste „überall aus“, Einschalten nimmt ihn heraus und wieder ein
     /// in allen Vorhaben des Verwalters. Immer `true`, sobald der Wechsel angewendet ist.
     ///
-    /// Autark und Codex lesen zwei Aus-Listen, `disabledMcpServers` und die eigene des autarken
+    /// Autark und die Übersetzer lesen zwei Aus-Listen, `disabledMcpServers` und die eigene des autarken
     /// Agenten: Einschalten räumt deshalb beide, sonst bliebe der Server beim nächsten Start aus.
     pub fn toggle_mcp(
         &self,
@@ -218,18 +218,16 @@ impl SessionRegistry {
         let session = self.get(session_id)?;
         // Für einen Server, den der laufende Agent noch nicht meldet (neu angelegt), lehnt
         // `start_mcp_action` die Steueranfrage ab: er geht wie ohne Agent in die Datei.
-        // Codex kennt kein Umschalten zur Laufzeit: er liest die Aus-Listen beim Start, der Schalter
-        // geht wie ohne Agent in die Datei und greift mit dem Neustart der nächsten Nachricht.
+        // Die Übersetzer kennen kein Umschalten zur Laufzeit: sie lesen die Aus-Listen beim Start, der
+        // Schalter geht wie ohne Agent in die Datei und greift mit dem Neustart der nächsten Nachricht.
         let (is_reported, has_own_off_list) = {
             let state = session.lock();
             (
                 state.is_listening()
                     && state.reports_mcp_server(server)
-                    && state.process_mode != OperatingMode::Codex,
-                matches!(
-                    state.process_mode,
-                    OperatingMode::Standalone | OperatingMode::Codex
-                ),
+                    && state.process_mode.translator().is_none(),
+                state.process_mode == OperatingMode::Standalone
+                    || state.process_mode.translator().is_some(),
             )
         };
         self.update_disabled_everywhere(&session, server, enabled, everywhere, is_reported)?;
@@ -344,8 +342,8 @@ pub(super) fn apply_disabled_everywhere(session: &Session) {
 }
 
 /// Der Stand der Konfiguration, mit dem ein Prozess gestartet wird; `None` ohne Benutzerordner.
-/// `with_off_lists`: auch die Aus-Listen zählen — bei Codex, der sie nur beim Start liest; Claude
-/// führt sie selbst nach.
+/// `with_off_lists`: auch die Aus-Listen zählen — bei den Übersetzern, die sie nur beim Start lesen;
+/// Claude führt sie selbst nach.
 pub(super) fn mcp_fingerprint(
     session: &Session,
     repositories: &[SessionRepository],

@@ -144,7 +144,7 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
             &session_model_label(
                 row.operating_mode,
                 row.model.clone(),
-                row.codex_model.as_deref(),
+                row.agent_model.as_deref(),
                 row.local_model.as_deref()
             ),
             &entries,
@@ -188,7 +188,7 @@ fn write_consumption_files(
             model: session_model_label(
                 member.operating_mode,
                 member.model.clone(),
-                member.codex_model.as_deref(),
+                member.agent_model.as_deref(),
                 member.local_model.as_deref(),
             ),
         });
@@ -312,7 +312,7 @@ fn ask_haiku_for_all(
             input: &input,
             local: None,
             leading_args: &[],
-            codex: None,
+            translator: None,
             cancel: None,
         };
         let outcome = run_print(&exe, folder, &request, RETRO_TIMEOUT).and_then(|answer| {

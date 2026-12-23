@@ -24,9 +24,10 @@ defaultOperatingMode: OperatingMode,
  */
 defaultLocalModel: string | null, 
 /**
- * Modell für neue Vorhaben in der Betriebsart Codex; `None` = Standardmodell von Codex.
+ * Modell für neue Vorhaben, wenn `default_operating_mode` eine Übersetzer-Betriebsart ist;
+ * `None` = deren Standardmodell. In jeder anderen Betriebsart immer `None`.
  */
-defaultCodexModel: string | null, 
+defaultAgentModel: string | null, 
 /**
  * Ordner der Bibliothek: Anweisungen, Skills, Befehle, Ausgabestile und Wissen (ADR 069);
  * `None`, solange keiner gewählt ist.

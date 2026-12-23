@@ -35,8 +35,8 @@ pub struct SessionSummary {
     pub mode: Mode,
     /// Browser-Zugriff gewünscht; wirkt ab dem nächsten Start des Agenten.
     pub chrome: bool,
-    /// Modell in der Betriebsart Codex; `None` = Standardmodell von Codex.
-    pub codex_model: Option<String>,
+    /// Modell der Übersetzer-Betriebsart in `operating_mode`; `None` = deren Standardmodell.
+    pub agent_model: Option<String>,
     /// Betriebsart dieser Session (ADR 079).
     pub operating_mode: OperatingMode,
     /// Modell in LM Studio für die lokalen Betriebsarten; `None`, solange keins gewählt ist.

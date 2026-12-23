@@ -171,7 +171,7 @@ pub async fn implementation_set_station_plan(
     station_id: String,
     operating_mode: Option<OperatingMode>,
     model: Option<ModelId>,
-    codex_model: Option<String>,
+    agent_model: Option<String>,
     local_model: Option<String>,
     effort: Option<Effort>,
 ) -> Result<(), CommandError> {
@@ -197,7 +197,9 @@ pub async fn implementation_set_station_plan(
     let plan = StationPlan {
         operating_mode,
         model,
-        codex_model,
+        // Ohne eigene Betriebsart erbt die Station sie beim Start; dann bleibt die Wahl stehen.
+        agent_model: agent_model
+            .filter(|_| operating_mode.is_none_or(|mode| mode.translator().is_some())),
         local_model,
         effort,
     };

@@ -1,3 +1,7 @@
 # Findings
 
 Format: `- [ ] → Phase N: <Erkenntnis>`; abhaken, wenn die Phase sie verarbeitet hat.
+
+- [ ] → Phase 3: Mit `OperatingMode::Gemini` und `TranslatorAgent::Gemini` meldet der Compiler die offenen `match`-Stellen. Nicht gemeldet werden die Vergleiche auf `Codex` in `implementation/model.rs` (Verfügbarkeit) und `implementation/tools.rs` (`names_codex_id`) sowie der von Hand geschriebene TypeScript-Typ von `operating_mode` in `implementation/model.rs`.
+- [ ] → Phase 7: In der Oberfläche `TranslatorMode` und `isTranslatorMode` in `src/lib/agentChoice.ts` zusammen erweitern: vergisst man `isTranslatorMode`, meldet das kein Typfehler. Außerdem `ALL_TABS` in `ModelPicker.tsx`, der Ersatzwert in `useAgentAvailability.ts` und `isTabAvailable`.
+- [ ] → Phase 8: `StationCard.tsx` lädt für die Empfehlung der Stufe nur eine Modellliste, die der geplanten Betriebsart, sonst die von Codex. Eine Gemini-Empfehlung neben der von Codex braucht eine zweite.

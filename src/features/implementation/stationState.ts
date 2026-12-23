@@ -1,13 +1,13 @@
 import {
-  codexEffort,
-  recommendedCodexModel,
-  selectedCodexModel,
-} from '@/features/codex/codexModels';
+  agentModelEffort,
+  recommendedAgentModel,
+  selectedAgentModel,
+} from '@/features/agentmodels/agentModels';
 import type { DisplayStatus } from '@/features/sessions/sessionStatus';
-import { isLocalMode, isTabAvailable, tabOf } from '@/lib/agentChoice';
+import { isLocalMode, isTabAvailable, isTranslatorMode, tabOf } from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { StationState } from '@/lib/bindings/StationState';
@@ -106,25 +106,34 @@ export function stateIcon(state: StationState): DisplayStatus {
 /** Der Plan der Station; was er offen lässt, kommt aus `base`: vor dem Start die Session, von der
  *  die Station erbt, danach ihre eigene. */
 export function plannedAgent(station: StationView, base: SessionSummary): StationAgent {
+  const operatingMode: OperatingMode = station.operatingMode ?? base.operatingMode;
   return {
-    operatingMode: station.operatingMode ?? base.operatingMode,
+    operatingMode,
     model: station.model ?? base.model,
-    codexModel: station.codexModel ?? base.codexModel,
+    agentModel: isTranslatorMode(operatingMode)
+      ? (station.agentModel ?? inheritedAgentModel(operatingMode, base))
+      : null,
     localModel: station.localModel ?? base.localModel,
     effort: station.effort ?? base.effort,
   };
 }
 
+/** Wie `planned_agent_model` im Core: nur eine Session derselben Betriebsart vererbt ihr
+ *  Agenten-Modell, eine andere kennt dessen Kennung nicht (ADR 103). */
+function inheritedAgentModel(operatingMode: OperatingMode, base: SessionSummary): string | null {
+  return base.operatingMode === operatingMode ? base.agentModel : null;
+}
+
 export function planOf(station: StationView): StationPlan {
-  const { operatingMode, model, codexModel, localModel, effort } = station;
-  return { operatingMode, model, codexModel, localModel, effort };
+  const { operatingMode, model, agentModel, localModel, effort } = station;
+  return { operatingMode, model, agentModel, localModel, effort };
 }
 
 /** Startwerte der ungestarteten Station, einschließlich der Empfehlung für ihre Betriebsart. */
 export function startingAgent(
   station: StationView,
   inherited: SessionSummary,
-  codexModels: readonly CodexModel[],
+  agentModels: readonly AgentModel[],
 ): StationAgent {
   const agent: StationAgent = plannedAgent(station, inherited);
   if (station.byUser) {
@@ -133,13 +142,13 @@ export function startingAgent(
   if (agent.operatingMode === 'claude') {
     return { ...agent, model: station.model ?? station.recommendedModel ?? inherited.model };
   }
-  if (agent.operatingMode === 'codex') {
+  if (isTranslatorMode(agent.operatingMode)) {
     return {
       ...agent,
-      codexModel:
-        station.codexModel ??
-        recommendedCodexModel(codexModels, station.tier)?.id ??
-        inherited.codexModel,
+      agentModel:
+        station.agentModel ??
+        recommendedAgentModel(agentModels, station.tier)?.id ??
+        agent.agentModel,
     };
   }
   return agent;
@@ -150,26 +159,28 @@ export function hasPlan(station: StationView): boolean {
 }
 
 /** Der Plan nach einer Wahl im Modellmenü: die Betriebsart und das Modell ihres Reiters; der Rest
- *  bleibt, wie er geplant ist. */
+ *  bleibt, wie er geplant ist, bis auf ein Agenten-Modell, das nur in seiner Betriebsart gilt. */
 export function planWithChoice(station: StationView, choice: AgentChoice): StationPlan {
-  const plan: StationPlan = { ...planOf(station), operatingMode: choice.operatingMode };
-  switch (tabOf(choice.operatingMode)) {
-    case 'claude':
-      return { ...plan, model: choice.model };
-    case 'codex':
-      return { ...plan, codexModel: choice.codexModel };
-    case 'lokal':
-      return { ...plan, localModel: choice.localModel };
+  const plan: StationPlan = {
+    ...planOf(station),
+    operatingMode: choice.operatingMode,
+    agentModel: isTranslatorMode(choice.operatingMode) ? choice.agentModel : null,
+  };
+  if (isTranslatorMode(choice.operatingMode)) {
+    return plan;
   }
+  return isLocalMode(choice.operatingMode)
+    ? { ...plan, localModel: choice.localModel }
+    : { ...plan, model: choice.model };
 }
 
-/** Der Denkaufwand, den der Agent nimmt: Codex weicht bei einer Stufe, die das Modell nicht kennt,
- *  auf dessen Standard aus. */
-export function effectiveEffort(agent: StationAgent, codexModels: readonly CodexModel[]): Effort {
-  if (agent.operatingMode !== 'codex') {
+/** Der Denkaufwand, den der Agent nimmt: die Übersetzer-Betriebsarten weichen bei einer Stufe, die
+ *  das Modell nicht kennt, auf dessen Standard aus. */
+export function effectiveEffort(agent: StationAgent, agentModels: readonly AgentModel[]): Effort {
+  if (!isTranslatorMode(agent.operatingMode)) {
     return agent.effort;
   }
-  return codexEffort(selectedCodexModel(codexModels, agent.codexModel), agent.effort);
+  return agentModelEffort(selectedAgentModel(agentModels, agent.agentModel), agent.effort);
 }
 
 /** In diesen Zuständen steht der Start noch aus. */
@@ -209,12 +220,10 @@ export function deviatesFromPlan(station: StationView, session: SessionSummary |
   if (!isLocalMode(session.operatingMode) && planned.effort !== session.effort) {
     return true;
   }
-  switch (tabOf(session.operatingMode)) {
-    case 'claude':
-      return planned.model !== session.model;
-    case 'codex':
-      return planned.codexModel !== session.codexModel;
-    case 'lokal':
-      return planned.localModel !== session.localModel;
+  if (isTranslatorMode(session.operatingMode)) {
+    return planned.agentModel !== session.agentModel;
   }
+  return isLocalMode(session.operatingMode)
+    ? planned.localModel !== session.localModel
+    : planned.model !== session.model;
 }

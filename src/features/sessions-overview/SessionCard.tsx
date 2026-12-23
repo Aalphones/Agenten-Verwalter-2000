@@ -31,6 +31,7 @@ import {
   formatRuntime,
   formatUsd,
 } from '@/features/sessions-overview/overviewTexts';
+import { ENGINE_LABELS, isTranslatorMode } from '@/lib/agentChoice';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { MemorySnapshot } from '@/lib/bindings/MemorySnapshot';
 import { commandErrorText } from '@/lib/errors';
@@ -232,8 +233,8 @@ function ModelBadge({ session }: { session: ActiveSession }): ReactElement {
   const isClaude: boolean = summary.operatingMode === 'claude';
   const name: string = isClaude
     ? modelName(summary.model)
-    : summary.operatingMode === 'codex'
-      ? (summary.codexModel ?? 'Codex')
+    : isTranslatorMode(summary.operatingMode)
+      ? (summary.agentModel ?? ENGINE_LABELS[summary.operatingMode])
       : localModelLabel(summary.localModel);
   const filled: number = EFFORT_DOTS[summary.effort];
   const title: string = isClaude ? `${name} · Denkaufwand ${effortLabel(summary.effort)}` : name;

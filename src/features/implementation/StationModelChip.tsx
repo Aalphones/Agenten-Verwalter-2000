@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { EffortDots } from '@/components/EffortDots';
-import { codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
+import { agentModelEfforts, selectedAgentModel } from '@/features/agentmodels/agentModels';
 import {
   CHIP_EFFORT_TITLE,
   CHIP_LIVE_TITLE,
@@ -23,9 +23,15 @@ import {
 import type { StationAgent } from '@/features/implementation/stationState';
 import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
 import { SessionModelPicker } from '@/features/sessions/SessionModelPicker';
-import { choiceOf, EFFORT_LOCAL_NOTE, isLocalMode, lockedModeOf } from '@/lib/agentChoice';
+import {
+  choiceOf,
+  EFFORT_LOCAL_NOTE,
+  isLocalMode,
+  isTranslatorMode,
+  lockedModeOf,
+} from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
@@ -44,8 +50,8 @@ interface StationModelChipProps {
   inherited: SessionSummary | null;
   /** Die geplante Betriebsart ist hier nicht nutzbar. */
   isMissing: boolean;
-  /** Codex-Modellliste für Startvorschau und Denkaufwand. */
-  codexModels: readonly CodexModel[];
+  /** Modellliste der Übersetzer-Betriebsart für Startvorschau und Denkaufwand. */
+  agentModels: readonly AgentModel[];
   onPickPlan: (plan: StationPlan) => void;
   onPickChoice: (choice: AgentChoice) => void;
   onPickEffort: (effort: Effort) => void;
@@ -58,7 +64,7 @@ export function StationModelChip({
   session,
   inherited,
   isMissing,
-  codexModels,
+  agentModels,
   onPickPlan,
   onPickChoice,
   onPickEffort,
@@ -74,9 +80,9 @@ export function StationModelChip({
   }
 
   const agent: StationAgent = isUnstarted
-    ? startingAgent(station, base, codexModels)
+    ? startingAgent(station, base, agentModels)
     : { ...choiceOf(base), effort: base.effort };
-  const text: string = chipText(agent, codexModels, claudeModels);
+  const text: string = chipText(agent, agentModels, claudeModels);
   const tone: ChipTone = chipTone();
   const className: string =
     tone === 'neutral' ? 'station-chip' : `station-chip station-chip--${tone}`;
@@ -118,14 +124,15 @@ export function StationModelChip({
         </div>
       );
     }
-    const codexModel: CodexModel | null =
-      mode === 'codex' ? selectedCodexModel(codexModels, agent.codexModel) : null;
+    const agentModel: AgentModel | null = isTranslatorMode(mode)
+      ? selectedAgentModel(agentModels, agent.agentModel)
+      : null;
     return (
       <div className="station-chip__effort">
         <EffortDots
-          value={effectiveEffort(agent, codexModels)}
+          value={effectiveEffort(agent, agentModels)}
           onChange={onPick}
-          efforts={codexEfforts(codexModel)}
+          efforts={agentModelEfforts(agentModel)}
         />
       </div>
     );
@@ -150,7 +157,7 @@ export function StationModelChip({
           }
         }}
       >
-        {chipResetLabel(planned, codexModels, claudeModels)}
+        {chipResetLabel(planned, agentModels, claudeModels)}
       </button>
     );
   }

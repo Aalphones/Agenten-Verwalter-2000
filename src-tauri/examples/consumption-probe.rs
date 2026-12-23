@@ -627,7 +627,7 @@ fn own_run_probe(database_path: &Path) -> ExitCode {
         input: "Bestätige die Ausführung mit ok=true.",
         local: None,
         leading_args: &[],
-        codex: None,
+        translator: None,
         cancel: None,
     };
     let started = Instant::now();

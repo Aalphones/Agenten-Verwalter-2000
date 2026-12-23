@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::agents::event::{Effort, Mode, ModelId};
+use crate::error::CommandError;
 
 /// `System` folgt der Windows-Einstellung für hell oder dunkel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -78,6 +79,49 @@ pub enum OperatingMode {
     Codex,
 }
 
+/// Der Agent hinter einer Übersetzer-Betriebsart (ADR 103): Der Verwalter startet sich selbst als
+/// Übersetzer, der das Zeilenprotokoll der Claude-Kommandozeile spricht.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TranslatorAgent {
+    Codex,
+}
+
+impl OperatingMode {
+    /// `Some`, wenn die Sessions über einen Übersetzer laufen; nur dann gilt `agent_model`.
+    pub fn translator(self) -> Option<TranslatorAgent> {
+        match self {
+            OperatingMode::Codex => Some(TranslatorAgent::Codex),
+            OperatingMode::Claude | OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
+                None
+            }
+        }
+    }
+
+    /// Wie `translator`, für Stellen, die ein `agent_model` setzen: In jeder anderen Betriebsart
+    /// hätte die Kennung keine Bedeutung.
+    pub fn require_translator(self) -> Result<TranslatorAgent, CommandError> {
+        self.translator().ok_or_else(|| {
+            CommandError::Internal(
+                "Diese Betriebsart läuft nicht über einen Übersetzer und kennt kein eigenes Agenten-Modell."
+                    .to_owned(),
+            )
+        })
+    }
+
+    /// Das Modell läuft in LM Studio.
+    pub fn is_local(self) -> bool {
+        match self {
+            OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => true,
+            OperatingMode::Claude | OperatingMode::Codex => false,
+        }
+    }
+
+    /// Lokale Modelle kennen keine Denkaufwand-Stufen.
+    pub fn has_effort(self) -> bool {
+        !self.is_local()
+    }
+}
+
 /// Werte, die für die ganze App gelten. Betriebsart, Modelle, Modus und Denkaufwand gelten für die
 /// erste Session eines neuen Vorhabens; danach wählt jede Session selbst (ADR 079).
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -92,8 +136,9 @@ pub struct Settings {
     /// Kennung des Modells in LM Studio für neue Vorhaben, z. B. `google/gemma-4-12b-qat`; `None`,
     /// solange keins gewählt ist.
     pub default_local_model: Option<String>,
-    /// Modell für neue Vorhaben in der Betriebsart Codex; `None` = Standardmodell von Codex.
-    pub default_codex_model: Option<String>,
+    /// Modell für neue Vorhaben, wenn `default_operating_mode` eine Übersetzer-Betriebsart ist;
+    /// `None` = deren Standardmodell. In jeder anderen Betriebsart immer `None`.
+    pub default_agent_model: Option<String>,
     /// Ordner der Bibliothek: Anweisungen, Skills, Befehle, Ausgabestile und Wissen (ADR 069);
     /// `None`, solange keiner gewählt ist.
     pub library_dir: Option<String>,
@@ -187,15 +232,18 @@ pub enum SettingsChange {
         mode: Mode,
         effort: Effort,
     },
+    /// Für Claude und die lokalen Betriebsarten; verwirft das Modell der Übersetzer-Betriebsart.
     DefaultOperatingMode {
         value: OperatingMode,
     },
     DefaultLocalModel {
         value: String,
     },
-    /// `None` setzt zurück auf das Standardmodell von Codex.
-    DefaultCodexModel {
-        value: Option<String>,
+    /// Eine Übersetzer-Betriebsart samt ihrem Modell; `None` wählt deren Standardmodell. Beide
+    /// Werte gehören zusammen, weil eine Kennung nur in ihrer Betriebsart gilt (ADR 103).
+    DefaultAgent {
+        operating_mode: OperatingMode,
+        agent_model: Option<String>,
     },
     /// `None` oder ein leerer Text entfernt den Ordner der Bibliothek.
     LibraryDir {

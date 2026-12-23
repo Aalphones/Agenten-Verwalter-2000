@@ -30,7 +30,7 @@ const KEY_DEFAULT_MODE: &str = "default_mode";
 // `local_model`, damit keine Migration der Tabelle nötig ist (ADR 079).
 const KEY_DEFAULT_OPERATING_MODE: &str = "operating_mode";
 const KEY_DEFAULT_LOCAL_MODEL: &str = "local_model";
-const KEY_DEFAULT_CODEX_MODEL: &str = "default_codex_model";
+const KEY_DEFAULT_AGENT_MODEL: &str = "default_agent_model";
 const KEY_LIBRARY_DIR: &str = "library_dir";
 // Nur noch für die Übernahme in `library_dir_from` und das Leeren in `update` (ADR 069).
 const KEY_MASTER_DIR: &str = "master_dir";
@@ -130,7 +130,7 @@ const DEFAULT_SETTINGS: Settings = Settings {
     default_mode: Mode::Auto,
     default_operating_mode: OperatingMode::Claude,
     default_local_model: None,
-    default_codex_model: None,
+    default_agent_model: None,
     library_dir: None,
     vault_enabled: false,
     mark_unsourced: true,
@@ -167,23 +167,26 @@ const DEFAULT_SETTINGS: Settings = Settings {
 pub fn load(database: &Database) -> Result<Settings, CommandError> {
     let stored: HashMap<String, String> =
         database.with(|connection| setting_rows::read_all(connection))?;
+    let default_operating_mode: OperatingMode = stored_or(
+        &stored,
+        KEY_DEFAULT_OPERATING_MODE,
+        DEFAULT_SETTINGS.default_operating_mode,
+    );
     Ok(Settings {
         color_scheme: stored_or(&stored, KEY_COLOR_SCHEME, DEFAULT_SETTINGS.color_scheme),
         default_model: stored_or(&stored, KEY_DEFAULT_MODEL, DEFAULT_SETTINGS.default_model),
         default_effort: stored_or(&stored, KEY_DEFAULT_EFFORT, DEFAULT_SETTINGS.default_effort),
         default_mode: stored_or(&stored, KEY_DEFAULT_MODE, DEFAULT_SETTINGS.default_mode),
-        default_operating_mode: stored_or(
-            &stored,
-            KEY_DEFAULT_OPERATING_MODE,
-            DEFAULT_SETTINGS.default_operating_mode,
-        ),
+        default_operating_mode,
         default_local_model: stored
             .get(KEY_DEFAULT_LOCAL_MODEL)
             .map(|text: &String| text.trim())
             .filter(|text: &&str| !text.is_empty())
             .map(str::to_owned),
-        default_codex_model: stored
-            .get(KEY_DEFAULT_CODEX_MODEL)
+        default_agent_model: stored
+            .get(KEY_DEFAULT_AGENT_MODEL)
+            // Migration 037 übernimmt den Wert auch neben einer anderen Betriebsart.
+            .filter(|_| default_operating_mode.translator().is_some())
             .map(|text: &String| text.trim())
             .filter(|text: &&str| !text.is_empty())
             .map(str::to_owned),
@@ -341,6 +344,9 @@ pub fn update(database: &Database, change: SettingsChange) -> Result<Settings, C
     {
         return Err(CommandError::Internal("Modellname leer".to_owned()));
     }
+    if let SettingsChange::DefaultAgent { operating_mode, .. } = &change {
+        operating_mode.require_translator()?;
+    }
     if let SettingsChange::TerminalHeight { value } | SettingsChange::TerminalWidth { value } =
         &change
         && !TERMINAL_SIZE_RANGE.contains(value)
@@ -398,16 +404,25 @@ pub fn update(database: &Database, change: SettingsChange) -> Result<Settings, C
                     KEY_DEFAULT_OPERATING_MODE,
                     &enum_to_text(&value)?,
                 )?;
+                setting_rows::write(&transaction, KEY_DEFAULT_AGENT_MODEL, "")?;
             }
             SettingsChange::DefaultLocalModel { value } => {
                 setting_rows::write(&transaction, KEY_DEFAULT_LOCAL_MODEL, value.trim())?;
             }
-            SettingsChange::DefaultCodexModel { value } => {
+            SettingsChange::DefaultAgent {
+                operating_mode,
+                agent_model,
+            } => {
+                setting_rows::write(
+                    &transaction,
+                    KEY_DEFAULT_OPERATING_MODE,
+                    &enum_to_text(&operating_mode)?,
+                )?;
                 // Leer = Standardmodell; `load` liest leere Texte als „nicht gesetzt“.
                 setting_rows::write(
                     &transaction,
-                    KEY_DEFAULT_CODEX_MODEL,
-                    value.as_deref().map_or("", str::trim),
+                    KEY_DEFAULT_AGENT_MODEL,
+                    agent_model.as_deref().map_or("", str::trim),
                 )?;
             }
             SettingsChange::LibraryDir { value } => {

@@ -161,15 +161,17 @@ pub async fn session_log(
     registry.log(&session_id)
 }
 
-/// `None` wählt das Standardmodell von Codex.
+/// Übersetzer-Betriebsart und ihr Modell zusammen; `None` wählt deren Standardmodell. Eine andere
+/// Betriebsart nur, solange der Agent der Session noch keinen Verlauf hat (ADR 079).
 #[tauri::command]
-pub async fn session_set_codex_model(
+pub async fn session_set_agent(
     app: tauri::AppHandle,
     registry: tauri::State<'_, SessionRegistry>,
     session_id: String,
-    model: Option<String>,
+    operating_mode: OperatingMode,
+    agent_model: Option<String>,
 ) -> Result<(), CommandError> {
-    registry.set_codex_model(&app, &session_id, model)
+    registry.set_agent(&app, &session_id, operating_mode, agent_model)
 }
 
 /// Nur, solange der Agent der Session noch keinen Verlauf hat (ADR 079).

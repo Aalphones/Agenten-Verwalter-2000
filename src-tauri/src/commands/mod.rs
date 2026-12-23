@@ -1,4 +1,5 @@
 pub mod account;
+pub mod agent_models;
 pub mod app;
 pub mod app_update;
 pub mod archive;
@@ -10,7 +11,6 @@ pub mod changes;
 pub mod chat;
 pub mod claude;
 pub mod cli_update;
-pub mod codex;
 pub mod codex_account;
 pub mod codex_update;
 pub mod consumption;

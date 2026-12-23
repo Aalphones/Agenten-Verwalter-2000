@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type Event, type UnlistenFn } from '@tauri-apps/api/event';
-import { tabOf } from '@/lib/agentChoice';
-import type { AgentChoice, AgentTab } from '@/lib/agentChoice';
+import { isLocalMode, isTranslatorMode } from '@/lib/agentChoice';
+import type { AgentChoice, TranslatorMode } from '@/lib/agentChoice';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { HandoffStartedEvent } from '@/lib/bindings/HandoffStartedEvent';
 import type { Mode } from '@/lib/bindings/Mode';
@@ -86,34 +86,41 @@ export async function setSessionModel(sessionId: string, model: ModelId): Promis
   await invoke('session_set_model', { sessionId, model });
 }
 
-/** Das Modell der Session in der Betriebsart Codex; `null` wählt das Standardmodell. Wirkt ab der
- *  nächsten Nachricht, ohne Neustart.
- *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `agentStopped` */
-export async function setSessionCodexModel(sessionId: string, model: string | null): Promise<void> {
-  await invoke('session_set_codex_model', { sessionId, model });
+/** Übersetzer-Betriebsart und ihr Modell zusammen; `null` wählt deren Standardmodell. Ein anderes
+ *  Modell wirkt ab der nächsten Nachricht, ohne Neustart; eine andere Betriebsart geht nur wie bei
+ *  `setOperatingMode`.
+ *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `agentStopped`, `internal` (die Betriebsart ist fest) */
+export async function setSessionAgent(
+  sessionId: string,
+  operatingMode: TranslatorMode,
+  agentModel: string | null,
+): Promise<void> {
+  await invoke('session_set_agent', { sessionId, operatingMode, agentModel });
 }
 
-/** Überträgt eine Wahl aus dem Modellmenü: erst die Betriebsart, falls sie sich ändert, dann das
- *  Modell ihrer Seite — auch ein unverändertes, weil die erneute Wahl ein Ausweichmodell beendet.
+/** Überträgt eine Wahl aus dem Modellmenü: eine Übersetzer-Betriebsart samt Modell in einem Aufruf,
+ *  sonst erst die Betriebsart, falls sie sich ändert, dann das Modell ihrer Seite — auch ein
+ *  unverändertes, weil die erneute Wahl ein Ausweichmodell beendet.
  *  @throws {import('@/lib/bindings/CommandError').CommandError} wie die einzelnen Befehle */
 export async function applyAgentChoice(
   session: Readonly<Pick<SessionSummary, 'id' | 'operatingMode'>>,
   choice: Readonly<AgentChoice>,
 ): Promise<void> {
+  if (isTranslatorMode(choice.operatingMode)) {
+    await setSessionAgent(session.id, choice.operatingMode, choice.agentModel);
+    return;
+  }
   if (choice.operatingMode !== session.operatingMode) {
     await setOperatingMode(session.id, choice.operatingMode);
   }
-  const tab: AgentTab = tabOf(choice.operatingMode);
-  if (tab === 'claude') {
-    await setSessionModel(session.id, choice.model);
-  } else if (tab === 'codex') {
-    await setSessionCodexModel(session.id, choice.codexModel);
-  } else {
+  if (isLocalMode(choice.operatingMode)) {
     await setLocalModel(session.id, choice.localModel);
+  } else {
+    await setSessionModel(session.id, choice.model);
   }
 }
 
-/** Die Betriebsart der Session; nur, solange ihr Agent nicht arbeitet und noch keinen Verlauf hat (ADR 079).
+/** Die Betriebsart der Session, für Claude und die lokalen; verwirft das Agenten-Modell. Nur, solange ihr Agent nicht arbeitet und noch keinen Verlauf hat (ADR 079).
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `internal` (die Betriebsart ist fest) */
 export async function setOperatingMode(
   sessionId: string,

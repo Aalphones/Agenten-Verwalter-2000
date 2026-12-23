@@ -10,7 +10,9 @@ use serde_json::Value;
 
 use crate::agents::claude::local::{self, LocalBackend, LocalProgram};
 use crate::agents::event::{Effort, Mode, ModelId};
+use crate::agents::translator::TranslatorTarget;
 use crate::processes::hide_console;
+use crate::settings::model::TranslatorAgent;
 use crate::{codex, memory, standalone};
 
 const EXIT_POLL_INTERVAL: Duration = Duration::from_millis(50);
@@ -36,8 +38,6 @@ pub struct SpawnOptions {
     pub session_id: String,
     pub resume: bool,
     pub model: ModelId,
-    /// Modell in der Betriebsart Codex; `None` = Standardmodell von Codex.
-    pub codex_model: Option<String>,
     pub effort: Effort,
     pub mode: Mode,
     /// Ordner der Session-Repositories (Haupt-Checkout oder App-Worktree): ohne `--add-dir` findet
@@ -54,24 +54,22 @@ pub struct SpawnOptions {
     pub artifacts: Option<PathBuf>,
     /// Browser-Zugriff (Claude in Chrome); nur im Claude-Betrieb wirksam.
     pub chrome: bool,
-    /// `Some` in der Betriebsart Codex: die `codex.exe`, die der Übersetzer startet.
-    pub codex_exe: Option<PathBuf>,
+    /// `Some` in einer Übersetzer-Betriebsart (ADR 103); `model` gilt dann nicht.
+    pub translator: Option<TranslatorTarget>,
     /// Konfigurationsdatei des MCP-Zugangs der Session (ADR 046); `None`: ohne Zugang.
     pub verwalter_mcp: Option<PathBuf>,
     /// Nur Stationen in der Betriebsart Claude (ADR 058): Fenster für das automatische
     /// Zusammenfassen; `None` = Standard der Kommandozeile.
     pub auto_compact_window: Option<u32>,
-    /// Nur Stationen in den Betriebsarten Claude und Codex, nur wenn der Stil `station` installiert
-    /// ist: schlanker Ausgabestil statt des Benutzer-Stils.
+    /// Nur Stationen unter Claude und in den Übersetzer-Betriebsarten, nur wenn der Stil `station`
+    /// installiert ist: schlanker Ausgabestil statt des Benutzer-Stils.
     pub station_style: bool,
     /// Nur Stationen in der Betriebsart Claude (ADR 061): selten genutzte Werkzeuge sperren, damit
     /// ihre Beschreibungen nicht in jeder Anfrage mitgehen.
     pub lean_tools: bool,
-    /// Nur Stationen in den Betriebsarten Claude und Codex, nur bei eingeschaltetem
+    /// Nur Stationen unter Claude und in den Übersetzer-Betriebsarten, nur bei eingeschaltetem
     /// Review-Bericht (ADR 073): die Anweisung zu den `report_*`-Werkzeugen geht mit.
     pub report: bool,
-    /// Nur Codex: die Liste „überall aus“ (`codex::MCP_OFF_VARIABLE`).
-    pub codex_mcp_off: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -218,17 +216,21 @@ pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission
             command.env(standalone::SCRATCHPAD_VARIABLE, dir);
         }
     }
-    if let Some(codex_exe) = &opts.codex_exe {
-        command.env(codex::EXE_VARIABLE, codex_exe);
-        // Immer gesetzt oder entfernt: sonst gälte ein Wert aus der Umgebung des Verwalters.
-        match &opts.verwalter_mcp {
-            Some(file) => command.env(codex::MCP_ACCESS_VARIABLE, file),
-            None => command.env_remove(codex::MCP_ACCESS_VARIABLE),
-        };
-        command.env(
-            codex::MCP_OFF_VARIABLE,
-            Value::from(opts.codex_mcp_off.as_slice()).to_string(),
-        );
+    if let Some(target) = &opts.translator {
+        match target.agent {
+            TranslatorAgent::Codex => {
+                command.env(codex::EXE_VARIABLE, &target.exe);
+                // Immer gesetzt oder entfernt: sonst gälte ein Wert aus der Umgebung des Verwalters.
+                match &opts.verwalter_mcp {
+                    Some(file) => command.env(codex::MCP_ACCESS_VARIABLE, file),
+                    None => command.env_remove(codex::MCP_ACCESS_VARIABLE),
+                };
+                command.env(
+                    codex::MCP_OFF_VARIABLE,
+                    Value::from(target.mcp_off.as_slice()).to_string(),
+                );
+            }
+        }
         if let Some(dir) = &opts.scratchpad {
             command.env(standalone::SCRATCHPAD_VARIABLE, dir);
         }
@@ -242,7 +244,7 @@ pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission
     if let Some(dir) = &opts.artifacts {
         prompts.push(artifacts_prompt(
             dir,
-            opts.local.is_none() && opts.codex_exe.is_none() && !opts.lean_tools,
+            opts.local.is_none() && opts.translator.is_none() && !opts.lean_tools,
             opts.verwalter_mcp.is_some(),
         ));
     }
@@ -250,8 +252,8 @@ pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission
     if opts.report && opts.verwalter_mcp.is_some() {
         prompts.push(report_prompt());
     }
-    // Codex bekommt die Dateien schon über seine Vorgaben (`codex/instructions.rs`).
-    if opts.codex_exe.is_none() {
+    // Ein Übersetzer reicht die Dateien selbst weiter (`codex/instructions.rs`).
+    if opts.translator.is_none() {
         prompts.extend(agents_prompts(&opts.add_dirs));
     }
     command
@@ -280,11 +282,11 @@ pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission
     }
 }
 
-/// In „Codex“ das Codex-Modell der Session, leer = Standardmodell von Codex; das Claude-Modell gilt
-/// erst nach dem Zurückschalten wieder.
+/// In einer Übersetzer-Betriebsart deren Modell, leer = Standardmodell des Agenten; das
+/// Claude-Modell gilt erst nach dem Zurückschalten wieder.
 fn model_arg(opts: &SpawnOptions) -> &str {
-    if opts.codex_exe.is_some() {
-        return opts.codex_model.as_deref().unwrap_or_default();
+    if let Some(target) = &opts.translator {
+        return target.model_arg();
     }
     match &opts.local {
         Some(backend) => backend.model.as_str(),
@@ -480,7 +482,6 @@ mod tests {
             session_id: "s".to_owned(),
             resume: false,
             model: ModelId::Sonnet,
-            codex_model: None,
             effort: Effort::Medium,
             mode: Mode::Auto,
             add_dirs: Vec::new(),
@@ -489,13 +490,12 @@ mod tests {
             scratchpad: None,
             artifacts: None,
             chrome: false,
-            codex_exe: None,
+            translator: None,
             verwalter_mcp: None,
             auto_compact_window: None,
             station_style,
             lean_tools: false,
             report: false,
-            codex_mcp_off: Vec::new(),
         }
     }
 

@@ -41,8 +41,8 @@ pub struct SessionRow {
     pub handoff_line: Option<String>,
     /// Browser-Zugriff (Claude in Chrome) beim nächsten Start; ADR 030.
     pub chrome: bool,
-    /// Modell in der Betriebsart Codex; `None` = Standardmodell von Codex.
-    pub codex_model: Option<String>,
+    /// Modell der Übersetzer-Betriebsart in `operating_mode`; `None` = deren Standardmodell.
+    pub agent_model: Option<String>,
     /// Zustand des Prompt-Caches als JSON gespeichert (ADR 033); unlesbar gilt als nicht vorhanden.
     pub prompt_cache: Option<PromptCache>,
     /// Der Name ist automatisch entstanden und darf vom TL;DR nachgezogen werden; ein von Hand
@@ -84,7 +84,7 @@ struct StoredRow {
     seen_at: f64,
     handoff_line: Option<String>,
     chrome: bool,
-    codex_model: Option<String>,
+    agent_model: Option<String>,
     prompt_cache: Option<String>,
     name_auto: bool,
     inquiry_of: Option<String>,
@@ -118,7 +118,7 @@ impl StoredRow {
             seen_at: row.get(19)?,
             handoff_line: row.get(20)?,
             chrome: row.get(21)?,
-            codex_model: row.get(22)?,
+            agent_model: row.get(22)?,
             prompt_cache: row.get(23)?,
             name_auto: row.get(24)?,
             inquiry_of: row.get(25)?,
@@ -152,7 +152,7 @@ impl StoredRow {
             seen_at: self.seen_at,
             handoff_line: self.handoff_line,
             chrome: self.chrome,
-            codex_model: self.codex_model,
+            agent_model: self.agent_model,
             name_auto: self.name_auto,
             inquiry_of: self.inquiry_of,
             cli_scratchpad_dir: self.cli_scratchpad_dir,
@@ -177,7 +177,7 @@ pub fn upsert(connection: &Connection, row: &SessionRow) -> Result<(), CommandEr
     connection.execute(
         "INSERT INTO sessions (id, name, status, model, effort, mode, created_at, running_ms, \
              context_used, context_window, has_agent_history, workspace_dir, scratchpad_dir, \
-             project_id, number, last_activity_at, seen_at, handoff_line, chrome, codex_model, \
+             project_id, number, last_activity_at, seen_at, handoff_line, chrome, agent_model, \
              prompt_cache, name_auto, inquiry_of, operating_mode, local_model) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, \
              ?19, ?20, ?21, ?22, ?23, ?24, ?25) \
@@ -196,7 +196,7 @@ pub fn upsert(connection: &Connection, row: &SessionRow) -> Result<(), CommandEr
              seen_at = excluded.seen_at, \
              handoff_line = excluded.handoff_line, \
              chrome = excluded.chrome, \
-             codex_model = excluded.codex_model, \
+             agent_model = excluded.agent_model, \
              prompt_cache = excluded.prompt_cache, \
              name_auto = excluded.name_auto, \
              operating_mode = excluded.operating_mode, \
@@ -221,7 +221,7 @@ pub fn upsert(connection: &Connection, row: &SessionRow) -> Result<(), CommandEr
             row.seen_at,
             row.handoff_line,
             row.chrome,
-            row.codex_model,
+            row.agent_model,
             row.prompt_cache
                 .as_ref()
                 .and_then(|cache: &PromptCache| serde_json::to_string(cache).ok()),
@@ -270,7 +270,7 @@ pub fn load_active(connection: &Connection) -> Result<Vec<SessionRow>, CommandEr
         "SELECT id, name, status, model, effort, mode, created_at, running_ms, \
              context_used, context_window, has_agent_history, workspace_dir, scratchpad_dir, \
              COALESCE(project_id, id), number, tldr, tldr_at, tldr_seq, last_activity_at, seen_at, \
-             handoff_line, chrome, codex_model, prompt_cache, name_auto, inquiry_of, \
+             handoff_line, chrome, agent_model, prompt_cache, name_auto, inquiry_of, \
              cli_scratchpad_dir, operating_mode, local_model \
          FROM sessions WHERE archived_at IS NULL ORDER BY created_at DESC",
     )?;
@@ -289,7 +289,7 @@ pub fn load_for_project(
         "SELECT id, name, status, model, effort, mode, created_at, running_ms, \
              context_used, context_window, has_agent_history, workspace_dir, scratchpad_dir, \
              project_id, number, tldr, tldr_at, tldr_seq, last_activity_at, seen_at, handoff_line, \
-             chrome, codex_model, prompt_cache, name_auto, inquiry_of, cli_scratchpad_dir, \
+             chrome, agent_model, prompt_cache, name_auto, inquiry_of, cli_scratchpad_dir, \
              operating_mode, local_model \
          FROM sessions WHERE project_id = ?1 ORDER BY number",
     )?;

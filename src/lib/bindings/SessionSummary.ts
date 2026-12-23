@@ -24,9 +24,9 @@ awaitingSubagent: boolean, model: ModelId, effort: Effort, mode: Mode,
  */
 chrome: boolean, 
 /**
- * Modell in der Betriebsart Codex; `None` = Standardmodell von Codex.
+ * Modell der Übersetzer-Betriebsart in `operating_mode`; `None` = deren Standardmodell.
  */
-codexModel: string | null, 
+agentModel: string | null, 
 /**
  * Betriebsart dieser Session (ADR 079).
  */

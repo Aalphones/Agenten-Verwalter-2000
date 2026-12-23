@@ -94,7 +94,7 @@ export async function completeStationByUser(
 /** Womit eine Station laufen soll (ADR 057, ADR 079). */
 export type StationPlan = Pick<
   StationView,
-  'operatingMode' | 'model' | 'codexModel' | 'localModel' | 'effort'
+  'operatingMode' | 'model' | 'agentModel' | 'localModel' | 'effort'
 >;
 
 /** Ändert die Plan-Werte einer Station, die noch keine Session hat. Alle gelten zusammen; `null` heißt Standard.

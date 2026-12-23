@@ -11,8 +11,8 @@ import { CodexAccountRow } from '@/features/codexaccount/CodexAccountRow';
 import { CliVersionRow } from '@/features/cliupdate/CliVersionRow';
 import { CodexVersionRow } from '@/features/cliupdate/CodexVersionRow';
 import { RetentionPreviewLine } from '@/features/retention/RetentionPreviewLine';
-import { codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
-import { useCodexModels } from '@/features/codex/useCodexModels';
+import { agentModelEfforts, selectedAgentModel } from '@/features/agentmodels/agentModels';
+import { useAgentModels } from '@/features/agentmodels/useAgentModels';
 import { LibraryMirrorRow } from '@/features/environment/LibraryMirrorRow';
 import { useEnvironmentCheck } from '@/features/environment/useEnvironment';
 import { IdleRetireRow } from '@/features/memory/IdleRetireRow';
@@ -53,7 +53,9 @@ import type {
 import { useCategoryAttention } from '@/features/settings/useCategoryAttention';
 import { useSettingsUpdate } from '@/features/settings/useSettingsUpdate';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
+import type { OperatingMode } from '@/lib/bindings/OperatingMode';
+import { isTranslatorMode } from '@/lib/agentChoice';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
@@ -66,7 +68,7 @@ import { useSettingsNavStore } from '@/stores/settingsNav';
 import { useSkinsStore } from '@/stores/skins';
 import './SettingsView.css';
 
-const NO_CODEX_MODELS: readonly CodexModel[] = [];
+const NO_AGENT_MODELS: readonly AgentModel[] = [];
 
 type OpenMenu = 'model' | 'mode' | null;
 
@@ -115,10 +117,9 @@ export function SettingsView({
         });
     },
   );
-  const codexModels = useCodexModels(settings?.defaultOperatingMode === 'codex');
-  const availability: AgentAvailability = useAgentAvailability(
-    settings?.defaultOperatingMode ?? 'claude',
-  );
+  const defaultMode: OperatingMode = settings?.defaultOperatingMode ?? 'claude';
+  const agentModels = useAgentModels(defaultMode, isTranslatorMode(defaultMode));
+  const availability: AgentAvailability = useAgentAvailability(defaultMode);
   const shownContext: ShownContext = { hasCodex: availability.codex };
   const terms: string[] = useMemo(() => searchTerms(query), [query]);
   const isSearching: boolean = terms.length > 0;
@@ -283,11 +284,11 @@ export function SettingsView({
   /** Das Bedienelement einer Zeile; Name und ⓘ-Text stehen im Katalog. */
   function renderRow(id: SettingId, current: Settings, loaded: SettingsOverview): ReactElement {
     const currentMode = modeOption(current.defaultMode);
-    const isCodex: boolean = current.defaultOperatingMode === 'codex';
-    const codexList: readonly CodexModel[] = codexModels.models?.models ?? NO_CODEX_MODELS;
-    const defaultCodexModel: CodexModel | null = selectedCodexModel(
-      codexList,
-      current.defaultCodexModel,
+    const hasTranslator: boolean = isTranslatorMode(current.defaultOperatingMode);
+    const modelList: readonly AgentModel[] = agentModels.models?.models ?? NO_AGENT_MODELS;
+    const defaultAgentModel: AgentModel | null = selectedAgentModel(
+      modelList,
+      current.defaultAgentModel,
     );
     switch (id) {
       case 'claudeAccount':
@@ -331,7 +332,7 @@ export function SettingsView({
         return (
           <DefaultModelRow
             settings={current}
-            codexModels={codexList}
+            agentModels={modelList}
             isOpen={openMenu === 'model'}
             onToggle={(): void => {
               toggleMenu('model');
@@ -363,7 +364,7 @@ export function SettingsView({
                 onClose={closeMenu}
                 placement="below"
                 align="start"
-                efforts={isCodex ? codexEfforts(defaultCodexModel) : undefined}
+                efforts={hasTranslator ? agentModelEfforts(defaultAgentModel) : undefined}
               />
             </SelectButton>
           </SettingRow>

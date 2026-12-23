@@ -75,7 +75,6 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         session_id: row.id.clone(),
         resume: true,
         model: row.model,
-        codex_model: None,
         effort: row.effort,
         mode: row.mode,
         add_dirs: repositories
@@ -88,7 +87,7 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         scratchpad: scratchpad::prepare(&workspace, &row.id).ok(),
         artifacts: artifacts::prepare(&workspace).ok(),
         chrome: row.chrome,
-        codex_exe: None,
+        translator: None,
         // Ohne laufende App gibt es keinen MCP-Zugang; die Werkzeugliste weicht dann von der des
         // Hauptprozesses ab.
         verwalter_mcp: None,
@@ -97,7 +96,6 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
         station_style: false,
         lean_tools: false,
         report: false,
-        codex_mcp_off: Vec::new(),
     };
     let request = SideRequest {
         options,

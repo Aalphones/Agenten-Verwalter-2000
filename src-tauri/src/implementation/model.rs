@@ -144,7 +144,8 @@ pub struct StationView {
     pub operating_mode: Option<OperatingMode>,
     /// Geplantes Claude-Modell.
     pub model: Option<ModelId>,
-    pub codex_model: Option<String>,
+    /// Geplantes Modell einer Übersetzer-Betriebsart; gilt nur für die eigene `operating_mode`.
+    pub agent_model: Option<String>,
     pub local_model: Option<String>,
     pub effort: Option<Effort>,
     pub by_user: bool,
@@ -181,7 +182,7 @@ impl StationView {
         StationPlan {
             operating_mode: self.operating_mode,
             model: self.model.clone(),
-            codex_model: self.codex_model.clone(),
+            agent_model: self.agent_model.clone(),
             local_model: self.local_model.clone(),
             effort: self.effort,
         }
@@ -195,7 +196,7 @@ impl StationView {
 pub struct StationPlan {
     pub operating_mode: Option<OperatingMode>,
     pub model: Option<ModelId>,
-    pub codex_model: Option<String>,
+    pub agent_model: Option<String>,
     pub local_model: Option<String>,
     pub effort: Option<Effort>,
 }
@@ -438,18 +439,16 @@ impl StationInput {
         self.model.as_deref().and_then(ModelId::family)
     }
 
-    pub fn codex_model(&self) -> Option<String> {
-        match self.operating_mode() {
-            Some(OperatingMode::Codex) => self.model_text(),
-            _ => None,
-        }
+    pub fn agent_model(&self) -> Option<String> {
+        self.operating_mode()
+            .and_then(OperatingMode::translator)
+            .and_then(|_| self.model_text())
     }
 
     pub fn local_model(&self) -> Option<String> {
-        match self.operating_mode() {
-            Some(OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone) => self.model_text(),
-            _ => None,
-        }
+        self.operating_mode()
+            .filter(|mode: &OperatingMode| mode.is_local())
+            .and_then(|_| self.model_text())
     }
 
     fn model_text(&self) -> Option<String> {
@@ -463,7 +462,7 @@ impl StationInput {
         StationPlan {
             operating_mode: self.operating_mode(),
             model: self.model_id(),
-            codex_model: self.codex_model(),
+            agent_model: self.agent_model(),
             local_model: self.local_model(),
             effort: self.effort_id(),
         }
@@ -496,7 +495,7 @@ pub struct StationCheckContext {
     pub codex_available: bool,
     /// Kennungen aus der Modellliste von Codex; `None`, wenn sie nicht abrufbar ist — dann gilt
     /// jede nicht leere Kennung.
-    pub codex_models: Option<Vec<String>>,
+    pub codex_ids: Option<Vec<String>>,
 }
 
 /// Prüft Längen, Eindeutigkeit der Schlüssel, Betriebsart-, Modell- und Bearbeiter-Namen. Der Satz
@@ -647,7 +646,7 @@ fn check_model(
         }
         Some(OperatingMode::Codex) => {
             check_length(field, model.trim(), 1, MAX_MODEL_CHARS)?;
-            if let Some(known) = &context.codex_models
+            if let Some(known) = &context.codex_ids
                 && !known.iter().any(|id: &String| id == model.trim())
             {
                 return Err(format!(

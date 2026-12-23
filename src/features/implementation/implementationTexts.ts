@@ -5,7 +5,7 @@ import { effectiveEffort, stateLabel } from '@/features/implementation/stationSt
 import type { StationAgent } from '@/features/implementation/stationState';
 import { choiceLabel, isLocalMode, missingModeLead } from '@/lib/agentChoice';
 import type { ClaudeModel } from '@/lib/bindings/ClaudeModel';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { PhaseMark } from '@/lib/bindings/PhaseMark';
@@ -365,7 +365,7 @@ export const CHIP_EFFORT_TITLE = 'Denkaufwand';
 export function recommendationText(
   tier: StationTier,
   claude: ModelId,
-  codex: CodexModel | null,
+  codex: AgentModel | null,
   claudeModels: readonly ClaudeModel[],
 ): string {
   const text = `${tier} · empfohlen: ${modelName(claude, claudeModels)}`;
@@ -379,32 +379,32 @@ export function recommendationTitle(tier: StationTier): string {
 /** „Claude · Sonnet 5.5 · hoch“; lokale Modelle kennen keinen Denkaufwand. */
 export function chipText(
   agent: StationAgent,
-  codexModels: readonly CodexModel[],
+  agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[],
 ): string {
-  const choice: string = choiceLabel(agent, codexModels, claudeModels);
+  const choice: string = choiceLabel(agent, agentModels, claudeModels);
   if (isLocalMode(agent.operatingMode)) {
     return choice;
   }
-  return `${choice} · ${effortLabel(effectiveEffort(agent, codexModels)).toLowerCase()}`;
+  return `${choice} · ${effortLabel(effectiveEffort(agent, agentModels)).toLowerCase()}`;
 }
 
 /** „geplant: Claude · Sonnet 5.5 · hoch“ in der Statuszeile, wenn die Session vom Plan abweicht. */
 export function plannedHint(
   planned: StationAgent,
-  codexModels: readonly CodexModel[],
+  agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[],
 ): string {
-  return `geplant: ${chipText(planned, codexModels, claudeModels)}`;
+  return `geplant: ${chipText(planned, agentModels, claudeModels)}`;
 }
 
 /** „Auf Plan zurücksetzen (…)“ im Menü der laufenden Station. */
 export function chipResetLabel(
   planned: StationAgent,
-  codexModels: readonly CodexModel[],
+  agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[],
 ): string {
-  return `Auf Plan zurücksetzen (${chipText(planned, codexModels, claudeModels)})`;
+  return `Auf Plan zurücksetzen (${chipText(planned, agentModels, claudeModels)})`;
 }
 
 export const ORDER_HEADING = 'Auftrag';

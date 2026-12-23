@@ -11,12 +11,12 @@ use crate::settings::model::OperatingMode;
 pub fn session_model_label(
     mode: OperatingMode,
     claude: ModelId,
-    codex: Option<&str>,
+    agent_model: Option<&str>,
     local: Option<&str>,
 ) -> String {
     match mode {
         OperatingMode::Claude => claude.cli_id().to_owned(),
-        OperatingMode::Codex => named(codex, "Codex-Standardmodell"),
+        OperatingMode::Codex => named(agent_model, "Codex-Standardmodell"),
         OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
             named(local, "LM-Studio-Modell")
         }

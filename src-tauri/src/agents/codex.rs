@@ -1,11 +1,9 @@
-//! Startseite der Betriebsart Codex (ADR 031): dasselbe Programm wie die App, mit dem Unterbefehl
-//! `codex` vor den Argumenten der Claude-Kommandozeile. Der Übersetzer startet seinerseits
-//! `codex app-server` aus der Datei, die `find_codex` findet.
+//! Was der Start der Betriebsart Codex (ADR 031) von anderen Übersetzer-Betriebsarten
+//! (`agents::translator`) unterscheidet: Der Übersetzer startet `codex app-server` aus der Datei,
+//! die `find_codex` findet.
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
-
-use crate::error::CommandError;
 
 const PATH_OVERRIDE_VAR: &str = "VERWALTER_CODEX_PATH";
 #[cfg(windows)]
@@ -31,14 +29,6 @@ pub fn find_codex() -> Option<PathBuf> {
         return Some(found);
     }
     newest_extension_exe()
-}
-
-pub fn program() -> Result<PathBuf, CommandError> {
-    Ok(env::current_exe()?)
-}
-
-pub fn leading_args() -> Vec<String> {
-    vec![crate::codex::SUBCOMMAND.to_owned()]
 }
 
 /// Ob der Übersetzer sich für diese Session schon einen Codex-Thread gemerkt hat.

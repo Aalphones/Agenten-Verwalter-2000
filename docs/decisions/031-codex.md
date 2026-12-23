@@ -4,6 +4,8 @@
 
 **Nachtrag 2026-12-02: Der Geltungsbereich (Betriebsart global in den Einstellungen) ist ersetzt durch [ADR 079](079-betriebsart-je-session.md): Codex ist eine Betriebsart je Session; die Einstellungen tragen nur noch den Standard für neue Vorhaben.**
 
+**Nachtrag 2026-12-23: `codex_model`, `default_codex_model`, `codex_models` und `session_set_codex_model` heißen seit [ADR 103](103-neutrales-agenten-modell.md) `agent_model`, `default_agent_model`, `agent_models` und `session_set_agent`; das Modell gilt nur für die Betriebsart daneben und wird mit ihr zusammen gesetzt.**
+
 ## Kontext
 
 Der Benutzer hat neben dem Claude-Abo ein ChatGPT-Abo mit OpenAI Codex. Er will Sessions auch mit Codex führen — bedient wie heute: Chat, Werkzeug-Aktivität, Rückfragen, Changes, Kontext und Kontingent in der Kopfzeile, Anmeldung in den Einstellungen, Modellwechsel in der Eingabeleiste — und mit seinen Anweisungen und Skills. Codex bringt eine eigene Kommandozeile mit, die als `codex app-server` dieselbe JSON-RPC-Schnittstelle über stdio anbietet, über die die VS-Code-Erweiterung von Codex arbeitet.

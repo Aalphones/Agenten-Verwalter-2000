@@ -1,6 +1,8 @@
 # STATE
 
-**Aktiver Plan:** keiner. Geparkt: [Gemini als Betriebsart](docs/planning/2026-12-23_gemini/README.md), noch nicht begonnen.
+**Aktiver Plan:** [Gemini als Betriebsart](docs/planning/2026-12-23_gemini/README.md)
+**Phase:** 1/8 — Modellwahl neutral machen (complete; ADR 103, Migration 037). 🟡 Nicht in der laufenden App gelaufen.
+**Nächster Schritt:** Phase 2 — [Gemeinsamer Rahmen der Übersetzer](docs/planning/2026-12-23_gemini/phase-2-uebersetzer-rahmen.md)
 
 **Zuletzt archiviert (Bibliothek: Suchhinweis und Bausteine in der Mini-Retro):** [docs/archive/2026-12/2026-12-23_bibliothek-suchhinweis-bausteine.md](docs/archive/2026-12/2026-12-23_bibliothek-suchhinweis-bausteine.md) (kein ADR, keine Migration), Release `v1.6.0` — Phase complete, Prüfkette und 85 Tests (`cargo test --lib`) grün. 🟡 Nicht in der laufenden App gelaufen; ob Agenten wegen des Hinweises suchen, zeigt erst der Betrieb. `cargo test` ohne `--lib` bricht lokal beim Bauen der Proben ab (Follow-ups).
 

@@ -8,6 +8,7 @@ use verwalter_lib::{
         Attachment, AttachmentKind, ChatEntry, Effort, Mode, ModelId, Question, QuestionAnswer,
         QuestionKind, QuestionOption, TodoItem, TodoState, ToolDetail, ToolState,
     },
+    agents::models::{AgentModel, AgentModels},
     app_update::model::{
         AppUpdateProgress, AppUpdateStatus, InstallKind, InstallPhase, ReleaseInfo,
     },
@@ -22,7 +23,6 @@ use verwalter_lib::{
         FileChange, FileDiff, FileLines, LineStat, RepositoryChanges, SessionChanges,
     },
     cli_update::model::{CliUpdateOutcome, CliVersionStatus},
-    codex::models::{CodexModel, CodexModels},
     codex_update::model::CodexVersionStatus,
     commands::app::AppInfo,
     consumption::model::{
@@ -260,8 +260,8 @@ fn main() -> Result<(), ts_rs::ExportError> {
     LocalModel::export_all(&cfg)?;
     LocalModels::export_all(&cfg)?;
     ClaudeModel::export_all(&cfg)?;
-    CodexModel::export_all(&cfg)?;
-    CodexModels::export_all(&cfg)?;
+    AgentModel::export_all(&cfg)?;
+    AgentModels::export_all(&cfg)?;
     SkinKind::export_all(&cfg)?;
     BuiltinSlot::export_all(&cfg)?;
     Motion::export_all(&cfg)?;

@@ -14,9 +14,9 @@ use tauri::{AppHandle, Manager};
 
 use crate::agents::claude::local::{self, LocalBackend, LocalProgram};
 use crate::agents::claude::locate::find_claude;
-use crate::agents::codex::{self, find_codex};
 use crate::agents::event::ModelId;
 use crate::agents::standalone;
+use crate::agents::translator::{self, TranslatorTarget};
 use crate::db::own_runs::OwnRunRecord;
 use crate::db::{Database, own_runs};
 use crate::error::CommandError;
@@ -24,7 +24,7 @@ use crate::filesystem::workspace::data_dir;
 use crate::processes::hide_console;
 use crate::sessions::registry::{PrintTarget, SessionRegistry};
 use crate::settings;
-use crate::settings::model::OperatingMode;
+use crate::settings::model::{OperatingMode, Settings, TranslatorAgent};
 
 /// Der Fehlertext eines Aufrufs, den sein Abbruch-Flag beendet hat.
 pub const CANCELLED: &str = "abgebrochen";
@@ -49,18 +49,10 @@ pub struct PrintRequest<'a> {
     pub local: Option<&'a LocalBackend>,
     /// Argumente vor allen anderen — beim eigenen Agenten der Unterbefehl `agent`, in „Codex“ `codex`.
     pub leading_args: &'a [String],
-    /// `Some` in der Betriebsart Codex.
-    pub codex: Option<&'a CodexTarget>,
+    /// `Some`, wenn ein Übersetzer antwortet.
+    pub translator: Option<&'a TranslatorTarget>,
     /// Wird das Flag gesetzt, endet der Aufruf mit `CANCELLED`.
     pub cancel: Option<&'a AtomicBool>,
-}
-
-/// Wohin der Übersetzer der Betriebsart Codex den Einmal-Aufruf schickt.
-pub struct CodexTarget {
-    /// Die `codex.exe`, die der Übersetzer startet.
-    pub exe: PathBuf,
-    /// Leer: das Standardmodell von Codex.
-    pub model: Option<String>,
 }
 
 pub struct OwnRun {
@@ -95,7 +87,7 @@ pub struct PrintProgram {
     pub exe: PathBuf,
     pub leading_args: Vec<String>,
     pub backend: Option<LocalBackend>,
-    pub codex: Option<CodexTarget>,
+    pub translator: Option<TranslatorTarget>,
 }
 
 /// Fragt LM Studio (höchstens 3 s), wenn die Session ein lokales Modell nutzt — nie unter einer
@@ -109,25 +101,23 @@ pub fn print_program(app: &AppHandle, session_id: &str) -> Result<PrintProgram, 
     let PrintTarget {
         operating_mode,
         backend,
-        codex_model,
+        agent_model,
     } = app.state::<SessionRegistry>().print_target_of(session_id)?;
-    if operating_mode == OperatingMode::Codex {
+    if let Some(agent) = operating_mode.translator() {
         if let Some(exe) = find_claude() {
             return Ok(PrintProgram {
                 exe,
                 leading_args: Vec::new(),
                 backend: None,
-                codex: None,
+                translator: None,
             });
         }
+        let model: Option<String> = agent_model_or_default(app, operating_mode, agent_model)?;
         return Ok(PrintProgram {
-            exe: codex::program()?,
-            leading_args: codex::leading_args(),
+            exe: translator::program()?,
+            leading_args: translator::leading_args(agent),
             backend: None,
-            codex: Some(CodexTarget {
-                exe: find_codex().ok_or(CommandError::CodexNotFound)?,
-                model: codex_model_or_default(app, codex_model)?,
-            }),
+            translator: Some(TranslatorTarget::locate(agent, model)?),
         });
     }
     let is_standalone = backend
@@ -145,23 +135,26 @@ pub fn print_program(app: &AppHandle, session_id: &str) -> Result<PrintProgram, 
         exe,
         leading_args,
         backend,
-        codex: None,
+        translator: None,
     })
 }
 
-/// Das Codex-Modell der Session, ohne eines das Standardmodell aus den Einstellungen. `None`: das
-/// Standardmodell von Codex.
-fn codex_model_or_default(
+/// Das Agenten-Modell der Session, ohne eines das aus den Einstellungen, sofern es dort für
+/// dieselbe Betriebsart gilt. `None`: das Standardmodell des Agenten.
+fn agent_model_or_default(
     app: &AppHandle,
+    operating_mode: OperatingMode,
     session_model: Option<String>,
 ) -> Result<Option<String>, CommandError> {
     if let Some(model) = session_model.filter(|id: &String| !id.is_empty()) {
         return Ok(Some(model));
     }
     let database = app.state::<Arc<Database>>();
-    Ok(settings::load(&database)?
-        .default_codex_model
-        .filter(|id: &String| !id.is_empty()))
+    let defaults: Settings = settings::load(&database)?;
+    if defaults.default_operating_mode != operating_mode {
+        return Ok(None);
+    }
+    Ok(defaults.default_agent_model)
 }
 
 /// Ein Einmal-Aufruf von Haiku bzw. des lokalen Modells.
@@ -191,7 +184,7 @@ pub fn ask_model<T: DeserializeOwned>(
         input: request.input,
         local: program.backend.as_ref(),
         leading_args: &program.leading_args,
-        codex: program.codex.as_ref(),
+        translator: program.translator.as_ref(),
         cancel: request.cancel,
     };
     let print_result = run_print(&program.exe, &cwd, &print_request, request.timeout);
@@ -217,9 +210,9 @@ pub fn ask_model<T: DeserializeOwned>(
         .map(|backend: &LocalBackend| backend.model.clone())
         .or_else(|| {
             program
-                .codex
+                .translator
                 .as_ref()
-                .and_then(|target: &CodexTarget| target.model.clone())
+                .and_then(|target: &TranslatorTarget| target.model.clone())
         })
         .unwrap_or_else(|| print_request.model.cli_id().to_owned());
     let selected_model = usage
@@ -232,7 +225,7 @@ pub fn ask_model<T: DeserializeOwned>(
         usage.as_ref(),
         selected_model,
         outcome.is_ok(),
-        program.backend.is_some() || program.codex.is_some(),
+        program.backend.is_some() || program.translator.is_some(),
     )
     .map_err(|error: CommandError| format!("Lauf nicht gespeichert: {error}"))?;
     outcome
@@ -254,7 +247,7 @@ pub fn record_own_run(
     usage: Option<&PrintUsage>,
     fallback_model: &str,
     ok: bool,
-    local_or_codex: bool,
+    local_or_translator: bool,
 ) -> Result<(), CommandError> {
     let tokens = |read: fn(&PrintUsage) -> u64| {
         usage.map_or(0, |usage: &PrintUsage| {
@@ -262,7 +255,7 @@ pub fn record_own_run(
         })
     };
     let model = usage.map_or(fallback_model, |usage: &PrintUsage| usage.model.as_str());
-    let usd = if local_or_codex {
+    let usd = if local_or_translator {
         None
     } else {
         usage.and_then(|usage: &PrintUsage| usage.usd)
@@ -321,7 +314,7 @@ pub fn run_print(
         .local
         .map_or_else(|| request.model.cli_id(), |backend| backend.model.as_str());
     let fallback_model = request
-        .codex
+        .translator
         .and_then(|target| target.model.as_deref())
         .unwrap_or(fallback_model);
     let usage = print_usage(&answer, fallback_model);
@@ -367,13 +360,15 @@ fn print_command(exe: &Path, cwd: &Path, request: &PrintRequest<'_>) -> Command 
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .arg("-p");
-    match request.codex {
+    match request.translator {
         Some(target) => {
-            command.env(crate::codex::EXE_VARIABLE, &target.exe);
-            // Der Übersetzer verlangt die Option; leer heißt: Standardmodell von Codex.
-            command
-                .arg("--model")
-                .arg(target.model.as_deref().unwrap_or_default());
+            match target.agent {
+                TranslatorAgent::Codex => {
+                    command.env(crate::codex::EXE_VARIABLE, &target.exe);
+                }
+            }
+            // Der Übersetzer verlangt die Option, auch wenn sie leer ist.
+            command.arg("--model").arg(target.model_arg());
         }
         None => {
             command.arg("--model").arg(match request.local {

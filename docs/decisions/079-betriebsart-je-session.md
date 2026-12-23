@@ -2,6 +2,8 @@
 
 **Status:** angenommen · **Datum:** 2026-11-30
 
+**Nachtrag 2026-12-23: `codex_model` heißt seit [ADR 103](103-neutrales-agenten-modell.md) `agent_model` und gilt nur für die Betriebsart daneben. Ein Wechsel zu Claude oder einer lokalen Betriebsart leert es; eine Station erbt es nur von einer Session derselben Betriebsart.**
+
 ## Kontext
 
 Die Betriebsart (Claude, Claude Code + LM Studio, Autark, Codex) galt für die ganze App und wurde in den Einstellungen umgeschaltet (ADR 016, ADR 031). Damit konnten nicht zwei Sessions gleichzeitig mit verschiedenen Agenten arbeiten, und eine Umsetzung konnte nicht je Station ein anderes Konto nutzen. Die Analyse vom 30.11.2026 hat ergeben: Der Core merkt sich je laufendem Prozess schon Betriebsart und Backend; nur die Quelle der gewünschten Betriebsart ist global.

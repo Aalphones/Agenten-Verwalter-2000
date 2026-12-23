@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
-import { recommendedCodexModel } from '@/features/codex/codexModels';
-import { useCodexModels } from '@/features/codex/useCodexModels';
+import { recommendedAgentModel } from '@/features/agentmodels/agentModels';
+import { useAgentModels } from '@/features/agentmodels/useAgentModels';
 import type { ExpectedCost } from '@/features/implementation/consumptionText';
 import type { StationRef } from '@/features/implementation/implementationOrder';
 import {
@@ -33,9 +33,10 @@ import {
 } from '@/features/implementation/stationState';
 import type { StationAgent, StationTone } from '@/features/implementation/stationState';
 import { useAgentAvailability } from '@/features/sessions/useAgentAvailability';
-import type { AgentChoice } from '@/lib/agentChoice';
+import { isTranslatorMode } from '@/lib/agentChoice';
+import type { AgentChoice, TranslatorMode } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
@@ -101,12 +102,14 @@ export function StationCard({
   const base: SessionSummary | null = station.sessionId === null ? inherited : session;
   const planned: StationAgent | null = base === null ? null : plannedAgent(station, base);
   const availability: AgentAvailability = useAgentAvailability(planned?.operatingMode ?? 'claude');
-  const codex = useCodexModels(
-    planned?.operatingMode === 'codex' ||
-      session?.operatingMode === 'codex' ||
-      (!station.byUser && station.tier !== null && availability.codex),
+  const translatorMode: TranslatorMode | null = translatorModeOf(planned, session);
+  const hasCodexRecommendation: boolean =
+    !station.byUser && station.tier !== null && availability.codex;
+  const agentModels = useAgentModels(
+    translatorMode ?? 'codex',
+    translatorMode !== null || hasCodexRecommendation,
   );
-  const codexList: CodexModel[] = codex.models?.models ?? [];
+  const modelList: AgentModel[] = agentModels.models?.models ?? [];
   const claudeModels = useClaudeModelCatalog();
   const missingMode: OperatingMode | null = blockingMode(station, planned, availability);
   const tone: StationTone = missingMode === null ? stateTone(station.state) : 'wait';
@@ -116,12 +119,12 @@ export function StationCard({
     if (station.byUser || tier === null || recommendedModel === null) {
       return null;
     }
-    const codexModel: CodexModel | null = availability.codex
-      ? recommendedCodexModel(codexList, tier)
+    const agentModel: AgentModel | null = availability.codex
+      ? recommendedAgentModel(modelList, tier)
       : null;
     return (
       <p className="station-card__recommendation" title={recommendationTitle(tier)}>
-        {recommendationText(tier, recommendedModel, codexModel, claudeModels)}
+        {recommendationText(tier, recommendedModel, agentModel, claudeModels)}
       </p>
     );
   }
@@ -143,7 +146,7 @@ export function StationCard({
     }
     return (
       <p className="station-card__planned">
-        {plannedHint(plannedAgent(station, session), codexList, claudeModels)}
+        {plannedHint(plannedAgent(station, session), modelList, claudeModels)}
       </p>
     );
   }
@@ -266,7 +269,7 @@ export function StationCard({
             session={session}
             inherited={inherited}
             isMissing={missingMode !== null}
-            codexModels={codexList}
+            agentModels={modelList}
             onPickPlan={(plan: StationPlan): void => {
               onPickPlan(station.id, plan);
             }}
@@ -307,4 +310,15 @@ export function StationCard({
       </div>
     </article>
   );
+}
+
+/** Deren Modellliste die Karte braucht: die der geplanten Betriebsart, sonst die der Session. */
+function translatorModeOf(
+  planned: StationAgent | null,
+  session: SessionSummary | null,
+): TranslatorMode | null {
+  if (planned !== null && isTranslatorMode(planned.operatingMode)) {
+    return planned.operatingMode;
+  }
+  return session !== null && isTranslatorMode(session.operatingMode) ? session.operatingMode : null;
 }

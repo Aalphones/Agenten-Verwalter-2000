@@ -11,6 +11,7 @@ use super::model::{ImplementationView, PhaseView, StationState, StationView};
 use super::{START_DELAY, StationRef, announce, find_station, now_ms, schedule};
 use crate::agents::availability::AvailabilityService;
 use crate::agents::claude::local;
+use crate::agents::models::{AgentModel, AgentModels};
 use crate::changes::model::ChangesReach;
 use crate::codex::models::CodexService;
 use crate::error::CommandError;
@@ -20,7 +21,7 @@ use crate::lmstudio;
 use crate::report;
 use crate::sessions::model::SessionSummary;
 use crate::sessions::registry::SessionRegistry;
-use crate::settings::model::OperatingMode;
+use crate::settings::model::{OperatingMode, TranslatorAgent};
 use crate::station_hooks::HookPoint;
 use crate::vault;
 
@@ -443,7 +444,7 @@ fn local_obstacle(local_model: Option<&str>) -> String {
 }
 
 /// Überträgt die Plan-Werte vor der ersten Nachricht auf die frische Session; `mode` ist die
-/// Betriebsart, mit der sie läuft. Den Denkaufwand kennen nur Claude und Codex.
+/// Betriebsart, mit der sie läuft.
 fn apply_plan(
     app: &AppHandle,
     registry: &SessionRegistry,
@@ -453,7 +454,14 @@ fn apply_plan(
 ) -> Result<(), CommandError> {
     let id: &str = &created.id;
     // Zuerst die Betriebsart: von ihr hängt ab, was die übrigen Werte bewirken.
-    if mode != created.operating_mode {
+    if let Some(agent) = mode.translator() {
+        let agent_model: Option<String> =
+            planned_agent_model(app, registry, created, station, mode, agent)?;
+        if mode != created.operating_mode || agent_model != created.agent_model {
+            let outcome = registry.set_agent(app, id, mode, agent_model);
+            logged(registry, id, "Betriebsart oder Modell", outcome)?;
+        }
+    } else if mode != created.operating_mode {
         let outcome = registry.set_operating_mode(app, id, mode);
         logged(registry, id, "Betriebsart", outcome)?;
     }
@@ -469,48 +477,74 @@ fn apply_plan(
     {
         logged(registry, id, "Modell", registry.set_model(app, id, model))?;
     }
-    let mut codex_model = station.codex_model.clone();
-    if codex_model.is_none()
-        && mode == OperatingMode::Codex
-        && let Some(tier) = station.tier
-    {
-        let list = app.state::<CodexService>().models();
-        codex_model = list
-            .models
-            .into_iter()
-            .find(|model| model.recommended_for.contains(&tier))
-            .map(|model| model.id);
-        if codex_model.is_none() {
-            let reason = match list.error {
-                Some(error) => format!("Modellliste nicht abrufbar ({error})"),
-                None => format!("kein Modell der Familie {}", tier.codex_family()),
-            };
-            registry.note_info(
-                app,
-                id,
-                format!(
-                    "Codex-Empfehlung für {} fehlt ({reason}). Das geerbte Modell bleibt aktiv.",
-                    tier.label()
-                ),
-            )?;
-        }
-    }
-    if codex_model.is_some() && codex_model != created.codex_model {
-        let outcome = registry.set_codex_model(app, id, codex_model);
-        logged(registry, id, "Modell", outcome)?;
-    }
     if station.local_model.is_some() && station.local_model != created.local_model {
         let outcome = registry.set_local_model(app, id, station.local_model.clone());
         logged(registry, id, "Modell", outcome)?;
     }
     if let Some(effort) = station.effort
         && effort != created.effort
-        && matches!(mode, OperatingMode::Claude | OperatingMode::Codex)
+        && mode.has_effort()
     {
         let outcome = registry.set_effort(app, id, effort);
         logged(registry, id, "Denkaufwand", outcome)?;
     }
     Ok(())
+}
+
+/// Das Modell einer Station in einer Übersetzer-Betriebsart: Plan, sonst Empfehlung der Stufe, sonst
+/// das geerbte — dieses nur aus derselben Betriebsart (ADR 103). `None` ist das Standardmodell des
+/// Agenten.
+fn planned_agent_model(
+    app: &AppHandle,
+    registry: &SessionRegistry,
+    created: &SessionSummary,
+    station: &StationView,
+    mode: OperatingMode,
+    agent: TranslatorAgent,
+) -> Result<Option<String>, CommandError> {
+    if station.agent_model.is_some() {
+        return Ok(station.agent_model.clone());
+    }
+    let inherited: Option<String> = created
+        .agent_model
+        .clone()
+        .filter(|_| created.operating_mode == mode);
+    let Some(tier) = station.tier else {
+        return Ok(inherited);
+    };
+    let (list, name, family): (AgentModels, &str, &str) = match agent {
+        TranslatorAgent::Codex => (
+            app.state::<CodexService>().models(),
+            "Codex",
+            tier.codex_family(),
+        ),
+    };
+    let recommended: Option<String> = list
+        .models
+        .into_iter()
+        .find(|model: &AgentModel| model.recommended_for.contains(&tier))
+        .map(|model: AgentModel| model.id);
+    if recommended.is_some() {
+        return Ok(recommended);
+    }
+    let reason: String = match list.error {
+        Some(error) => format!("Modellliste nicht abrufbar ({error})"),
+        None => format!("kein Modell der Familie {family}"),
+    };
+    let consequence: String = if inherited.is_some() {
+        "Das geerbte Modell bleibt aktiv.".to_owned()
+    } else {
+        format!("Es gilt das Standardmodell von {name}.")
+    };
+    registry.note_info(
+        app,
+        &created.id,
+        format!(
+            "{name}-Empfehlung für {} fehlt ({reason}). {consequence}",
+            tier.label()
+        ),
+    )?;
+    Ok(inherited)
 }
 
 /// Hält im Verlauf der Session fest, welcher Plan-Wert sich nicht setzen ließ.

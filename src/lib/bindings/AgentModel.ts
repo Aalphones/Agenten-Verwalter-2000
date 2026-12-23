@@ -3,14 +3,15 @@ import type { Effort } from "./Effort";
 import type { StationTier } from "./StationTier";
 
 /**
- * Ein Modell, das Codex für das Konto anbietet.
+ * Ein Modell, das der Agent für das Konto anbietet.
  */
-export type CodexModel = { id: string, displayName: string, 
+export type AgentModel = { id: string, displayName: string, 
 /**
- * Der Satz, mit dem Codex das Modell beschreibt; leer, wenn er fehlt.
+ * Der Satz, mit dem der Agent das Modell beschreibt; leer, wenn er fehlt.
  */
 description: string, 
 /**
- * Die Denkaufwand-Stufen, die das Modell kennt und der Verwalter anbietet (`ultra` fehlt hier).
+ * Die Denkaufwand-Stufen, die das Modell kennt und der Verwalter anbietet (`ultra` von Codex
+ * fehlt hier).
  */
 efforts: Array<Effort>, defaultEffort: Effort, isDefault: boolean, recommendedFor: Array<StationTier>, };

@@ -19,11 +19,12 @@ use super::approvals::{self, Answer, Approvals};
 use super::hook_registration::{self, HookRegistration};
 use super::limits::{self, LimitWindows};
 use super::mcp::{self, McpStatus};
-use super::models::{self, CodexModel};
+use super::models;
 use super::rpc::{Incoming, RpcClient};
 use super::tokens::{self, TokenCount};
 use super::{input, instructions, items, policy, thread_file};
 use crate::agents::event::{Effort, Mode};
+use crate::agents::models::AgentModel;
 use crate::standalone::args::{self, AgentArgs, Start};
 use crate::standalone::output::{self, Output};
 use crate::standalone::session::skill_root;
@@ -117,7 +118,7 @@ struct Session {
     /// Mit `--effort` oder `set_effort` gewählt; gilt ab dem nächsten `turn/start`.
     requested_effort: Option<Effort>,
     /// Die Modelle, die Codex anbietet; leer, wenn `model/list` scheiterte.
-    models: Vec<CodexModel>,
+    models: Vec<AgentModel>,
     /// Letzte Token-Zählung des Threads; `None`, bis Codex die erste meldet.
     tokens: Option<TokenCount>,
     /// Kontingent-Fenster des Kontos, für die Reset-Zeit eines Limit-Stopps.
@@ -1121,7 +1122,7 @@ impl Session {
         let Some(model) = self
             .models
             .iter()
-            .find(|candidate: &&CodexModel| candidate.id == model_id)
+            .find(|candidate: &&AgentModel| candidate.id == model_id)
         else {
             return Some(requested);
         };

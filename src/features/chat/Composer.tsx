@@ -8,8 +8,12 @@ import { CommandMenu } from '@/features/chat/CommandMenu';
 import { applySkillToDraft } from '@/features/chat/commandMenuRows';
 import type { CommandRow, SessionCommand } from '@/features/chat/commandMenuRows';
 import { useCommandMenu } from '@/features/chat/useCommandMenu';
-import { codexEffort, codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
-import { useCodexModels } from '@/features/codex/useCodexModels';
+import {
+  agentModelEffort,
+  agentModelEfforts,
+  selectedAgentModel,
+} from '@/features/agentmodels/agentModels';
+import { useAgentModels } from '@/features/agentmodels/useAgentModels';
 import { McpDialog } from '@/features/mcp/McpDialog';
 import { McpProblemChip } from '@/features/mcp/McpProblemChip';
 import { CacheColdHint } from '@/features/promptcache/CacheColdHint';
@@ -21,12 +25,12 @@ import { SideWindow } from '@/features/side/SideWindow';
 import { VoiceButton } from '@/features/voice/VoiceButton';
 import type { Attachment } from '@/lib/bindings/Attachment';
 import type { CommandError } from '@/lib/bindings/CommandError';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { SessionStatus } from '@/lib/bindings/SessionStatus';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
-import { choiceOf, choiceParts, isLocalMode } from '@/lib/agentChoice';
+import { choiceOf, choiceParts, isLocalMode, isTranslatorMode } from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
 import { sendMessage } from '@/lib/chat';
 import { CODEX_NOT_FOUND_MESSAGE, MODE_OPTIONS, effortLabel, modeOption } from '@/lib/labels';
@@ -48,7 +52,7 @@ import { useSideStore } from '@/stores/side';
 import { useVoiceStore } from '@/stores/voice';
 import './Composer.css';
 
-const NO_CODEX_MODELS: readonly CodexModel[] = [];
+const NO_AGENT_MODELS: readonly AgentModel[] = [];
 
 const FALLBACK_MODEL_TITLE =
   'Claude ist nach einer Markierung durch den Sicherheitsfilter auf dieses Modell ausgewichen. Wähle ein Modell, um zurückzuwechseln.';
@@ -93,13 +97,13 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   const showView = useSessionsStore((state) => state.showView);
   const startRename = useSessionsStore((state) => state.startRename);
   const isLocal: boolean = isLocalMode(session.operatingMode);
-  const isCodex: boolean = session.operatingMode === 'codex';
+  const hasTranslator: boolean = isTranslatorMode(session.operatingMode);
   // Claude in Chrome gibt es nur mit der Claude-Kommandozeile und dem Claude-Abo.
   const hasBrowser: boolean = session.operatingMode === 'claude';
-  const codexModels = useCodexModels(isCodex);
+  const agentModels = useAgentModels(session.operatingMode, hasTranslator);
   const claudeModels = useClaudeModelCatalog();
-  const codexList: readonly CodexModel[] = codexModels.models?.models ?? NO_CODEX_MODELS;
-  const sessionCodexModel: CodexModel | null = selectedCodexModel(codexList, session.codexModel);
+  const modelList: readonly AgentModel[] = agentModels.models?.models ?? NO_AGENT_MODELS;
+  const sessionAgentModel: AgentModel | null = selectedAgentModel(modelList, session.agentModel);
 
   // Während des Diktats wächst der Text an der Stelle des Cursors: Tippen und Senden würden sie verschieben.
   const isDictating: boolean = useVoiceStore(
@@ -112,13 +116,15 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   const canSend: boolean = hasContent && !isSending && !isLocked && !isDictating;
   const currentMode = modeOption(session.mode);
   // Nach einer Markierung durch den Sicherheitsfilter antwortet nur die Claude-Kommandozeile mit einem Ersatzmodell.
-  const fallbackModel: string | null = isCodex || isLocal ? null : session.fallbackModel;
-  const { engine, model: chosenModel } = choiceParts(choiceOf(session), codexList, claudeModels);
+  const fallbackModel: string | null = hasTranslator || isLocal ? null : session.fallbackModel;
+  const { engine, model: chosenModel } = choiceParts(choiceOf(session), modelList, claudeModels);
   const modelLabel: string = fallbackModel === null ? chosenModel : `${fallbackModel} · Ersatz`;
   // Modelle in LM Studio kennen keine Denkaufwand-Stufen.
   const effortText: string | null = isLocal
     ? null
-    : effortLabel(isCodex ? codexEffort(sessionCodexModel, session.effort) : session.effort);
+    : effortLabel(
+        hasTranslator ? agentModelEffort(sessionAgentModel, session.effort) : session.effort,
+      );
   const effortSuffix: string = effortText === null ? '' : `, Denkaufwand ${effortText}`;
   const modelNote: string = ACTIVE_STATUSES.includes(session.status)
     ? NOTE_WHILE_ACTIVE
@@ -448,7 +454,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
                   onClose={closeMenu}
                   placement="above"
                   showEffort={!isLocal}
-                  efforts={isCodex ? codexEfforts(sessionCodexModel) : undefined}
+                  efforts={hasTranslator ? agentModelEfforts(sessionAgentModel) : undefined}
                 />
               )}
             </div>
@@ -487,7 +493,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
             onClose={closeCommandMenu}
             session={session}
             onEffortChange={changeEffort}
-            efforts={isCodex ? codexEfforts(sessionCodexModel) : undefined}
+            efforts={hasTranslator ? agentModelEfforts(sessionAgentModel) : undefined}
             isSkillsOnly={false}
           />
         )}

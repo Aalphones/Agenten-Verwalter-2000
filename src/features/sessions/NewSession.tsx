@@ -8,16 +8,26 @@ import { CommandMenu } from '@/features/chat/CommandMenu';
 import { applySkillToDraft } from '@/features/chat/commandMenuRows';
 import type { CommandRow } from '@/features/chat/commandMenuRows';
 import { useCommandMenu } from '@/features/chat/useCommandMenu';
-import { codexEffort, codexEfforts, selectedCodexModel } from '@/features/codex/codexModels';
-import { useCodexModels } from '@/features/codex/useCodexModels';
+import {
+  agentModelEffort,
+  agentModelEfforts,
+  selectedAgentModel,
+} from '@/features/agentmodels/agentModels';
+import { useAgentModels } from '@/features/agentmodels/useAgentModels';
 import { RepositoryPicker } from '@/features/repositories/RepositoryPicker';
 import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
 import { VoiceButton } from '@/features/voice/VoiceButton';
-import { choiceLabel, choiceParts, isLocalMode, NOTE_BEFORE_START } from '@/lib/agentChoice';
+import {
+  choiceLabel,
+  choiceParts,
+  isLocalMode,
+  isTranslatorMode,
+  NOTE_BEFORE_START,
+} from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
 import type { Attachment } from '@/lib/bindings/Attachment';
 import type { CommandError } from '@/lib/bindings/CommandError';
-import type { CodexModel } from '@/lib/bindings/CodexModel';
+import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { ProjectCreated } from '@/lib/bindings/ProjectCreated';
@@ -45,7 +55,7 @@ const GIT_NOT_FOUND_MESSAGE =
   'Git nicht gefunden. Installiere Git für Windows und starte die App neu.';
 
 const NO_ATTACHMENTS: Attachment[] = [];
-const NO_CODEX_MODELS: readonly CodexModel[] = [];
+const NO_AGENT_MODELS: readonly AgentModel[] = [];
 
 type OpenMenu = 'model' | 'mode' | 'plus' | 'command' | null;
 
@@ -81,13 +91,13 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
   );
   const removeAttachment = useAttachmentsStore((state) => state.remove);
   const isLocal: boolean = isLocalMode(choice.operatingMode);
-  const isCodex: boolean = choice.operatingMode === 'codex';
-  const codexModels = useCodexModels(isCodex);
+  const hasTranslator: boolean = isTranslatorMode(choice.operatingMode);
+  const agentModels = useAgentModels(choice.operatingMode, hasTranslator);
   const claudeModels = useClaudeModelCatalog();
-  const codexList: readonly CodexModel[] = codexModels.models?.models ?? NO_CODEX_MODELS;
-  const chosenCodexModel: CodexModel | null = selectedCodexModel(codexList, choice.codexModel);
-  const shownAgent = choiceParts(choice, codexList, claudeModels);
-  const shownEffort: Effort = isCodex ? codexEffort(chosenCodexModel, effort) : effort;
+  const modelList: readonly AgentModel[] = agentModels.models?.models ?? NO_AGENT_MODELS;
+  const chosenAgentModel: AgentModel | null = selectedAgentModel(modelList, choice.agentModel);
+  const shownAgent = choiceParts(choice, modelList, claudeModels);
+  const shownEffort: Effort = hasTranslator ? agentModelEffort(chosenAgentModel, effort) : effort;
   // Lokale Modelle kennen keine Denkaufwand-Stufen.
   const effortText: string | null = isLocal ? null : effortLabel(shownEffort);
   const modelButtonLabel = `Modell: ${shownAgent.engine} · ${shownAgent.model}${
@@ -164,7 +174,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
       attachmentIds,
       repositoryIds,
       choice.model,
-      choice.codexModel,
+      choice.agentModel,
       choice.operatingMode,
       choice.localModel,
       effort,
@@ -380,7 +390,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
                   onClose={closeMenu}
                   placement="below"
                   showEffort={!isLocal}
-                  efforts={isCodex ? codexEfforts(chosenCodexModel) : undefined}
+                  efforts={hasTranslator ? agentModelEfforts(chosenAgentModel) : undefined}
                 />
               )}
             </div>
@@ -396,7 +406,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
           <span className="new-session__summary">
             {isStarting && repositoryIds.length > 0
               ? 'Session wird angelegt …'
-              : `${repositoryCountLabel(repositoryIds.length)} · ${choiceLabel(choice, codexList, claudeModels)} · ${currentMode.label}`}
+              : `${repositoryCountLabel(repositoryIds.length)} · ${choiceLabel(choice, modelList, claudeModels)} · ${currentMode.label}`}
           </span>
         </div>
         {errorMessage !== null && (
@@ -414,7 +424,7 @@ function startChoice(settings: Settings | null, prefill: NewSessionPrefill | nul
   return {
     operatingMode: settings?.defaultOperatingMode ?? 'claude',
     model: prefill?.model ?? settings?.defaultModel ?? 'sonnet',
-    codexModel: settings?.defaultCodexModel ?? null,
+    agentModel: settings?.defaultAgentModel ?? null,
     localModel: settings?.defaultLocalModel ?? null,
   };
 }

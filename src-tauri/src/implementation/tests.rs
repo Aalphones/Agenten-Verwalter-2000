@@ -13,7 +13,7 @@ fn station(stage: &str, model: ModelId, skill: &str) -> StationView {
         recommended_model: None,
         operating_mode: None,
         model: Some(model),
-        codex_model: None,
+        agent_model: None,
         local_model: None,
         effort: None,
         by_user: false,
@@ -272,13 +272,13 @@ fn fix_model_of_the_phase_replaces_the_model_of_the_build_station() {
     let mut build = station("Umsetzung", ModelId::Opus, "build");
     build.tier = Some(StationTier::Heikel);
     build.operating_mode = Some(OperatingMode::Codex);
-    build.codex_model = Some("gpt-codex".to_owned());
+    build.agent_model = Some("gpt-codex".to_owned());
     let stations = vec![build, station("Review", ModelId::Fable, "review")];
     let (fix_round, second_review) =
         fix_round_and_second_review_with(stations, 1, Some(ModelId::Sonnet));
     assert_runs_as(&fix_round, ModelId::Sonnet, "build", "fix_model gesetzt");
     assert_eq!(fix_round.operating_mode, Some(OperatingMode::Claude));
-    assert_eq!(fix_round.codex_model, None);
+    assert_eq!(fix_round.agent_model, None);
     assert_eq!(fix_round.tier, Some(StationTier::Heikel));
     assert_eq!(second_review.model, Some(ModelId::Fable));
 }
