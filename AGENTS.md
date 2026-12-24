@@ -6,7 +6,7 @@ Lokale Desktop-Kommandozentrale für Coding-Agenten: ein Vorhaben = eine Aufgabe
 
 ## Code finden — erst hier, dann suchen
 
-**Bevor du im Code suchst, lies [docs/code-map.md](docs/code-map.md).** Ein Feature heißt in jeder Schicht gleich (`src/features/<x>/`, `src/stores/<x>.ts`, `src-tauri/src/commands/<x>.rs`, `src-tauri/src/<x>/`, `src-tauri/src/db/<x>.rs`) — den Pfad kannst du meist raten statt ihn zu suchen. Begriffe: [docs/glossary.md](docs/glossary.md).
+**Bevor du im Code suchst, durchsuche [docs/code-map.md](docs/code-map.md) per Grep nach dem Feature** und lies nur die Treffer; die Datei ist groß, nie ganz lesen. Ein Feature heißt in jeder Schicht gleich (`src/features/<x>/`, `src/stores/<x>.ts`, `src-tauri/src/commands/<x>.rs`, `src-tauri/src/<x>/`, `src-tauri/src/db/<x>.rs`) — den Pfad kannst du meist raten statt ihn zu suchen. Begriffe: [docs/glossary.md](docs/glossary.md).
 
 [docs/decisions/079-betriebsart-je-session.md](docs/decisions/079-betriebsart-je-session.md) ist groß: erst die Überschriften und Fundstellen per Grep, dann nur den betroffenen Abschnitt lesen.
 
