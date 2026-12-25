@@ -19,6 +19,12 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
   $env:Path = "$cargoBin;$env:Path"
 }
 
+# Die Umleitung in cmd legt keinen Ordner an und bricht sonst ab.
+$logFolder = Split-Path -Parent $LogPath
+if ($logFolder -and -not (Test-Path -LiteralPath $logFolder)) {
+  New-Item -ItemType Directory -Force -Path $logFolder | Out-Null
+}
+
 Push-Location $repoRoot
 try {
   if (-not $SkipFormat) {
