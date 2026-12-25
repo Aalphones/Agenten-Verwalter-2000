@@ -17,6 +17,7 @@ use crate::agents::event::{
 use crate::background::output::{head_text, tail_text};
 use crate::db::tool_details::{MAX_TOOL_INPUT_BYTES, MAX_TOOL_OUTPUT_BYTES};
 use crate::notices::model::Denial;
+use crate::settings::model::OperatingMode;
 
 const ASK_USER_TOOL: &str = "AskUserQuestion";
 const TODO_TOOL: &str = "TodoWrite";
@@ -62,8 +63,9 @@ const TARGET_FIELDS: [&str; 9] = [
     "skill",
 ];
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Translator {
+    agent_name: &'static str,
     thinking_started: Option<Instant>,
     /// Bash-Aufrufe des Hauptagenten nach `tool_use_id`, bis ihr Ergebnis (Vordergrund) bzw. ihr
     /// `task_started` (Hintergrund) kommt.
@@ -96,7 +98,27 @@ struct BashCall {
     background: bool,
 }
 
+impl Default for Translator {
+    fn default() -> Self {
+        Self::for_mode(OperatingMode::Claude)
+    }
+}
+
 impl Translator {
+    pub fn for_mode(operating_mode: OperatingMode) -> Self {
+        Self {
+            agent_name: operating_mode.display_name(),
+            thinking_started: None,
+            bash_calls: HashMap::new(),
+            started_tasks: HashSet::new(),
+            early_task_events: HashMap::new(),
+            foreground_tasks: HashMap::new(),
+            git_calls: HashMap::new(),
+            shell_calls: HashSet::new(),
+            awaiting_compact_summary: false,
+        }
+    }
+
     pub fn handle_line(&mut self, line: &str) -> Vec<AgentEvent> {
         let Ok(incoming) = serde_json::from_str::<Incoming>(line) else {
             return vec![AgentEvent::Unknown(line.to_owned())];
@@ -105,7 +127,9 @@ impl Translator {
             Incoming::System(system) => self.handle_system(*system),
             Incoming::Assistant(assistant) => self.handle_assistant(assistant),
             Incoming::User(user) => self.handle_user(user),
-            Incoming::ControlRequest(request) => handle_control_request(request, line),
+            Incoming::ControlRequest(request) => {
+                handle_control_request(request, line, self.agent_name)
+            }
             Incoming::Result(result) => vec![turn_ended(result)],
             Incoming::ControlResponse(line) => control_answered(line),
             Incoming::RateLimitEvent(line) => rate_limit(line).into_iter().collect(),
@@ -888,7 +912,11 @@ fn output_file_of(text: &str) -> Option<String> {
     Some(path.to_owned())
 }
 
-fn handle_control_request(request: ControlRequestLine, line: &str) -> Vec<AgentEvent> {
+fn handle_control_request(
+    request: ControlRequestLine,
+    line: &str,
+    agent_name: &str,
+) -> Vec<AgentEvent> {
     let ControlRequestLine {
         request_id,
         request: body,
@@ -903,7 +931,7 @@ fn handle_control_request(request: ControlRequestLine, line: &str) -> Vec<AgentE
     } else {
         (
             QuestionKind::Permission,
-            vec![permission_question(&tool, &input)],
+            vec![permission_question(&tool, &input, agent_name)],
         )
     };
     vec![AgentEvent::QuestionAsked {
@@ -976,7 +1004,7 @@ fn question_options(question: &Value) -> Vec<QuestionOption> {
         .collect()
 }
 
-fn permission_question(tool: &str, input: &Value) -> Question {
+fn permission_question(tool: &str, input: &Value, agent_name: &str) -> Question {
     let target = target_of(tool, input);
     let tool_label = if tool.is_empty() {
         "ein Werkzeug"
@@ -984,9 +1012,9 @@ fn permission_question(tool: &str, input: &Value) -> Question {
         tool
     };
     let question = if target.is_empty() {
-        format!("Claude möchte {tool_label} ausführen")
+        format!("{agent_name} möchte {tool_label} ausführen")
     } else {
-        format!("Claude möchte {tool_label} ausführen: {target}")
+        format!("{agent_name} möchte {tool_label} ausführen: {target}")
     };
     Question {
         question,
@@ -998,7 +1026,7 @@ fn permission_question(tool: &str, input: &Value) -> Question {
             },
             QuestionOption {
                 label: "Ablehnen".to_owned(),
-                hint: "Claude bekommt eine Absage und sucht einen anderen Weg".to_owned(),
+                hint: format!("{agent_name} bekommt eine Absage und sucht einen anderen Weg"),
             },
         ],
         multi_select: false,

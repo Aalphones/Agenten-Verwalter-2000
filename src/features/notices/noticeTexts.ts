@@ -15,7 +15,7 @@ export const SUMMARY_HIDE = 'Zusammenfassung ausblenden';
 export const MODEL_SWITCH_LEAD = 'Modell gewechselt:';
 export const FALLBACK_LEAD = 'Sicherheitsfilter hat eine Nachricht markiert.';
 export const FALLBACK_REVERT_LEAD = 'Zurück beim ursprünglichen Modell.';
-export const INFO_LEAD = 'Hinweis von Claude Code:';
+export const INFO_LEAD = 'Hinweis:';
 export const MODE_CHANGED_LEAD = 'Modus geändert:';
 export const REPORT_UPDATED_LEAD = 'Lagebericht aktualisiert angehängt';
 

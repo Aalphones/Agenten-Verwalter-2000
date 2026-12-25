@@ -25,7 +25,8 @@ const PATH_MAX_LENGTH = 48;
 const PERCENT_FACTOR = 100;
 const DONUT_SIZE = 44;
 
-const COMPACT_TITLE = 'Ab hier fasst Claude den bisherigen Verlauf zusammen, um Platz zu schaffen.';
+const COMPACT_TITLE =
+  'Ab hier fasst der Agent den bisherigen Verlauf zusammen, um Platz zu schaffen.';
 const COMPACT_COMMAND = '/compact';
 const COMPACT_BUTTON_TITLE =
   'Fasst den bisherigen Verlauf jetzt zusammen, um Platz im Kontext zu schaffen.';

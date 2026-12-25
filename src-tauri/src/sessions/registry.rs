@@ -4409,11 +4409,12 @@ impl SessionState {
         self.interrupt_running_tools(outbox);
         self.abandon_pending(outbox, "Nicht beantwortet");
         let code = exit_code.map_or_else(|| "unbekannt".to_owned(), |value: i32| value.to_string());
+        let agent_name = self.process_mode.display_name();
         self.push_entry(outbox, |seq: u32| ChatEntry::Error {
             seq,
             at: None,
             title: "Agent beendet".to_owned(),
-            text: format!("Claude wurde unerwartet beendet (Exit-Code {code})."),
+            text: format!("{agent_name} wurde unerwartet beendet (Exit-Code {code})."),
         });
         self.set_status(outbox, SessionStatus::Error);
     }
@@ -4952,7 +4953,7 @@ fn start_process(
     state.process_mode = operating_mode;
     state.process_repository_count = repositories.len();
     state.process_mcp_fingerprint = process_mcp_fingerprint;
-    state.translator = Translator::default();
+    state.translator = Translator::for_mode(operating_mode);
     // Die erste Zeile des neuen Prozesses setzt den Anker neu, auch bei gleicher `message.id`.
     state.cache_message_id = None;
     // Ein neuer Prozess läuft mit dem Modell der Session und zählt seine Kosten von null an.

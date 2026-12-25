@@ -123,6 +123,18 @@ impl OperatingMode {
     pub fn has_effort(self) -> bool {
         !self.is_local()
     }
+
+    /// Anzeigename der Betriebsart für Chat, Rückfragen und Fehlermeldungen; entspricht
+    /// `ENGINE_LABELS` in `src/lib/agentChoice.ts`.
+    pub fn display_name(self) -> &'static str {
+        match self {
+            OperatingMode::Claude => "Claude",
+            OperatingMode::Codex => "Codex",
+            OperatingMode::Gemini => "Gemini",
+            OperatingMode::ClaudeCodeLocal => "LM Studio",
+            OperatingMode::Standalone => "Autark",
+        }
+    }
 }
 
 /// Werte, die für die ganze App gelten. Betriebsart, Modelle, Modus und Denkaufwand gelten für die

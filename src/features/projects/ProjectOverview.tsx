@@ -27,7 +27,7 @@ import './ProjectOverview.css';
 const RUNNING_STATUSES: readonly SessionStatus[] = ['starting', 'running', 'waiting'];
 
 const NEW_SESSION_TITLE =
-  'Startet eine frische Claude-Session in diesem Vorhaben: gleiche Repositories und gleicher Arbeitsordner, aber ohne den bisherigen Verlauf.';
+  'Startet eine frische Session in diesem Vorhaben: gleiche Repositories und gleicher Arbeitsordner, aber ohne den bisherigen Verlauf.';
 
 interface ProjectOverviewProps {
   project: ProjectSummary;

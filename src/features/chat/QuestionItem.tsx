@@ -30,6 +30,7 @@ interface QuestionItemProps {
   question: Question;
   questionIndex: number;
   questionCount: number;
+  agentName?: string;
   /** Gewählte Options-Namen ohne „Empfohlen“-Zusatz. */
   selected: readonly string[];
   /** Die aktive Frage zeigt die Ziffern; nur auf sie wirken die Tasten. */
@@ -49,6 +50,7 @@ export function QuestionItem({
   question,
   questionIndex,
   questionCount,
+  agentName,
   selected,
   isActive,
   isLocked,
@@ -105,7 +107,7 @@ export function QuestionItem({
         }}
         value={text}
         maxLength={NOTE_MAX_LENGTH}
-        placeholder="Notiz für Claude …"
+        placeholder={`Notiz für ${agentName ?? 'den Agenten'} …`}
         aria-label={`Notiz zu „${name}“`}
         disabled={isLocked}
         onChange={(event: ChangeEvent<HTMLInputElement>): void => {

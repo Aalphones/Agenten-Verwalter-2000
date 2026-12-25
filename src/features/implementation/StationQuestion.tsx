@@ -9,11 +9,16 @@ import type { QuestionAnswer } from '@/lib/bindings/QuestionAnswer';
 
 interface StationQuestionProps {
   sessionId: string;
+  agentName: string;
   openQuestion: OpenQuestion;
 }
 
 /** Rückfrage-Kasten auf der Karte einer Station; antwortet über denselben Baustein wie der Chat (ADR 055). */
-export function StationQuestion({ sessionId, openQuestion }: StationQuestionProps): ReactElement {
+export function StationQuestion({
+  sessionId,
+  agentName,
+  openQuestion,
+}: StationQuestionProps): ReactElement {
   const entry: QuestionEntry = useMemo(
     (): QuestionEntry => ({
       kind: 'question',
@@ -33,6 +38,7 @@ export function StationQuestion({ sessionId, openQuestion }: StationQuestionProp
     <>
       <QuestionBlock
         entry={entry}
+        agentName={agentName}
         draft={answering.draftFor(entry)}
         isSending={answering.isSending(entry)}
         showsComposerHint={false}

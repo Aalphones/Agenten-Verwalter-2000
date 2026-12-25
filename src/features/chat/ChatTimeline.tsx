@@ -33,6 +33,7 @@ import { UserMessage } from '@/features/chat/UserMessage';
 import { useQuestionAnswer, type QuestionAnswering } from '@/features/chat/useQuestionAnswer';
 import { useQuestionKeys } from '@/features/chat/useQuestionKeys';
 import { WorkingIndicator } from '@/features/chat/WorkingIndicator';
+import { ENGINE_LABELS } from '@/lib/agentChoice';
 import type { Artifact } from '@/lib/bindings/Artifact';
 import type { ArtifactList } from '@/lib/bindings/ArtifactList';
 import type { BackgroundItem } from '@/lib/bindings/BackgroundItem';
@@ -384,6 +385,7 @@ export function ChatTimeline({
         return (
           <QuestionBlock
             entry={entry}
+            agentName={ENGINE_LABELS[session.operatingMode]}
             draft={answering.draftFor(entry)}
             isSending={answering.isSending(entry)}
             showsComposerHint

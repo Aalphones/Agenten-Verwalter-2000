@@ -97,7 +97,7 @@ const ENTRY_DATA = {
     category: 'agent',
     section: 'Agent',
     label: 'Standard-Modus',
-    info: 'Wie selbstständig Claude arbeitet und wie gründlich es nachdenkt. Gilt für neue Vorhaben; in der Session mit Umschalt + Tab bzw. über die Eingabeleiste wechselbar.',
+    info: 'Wie selbstständig der Agent arbeitet und wie gründlich er nachdenkt. Gilt für neue Vorhaben; in der Session mit Umschalt + Tab bzw. über die Eingabeleiste wechselbar.',
   },
   markUnsourced: {
     category: 'agent',

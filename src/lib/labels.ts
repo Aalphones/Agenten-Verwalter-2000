@@ -43,25 +43,25 @@ export const MODE_OPTIONS: readonly ModeOption[] = [
     id: 'manual',
     icon: '✋',
     label: 'Manuell',
-    hint: 'Claude fragt vor jeder Änderung um Erlaubnis',
+    hint: 'Der Agent fragt vor jeder Änderung um Erlaubnis',
   },
   {
     id: 'edit',
     icon: '</>',
     label: 'Automatisch bearbeiten',
-    hint: 'Claude ändert Dateien ohne Rückfrage, fragt aber vor Befehlen',
+    hint: 'Der Agent ändert Dateien ohne Rückfrage, fragt aber vor Befehlen',
   },
   {
     id: 'plan',
     icon: '☰',
     label: 'Planen',
-    hint: 'Claude untersucht den Code und legt einen Plan vor, bevor er etwas ändert',
+    hint: 'Der Agent untersucht den Code und legt einen Plan vor, bevor er etwas ändert',
   },
   {
     id: 'auto',
     icon: 'ϟ',
     label: 'Auto',
-    hint: 'Claude führt aus, was eine Sicherheitsprüfung besteht, und hält bei Riskantem an',
+    hint: 'Der Agent führt aus, was eine Sicherheitsprüfung besteht, und hält bei Riskantem an',
   },
 ] as const;
 

@@ -26,6 +26,7 @@ import './QuestionBlock.css';
 
 interface QuestionBlockProps {
   entry: QuestionEntry;
+  agentName: string;
   draft: QuestionDraft;
   isSending: boolean;
   /** Der Satz „Oder schreib unten eine eigene Antwort.“ steht nur, wo darunter eine Eingabeleiste ist. */
@@ -38,6 +39,7 @@ interface QuestionBlockProps {
 
 export function QuestionBlock({
   entry,
+  agentName,
   draft,
   isSending,
   showsComposerHint,
@@ -115,7 +117,9 @@ export function QuestionBlock({
       <div className="question-block__head">
         <StatusIcon status={isAnsweredEntry ? 'completed' : 'waiting'} size={12} />
         <span>
-          {isAnsweredEntry ? 'Claude hat gefragt' : 'Claude wartet auf deine Entscheidung'}
+          {isAnsweredEntry
+            ? `${agentName} hat gefragt`
+            : `${agentName} wartet auf deine Entscheidung`}
         </span>
         {showsCount && <span className="question-block__count">{questionCount} Fragen</span>}
       </div>
@@ -158,6 +162,7 @@ export function QuestionBlock({
         question={question}
         questionIndex={questionIndex}
         questionCount={questionCount}
+        agentName={agentName}
         selected={draft.labels[questionIndex] ?? []}
         isActive
         isLocked={isSending}

@@ -33,7 +33,7 @@ import {
 } from '@/features/implementation/stationState';
 import type { StationAgent, StationTone } from '@/features/implementation/stationState';
 import { useAgentAvailability } from '@/features/sessions/useAgentAvailability';
-import { isTranslatorMode } from '@/lib/agentChoice';
+import { ENGINE_LABELS, isTranslatorMode } from '@/lib/agentChoice';
 import type { AgentChoice, TranslatorMode } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { AgentModel } from '@/lib/bindings/AgentModel';
@@ -160,11 +160,13 @@ export function StationCard({
     if (station.state !== 'asking' || station.openQuestion === null || station.sessionId === null) {
       return null;
     }
+    const mode: OperatingMode | null = session?.operatingMode ?? station.operatingMode;
     // Der Schlüssel setzt Sende-Sperre und Tasten je Anfrage neu auf; Entwürfe liegen im Store und bleiben.
     return (
       <StationQuestion
         key={station.openQuestion.requestId}
         sessionId={station.sessionId}
+        agentName={mode === null ? 'Der Agent' : ENGINE_LABELS[mode]}
         openQuestion={station.openQuestion}
       />
     );

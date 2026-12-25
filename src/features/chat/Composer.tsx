@@ -30,7 +30,13 @@ import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { SessionStatus } from '@/lib/bindings/SessionStatus';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
-import { choiceOf, choiceParts, isLocalMode, isTranslatorMode } from '@/lib/agentChoice';
+import {
+  ENGINE_LABELS,
+  choiceOf,
+  choiceParts,
+  isLocalMode,
+  isTranslatorMode,
+} from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
 import { sendMessage } from '@/lib/chat';
 import {
@@ -332,7 +338,11 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
             rows={2}
             disabled={isLocked}
             readOnly={isDictating}
-            placeholder={placeholderFor(session.status, collected.length > 0)}
+            placeholder={placeholderFor(
+              session.status,
+              collected.length > 0,
+              ENGINE_LABELS[session.operatingMode],
+            )}
             value={draft}
             onChange={(event: ChangeEvent<HTMLTextAreaElement>): void => {
               setDraft(session.id, event.target.value);
@@ -514,7 +524,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   );
 }
 
-function placeholderFor(status: SessionStatus, hasComments: boolean): string {
+function placeholderFor(status: SessionStatus, hasComments: boolean, engine: string): string {
   if (status === 'cancelled') {
     return 'Session abgebrochen – leg eine neue Session an.';
   }
@@ -525,12 +535,12 @@ function placeholderFor(status: SessionStatus, hasComments: boolean): string {
     return 'Nachricht zu den Kommentaren (optional) …';
   }
   if (status === 'waiting') {
-    return 'Antwort an Claude …';
+    return `Antwort an ${engine} …`;
   }
   if (status === 'new') {
-    return 'Erste Nachricht an Claude … (/ für Skills)';
+    return `Erste Nachricht an ${engine} … (/ für Skills)`;
   }
-  return 'Nachricht an Claude … (/ für Skills)';
+  return `Nachricht an ${engine} … (/ für Skills)`;
 }
 
 function isCommandError(reason: unknown): reason is CommandError {
