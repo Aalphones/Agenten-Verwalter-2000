@@ -19,7 +19,7 @@ interface UsageProviderSectionProps {
   noLimitsText: string;
   /** Zeitpunkt, gegen den die Rücksetzzeiten gelesen werden. */
   now: number;
-  /** Steht zwischen den Fenstern und einem Fehler, z. B. Treiber oder ein eigenes „Aktualisieren“. */
+  /** Steht zwischen den Fenstern und einem Fehler, z. B. Verbrauchstreiber. */
   children?: ReactNode;
 }
 

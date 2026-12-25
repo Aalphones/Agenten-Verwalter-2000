@@ -59,22 +59,6 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
     }
   }
 
-  function renderGeminiRefresh(status: UsageStatus): ReactElement {
-    return (
-      <button
-        type="button"
-        className="usage-popover__refresh usage-popover__refresh--provider"
-        aria-label="Gemini-Kontingent aktualisieren"
-        disabled={status.isLoading}
-        onClick={(): void => {
-          refreshProvider('gemini');
-        }}
-      >
-        {status.isLoading ? 'Lädt …' : 'Aktualisieren'}
-      </button>
-    );
-  }
-
   function openCompare(): void {
     openConsumptionCompare();
     onClose();
@@ -86,30 +70,32 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
       return null;
     }
     return (
-      <section className="usage-popover__drivers">
-        <div className="usage-popover__drivers-head">
-          <h4 className="usage-popover__subtitle">Was treibt den Verbrauch?</h4>
-          <div className="usage-popover__periods">
-            {PERIODS.map((candidate: Period) => (
-              <button
-                key={candidate}
-                type="button"
-                className="usage-popover__period"
-                aria-pressed={candidate === period}
-                onClick={(): void => {
-                  setPeriod(candidate);
-                }}
-              >
-                {PERIOD_LABEL[candidate]}
-              </button>
-            ))}
+      <details className="usage-popover__drivers">
+        <summary className="usage-popover__drivers-summary">Was treibt den Verbrauch?</summary>
+        <div className="usage-popover__drivers-body">
+          <div className="usage-popover__drivers-head">
+            <p className="usage-popover__note">
+              Näherung aus den Sessions auf diesem Rechner — ohne andere Geräte und claude.ai
+            </p>
+            <div className="usage-popover__periods">
+              {PERIODS.map((candidate: Period) => (
+                <button
+                  key={candidate}
+                  type="button"
+                  className="usage-popover__period"
+                  aria-pressed={candidate === period}
+                  onClick={(): void => {
+                    setPeriod(candidate);
+                  }}
+                >
+                  {PERIOD_LABEL[candidate]}
+                </button>
+              ))}
+            </div>
           </div>
+          {renderDrivers(snapshot[period])}
         </div>
-        <p className="usage-popover__note">
-          Näherung aus den Sessions auf diesem Rechner — ohne andere Geräte und claude.ai
-        </p>
-        {renderDrivers(snapshot[period])}
-      </section>
+      </details>
     );
   }
 
@@ -145,9 +131,7 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
             status={gemini}
             noLimitsText={GEMINI_NO_LIMITS_TEXT}
             now={now}
-          >
-            {renderGeminiRefresh(gemini)}
-          </UsageProviderSection>
+          />
         )}
         <div className="usage-popover__foot">
           <span className="usage-popover__foot-start">
