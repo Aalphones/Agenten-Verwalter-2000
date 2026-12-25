@@ -4,6 +4,7 @@ import { useNow } from '@/features/background/useNow';
 import { countChangedFiles } from '@/features/changes/changesScope';
 import { useSessionChanges } from '@/features/changes/useSessionChanges';
 import { CardStack } from '@/features/implementation/CardStack';
+import { stationInheritanceSource } from '@/features/implementation/stationState';
 import { ImplementationBar } from '@/features/implementation/ImplementationBar';
 import { ImplementationHeader } from '@/features/implementation/ImplementationHeader';
 import { ImplementationConsumption } from '@/features/consumption/ImplementationConsumption';
@@ -322,8 +323,8 @@ export function ImplementationView({
         now={now}
         changesCount={hasChanges ? stationChangesCount : null}
         session={focusedSession}
-        // Wie im Core: eine neue Session übernimmt den Stand der mit der höchsten Nummer.
-        inherited={projectSessions[projectSessions.length - 1] ?? null}
+        // Wie im Core: eine ungestartete Station erbt von der jüngsten Nicht-Stations-Session.
+        inherited={stationInheritanceSource(projectSessions)}
         consumption={cardConsumption}
         onPickPlan={(stationId: string, plan: StationPlan): void => {
           run(() => setStationPlan(implementationId, stationId, plan), 'Plan nicht geändert');

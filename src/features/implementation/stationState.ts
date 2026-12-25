@@ -103,6 +103,21 @@ export function stateIcon(state: StationState): DisplayStatus {
   return ICON[state];
 }
 
+/** Wie im Core: eine ungestartete Station erbt von der jüngsten Nicht-Stations-Session des
+ *  Vorhabens, damit eine umgestellte Station nicht auf nachfolgende durchschlägt; gibt es keine,
+ *  gilt die mit der höchsten Nummer. */
+export function stationInheritanceSource(
+  projectSessions: readonly SessionSummary[],
+): SessionSummary | null {
+  for (let index = projectSessions.length - 1; index >= 0; index -= 1) {
+    const candidate: SessionSummary | undefined = projectSessions[index];
+    if (candidate !== undefined && candidate.stationOf === null) {
+      return candidate;
+    }
+  }
+  return projectSessions[projectSessions.length - 1] ?? null;
+}
+
 /** Der Plan der Station; was er offen lässt, kommt aus `base`: vor dem Start die Session, von der
  *  die Station erbt, danach ihre eigene. */
 export function plannedAgent(station: StationView, base: SessionSummary): StationAgent {

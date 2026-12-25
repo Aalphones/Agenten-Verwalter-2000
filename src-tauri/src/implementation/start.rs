@@ -329,7 +329,7 @@ fn start_claimed(
     }
     // Vor dem Anlegen: sonst bliebe bei einer fehlenden Betriebsart eine leere Session zurück.
     let mode: OperatingMode = startable_mode(app, registry, &view.project_id, station)?;
-    let created: SessionSummary = registry.create_fresh_in_project(&view.project_id)?;
+    let created: SessionSummary = registry.create_fresh_for_station(&view.project_id)?;
     registry.bind_station(app, implementation_id, station_id, &created.id)?;
     if phase.mark.is_some() {
         registry.clear_phase_mark(&phase.id)?;

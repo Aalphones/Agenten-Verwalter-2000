@@ -796,13 +796,31 @@ impl SessionRegistry {
             .ok_or_else(|| project_not_found(project_id))
     }
 
-    /// Betriebsart und lokales Modell, die eine frische Session des Vorhabens erbte (ADR 079).
+    /// Die Session, von der eine neue Station Betriebsart, Modelle und Denkaufwand erbt: die
+    /// jüngste Nicht-Stations-Session des Vorhabens, damit eine umgestellte Station nicht auf
+    /// nachfolgende durchschlägt; gibt es keine, die mit der höchsten Nummer.
+    fn station_inheritance_source(&self, project_id: &str) -> Result<Arc<Session>, CommandError> {
+        let sessions: Vec<Arc<Session>> = self.project_sessions(project_id);
+        sessions
+            .iter()
+            .filter(|session: &&Arc<Session>| session.lock().station_of.is_none())
+            .max_by_key(|session: &&Arc<Session>| session.number)
+            .cloned()
+            .or_else(|| {
+                sessions
+                    .into_iter()
+                    .max_by_key(|session: &Arc<Session>| session.number)
+            })
+            .ok_or_else(|| project_not_found(project_id))
+    }
+
+    /// Betriebsart und lokales Modell, die eine neue Station des Vorhabens erbte (ADR 079).
     pub fn inherited_agent(
         &self,
         project_id: &str,
     ) -> Result<(OperatingMode, Option<String>), CommandError> {
-        let latest: Arc<Session> = self.latest_in_project(project_id)?;
-        let state = latest.lock();
+        let source: Arc<Session> = self.station_inheritance_source(project_id)?;
+        let state = source.lock();
         Ok((state.operating_mode, state.local_model.clone()))
     }
 
@@ -813,8 +831,28 @@ impl SessionRegistry {
         project_id: &str,
     ) -> Result<SessionSummary, CommandError> {
         let latest: Arc<Session> = self.latest_in_project(project_id)?;
+        self.create_fresh_from_project(project_id, &latest, &latest)
+    }
+
+    /// Wie `create_fresh_in_project`, übernimmt Betriebsart, Modelle und Denkaufwand aber von der
+    /// jüngsten Nicht-Stations-Session des Vorhabens (eine umgestellte Station färbt nicht ab).
+    pub fn create_fresh_for_station(
+        &self,
+        project_id: &str,
+    ) -> Result<SessionSummary, CommandError> {
+        let latest: Arc<Session> = self.latest_in_project(project_id)?;
+        let source: Arc<Session> = self.station_inheritance_source(project_id)?;
+        self.create_fresh_from_project(project_id, &latest, &source)
+    }
+
+    fn create_fresh_from_project(
+        &self,
+        project_id: &str,
+        latest: &Arc<Session>,
+        source: &Arc<Session>,
+    ) -> Result<SessionSummary, CommandError> {
         let (model, agent_model, operating_mode, local_model, effort, mode) = {
-            let state = latest.lock();
+            let state = source.lock();
             (
                 state.model.clone(),
                 state.agent_model.clone(),
