@@ -7,11 +7,12 @@ use super::model::{BuiltinSlot, CustomSlot, FiguresData};
 use crate::db::enum_to_text;
 
 /// Werkzeugname → Fach; jedes Werkzeug ohne Eintrag gehört ins Fach „Sonstiges“.
-const BUILTIN_TOOL_SLOTS: [(&str, BuiltinSlot); 12] = [
+const BUILTIN_TOOL_SLOTS: [(&str, BuiltinSlot); 13] = [
     ("Grep", BuiltinSlot::Search),
     ("Glob", BuiltinSlot::Search),
     ("Read", BuiltinSlot::Read),
     ("Edit", BuiltinSlot::Write),
+    ("MultiEdit", BuiltinSlot::Write),
     ("Write", BuiltinSlot::Write),
     ("NotebookEdit", BuiltinSlot::Write),
     ("Bash", BuiltinSlot::Shell),

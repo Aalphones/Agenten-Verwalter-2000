@@ -3,6 +3,20 @@ use crate::acp::updates::{Tool, Tools, path};
 use crate::translator::mcp::McpStatus;
 use serde_json::{Value, json};
 
+/// Die Änderungen eines `edit_file`: eine in `Target`/`Replacement` oder mehrere in `Edits`, das
+/// `agy` als JSON-Text schickt. `None`, wenn `Edits` nicht lesbar oder leer ist.
+pub(super) fn replacements(args: &Value) -> Option<Vec<Value>> {
+    let edits = &args["Edits"];
+    if edits.is_null() {
+        return Some(vec![args.clone()]);
+    }
+    let list: Vec<Value> = match edits.as_str() {
+        Some(text) => serde_json::from_str(text).ok()?,
+        None => edits.as_array()?.clone(),
+    };
+    (!list.is_empty()).then_some(list)
+}
+
 #[derive(Default)]
 pub struct GeminiTools {
     servers: Vec<String>,
@@ -92,10 +106,18 @@ impl Tools for GeminiTools {
                 "Write",
                 json!({"file_path":file,"content":input["Content"]}),
             ),
-            "edit_file" => (
+            "edit_file" if input["Edits"].is_null() => (
                 "Edit",
                 json!({"file_path":file,"old_string":input["Target"],"new_string":input["Replacement"]}),
             ),
+            "edit_file" => {
+                let edits: Vec<Value> = replacements(input)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|edit: &Value| json!({"old_string":edit["Target"],"new_string":edit["Replacement"]}))
+                    .collect();
+                ("MultiEdit", json!({"file_path":file,"edits":edits}))
+            }
             "read_file" => ("Read", json!({"file_path":file})),
             "invoke_subagent" => (
                 "Agent",

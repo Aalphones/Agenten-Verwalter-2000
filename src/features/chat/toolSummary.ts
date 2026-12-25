@@ -31,6 +31,7 @@ const TOOL_VERBS: Readonly<Record<string, string>> = {
   Glob: 'Gesucht',
   Read: 'Gelesen',
   Edit: 'Bearbeitet',
+  MultiEdit: 'Bearbeitet',
   NotebookEdit: 'Bearbeitet',
   Write: 'Geschrieben',
   Bash: 'Befehl',

@@ -37,7 +37,7 @@ JSON-RPC mit `"jsonrpc":"2.0"`, eine Nachricht je Zeile. `initialize` mit `proto
 |---|---|---|---|
 | `run_command` | `execute` | `CommandLine`, `toolSummary`, `WaitMsBeforeAsync` | `rawOutput { output, exit_code }`; `output` beginnt mit `Command exited with code 0.\n\nCommand output:\n`. Ohne Ausgabe folgt nach dem Exitcode und der Leerzeile direkt `No output from the command.`. Läuft in Windows PowerShell 5.1; `ping` lieferte kaputte Umlaute |
 | `write_file` | `edit` | `Path`, `Content`, im Modus Planen auch `ArtifactMetadata` | `content[]` mit `type: "diff"`, `path`, `newText` |
-| `edit_file` | `edit` | `Path`, `Target`, `Replacement` | `content[]` mit `diff`, `oldText`, `newText` (ganze Datei) |
+| `edit_file` | `edit` | `Path` und entweder `Target`, `Replacement` oder `Edits` (JSON-Text einer Liste aus `Target`, `Replacement`) | `content[]` mit `diff`, `oldText`, `newText` (ganze Datei) |
 | `read_file` | `read` | `Path` | Text |
 | `call_mcp_tool` | `execute` | `ServerName`, `ToolName`, `Arguments` | Text |
 | `mcp_<Server>_<Werkzeug>` (nur Server aus `eagerMcpServers`) | `other` | Argumente plus `toolSummary` | Text |
@@ -98,6 +98,6 @@ Der erste Turn einer leeren Session liest rund 12 500 Tokens. 24 kurze Nachricht
 
 - Unter Windows bleibt die Antwort der fensterlosen Release-exe über `cmd.exe /d /s /c` mit der Pipe `| findstr "^"` erhalten. Der Messhook schlief zwei Sekunden und sperrte mit Exit 2. Die Antwort von `codex-hook` kam nach 2 296 ms mit `permissionDecision: "deny"`, Grund `MESSUNG_GESPERRT` und Prozess-Exit 0.
 - `gemini-hook <Base64url ohne Padding> <Sekunden> <Werkzeuge>` antwortet mit ASCII-JSON. Die Werkzeugliste trennt Namen mit Komma. `conversationId` wird zu `session_id`, `toolCall.id` zu `tool_use_id`. Der Claude-Hook bekommt den Pfad aus `transcriptPath` im Format von Antigravity.
-- `^run_command$` liefert `CommandLine` als `PowerShell.command`. Bei `^(write_file|edit_file)$` wird `Path` zu `file_path`. `Write` bekommt `Content` als `content`, `Edit` bekommt `Target` und `Replacement` als `old_string` und `new_string`. Wie bei Codex fällt `Edit` auf `MultiEdit` zurück, wenn nur dieser Name passt.
+- `^run_command$` liefert `CommandLine` als `PowerShell.command`. Bei `^(write_file|edit_file)$` wird `Path` zu `file_path`. `Write` bekommt `Content` als `content`, `Edit` bekommt `Target` und `Replacement` als `old_string` und `new_string`. Bei `Edits` läuft der Hook je Änderung einmal, alle Läufe teilen sich das Zeitlimit, und eine Sperre sperrt den ganzen Aufruf. Wie bei Codex fällt `Edit` auf `MultiEdit` zurück, wenn nur dieser Name passt.
 - Vor dem Werkzeug bedeutet `{}` keine Einwände. Nachher bleibt die Ausgabe bei `{}` erhalten. Für `systemMessage` oder einen Sperrgrund enthält [`overwriteResult`](https://antigravity.google/docs/hooks?tab=cli) die bisherige Ausgabe samt Rückmeldung.
 - Mit `agy` 1.6.3 kamen die Sperrgründe für Shell und Datei einschließlich Umlauten als `tool call denied by pre-tool hook` an. Beim erlaubten Befehl waren sowohl die ursprüngliche Ausgabe als auch die angehängte Rückmeldung im Werkzeugergebnis und der Modellantwort zu sehen.

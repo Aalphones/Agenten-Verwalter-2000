@@ -24,6 +24,7 @@ export const BUILTIN_TOOL_SLOTS: Readonly<Record<string, BuiltinSlotId>> = {
   Glob: 'search',
   Read: 'read',
   Edit: 'write',
+  MultiEdit: 'write',
   Write: 'write',
   NotebookEdit: 'write',
   Bash: 'shell',
