@@ -1,5 +1,7 @@
 # Modellanbieter für Autark
 
+OpenAI-kompatible Anbieter im vorhandenen Autark-Agenten je Session oder Station nutzen und ihre Kosten vor dem Versand begrenzen.
+
 | Phase | Aufgabe | Rating | Status |
 | --- | --- | --- | --- |
 | 1 | [Anbieter und Schlüssel verwalten](phase-1-anbieter.md) | heikel | pending |
@@ -10,6 +12,9 @@
 | 6 | [Verbrauch anzeigen und Auslieferung abschließen](phase-6-verbrauch.md) | standard | pending |
 
 ## Kontrakt
+
+- Reihenfolge 1 bis 6. Jede Phase hält den lokalen Betrieb lauffähig. Erst Phase 5 schaltet die Cloud-Auswahl frei. Pro Phase die in der Tabelle verlinkten Aufgaben und Prüffälle abarbeiten. Prüffälle sind manuelle Nachweise ohne neue Testinfrastruktur. Keine echten Schlüssel, bezahlten Aufrufe oder Änderungen an der produktiven Datenbank für die Prüfung.
+- Ergänzungen der Schreibbefehle aus Phase 1 gelten verbindlich. providers_save und providers_delete prüfen bei jeder Änderung einer vorhandenen ID die erwartete Revision. Bei Konflikt neu laden und keine Änderung übernehmen.
 
 - Autark bleibt standalone. cloudChoice ist null für bestehende Datensätze oder {providerId, modelId} für externe Aufrufe. Nur bei standalone zulässig. localModel bleibt für LM Studio erhalten. claude.exe, Codex und Gemini bleiben unverändert. Ein interner Übersetzer würde zusätzliche Protokollpflege erfordern und entfällt gemäß Entscheidung.
 - Tauri-Befehle providers_list(), providers_save(id?, name, baseUrl, newKey?), providers_delete(id), providers_models(id, refresh), providers_verify(id), cloud_limits_get(), cloud_limits_set(dayUsd?, monthUsd?) und session_set_cloud_choice(sessionId, choice). Provider enthält id, name, baseUrl, hasKey, revision. Modell enthält id, contextTokens?, maxOutput?, tools?, vision?, inputUsdPerMillion?, outputUsdPerMillion?, cacheReadUsdPerMillion?, cacheWriteUsdPerMillion?. Geld als Dezimaltext über IPC, intern ganzzahlige Nanodollar mit Aufrundung für Reservierungen. Verbrauch in Originalwährung auch in ursprünglicher Genauigkeit erhalten.
