@@ -51,6 +51,7 @@ src-tauri/src/
 - Datei `<Benutzerordner>\.verwalter\verwalter.db`, eine Verbindung hinter einem Mutex (`Database::with`), WAL-Modus. Wer die Datenbank unter einer Session-Sperre benutzt, nimmt erst die Session-Sperre, dann die der Datenbank — nie umgekehrt; unter `Database::with` wird keine Session gesperrt.
 - rusqlite ist synchron: längere Zugriffe laufen nicht auf dem Tauri-Haupt-Thread.
 - Chat und Events werden seitenweise gelesen (Cursor), nie vollständig in den Speicher geladen.
+- Bei Modellanbieter-Änderungen gilt die Reihenfolge Dateisperre vor Datenbank-Mutex. Der Windows-Anmeldespeicher wird außerhalb des SQLite-Mutex angesprochen. API-Schlüssel gelangen ausschließlich als Eingabe über IPC. Rückgaben und Diagnosen verwenden Schlüsselstatus und feste Fehlertexte ([ADR 104](../decisions/104-agent-und-modellanbieter.md)).
 
 ## Typen für die UI
 

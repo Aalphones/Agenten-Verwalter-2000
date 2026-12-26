@@ -38,6 +38,7 @@ pub mod notices;
 pub mod processes;
 pub mod projects;
 pub mod prompt_cache;
+pub mod providers;
 pub mod recovery;
 pub mod report;
 pub mod repositories;
@@ -133,6 +134,9 @@ pub fn run() {
             let database = Arc::new(Database::open(
                 &data_dir(app.handle())?.join(DATABASE_FILE),
             )?);
+            let providers = providers::ProviderService::new(&data_dir(app.handle())?);
+            providers.recover(&database);
+            app.manage(providers);
             // Nur hier, vor `SessionRegistry::restore` und jedem Hintergrund-Thread: `VACUUM`
             // blockiert die Datenbank für Sekunden.
             retention::compact_if_worthwhile(&database);
@@ -212,6 +216,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app::app_info,
             commands::projects::project_list,
+            commands::providers::providers_list,
+            commands::providers::providers_save,
+            commands::providers::providers_delete,
             commands::projects::project_create,
             commands::projects::project_rename,
             commands::projects::project_set_auto_handoff,

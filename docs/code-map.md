@@ -26,6 +26,8 @@ Features: `projects` (Vorhaben), `terminal`, `sessions`, `tldr`, `chat`, `attach
 
 ## Tabelle
 
+**Modellanbieter für Autark:** `src/features/settings/ModelProvidersRow.tsx` und `ModelProviderDialog.tsx` verwalten Anbieter in den Einstellungen. Der Wrapper `src/lib/providers.ts` ruft `src-tauri/src/commands/providers.rs` auf. `src-tauri/src/providers/` prüft Adressen und Revisionen, verwaltet Schlüssel im Windows-Anmeldespeicher und arbeitet die Aufräumliste ab. Datenbankzugriffe liegen in `src-tauri/src/db/model_providers.rs` (Migration 038, [ADR 104](decisions/104-agent-und-modellanbieter.md)).
+
 | Feature | Oberfläche | Core |
 |---|---|---|
 | Claude-Modellliste | `src/components/ModelPickerClaudePanel.tsx` lädt beim Öffnen mit `src/features/claude/useClaudeModels.ts`. Die zuletzt bestätigten Katalognamen liegen in `src/stores/claudeModels.ts` und beschriften die Auswahl über `src/lib/agentChoice.ts`. | `src-tauri/src/commands/claude.rs` stellt `claude_models` bereit. `agents/claude/models.rs` fragt `initialize` ab. `agents/event.rs` erhält in `ModelId` die gewählte Kennung. |

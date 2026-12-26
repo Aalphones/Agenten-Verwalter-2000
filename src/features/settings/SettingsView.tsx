@@ -29,6 +29,7 @@ import { useKonami } from '@/features/skins/useKonami';
 import { useSkinPacks } from '@/features/skins/useSkinPacks';
 import { ColorSchemeSegment } from '@/features/settings/ColorSchemeSegment';
 import { DefaultModelRow } from '@/features/settings/DefaultModelRow';
+import { ModelProvidersRow } from '@/features/settings/ModelProvidersRow';
 import { NotePlacementSegment } from '@/features/settings/NotePlacementSegment';
 import { TerminalPlacementSegment } from '@/features/settings/TerminalPlacementSegment';
 import { AutoStartBrakeSegment } from '@/features/settings/AutoStartBrakeSegment';
@@ -335,6 +336,8 @@ export function SettingsView({
             />
           </SettingRow>
         );
+      case 'modelProviders':
+        return <ModelProvidersRow />;
       case 'defaultModel':
         return (
           <DefaultModelRow

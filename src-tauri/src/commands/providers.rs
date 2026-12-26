@@ -1,0 +1,57 @@
+use std::sync::Arc;
+
+use tauri::{AppHandle, Manager};
+
+use crate::db::Database;
+use crate::providers::{ModelProviders, ProviderError, ProviderService, SaveProvider};
+
+async fn run<T: Send + 'static>(
+    app: AppHandle,
+    action: impl FnOnce(&ProviderService, &Database) -> Result<T, ProviderError> + Send + 'static,
+) -> Result<T, ProviderError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        action(
+            &app.state::<ProviderService>(),
+            &app.state::<Arc<Database>>(),
+        )
+    })
+    .await
+    .map_err(|_| ProviderError::Access)?
+}
+
+#[tauri::command]
+pub async fn providers_list(app: AppHandle) -> Result<ModelProviders, ProviderError> {
+    run(app, ProviderService::list).await
+}
+
+#[tauri::command]
+pub async fn providers_save(
+    app: AppHandle,
+    id: Option<String>,
+    expected_revision: Option<u32>,
+    name: String,
+    base_url: String,
+    new_key: Option<String>,
+) -> Result<(), ProviderError> {
+    // Der Schlüssel bleibt ein Eingabeparameter. Keine Ausgabe und kein Diagnosekontext darüber.
+    let change = SaveProvider {
+        id,
+        expected_revision,
+        name,
+        base_url,
+        new_key,
+    };
+    run(app, |providers, database| providers.save(database, change)).await
+}
+
+#[tauri::command]
+pub async fn providers_delete(
+    app: AppHandle,
+    id: String,
+    expected_revision: u32,
+) -> Result<(), ProviderError> {
+    run(app, move |providers, database| {
+        providers.delete(database, &id, expected_revision)
+    })
+    .await
+}

@@ -99,6 +99,13 @@ const ENTRY_DATA = {
     label: 'Standard-Modus',
     info: 'Wie selbstständig der Agent arbeitet und wie gründlich er nachdenkt. Gilt für neue Vorhaben; in der Session mit Umschalt + Tab bzw. über die Eingabeleiste wechselbar.',
   },
+  modelProviders: {
+    category: 'agent',
+    section: 'Modellanbieter',
+    label: 'Modellanbieter für Autark',
+    info: 'Verwaltet die HTTPS-Adressen und API-Schlüssel externer Modellanbieter. Windows speichert die Schlüssel für dein Benutzerkonto auf diesem Rechner. Die Liste zeigt an, ob ein Schlüssel gespeichert ist.',
+    keywords: 'Cloud OpenAI Venice API Schlüssel Zugangsdaten',
+  },
   markUnsourced: {
     category: 'agent',
     section: 'Agent',
