@@ -48,12 +48,13 @@ src-tauri/src/
 ## Datenbank
 
 - Schema-Änderungen nur über nummerierte Migrationen in `db/` (`db/migrations/NNN_*.sql`, in `db/migrations.rs` an die Liste hängen, nie eine bestehende ändern).
-- Datei `<Benutzerordner>\.verwalter\verwalter.db`, eine Verbindung hinter einem Mutex (`Database::with`), WAL-Modus. Wer die Datenbank unter einer Session-Sperre benutzt, nimmt erst die Session-Sperre, dann die der Datenbank — nie umgekehrt; unter `Database::with` wird keine Session gesperrt.
+- Datei `<Benutzerordner>\.verwalter\verwalter.db`, je Prozess eine Verbindung hinter einem Mutex (`Database::with`), WAL-Modus. Die App migriert beim Start. Der Autark-Prozess öffnet für Cloud-Aufrufe dieselbe vorhandene Datei mit Schema-Prüfung. Bei Zugriff unter einer Session-Sperre gilt die Reihenfolge Session-Sperre vor Datenbank-Mutex. Unter `Database::with` darf keine Session gesperrt werden.
 - rusqlite ist synchron: längere Zugriffe laufen nicht auf dem Tauri-Haupt-Thread.
 - Chat und Events werden seitenweise gelesen (Cursor), nie vollständig in den Speicher geladen.
 - Bei Modellanbieter-Änderungen gilt die Reihenfolge Dateisperre vor Datenbank-Mutex. Der Windows-Anmeldespeicher wird außerhalb des SQLite-Mutex angesprochen. API-Schlüssel gelangen ausschließlich als Eingabe über IPC. Rückgaben und Diagnosen verwenden Schlüsselstatus und feste Fehlertexte ([ADR 104](../decisions/104-agent-und-modellanbieter.md)).
 - Bei Modellkatalogen erfolgen Netzabrufe außerhalb von Dateisperre und Datenbank-Mutex. Vor der Übernahme eines Ergebnisses Aktivstatus und Revision unter der Dateisperre prüfen. Preise als exakten Dezimaltext in USD je Million Tokens führen. Mehrdeutige oder fehlende Angaben bleiben unbekannt.
 - Bei Cloud-Kosten laufen Reservierung, Versandfreigabe, Abschluss und Freigabe je in einer kurzen `IMMEDIATE`-Transaktion. Der Versand setzt einen erfolgreichen Commit der Versandfreigabe voraus. Preise und Originalbeträge bleiben Dezimaltext, die Limitrechnung verwendet aufgerundete ganzzahlige Nanodollar. Katalogabruf und Versand liegen außerhalb der Transaktion.
+- Alle Autark-Modellaufrufe laufen durch `standalone::llm::complete`. Der Cloud-Pfad prüft die gespeicherte HTTPS-Basis und die Anbieterrevision und sendet je gebuchtem Versuch genau einmal. Er wertet explizite Kostenbelege auch bei fehlerhaftem Modellinhalt aus. Werkzeugaufrufe werden erst nach erfolgreicher Buchung und vollständiger Modellantwort freigegeben.
 
 ## Typen für die UI
 

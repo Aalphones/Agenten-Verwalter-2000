@@ -22,7 +22,7 @@ use super::compact;
 use super::content;
 use super::context::{self, ContextMeasure};
 use super::hooks::{HookCall, HookVerdict, Hooks};
-use super::llm::{self, ChatRequest, Completion, LlmError, ToolCall};
+use super::llm::{self, ChatRequest, Completion, LlmError, Target, ToolCall};
 use super::mcp::{McpAccess, McpServers, is_mcp_tool};
 use super::output::{self, Output};
 use super::paths::{self, Access};
@@ -49,7 +49,7 @@ const ARGUMENTS_EXCERPT_CHARS: usize = 200;
 pub struct Shared {
     pub output: Arc<Output>,
     pub session_id: String,
-    pub base_url: String,
+    pub(crate) target: Target,
     pub context_window: u32,
     /// Gilt sofort — `set_permission_mode` erreicht auch laufende Turns.
     pub mode: Mutex<Mode>,
@@ -245,7 +245,7 @@ fn make_room(job: &mut TurnJob) -> Result<(), Outcome> {
     let Some((system, history)) = job.messages.split_first() else {
         return Ok(());
     };
-    let compacted = compact::compact(&job.shared.base_url, &job.model, history, &job.cancel, None)
+    let compacted = compact::compact(&job.shared.target, &job.model, history, &job.cancel, None)
         .map_err(|error: LlmError| match error {
             LlmError::Cancelled => Outcome::Aborted,
             LlmError::Failed(message) => Outcome::Failed(format!(
@@ -296,7 +296,7 @@ fn ask_model(job: &TurnJob) -> Result<Completion, Outcome> {
     let mut tools = job.tools.clone();
     tools.extend(job.mcp_access.definitions(&job.shared.mcp));
     let request = ChatRequest {
-        base_url: &job.shared.base_url,
+        target: &job.shared.target,
         model: &job.model,
         messages: &job.messages,
         tools: &tools,

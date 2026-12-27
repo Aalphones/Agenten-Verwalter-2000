@@ -30,6 +30,8 @@ Features: `projects` (Vorhaben), `terminal`, `sessions`, `tldr`, `chat`, `attach
 
 **Cloud-Kostengrenzen:** `src/features/settings/CloudLimitsRow.tsx` zeigt die Grenzen, verfügbaren und offenen Beträge. `src/lib/cloudLimits.ts` ruft die beiden Befehle in `commands/providers.rs` auf. `providers/budget.rs` aktualisiert bei aktiven Grenzen den Katalog und ermittelt die Kostenobergrenze. `db/cloud_costs.rs` verwaltet Zeiträume, Reservierung, Versandfreigabe und Abrechnung (Migration 040).
 
+**Modelltransport in Autark:** `src-tauri/src/agents/claude/local.rs` übergibt die Cloud-Referenz beim Prozessstart. `src-tauri/src/standalone/llm.rs` bündelt den Modellversand für Turn, Verdichtung, Subagent, Druckmodus und WebFetch. `standalone/llm/cloud.rs` bindet Cloud-Versuche an Anbieterrevision und Session und bucht sie über `db/cloud_costs.rs`. `standalone/llm/response.rs` liest Modellantwort und Abrechnungsdaten aus SSE und JSON.
+
 | Feature | Oberfläche | Core |
 |---|---|---|
 | Claude-Modellliste | `src/components/ModelPickerClaudePanel.tsx` lädt beim Öffnen mit `src/features/claude/useClaudeModels.ts`. Die zuletzt bestätigten Katalognamen liegen in `src/stores/claudeModels.ts` und beschriften die Auswahl über `src/lib/agentChoice.ts`. | `src-tauri/src/commands/claude.rs` stellt `claude_models` bereit. `agents/claude/models.rs` fragt `initialize` ab. `agents/event.rs` erhält in `ModelId` die gewählte Kennung. |

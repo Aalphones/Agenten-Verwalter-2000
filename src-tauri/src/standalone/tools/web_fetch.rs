@@ -1,4 +1,4 @@
-//! `WebFetch`: holt eine Seite und lässt das lokale Modell eine Frage dazu beantworten.
+//! `WebFetch`: holt eine Seite und lässt das Modell der Session eine Frage dazu beantworten.
 use std::io::Read;
 use std::time::Duration;
 
@@ -88,7 +88,7 @@ fn answer_question(context: &ToolContext, prompt: &str, page_text: &str) -> Resu
         json!({ "role": "user", "content": format!("{prompt}\n\n---\n{page_text}") }),
     ];
     let request = ChatRequest {
-        base_url: &context.base_url,
+        target: &context.target,
         model: &context.model,
         messages: &messages,
         tools: &[],

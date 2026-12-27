@@ -105,7 +105,7 @@ struct Session {
 }
 
 pub fn run(args: AgentArgs) -> i32 {
-    let environment = match Environment::read() {
+    let environment = match Environment::read(&args) {
         Ok(environment) => environment,
         Err(error) => {
             eprintln!("{error}");
@@ -191,7 +191,7 @@ pub fn run(args: AgentArgs) -> i32 {
         skill_roots: skill_roots.clone(),
         has_vision: environment.has_vision,
         tasks: Arc::clone(&tasks),
-        base_url: environment.base_url.clone(),
+        target: environment.target.clone(),
         model: args.model.clone(),
         context_window: environment.context_window,
     };
@@ -207,7 +207,7 @@ pub fn run(args: AgentArgs) -> i32 {
     let shared = Shared {
         output,
         session_id,
-        base_url: environment.base_url,
+        target: environment.target,
         context_window: environment.context_window,
         mode: Mutex::new(args.mode),
         hooks: Hooks::load(&home, &cwd, &add_dirs),
@@ -539,7 +539,7 @@ impl Session {
             .name("agent-compact".to_owned())
             .spawn(move || {
                 let result = compact::compact(
-                    &shared.base_url,
+                    &shared.target,
                     &model,
                     &history,
                     &thread_cancel,

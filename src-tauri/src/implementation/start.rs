@@ -423,7 +423,7 @@ fn startable_mode(
         OperatingMode::Codex => (!app.state::<AvailabilityService>().is_codex_usable())
             .then(|| CODEX_UNAVAILABLE.to_owned()),
         OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
-            local::resolve(mode, local_model)
+            local::resolve(mode, local_model, None)
                 .is_err()
                 .then(|| local_obstacle(local_model))
         }

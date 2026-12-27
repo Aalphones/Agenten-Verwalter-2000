@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 use serde_json::{Value, json};
 
 use super::content;
-use super::llm::{self, ChatRequest, LlmError};
+use super::llm::{self, ChatRequest, LlmError, Target};
 
 const SUMMARY_SYSTEM_PROMPT: &str = "You compress a coding session so that work can continue. Write a summary with these headings: Task, Decisions, Files touched, Current state, Next steps, Open questions. At most 1 500 words.";
 const SUMMARY_REQUEST: &str = "Summarize the conversation above.";
@@ -21,8 +21,8 @@ const TOOL_ROLE: &str = "tool";
 /// erhalten; alles davor fasst das Modell zusammen. Gibt es davor nichts, kürzt das Verdichten
 /// stattdessen die Werkzeug-Ergebnisse des Turns. `focus` ist ein Schwerpunkt für die
 /// Zusammenfassung.
-pub fn compact(
-    base_url: &str,
+pub(crate) fn compact(
+    target: &Target,
     model: &str,
     messages: &[Value],
     cancel: &AtomicBool,
@@ -33,7 +33,7 @@ pub fn compact(
     if head.is_empty() {
         return Ok(tail.iter().map(shortened_tool_result).collect());
     }
-    let summary = summarize(base_url, model, head, cancel, focus)?;
+    let summary = summarize(target, model, head, cancel, focus)?;
     let mut compacted: Vec<Value> = vec![
         json!({ "role": "user", "content": format!("{SUMMARY_PREFIX}{summary}") }),
         json!({ "role": "assistant", "content": SUMMARY_ACKNOWLEDGEMENT }),
@@ -43,7 +43,7 @@ pub fn compact(
 }
 
 fn summarize(
-    base_url: &str,
+    target: &Target,
     model: &str,
     head: &[Value],
     cancel: &AtomicBool,
@@ -63,7 +63,7 @@ fn summarize(
         &json!({ "role": "user", "content": request_text }),
     );
     let request = ChatRequest {
-        base_url,
+        target,
         model,
         messages: &request_messages,
         tools: &[],

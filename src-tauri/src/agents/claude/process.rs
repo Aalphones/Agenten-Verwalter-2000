@@ -45,7 +45,7 @@ pub struct SpawnOptions {
     pub add_dirs: Vec<PathBuf>,
     /// Freigaben für Ticket-Worktrees neben den Haupt-Checkouts (`worktrees::permission_rules`).
     pub allowed_rules: Vec<String>,
-    /// `Some` in der Betriebsart Claude Code + LM Studio.
+    /// Modellziel für Autark und Claude Code + LM Studio.
     pub local: Option<LocalBackend>,
     /// Ordner, in den der Agent alle Arbeitsdateien außerhalb der Repositories legen soll; der
     /// Scratchpad-Reiter zeigt genau diesen.

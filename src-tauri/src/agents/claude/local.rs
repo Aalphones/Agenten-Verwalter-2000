@@ -1,12 +1,15 @@
-//! Betriebsarten mit LM Studio: Claude Code + LM Studio (dieselbe Kommandozeile, Modellanfragen an
-//! LM Studio, ADR 016) und Autark (der eigene Agent des Verwalters, ADR 017).
+//! Modellziel für Claude Code + LM Studio und Autark.
 use std::process::Command;
 
+use serde_json::json;
+
+use crate::db::Database;
 use crate::error::CommandError;
 use crate::lmstudio;
 use crate::lmstudio::model::LocalModelKind;
 use crate::settings::model::OperatingMode;
 use crate::standalone;
+use crate::standalone::llm::CloudReference;
 
 /// LM Studio versteht jeden Schlüssel, solange „Require Authentication“ aus ist.
 const AUTH_TOKEN: &str = "lmstudio";
@@ -20,7 +23,7 @@ pub enum LocalProgram {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalBackend {
-    pub base_url: String,
+    destination: Destination,
     pub model: String,
     pub context_window: u32,
     pub program: LocalProgram,
@@ -28,12 +31,34 @@ pub struct LocalBackend {
     pub has_vision: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Destination {
+    Local(String),
+    Cloud(CloudReference),
+}
+
 /// `Ok(None)` bei Claude, Codex und Gemini. Fragt LM Studio (höchstens 3 s) — nie unter einer
 /// Session-Sperre aufrufen.
-pub fn resolve(
+pub(crate) fn resolve(
     mode: OperatingMode,
     local_model: Option<&str>,
+    cloud: Option<(&CloudReference, &Database)>,
 ) -> Result<Option<LocalBackend>, CommandError> {
+    if let Some((reference, database)) = cloud {
+        if mode != OperatingMode::Standalone {
+            return Err(CommandError::LocalModelUnavailable(
+                "Cloud-Modelle sind in der Betriebsart Autark verfügbar.".to_owned(),
+            ));
+        }
+        let (context_window, has_vision) = reference.model_metadata(database)?;
+        return Ok(Some(LocalBackend {
+            destination: Destination::Cloud(reference.clone()),
+            model: reference.model_id.clone(),
+            context_window,
+            program: LocalProgram::Standalone,
+            has_vision,
+        }));
+    }
     let program = match mode {
         OperatingMode::Claude | OperatingMode::Codex | OperatingMode::Gemini => return Ok(None),
         OperatingMode::ClaudeCodeLocal => LocalProgram::ClaudeCode,
@@ -56,7 +81,7 @@ pub fn resolve(
         )));
     }
     Ok(Some(LocalBackend {
-        base_url,
+        destination: Destination::Local(base_url),
         model,
         context_window: found
             .loaded_context_length
@@ -66,12 +91,22 @@ pub fn resolve(
     }))
 }
 
-/// Setzt die Umgebung des Kindprozesses für LM Studio.
+/// Setzt das Modellziel des Kindprozesses. Cloud-Startargumente enthalten ausschließlich die
+/// Referenz. Den Schlüssel holt Autark erst für den Versand.
 pub fn apply(command: &mut Command, backend: &LocalBackend) {
+    let base_url = match &backend.destination {
+        Destination::Local(base_url) => base_url,
+        Destination::Cloud(reference) => {
+            command
+                .arg(standalone::args::CLOUD_TARGET_OPTION)
+                .arg(json!(reference).to_string());
+            return;
+        }
+    };
     let context_window = backend.context_window.to_string();
     if backend.program == LocalProgram::Standalone {
         command
-            .env(standalone::BASE_URL_VARIABLE, &backend.base_url)
+            .env(standalone::BASE_URL_VARIABLE, base_url)
             .env(standalone::CONTEXT_WINDOW_VARIABLE, context_window)
             .env(
                 standalone::VISION_VARIABLE,
@@ -80,7 +115,7 @@ pub fn apply(command: &mut Command, backend: &LocalBackend) {
         return;
     }
     command
-        .env("ANTHROPIC_BASE_URL", &backend.base_url)
+        .env("ANTHROPIC_BASE_URL", base_url)
         .env("ANTHROPIC_AUTH_TOKEN", AUTH_TOKEN)
         .env("CLAUDE_CODE_ATTRIBUTION_HEADER", "0")
         // Keine Garantie, dass nichts an Anthropic geht (ADR 016), aber gemessen blieb damit der

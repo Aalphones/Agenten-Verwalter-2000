@@ -1,11 +1,11 @@
 //! Das Werkzeug `Agent`: ein Subagent mit eigenem Verlauf, eigenem Werkzeug-Kontext und eigenem
-//! Abbruch, im selben Prozess und gegen dasselbe lokale Modell. Er läuft immer in einem eigenen
+//! Abbruch, im selben Prozess und mit demselben Modellziel samt Kostenbuchung. Er läuft in einem
 //! Thread — im Vordergrund wartet der Hauptagent auf ihn und reicht Esc weiter, im Hintergrund
 //! kehrt das Werkzeug sofort zurück und der Bericht kommt als neue Nachricht in die Schlange.
 //!
 //! Laufen Hauptagent und Hintergrund-Subagent gleichzeitig, reiht LM Studio ihre Anfragen ein
 //! (gleichzeitige Anfragen sind dort beim Benutzer auf 1–2 gestellt). Die Wartezeit in dieser
-//! Schlange trägt `llm::complete` mit: es begrenzt nur den Verbindungsaufbau.
+//! Schlange trägt der lokale Versandweg in `llm::complete` mit.
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};

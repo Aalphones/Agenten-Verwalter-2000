@@ -15,7 +15,7 @@ const SCHEMA_NAME: &str = "answer";
 /// Eine Zeile `result` auf stdout, Exit 0 — auch bei einem Fehler des Modells; der steht dann in
 /// der Zeile. Nur fehlende Umgebung und fehlerhafte Argumente enden mit `EXIT_START_FAILED`.
 pub fn run(args: &AgentArgs) -> i32 {
-    let environment = match Environment::read() {
+    let environment = match Environment::read(args) {
         Ok(environment) => environment,
         Err(error) => {
             eprintln!("{error}");
@@ -63,7 +63,7 @@ fn answer(
         "json_schema": { "name": SCHEMA_NAME, "strict": true, "schema": schema },
     });
     let request = ChatRequest {
-        base_url: &environment.base_url,
+        target: &environment.target,
         model: &args.model,
         messages: &messages,
         tools: &[],

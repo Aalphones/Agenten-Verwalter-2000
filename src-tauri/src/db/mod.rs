@@ -40,13 +40,15 @@ use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::Instant;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::diagnostics;
 use crate::error::CommandError;
+
+pub(crate) const FILE_NAME: &str = "verwalter.db";
 
 pub struct Database {
     connection: Mutex<Connection>,
@@ -64,6 +66,16 @@ impl Database {
         )?;
         migrations::run(&mut connection)?;
         Ok(Database {
+            connection: Mutex::new(connection),
+        })
+    }
+
+    /// Für den Agentenprozess. Die App besitzt die Migration und öffnet die Datei zuerst.
+    pub(crate) fn open_existing(path: &Path) -> Result<Self, CommandError> {
+        let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        migrations::require_current(&connection)?;
+        connection.execute_batch("PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;")?;
+        Ok(Self {
             connection: Mutex::new(connection),
         })
     }

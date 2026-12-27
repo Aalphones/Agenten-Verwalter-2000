@@ -68,7 +68,9 @@ pub(crate) fn mark_stale(connection: &Connection, id: &str) -> rusqlite::Result<
 
 pub(crate) fn current_entry(
     connection: &Connection,
-    quote: &crate::providers::budget::Quote,
+    provider_id: &str,
+    revision: u32,
+    model_id: &str,
 ) -> rusqlite::Result<Option<String>> {
     connection
         .query_row(
@@ -76,7 +78,7 @@ pub(crate) fn current_entry(
          JOIN model_catalogs catalog USING (provider_id, revision)
          WHERE entries.provider_id = ?1 AND entries.revision = ?2 AND entries.model_id = ?3
            AND catalog.refresh_failed = 0",
-            params![quote.provider_id, quote.revision, quote.model_id],
+            params![provider_id, revision, model_id],
             |row| row.get(0),
         )
         .optional()

@@ -70,8 +70,8 @@ pub struct ToolContext {
     pub has_vision: bool,
     /// Hintergrundaufgaben der Session; sie überdauern den Turn, der sie gestartet hat.
     pub tasks: Arc<Tasks>,
-    /// Das Modell und sein Server — `WebFetch` fragt es nach der Seite.
-    pub base_url: String,
+    /// Dasselbe Modellziel für die Zusammenfassung einer Seite durch `WebFetch`.
+    pub(crate) target: super::llm::Target,
     pub model: String,
     pub context_window: u32,
 }
@@ -91,7 +91,7 @@ impl ToolContext {
             skill_roots: self.skill_roots.clone(),
             has_vision: self.has_vision,
             tasks: Arc::clone(&self.tasks),
-            base_url: self.base_url.clone(),
+            target: self.target.clone(),
             model: self.model.clone(),
             context_window: self.context_window,
         }

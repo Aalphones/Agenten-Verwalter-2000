@@ -64,3 +64,13 @@ pub fn run(connection: &mut Connection) -> Result<(), CommandError> {
     }
     Ok(())
 }
+
+pub(super) fn require_current(connection: &Connection) -> Result<(), CommandError> {
+    let version: u32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    if usize::try_from(version).ok() != Some(MIGRATIONS.len()) {
+        return Err(CommandError::Database(
+            "Die Autark-Datenbank hat eine andere Schema-Version als der Agent.".to_owned(),
+        ));
+    }
+    Ok(())
+}

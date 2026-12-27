@@ -607,7 +607,7 @@ impl SessionRegistry {
             let state = session.lock();
             (state.operating_mode, state.local_model.clone())
         };
-        let backend = local::resolve(operating_mode, local_model.as_deref())?;
+        let backend = local::resolve(operating_mode, local_model.as_deref(), None)?;
         Ok((operating_mode, backend))
     }
 
@@ -662,7 +662,7 @@ impl SessionRegistry {
             mode,
         } = request;
         // Vor dem Workspace: ein Fehler (LM Studio aus) lässt nichts zurück.
-        let backend = local::resolve(operating_mode, local_model.as_deref())?;
+        let backend = local::resolve(operating_mode, local_model.as_deref(), None)?;
         if let Some(agent) = operating_mode.translator() {
             translator::find_exe(agent)?;
         } else if !is_standalone(backend.as_ref()) {

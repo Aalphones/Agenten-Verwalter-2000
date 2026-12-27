@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
+use super::llm::CloudReference;
 use crate::agents::event::{Effort, Mode};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +21,7 @@ pub struct AgentArgs {
     /// reicht nicht: der Verwalter startet auch Sessions mit `-p`.
     pub print: bool,
     pub model: String,
+    pub(crate) cloud_target: Option<CloudReference>,
     pub mode: Mode,
     pub start: Start,
     pub add_dirs: Vec<PathBuf>,
@@ -39,9 +41,11 @@ pub struct AgentArgs {
 }
 
 const OPTION_PREFIX: &str = "--";
+pub(crate) const CLOUD_TARGET_OPTION: &str = "--cloud-target";
 
 pub fn parse(args: &[String]) -> Result<AgentArgs, String> {
     let mut model: Option<String> = None;
+    let mut cloud_target = None;
     let mut mode = Mode::Manual;
     let mut start = Start::None;
     let mut add_dirs: Vec<PathBuf> = Vec::new();
@@ -69,6 +73,13 @@ pub fn parse(args: &[String]) -> Result<AgentArgs, String> {
             }
             "--effort" => effort = effort_from_cli(&value_of(args, &mut index)?),
             "--model" => model = Some(value_of(args, &mut index)?),
+            CLOUD_TARGET_OPTION => {
+                let target = value_of(args, &mut index)?;
+                cloud_target = Some(
+                    serde_json::from_str(&target)
+                        .map_err(|_| "Die Cloud-Referenz ist ungültig.".to_owned())?,
+                );
+            }
             "--permission-mode" => mode = parse_mode(&value_of(args, &mut index)?)?,
             "--session-id" => start = Start::New(session_id(value_of(args, &mut index)?)?),
             "--resume" => start = Start::Resume(session_id(value_of(args, &mut index)?)?),
@@ -93,6 +104,7 @@ pub fn parse(args: &[String]) -> Result<AgentArgs, String> {
     Ok(AgentArgs {
         print,
         model,
+        cloud_target,
         mode,
         start,
         add_dirs,

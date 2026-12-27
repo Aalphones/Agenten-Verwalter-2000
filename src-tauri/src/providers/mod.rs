@@ -3,6 +3,7 @@ pub mod budget;
 mod catalog;
 mod credentials;
 
+pub(crate) use catalog::{CatalogModel, VENICE, json_decimal};
 pub use catalog::{ProviderCatalog, ProviderVerification};
 
 use std::fs::{File, OpenOptions};
@@ -288,7 +289,7 @@ fn cleanup(database: &Database) {
     }
 }
 
-fn normalize_url(input: &str) -> Result<String, ProviderError> {
+pub(crate) fn normalize_url(input: &str) -> Result<String, ProviderError> {
     let input = input.trim();
     let (scheme, rest) = input.split_once("://").ok_or(ProviderError::InvalidUrl)?;
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();

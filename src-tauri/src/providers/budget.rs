@@ -4,7 +4,10 @@ use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{ProviderService, catalog::CatalogModel};
+use super::{
+    ProviderError, ProviderService,
+    catalog::{CatalogModel, ProviderCatalog},
+};
 use crate::db::{Database, cloud_costs, model_catalogs};
 
 const NANODOLLARS: u128 = 1_000_000_000;
@@ -105,7 +108,12 @@ impl Quote {
             return Err(BudgetError::StaleCatalog);
         }
         let bound = self.bound.as_ref().ok_or(BudgetError::UnknownCeiling)?;
-        let entry = model_catalogs::current_entry(connection, self)?;
+        let entry = model_catalogs::current_entry(
+            connection,
+            &self.provider_id,
+            self.revision,
+            &self.model_id,
+        )?;
         if entry.as_deref() != Some(&bound.catalog_entry) {
             return Err(BudgetError::StaleCatalog);
         }
@@ -123,41 +131,76 @@ impl ProviderService {
         model_id: &str,
         request: Option<RequestBounds>,
     ) -> Result<Quote, BudgetError> {
-        let refresh = database
-            .with(|connection| Ok(cloud_costs::limits_enabled(connection)))
-            .map_err(|_| BudgetError::Database)??;
+        let refresh = limits_enabled(database)?;
         let catalog = self
             .models(database, provider_id, refresh)
-            .map_err(|error| {
-                if matches!(error, super::ProviderError::Conflict) {
-                    BudgetError::ProviderChanged
-                } else {
-                    BudgetError::Database
-                }
-            })?;
-        let model = catalog.models.iter().find(|model| model.id == model_id);
-        if catalog.error.is_none() && model.is_some_and(|model| model.offline) {
-            return Err(BudgetError::Offline);
-        }
-        let current = catalog.catalog_revision == Some(catalog.revision)
-            && catalog.error.is_none()
-            && catalog.fetched_at.is_some();
-        let bound = if current {
-            model
-                .zip(request)
-                .and_then(|(model, request)| bound(model, request))
-        } else {
-            None
-        };
-        Ok(Quote {
+            .map_err(catalog_error)?;
+        Ok(quote(provider_id, model_id, &catalog, refresh, request)?.0)
+    }
+
+    pub(crate) fn chat_quote(
+        &self,
+        database: &Database,
+        provider_id: &str,
+        revision: u32,
+        model_id: &str,
+        request: Option<RequestBounds>,
+    ) -> Result<(Quote, Option<CatalogModel>, bool), BudgetError> {
+        let refresh = limits_enabled(database)?;
+        let catalog = self
+            .models_at_revision(database, provider_id, revision, refresh)
+            .map_err(catalog_error)?;
+        let (quote, model) = quote(provider_id, model_id, &catalog, refresh, request)?;
+        Ok((quote, model.cloned(), refresh))
+    }
+}
+
+fn limits_enabled(database: &Database) -> Result<bool, BudgetError> {
+    database
+        .with(|connection| Ok(cloud_costs::limits_enabled(connection)))
+        .map_err(|_| BudgetError::Database)?
+}
+
+fn catalog_error(error: ProviderError) -> BudgetError {
+    match error {
+        ProviderError::Conflict => BudgetError::ProviderChanged,
+        _ => BudgetError::Database,
+    }
+}
+
+fn quote<'a>(
+    provider_id: &str,
+    model_id: &str,
+    catalog: &'a ProviderCatalog,
+    refreshed: bool,
+    request: Option<RequestBounds>,
+) -> Result<(Quote, Option<&'a CatalogModel>), BudgetError> {
+    let matching_revision = catalog.catalog_revision == Some(catalog.revision);
+    let model = matching_revision
+        .then(|| catalog.models.iter().find(|model| model.id == model_id))
+        .flatten();
+    if model.is_some_and(|model| model.offline) {
+        return Err(BudgetError::Offline);
+    }
+    let current = matching_revision && catalog.error.is_none() && catalog.fetched_at.is_some();
+    let bound = if current {
+        model
+            .zip(request)
+            .and_then(|(model, request)| bound(model, request))
+    } else {
+        None
+    };
+    Ok((
+        Quote {
             provider_id: provider_id.to_owned(),
             revision: catalog.revision,
             model_id: model_id.to_owned(),
-            fetched_at: catalog.fetched_at,
-            catalog_refreshed: refresh && current,
+            fetched_at: catalog.fetched_at.clone(),
+            catalog_refreshed: refreshed && current,
             bound,
-        })
-    }
+        },
+        model,
+    ))
 }
 
 fn bound(model: &CatalogModel, request: RequestBounds) -> Option<Bound> {

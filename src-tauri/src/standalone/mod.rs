@@ -1,6 +1,5 @@
 //! Der eigene Agent der Betriebsart Autark (ADR 017): spricht den Ausschnitt des Zeilenprotokolls
-//! der Claude-Kommandozeile, den der Verwalter liest, und fragt ein OpenAI-kompatibles Modell
-//! (LM Studio).
+//! der Claude-Kommandozeile, den der Verwalter liest, und fragt ein OpenAI-kompatibles Modell.
 pub mod agents;
 pub mod args;
 pub mod compact;
@@ -28,6 +27,11 @@ pub mod turn;
 use std::env;
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::Arc;
+
+use self::args::{AgentArgs, Start};
+use self::llm::{CloudConnection, Target};
+use crate::filesystem::workspace::DATA_DIR_NAME;
 
 /// Erstes Argument von `verwalter.exe`, das statt der App den Agenten startet.
 pub const SUBCOMMAND: &str = "agent";
@@ -43,7 +47,6 @@ pub const SCRATCHPAD_VARIABLE: &str = "VERWALTER_AGENT_SCRATCHPAD";
 /// Exit-Code bei fehlerhaften Argumenten, fehlender Umgebung oder unlesbarem Transkript.
 pub const EXIT_START_FAILED: i32 = 2;
 
-const DATA_DIR: &str = ".verwalter";
 const AGENT_DIR: &str = "agent";
 const TRANSCRIPT_EXTENSION: &str = "jsonl";
 const SCRATCHPAD_DIR: &str = "scratchpad";
@@ -74,9 +77,9 @@ pub fn run(args: Vec<String>) -> i32 {
     session::run(parsed)
 }
 
-/// Was der Verwalter dem Agenten über die Umgebung mitgibt (`agents::claude::local::apply`).
-pub struct Environment {
-    pub base_url: String,
+/// Modellziel und lokale Umgebung des Agentenprozesses.
+pub(crate) struct Environment {
+    pub target: Target,
     pub context_window: u32,
     /// Fehlt die Variable, versteht das Modell keine Bilder.
     pub has_vision: bool,
@@ -85,7 +88,32 @@ pub struct Environment {
 }
 
 impl Environment {
-    pub fn read() -> Result<Environment, String> {
+    pub fn read(args: &AgentArgs) -> Result<Self, String> {
+        let scratchpad = env::var_os(SCRATCHPAD_VARIABLE)
+            .filter(|value: &OsString| !value.is_empty())
+            .map(PathBuf::from);
+        if let Some(reference) = &args.cloud_target {
+            let session_matches = match &args.start {
+                Start::New(id) | Start::Resume(id) => *id == reference.session_id,
+                Start::None => args.print,
+            };
+            if !session_matches || args.model != reference.model_id {
+                return Err(
+                    "Die Cloud-Referenz passt nicht zur Session oder zum Modell.".to_owned(),
+                );
+            }
+            let data_dir = home_dir()
+                .ok_or_else(|| "Benutzerordner unbekannt".to_owned())?
+                .join(DATA_DIR_NAME);
+            let (cloud, context_window, has_vision) =
+                CloudConnection::open(&data_dir, reference.clone())?;
+            return Ok(Self {
+                target: Target::Cloud(Arc::new(cloud)),
+                context_window,
+                has_vision,
+                scratchpad,
+            });
+        }
         let base_url = env::var(BASE_URL_VARIABLE)
             .ok()
             .map(|value: String| value.trim().trim_end_matches('/').to_owned())
@@ -96,11 +124,8 @@ impl Environment {
             .and_then(|value: String| value.trim().parse::<u32>().ok())
             .ok_or_else(|| format!("{CONTEXT_WINDOW_VARIABLE} fehlt oder ist keine Ganzzahl"))?;
         let has_vision = env::var(VISION_VARIABLE).is_ok_and(|value: String| value.trim() == "1");
-        let scratchpad = env::var_os(SCRATCHPAD_VARIABLE)
-            .filter(|value: &OsString| !value.is_empty())
-            .map(PathBuf::from);
-        Ok(Environment {
-            base_url,
+        Ok(Self {
+            target: Target::Local(base_url),
             context_window,
             has_vision,
             scratchpad,
@@ -109,7 +134,7 @@ impl Environment {
 }
 
 fn agent_dir() -> Option<PathBuf> {
-    Some(home_dir()?.join(DATA_DIR).join(AGENT_DIR))
+    Some(home_dir()?.join(DATA_DIR_NAME).join(AGENT_DIR))
 }
 
 pub(crate) fn home_dir() -> Option<PathBuf> {

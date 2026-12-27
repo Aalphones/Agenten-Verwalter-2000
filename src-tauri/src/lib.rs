@@ -90,8 +90,6 @@ use usage::UsageService;
 use vault::VaultService;
 use voice::VoiceService;
 
-const DATABASE_FILE: &str = "verwalter.db";
-
 /// Füllt das Laufzeit-Gedächtnis einmalig aus den alten Hintergrund-Einträgen. Ein Fehler geht
 /// ins Protokoll, die App startet weiter.
 fn start_runs_backfill(database: Arc<Database>) {
@@ -132,7 +130,7 @@ pub fn run() {
             diagnostics::log_start(app.handle());
             // Ohne Datenbank startet die App nicht: ein stiller Weiterlauf verlöre jede Session beim Beenden.
             let database = Arc::new(Database::open(
-                &data_dir(app.handle())?.join(DATABASE_FILE),
+                &data_dir(app.handle())?.join(db::FILE_NAME),
             )?);
             let providers = providers::ProviderService::new(&data_dir(app.handle())?);
             providers.recover(&database);

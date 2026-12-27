@@ -7,7 +7,7 @@ OpenAI-kompatible Anbieter im vorhandenen Autark-Agenten je Session oder Station
 | 1 | [Anbieter und Schlüssel verwalten](phase-1-anbieter.md) | heikel | complete |
 | 2 | [Modellkataloge vereinheitlichen](phase-2-katalog.md) | standard | complete |
 | 3 | [Kosten reservieren und verbuchen](phase-3-budget.md) | heikel | complete |
-| 4 | [Autark mit Cloud-Modellen verbinden](phase-4-transport.md) | heikel | pending |
+| 4 | [Autark mit Cloud-Modellen verbinden](phase-4-transport.md) | heikel | complete |
 | 5 | [Cloud in Sessions und Stationen wählen](phase-5-auswahl.md) | heikel | pending |
 | 6 | [Verbrauch anzeigen und Auslieferung abschließen](phase-6-verbrauch.md) | standard | pending |
 

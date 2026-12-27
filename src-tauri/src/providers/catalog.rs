@@ -15,7 +15,7 @@ use crate::db::Database;
 use crate::db::model_catalogs::{self, Snapshot};
 use crate::db::model_providers::{self, ProviderRow};
 
-const VENICE: &str = "https://api.venice.ai/api/v1";
+pub(crate) const VENICE: &str = "https://api.venice.ai/api/v1";
 const MAX_RESPONSE_BYTES: u64 = 2 * 1024 * 1024;
 const NON_TEXT_TYPES: &[&str] = &[
     "asr",
@@ -37,11 +37,11 @@ const NON_TEXT_TYPES: &[&str] = &[
 #[serde(rename_all = "camelCase")]
 pub struct CatalogModel {
     pub(super) id: String,
-    pub(super) context_tokens: Option<u32>,
-    pub(super) max_output: Option<u32>,
-    tools: Option<bool>,
-    vision: Option<bool>,
-    pub(super) offline: bool,
+    pub(crate) context_tokens: Option<u32>,
+    pub(crate) max_output: Option<u32>,
+    pub(crate) tools: Option<bool>,
+    pub(crate) vision: Option<bool>,
+    pub(crate) offline: bool,
     pub(super) input_usd_per_million: Option<String>,
     pub(super) output_usd_per_million: Option<String>,
     pub(super) cache_read_usd_per_million: Option<String>,
@@ -94,7 +94,7 @@ pub struct ProviderVerification {
     status: KeyStatus,
 }
 
-type CatalogResult = Result<ProviderCatalog, ProviderError>;
+pub(super) type CatalogResult = Result<ProviderCatalog, ProviderError>;
 
 struct Flight {
     revision: u32,
@@ -107,6 +107,16 @@ pub(super) struct CatalogRequests(Mutex<HashMap<String, Flight>>);
 impl ProviderService {
     pub fn models(&self, database: &Database, id: &str, refresh: bool) -> CatalogResult {
         let revision = active_provider(database, id)?.revision;
+        self.models_at_revision(database, id, revision, refresh)
+    }
+
+    pub(super) fn models_at_revision(
+        &self,
+        database: &Database,
+        id: &str,
+        revision: u32,
+        refresh: bool,
+    ) -> CatalogResult {
         loop {
             let mut requests = self
                 .catalog_requests
@@ -250,6 +260,16 @@ impl ProviderService {
             current_at_revision(connection, Some(id), Some(revision))?;
             Ok(())
         })
+    }
+
+    pub(crate) fn chat_key(
+        &self,
+        database: &Database,
+        id: &str,
+        revision: u32,
+    ) -> Result<String, ProviderError> {
+        let (_, key) = self.request_credentials(database, id, revision)?;
+        key?.ok_or(ProviderError::KeyRequired)
     }
 
     fn request_credentials(
@@ -404,9 +424,8 @@ fn parse_models(body: &Value, venice: bool, key: &str) -> Result<Vec<CatalogMode
                 )
             })
         });
-        let price = |field: &str| {
-            flat_pricing.and_then(|fields| usd_per_million(&fields.get(field)?["usd"]))
-        };
+        let price =
+            |field: &str| flat_pricing.and_then(|fields| json_decimal(&fields.get(field)?["usd"]));
         models.push(CatalogModel {
             id: id.to_owned(),
             context_tokens: positive_tokens(&spec["availableContextTokens"]),
@@ -441,7 +460,7 @@ fn positive_tokens(value: &Value) -> Option<u32> {
         .filter(|count| *count > 0)
 }
 
-fn usd_per_million(value: &Value) -> Option<String> {
+pub(crate) fn json_decimal(value: &Value) -> Option<String> {
     // arbitrary_precision erhält die JSON-Ziffern. Exponenten werden ohne Rundung aufgelöst.
     let number = value.as_number()?.to_string();
     if number.starts_with('-') || number.len() > 64 {
