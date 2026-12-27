@@ -1,0 +1,47 @@
+.cloud-limits {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-xs);
+
+  &__fields,
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm);
+  }
+
+  &__fields > div {
+    display: grid;
+    gap: var(--space-2xs);
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-fg-secondary);
+  }
+
+  p[role='alert'] {
+    color: var(--color-status-error);
+  }
+
+  input,
+  button {
+    padding: var(--space-xs) var(--space-sm);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-base);
+  }
+
+  input {
+    width: 14ch;
+    color: var(--color-fg-primary);
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-hover);
+    }
+  }
+}

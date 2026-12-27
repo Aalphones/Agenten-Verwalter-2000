@@ -65,3 +65,19 @@ pub(crate) fn mark_stale(connection: &Connection, id: &str) -> rusqlite::Result<
     )?;
     Ok(())
 }
+
+pub(crate) fn current_entry(
+    connection: &Connection,
+    quote: &crate::providers::budget::Quote,
+) -> rusqlite::Result<Option<String>> {
+    connection
+        .query_row(
+            "SELECT entries.details FROM model_catalog_entries entries
+         JOIN model_catalogs catalog USING (provider_id, revision)
+         WHERE entries.provider_id = ?1 AND entries.revision = ?2 AND entries.model_id = ?3
+           AND catalog.refresh_failed = 0",
+            params![quote.provider_id, quote.revision, quote.model_id],
+            |row| row.get(0),
+        )
+        .optional()
+}

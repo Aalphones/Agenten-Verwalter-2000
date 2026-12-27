@@ -1,9 +1,9 @@
 # STATE
 
 **Aktiver Plan:** [Modellanbieter für Autark](docs/planning/2026-12-26_modellanbieter/README.md)
-**Phase:** 2/6 abgeschlossen — Modellkataloge vereinheitlichen
-**Nächster Schritt:** Phase 3 — [Kosten reservieren und verbuchen](docs/planning/2026-12-26_modellanbieter/phase-3-budget.md)
-**Prüfstand:** Prüfkette Exit 0 und fünf lokale Katalog-Prüffälle bestanden. 🟡 Desktop-Ansicht und authentifizierte Venice-Schlüsselprüfung nicht live geprüft. Einzelheiten stehen im [Report-Back](docs/planning/2026-12-26_modellanbieter/phase-2-katalog.md#report-back).
+**Phase:** 3/6 abgeschlossen — Kosten reservieren und verbuchen
+**Nächster Schritt:** Phase 4 — [Autark mit Cloud-Modellen verbinden](docs/planning/2026-12-26_modellanbieter/phase-4-transport.md)
+**Prüfstand:** Prüfkette Exit 0 und acht Prüffälle auf einer isolierten Datenbankkopie bestanden. 🟡 Desktop-Ansicht und Anbieterversand sind live ungeprüft. Einzelheiten stehen im [Report-Back](docs/planning/2026-12-26_modellanbieter/phase-3-budget.md#report-back).
 
 **Zuletzt archiviert (Gemini als Betriebsart):** [docs/archive/2026-12/2026-12-23_gemini/README.md](docs/archive/2026-12/2026-12-23_gemini/README.md) (ADR 103, Migration 037), Release `v1.7.0` — alle acht Phasen complete, Prüfkette, `cargo check --release` und 85 Tests grün. 🟡 Nicht in der laufenden App gelaufen; Sessions, Stationen und der umgebaute Codex-Weg zeigen sich erst im Betrieb (Follow-ups).
 

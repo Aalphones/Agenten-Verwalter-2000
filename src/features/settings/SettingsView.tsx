@@ -30,6 +30,7 @@ import { useSkinPacks } from '@/features/skins/useSkinPacks';
 import { ColorSchemeSegment } from '@/features/settings/ColorSchemeSegment';
 import { DefaultModelRow } from '@/features/settings/DefaultModelRow';
 import { ModelProvidersRow } from '@/features/settings/ModelProvidersRow';
+import { CloudLimitsRow } from '@/features/settings/CloudLimitsRow';
 import { NotePlacementSegment } from '@/features/settings/NotePlacementSegment';
 import { TerminalPlacementSegment } from '@/features/settings/TerminalPlacementSegment';
 import { AutoStartBrakeSegment } from '@/features/settings/AutoStartBrakeSegment';
@@ -338,6 +339,8 @@ export function SettingsView({
         );
       case 'modelProviders':
         return <ModelProvidersRow />;
+      case 'cloudLimits':
+        return <CloudLimitsRow />;
       case 'defaultModel':
         return (
           <DefaultModelRow

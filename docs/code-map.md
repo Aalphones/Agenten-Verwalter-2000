@@ -28,6 +28,8 @@ Features: `projects` (Vorhaben), `terminal`, `sessions`, `tldr`, `chat`, `attach
 
 **Modellanbieter für Autark:** `src/features/settings/ModelProvidersRow.tsx` und `ModelProviderDialog.tsx` verwalten Anbieter. `ModelCatalogDialog.tsx` zeigt den Katalog und den geprüften Schlüsselstatus des geöffneten Anbieters. Der Wrapper `src/lib/providers.ts` ruft `src-tauri/src/commands/providers.rs` auf. `src-tauri/src/providers/` prüft Adressen und Revisionen, verwaltet Schlüssel im Windows-Anmeldespeicher und arbeitet die Aufräumliste ab. `providers/catalog.rs` bündelt Abrufe, normalisiert die Modellangaben und prüft Venice-Schlüssel. SQLite-Zugriffe liegen in `db/model_providers.rs` und `db/model_catalogs.rs` (Migrationen 038 und 039, [ADR 104](decisions/104-agent-und-modellanbieter.md)).
 
+**Cloud-Kostengrenzen:** `src/features/settings/CloudLimitsRow.tsx` zeigt die Grenzen, verfügbaren und offenen Beträge. `src/lib/cloudLimits.ts` ruft die beiden Befehle in `commands/providers.rs` auf. `providers/budget.rs` aktualisiert bei aktiven Grenzen den Katalog und ermittelt die Kostenobergrenze. `db/cloud_costs.rs` verwaltet Zeiträume, Reservierung, Versandfreigabe und Abrechnung (Migration 040).
+
 | Feature | Oberfläche | Core |
 |---|---|---|
 | Claude-Modellliste | `src/components/ModelPickerClaudePanel.tsx` lädt beim Öffnen mit `src/features/claude/useClaudeModels.ts`. Die zuletzt bestätigten Katalognamen liegen in `src/stores/claudeModels.ts` und beschriften die Auswahl über `src/lib/agentChoice.ts`. | `src-tauri/src/commands/claude.rs` stellt `claude_models` bereit. `agents/claude/models.rs` fragt `initialize` ab. `agents/event.rs` erhält in `ModelId` die gewählte Kennung. |

@@ -375,6 +375,7 @@ fn main() -> Result<(), ts_rs::ExportError> {
     ForecastKind::export_all(&cfg)?;
     QuotaForecast::export_all(&cfg)?;
     SessionOverview::export_all(&cfg)?;
+    verwalter_lib::db::cloud_costs::CloudLimits::export_all(&cfg)?;
     ModelProviders::export_all(&cfg)?;
     ProviderCatalog::export_all(&cfg)?;
     ProviderVerification::export_all(&cfg)?;

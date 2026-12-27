@@ -5,6 +5,7 @@
 //! darf deshalb kein Code eine Session sperren.
 pub mod background;
 pub mod chat_entries;
+pub mod cloud_costs;
 pub mod consumption;
 pub mod consumption_kpis;
 pub mod design_candidates;

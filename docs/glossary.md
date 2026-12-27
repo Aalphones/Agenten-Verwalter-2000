@@ -6,6 +6,8 @@ Ein Begriff = eine Bedeutung. Code, Doku und Oberfläche verwenden diese Begriff
 |---|---|
 | **Modellanbieter** | Externer OpenAI-kompatibler Dienst für Modellantworten in Autark. Die Anbieter-ID identifiziert eine feste HTTPS-Basisadresse. Ein Adresswechsel erzeugt eine neue ID. Der API-Schlüssel liegt im Windows-Anmeldespeicher ([ADR 104](decisions/104-agent-und-modellanbieter.md)). |
 | **Modellkatalog** | Letzte erfolgreiche Liste der Textmodelle eines Modellanbieters. Eine Modell-ID gilt innerhalb dieses Anbieters. Nach einem fehlgeschlagenen Abruf bleibt der gespeicherte Stand veraltet sichtbar. Fehlende Preise und Fähigkeiten erscheinen als unbekannt. |
+| **Cloud-Kostengrenzen** | Optionale USD-Grenzen je lokalem Tag und Kalendermonat für alle Cloud-Modellanfragen dieses Verwalters. Reservierte und offene Beträge zählen bis zur eindeutigen Abrechnung mit. |
+| **Cloud-Kostenbeleg** | Buchung eines Übertragungsversuchs mit Zeit, Anbieter, Modell, Kostenobergrenze und Abrechnung. Eine offene Buchung behält den Zeitraum des Versands und ihre Reservierung auch nach einem Neustart. |
 | **Claude-Modellkennung** | Der gespeicherte Wert aus der Modellliste von Claude Code. Ein Alias wie `opus` folgt der Version des Anbieters. Eine Versionskennung wie `claude-opus-5-5` bleibt fest. `opusplan` bleibt als bisherige Auswahl gültig. |
 | **Vorhaben** | Eine Aufgabe (z. B. „Plan XYZ umsetzen“) mit ihren Repositories, ihrem Workspace und ihren Sessions. Die zentrale Einheit der App. Im Code `project` ([ADR 011](decisions/011-vorhaben-und-sessions.md)). |
 | **Übersicht (Vorhaben)** | Hauptansicht eines Vorhabens: TL;DR, Repositories, Sessions, „Neue Session“; Reiter „Übersicht · Dateien · Artefakte“. |

@@ -3,6 +3,8 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
 use crate::db::Database;
+use crate::db::cloud_costs::{self, CloudLimits};
+use crate::providers::budget::BudgetError;
 use crate::providers::{
     ModelProviders, ProviderCatalog, ProviderError, ProviderService, ProviderVerification,
     SaveProvider,
@@ -80,4 +82,34 @@ pub async fn providers_delete(
         providers.delete(database, &id, expected_revision)
     })
     .await
+}
+
+#[tauri::command]
+pub async fn cloud_limits_get(app: AppHandle) -> Result<CloudLimits, BudgetError> {
+    run_budget(app, cloud_costs::get).await
+}
+
+#[tauri::command]
+pub async fn cloud_limits_set(
+    app: AppHandle,
+    day_usd: Option<String>,
+    month_usd: Option<String>,
+) -> Result<CloudLimits, BudgetError> {
+    run_budget(app, move |connection| {
+        cloud_costs::set(connection, day_usd.as_deref(), month_usd.as_deref())
+    })
+    .await
+}
+
+async fn run_budget(
+    app: AppHandle,
+    action: impl FnOnce(&mut rusqlite::Connection) -> Result<CloudLimits, BudgetError> + Send + 'static,
+) -> Result<CloudLimits, BudgetError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Arc<Database>>()
+            .with(|connection| Ok(action(connection)))
+            .map_err(|_| BudgetError::Database)?
+    })
+    .await
+    .map_err(|_| BudgetError::Database)?
 }

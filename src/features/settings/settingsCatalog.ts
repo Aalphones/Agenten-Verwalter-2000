@@ -106,6 +106,13 @@ const ENTRY_DATA = {
     info: 'Verwaltet die HTTPS-Adressen und API-Schlüssel externer Modellanbieter. Windows speichert die Schlüssel für dein Benutzerkonto auf diesem Rechner. Die Liste zeigt an, ob ein Schlüssel gespeichert ist.',
     keywords: 'Cloud OpenAI Venice API Schlüssel Zugangsdaten',
   },
+  cloudLimits: {
+    category: 'agent',
+    section: 'Modellanbieter',
+    label: 'Kostengrenzen',
+    info: 'Tages- und Monatsgrenze gelten für alle Cloud-Modellanfragen dieses Verwalters. Ein leeres Feld schaltet die jeweilige Grenze aus. 0 USD sperrt alle Anfragen. Reservierte und offene Beträge zählen bis zur Abrechnung mit.',
+    keywords: 'Cloud Budget Limit USD Tag Monat Kosten Rest offen',
+  },
   markUnsourced: {
     category: 'agent',
     section: 'Agent',

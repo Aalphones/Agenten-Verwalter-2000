@@ -221,6 +221,8 @@ pub fn run() {
             commands::providers::providers_verify,
             commands::providers::providers_save,
             commands::providers::providers_delete,
+            commands::providers::cloud_limits_get,
+            commands::providers::cloud_limits_set,
             commands::projects::project_create,
             commands::projects::project_rename,
             commands::projects::project_set_auto_handoff,

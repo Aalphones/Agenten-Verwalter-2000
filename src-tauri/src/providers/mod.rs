@@ -1,4 +1,5 @@
 //! Anbieter für Autark. Schlüssel und deren Referenzen gehören nicht in die IPC-Antwort.
+pub mod budget;
 mod catalog;
 mod credentials;
 

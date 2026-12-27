@@ -53,6 +53,7 @@ src-tauri/src/
 - Chat und Events werden seitenweise gelesen (Cursor), nie vollständig in den Speicher geladen.
 - Bei Modellanbieter-Änderungen gilt die Reihenfolge Dateisperre vor Datenbank-Mutex. Der Windows-Anmeldespeicher wird außerhalb des SQLite-Mutex angesprochen. API-Schlüssel gelangen ausschließlich als Eingabe über IPC. Rückgaben und Diagnosen verwenden Schlüsselstatus und feste Fehlertexte ([ADR 104](../decisions/104-agent-und-modellanbieter.md)).
 - Bei Modellkatalogen erfolgen Netzabrufe außerhalb von Dateisperre und Datenbank-Mutex. Vor der Übernahme eines Ergebnisses Aktivstatus und Revision unter der Dateisperre prüfen. Preise als exakten Dezimaltext in USD je Million Tokens führen. Mehrdeutige oder fehlende Angaben bleiben unbekannt.
+- Bei Cloud-Kosten laufen Reservierung, Versandfreigabe, Abschluss und Freigabe je in einer kurzen `IMMEDIATE`-Transaktion. Der Versand setzt einen erfolgreichen Commit der Versandfreigabe voraus. Preise und Originalbeträge bleiben Dezimaltext, die Limitrechnung verwendet aufgerundete ganzzahlige Nanodollar. Katalogabruf und Versand liegen außerhalb der Transaktion.
 
 ## Typen für die UI
 

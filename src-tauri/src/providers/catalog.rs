@@ -36,31 +36,38 @@ const NON_TEXT_TYPES: &[&str] = &[
 #[derive(Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogModel {
-    id: String,
-    context_tokens: Option<u32>,
-    max_output: Option<u32>,
+    pub(super) id: String,
+    pub(super) context_tokens: Option<u32>,
+    pub(super) max_output: Option<u32>,
     tools: Option<bool>,
     vision: Option<bool>,
-    offline: bool,
-    input_usd_per_million: Option<String>,
-    output_usd_per_million: Option<String>,
-    cache_read_usd_per_million: Option<String>,
-    cache_write_usd_per_million: Option<String>,
+    pub(super) offline: bool,
+    pub(super) input_usd_per_million: Option<String>,
+    pub(super) output_usd_per_million: Option<String>,
+    pub(super) cache_read_usd_per_million: Option<String>,
+    pub(super) cache_write_usd_per_million: Option<String>,
+    #[serde(default = "missing_budget_terms")]
+    #[ts(skip)]
+    pub(super) ambiguous_budget_terms: bool,
+}
+
+fn missing_budget_terms() -> bool {
+    true
 }
 
 #[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderCatalog {
-    revision: u32,
-    catalog_revision: Option<u32>,
-    fetched_at: Option<String>,
-    models: Vec<CatalogModel>,
-    error: Option<CatalogError>,
+    pub(super) revision: u32,
+    pub(super) catalog_revision: Option<u32>,
+    pub(super) fetched_at: Option<String>,
+    pub(super) models: Vec<CatalogModel>,
+    pub(super) error: Option<CatalogError>,
 }
 
 #[derive(Clone, Copy, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
-enum CatalogError {
+pub(super) enum CatalogError {
     MissingKey,
     KeyRead,
     Network,
@@ -415,6 +422,10 @@ fn parse_models(body: &Value, venice: bool, key: &str) -> Result<Vec<CatalogMode
             } else {
                 price("cache_write")
             },
+            ambiguous_budget_terms: flat_pricing.is_none_or(|fields| {
+                fields.contains_key("cache_write_1h")
+                    || fields.keys().any(|field| price(field).is_none())
+            }),
         });
     }
     models.sort_unstable_by(|a, b| a.id.cmp(&b.id));
