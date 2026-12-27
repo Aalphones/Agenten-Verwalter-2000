@@ -192,30 +192,6 @@ impl SessionRegistry {
             .with(|connection| implementation_rows::station_of_session(connection, session_id))
     }
 
-    /// Bindet die Station an ihre frische Session und merkt die Session als Station. Die
-    /// Datenbank-Zeile zuerst, damit eine Fertigmeldung der Session die Station schon findet.
-    pub fn bind_station(
-        &self,
-        app: &AppHandle,
-        implementation_id: &str,
-        station_id: &str,
-        session_id: &str,
-    ) -> Result<(), CommandError> {
-        let session = self.get(session_id)?;
-        self.database.with(|connection| {
-            implementation_rows::set_station_session(connection, station_id, session_id, now_ms())
-        })?;
-        update(
-            app,
-            &session,
-            |state: &mut SessionState, outbox: &mut Outbox| {
-                state.station_of = Some(implementation_id.to_owned());
-                outbox.summary_dirty = true;
-                Ok(())
-            },
-        )
-    }
-
     /// Schreibt eine Zeile ins Protokoll der Session; unbekannte Sessions bleiben still.
     pub fn log_session_line(&self, session_id: &str, line: String) {
         if let Ok(session) = self.get(session_id) {
@@ -291,9 +267,25 @@ impl SessionRegistry {
         station_id: &str,
         plan: &StationPlan,
     ) -> Result<(), CommandError> {
+        let countdowns = self.lock_countdowns();
+        if countdowns.is_starting(station_id) {
+            return Err(CommandError::Implementation(
+                "Die Station startet schon.".to_owned(),
+            ));
+        }
         let changed: usize = self.database.with(|connection| {
-            implementation_rows::set_station_plan(connection, station_id, plan)
+            let transaction =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            if let Some(choice) = &plan.cloud_choice {
+                choice
+                    .reference(&transaction, "", Some(station_id.to_owned()))?
+                    .metadata_in(&transaction)?;
+            }
+            let changed = implementation_rows::set_station_plan(&transaction, station_id, plan)?;
+            transaction.commit()?;
+            Ok(changed)
         })?;
+        drop(countdowns);
         if changed == 0 {
             return Err(CommandError::Implementation(
                 "Die Station hat schon begonnen.".to_owned(),

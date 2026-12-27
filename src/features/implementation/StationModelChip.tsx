@@ -50,6 +50,7 @@ interface StationModelChipProps {
   inherited: SessionSummary | null;
   /** Die geplante Betriebsart ist hier nicht nutzbar. */
   isMissing: boolean;
+  providerName: string | undefined;
   /** Modellliste der Übersetzer-Betriebsart für Startvorschau und Denkaufwand. */
   agentModels: readonly AgentModel[];
   onPickPlan: (plan: StationPlan) => void;
@@ -64,6 +65,7 @@ export function StationModelChip({
   session,
   inherited,
   isMissing,
+  providerName,
   agentModels,
   onPickPlan,
   onPickChoice,
@@ -82,7 +84,10 @@ export function StationModelChip({
   const agent: StationAgent = isUnstarted
     ? startingAgent(station, base, agentModels)
     : { ...choiceOf(base), effort: base.effort };
-  const text: string = chipText(agent, agentModels, claudeModels);
+  const text: string =
+    agent.cloudChoice === null
+      ? chipText(agent, agentModels, claudeModels)
+      : `${providerName ?? 'Cloud'} · ${agent.cloudChoice.modelId}`;
   const tone: ChipTone = chipTone();
   const className: string =
     tone === 'neutral' ? 'station-chip' : `station-chip station-chip--${tone}`;
@@ -120,7 +125,9 @@ export function StationModelChip({
       return (
         <div className="station-chip__effort station-chip__effort--off">
           <span className="station-chip__effort-title">{CHIP_EFFORT_TITLE}</span>
-          <span>{EFFORT_LOCAL_NOTE}</span>
+          <span>
+            {agent.cloudChoice === null ? EFFORT_LOCAL_NOTE : 'entfällt bei Cloud-Modellen'}
+          </span>
         </div>
       );
     }
@@ -142,7 +149,10 @@ export function StationModelChip({
   function renderReset(current: SessionSummary): ReactElement | null {
     const planned: StationAgent = plannedAgent(station, current);
     const lockedMode: OperatingMode | null = lockedModeOf(current);
-    const isReachable: boolean = lockedMode === null || lockedMode === planned.operatingMode;
+    const isReachable: boolean =
+      lockedMode === null ||
+      (lockedMode === planned.operatingMode &&
+        planned.cloudChoice?.providerId === current.cloudChoice?.providerId);
     if (!isReachable || !deviatesFromPlan(station, current)) {
       return null;
     }

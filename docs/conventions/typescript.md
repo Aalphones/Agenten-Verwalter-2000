@@ -80,6 +80,7 @@ Ausnahme: generierte Typen aus dem Core (`src/lib/bindings/`) übernehmen, was d
 
 - Aufrufe in den Core ausschließlich über typisierte Wrapper in `src/lib/` — kein verstreutes `invoke('…')` mit String-Namen in Komponenten.
 - Typen, die Core und UI teilen, werden generiert (`src/lib/bindings/`) und nie von Hand geändert.
+- Das Sessionmodell über `applyAgentChoice` ändern. Der Wrapper übergibt Cloud-Anbieter und Modell gemeinsam und sendet bei einer lokalen Wahl eine leere Cloud-Auswahl.
 
 ## Critical Rules
 

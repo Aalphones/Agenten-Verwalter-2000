@@ -16,6 +16,7 @@ fn station(stage: &str, model: ModelId, skill: &str) -> StationView {
         model: Some(model),
         agent_model: None,
         local_model: None,
+        cloud_choice: None,
         effort: None,
         by_user: false,
         skill: Some(skill.to_owned()),

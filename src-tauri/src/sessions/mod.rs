@@ -2,6 +2,7 @@ pub mod auto_handoff;
 pub mod handoff;
 pub mod model;
 pub mod registry;
+pub(crate) mod target;
 
 const DEFAULT_NAME: &str = "Neue Session";
 pub const MAX_NAME_CHARS: usize = 60;

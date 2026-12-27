@@ -22,6 +22,7 @@ import {
 } from '@/features/implementation/implementationTexts';
 import { StationCost } from '@/features/implementation/StationCost';
 import { StationModelChip } from '@/features/implementation/StationModelChip';
+import { useModelProviders } from '@/features/sessions/useModelProviders';
 import { StationOrder } from '@/features/implementation/StationOrder';
 import { StationQuestion } from '@/features/implementation/StationQuestion';
 import { StationReport } from '@/features/implementation/StationReport';
@@ -38,6 +39,7 @@ import type { AgentChoice, TranslatorMode } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { Effort } from '@/lib/bindings/Effort';
+import { CLOUD_TRANSFER_NOTE } from '@/lib/agentChoice';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { StationConsumption } from '@/lib/bindings/StationConsumption';
@@ -103,7 +105,11 @@ export function StationCard({
   const planned: StationAgent | null = base === null ? null : plannedAgent(station, base);
   const availability: AgentAvailability = useAgentAvailability(planned?.operatingMode ?? 'claude');
   const translatorMode: TranslatorMode | null = translatorModeOf(planned, session);
-  const hasRecommendation: boolean = !station.byUser && station.tier !== null;
+  const cloud = session === null ? planned?.cloudChoice : session.cloudChoice;
+  const providers = useModelProviders(cloud != null);
+  const provider = providers?.find(({ id }) => id === cloud?.providerId);
+  const cloudMissing = cloud != null && providers !== null && provider === undefined;
+  const hasRecommendation: boolean = !station.byUser && station.tier !== null && cloud == null;
   // Zwei Listen: die Empfehlung nennt Codex und Gemini nebeneinander.
   const codexList: AgentModel[] =
     useAgentModels('codex', translatorMode === 'codex' || (hasRecommendation && availability.codex))
@@ -116,11 +122,12 @@ export function StationCard({
   const modelList: AgentModel[] = translatorMode === 'gemini' ? geminiList : codexList;
   const claudeModels = useClaudeModelCatalog();
   const missingMode: OperatingMode | null = blockingMode(station, planned, availability);
-  const tone: StationTone = missingMode === null ? stateTone(station.state) : 'wait';
+  const tone: StationTone =
+    missingMode === null && !cloudMissing ? stateTone(station.state) : 'wait';
 
   function renderRecommendation(): ReactElement | null {
     const { tier, recommendedModel } = station;
-    if (station.byUser || tier === null || recommendedModel === null) {
+    if (!hasRecommendation || tier === null || recommendedModel === null) {
       return null;
     }
     const agentRecommendations: AgentModel[] = [
@@ -135,6 +142,13 @@ export function StationCard({
   }
 
   function renderState(): ReactElement {
+    if (cloudMissing) {
+      return (
+        <p className="station-card__state station-card__state--warn">
+          Der gewählte Cloud-Anbieter wurde entfernt.
+        </p>
+      );
+    }
     if (missingMode !== null) {
       return (
         <p className="station-card__state station-card__state--warn">
@@ -219,7 +233,7 @@ export function StationCard({
           type="button"
           className="station-card__button station-card__button--primary"
           title={START_NOW_TITLE}
-          disabled={missingMode !== null}
+          disabled={missingMode !== null || cloudMissing}
           onClick={(): void => {
             onStart(station.id);
           }}
@@ -275,7 +289,8 @@ export function StationCard({
             station={station}
             session={session}
             inherited={inherited}
-            isMissing={missingMode !== null}
+            isMissing={missingMode !== null || cloudMissing}
+            providerName={provider?.name}
             agentModels={modelList}
             onPickPlan={(plan: StationPlan): void => {
               onPickPlan(station.id, plan);
@@ -290,6 +305,12 @@ export function StationCard({
           <span className="station-card__number">{number}</span>
         </div>
       </div>
+      {session === null && cloud != null && !cloudMissing && (
+        <p className="station-card__state" title={CLOUD_TRANSFER_NOTE}>
+          {station.cloudChoice === null ? 'Geerbtes Cloud-Ziel. ' : ''}
+          {CLOUD_TRANSFER_NOTE}
+        </p>
+      )}
       <p className="station-card__phase">{phase.title}</p>
       {renderRecommendation()}
       <div className="station-card__status">

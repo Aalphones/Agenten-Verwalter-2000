@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::db::Database;
 use crate::db::cloud_costs::{self, CloudLimits};
@@ -69,7 +69,12 @@ pub async fn providers_save(
         base_url,
         new_key,
     };
-    run(app, |providers, database| providers.save(database, change)).await
+    run(app.clone(), |providers, database| {
+        providers.save(database, change)
+    })
+    .await?;
+    let _ = app.emit("providers://changed", ());
+    Ok(())
 }
 
 #[tauri::command]
@@ -78,10 +83,12 @@ pub async fn providers_delete(
     id: String,
     expected_revision: u32,
 ) -> Result<(), ProviderError> {
-    run(app, move |providers, database| {
+    run(app.clone(), move |providers, database| {
         providers.delete(database, &id, expected_revision)
     })
-    .await
+    .await?;
+    let _ = app.emit("providers://changed", ());
+    Ok(())
 }
 
 #[tauri::command]

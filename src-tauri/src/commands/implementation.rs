@@ -9,6 +9,7 @@ use crate::implementation::model::{
 };
 use crate::implementation::{self, announce, announce_removed, changes, now_ms, start};
 use crate::sessions::registry::SessionRegistry;
+use crate::sessions::target::CloudChoice;
 use crate::settings::model::OperatingMode;
 
 /// Alle Umsetzungen nicht archivierter Vorhaben, neueste zuerst (ADR 048). `async`, damit die
@@ -173,6 +174,7 @@ pub async fn implementation_set_station_plan(
     model: Option<ModelId>,
     agent_model: Option<String>,
     local_model: Option<String>,
+    cloud_choice: Option<CloudChoice>,
     effort: Option<Effort>,
 ) -> Result<(), CommandError> {
     let view = registry.implementation_view(&id)?;
@@ -194,6 +196,20 @@ pub async fn implementation_set_station_plan(
             "Die Station hat schon begonnen.".to_owned(),
         ));
     }
+    let operating_mode = if cloud_choice.is_some() {
+        if operating_mode.is_some_and(|mode| mode != OperatingMode::Standalone)
+            || model.is_some()
+            || agent_model.is_some()
+            || local_model.is_some()
+        {
+            return Err(CommandError::Invalid(
+                "Wähle für eine Cloud-Station ausschließlich Anbieter und Cloud-Modell.".to_owned(),
+            ));
+        }
+        Some(OperatingMode::Standalone)
+    } else {
+        operating_mode
+    };
     let plan = StationPlan {
         operating_mode,
         model,
@@ -201,6 +217,7 @@ pub async fn implementation_set_station_plan(
         agent_model: agent_model
             .filter(|_| operating_mode.is_none_or(|mode| mode.translator().is_some())),
         local_model,
+        cloud_choice,
         effort,
     };
     registry.set_station_plan(&station_id, &plan)?;

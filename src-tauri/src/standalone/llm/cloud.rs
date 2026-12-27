@@ -40,32 +40,35 @@ pub(crate) struct CloudReference {
 
 impl CloudReference {
     pub fn model_metadata(&self, database: &Database) -> Result<(u32, bool), CommandError> {
-        let model = database.with(|connection| {
-            self.provider_url(connection)?;
-            let entry = model_catalogs::current_entry(
-                connection,
-                &self.provider_id,
-                self.revision,
-                &self.model_id,
-            )?;
-            entry
-                .map(|details| serde_json::from_str::<CatalogModel>(&details))
-                .transpose()
-                .map_err(|_| {
-                    CommandError::Database("Der Modellkatalog ist nicht lesbar.".to_owned())
-                })
+        database.with(|connection| self.metadata_in(connection))
+    }
+
+    pub(crate) fn metadata_in(&self, connection: &Connection) -> Result<(u32, bool), CommandError> {
+        self.provider_url(connection)?;
+        let entry = model_catalogs::known_entry(
+            connection, &self.provider_id, self.revision, &self.model_id,
+        )?.ok_or_else(|| CommandError::LocalModelUnavailable(format!(
+            "Das Modell „{}“ fehlt im Katalog des gewählten Cloud-Anbieters. Aktualisiere den Katalog oder wähle dort ein anderes Modell.",
+            self.model_id,
+        )))?;
+        let model: CatalogModel = serde_json::from_str(&entry).map_err(|_| {
+            CommandError::Database("Der Modellkatalog ist nicht lesbar.".to_owned())
         })?;
-        if model.as_ref().is_some_and(|model| model.offline) {
+        if model.offline {
             return Err(CommandError::LocalModelUnavailable(
                 BudgetError::Offline.to_string(),
             ));
         }
-        let window = model
-            .as_ref()
-            .and_then(|model| model.context_tokens)
-            .unwrap_or(UNKNOWN_CONTEXT_WINDOW);
-        let vision = model.is_some_and(|model| model.vision == Some(true));
-        Ok((window, vision))
+        if model.tools == Some(false) {
+            return Err(CommandError::LocalModelUnavailable(format!(
+                "Das Modell „{}“ unterstützt keine Werkzeuge für Autark.",
+                self.model_id,
+            )));
+        }
+        Ok((
+            model.context_tokens.unwrap_or(UNKNOWN_CONTEXT_WINDOW),
+            model.vision == Some(true),
+        ))
     }
 
     fn provider_url(&self, connection: &Connection) -> Result<String, CommandError> {
@@ -80,8 +83,9 @@ impl CloudReference {
 
     fn check_scope(&self, connection: &Connection) -> Result<(), CommandError> {
         let standalone: bool = connection.query_row(
-            "SELECT EXISTS(SELECT 1 FROM sessions WHERE id = ?1 AND operating_mode = 'standalone')",
-            [&self.session_id],
+            "SELECT EXISTS(SELECT 1 FROM sessions WHERE id = ?1 AND operating_mode = 'standalone'
+                AND cloud_provider_id = ?2 AND cloud_active_model_id = ?3 AND target_locked = 1)",
+            [&self.session_id, &self.provider_id, &self.model_id],
             |row| row.get(0),
         )?;
         let station = db::implementations::station_of_session(connection, &self.session_id)?;
@@ -136,6 +140,7 @@ impl CloudConnection {
             .database
             .with(|connection| {
                 target.check_scope(connection)?;
+                target.metadata_in(connection)?;
                 target.provider_url(connection)
             })
             .map_err(command_message)

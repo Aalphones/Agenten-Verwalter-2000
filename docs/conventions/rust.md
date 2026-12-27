@@ -55,6 +55,7 @@ src-tauri/src/
 - Bei Modellkatalogen erfolgen Netzabrufe außerhalb von Dateisperre und Datenbank-Mutex. Vor der Übernahme eines Ergebnisses Aktivstatus und Revision unter der Dateisperre prüfen. Preise als exakten Dezimaltext in USD je Million Tokens führen. Mehrdeutige oder fehlende Angaben bleiben unbekannt.
 - Bei Cloud-Kosten laufen Reservierung, Versandfreigabe, Abschluss und Freigabe je in einer kurzen `IMMEDIATE`-Transaktion. Der Versand setzt einen erfolgreichen Commit der Versandfreigabe voraus. Preise und Originalbeträge bleiben Dezimaltext, die Limitrechnung verwendet aufgerundete ganzzahlige Nanodollar. Katalogabruf und Versand liegen außerhalb der Transaktion.
 - Alle Autark-Modellaufrufe laufen durch `standalone::llm::complete`. Der Cloud-Pfad prüft die gespeicherte HTTPS-Basis und die Anbieterrevision und sendet je gebuchtem Versuch genau einmal. Er wertet explizite Kostenbelege auch bei fehlerhaftem Modellinhalt aus. Werkzeugaufrufe werden erst nach erfolgreicher Buchung und vollständiger Modellantwort freigegeben.
+- Cloud-Anbieter und Modell werden für Autark gemeinsam geschrieben. Sessionstart und Änderung der Wahl verwenden dieselbe Session-Sperre. Der Prozess bekommt das beim Start verbuchte Modell. Eine inzwischen gespeicherte Modellwahl greift mit dem nächsten Prozessstart. Die Zuordnung einer Stations-Session und ihr geerbtes Cloud-Ziel werden zusammen gespeichert.
 
 ## Typen für die UI
 

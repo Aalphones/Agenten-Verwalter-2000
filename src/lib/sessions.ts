@@ -6,7 +6,6 @@ import type { Effort } from '@/lib/bindings/Effort';
 import type { HandoffStartedEvent } from '@/lib/bindings/HandoffStartedEvent';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { ModelId } from '@/lib/bindings/ModelId';
-import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionOverlap } from '@/lib/bindings/SessionOverlap';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 
@@ -88,7 +87,7 @@ export async function setSessionModel(sessionId: string, model: ModelId): Promis
 
 /** Übersetzer-Betriebsart und ihr Modell zusammen; `null` wählt deren Standardmodell. Ein anderes
  *  Modell wirkt ab der nächsten Nachricht, ohne Neustart; eine andere Betriebsart geht nur wie bei
- *  `setOperatingMode`.
+ *  `applyAgentChoice`.
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `agentStopped`, `internal` (die Betriebsart ist fest) */
 export async function setSessionAgent(
   sessionId: string,
@@ -98,9 +97,8 @@ export async function setSessionAgent(
   await invoke('session_set_agent', { sessionId, operatingMode, agentModel });
 }
 
-/** Überträgt eine Wahl aus dem Modellmenü: eine Übersetzer-Betriebsart samt Modell in einem Aufruf,
- *  sonst erst die Betriebsart, falls sie sich ändert, dann das Modell ihrer Seite — auch ein
- *  unverändertes, weil die erneute Wahl ein Ausweichmodell beendet.
+/** Überträgt das Ziel aus dem Modellmenü in einem Aufruf. Eine erneute Wahl des Claude-Modells
+ *  beendet sein Ausweichmodell.
  *  @throws {import('@/lib/bindings/CommandError').CommandError} wie die einzelnen Befehle */
 export async function applyAgentChoice(
   session: Readonly<Pick<SessionSummary, 'id' | 'operatingMode'>>,
@@ -110,30 +108,21 @@ export async function applyAgentChoice(
     await setSessionAgent(session.id, choice.operatingMode, choice.agentModel);
     return;
   }
-  if (choice.operatingMode !== session.operatingMode) {
-    await setOperatingMode(session.id, choice.operatingMode);
+  if (choice.cloudChoice !== null) {
+    await invoke('session_set_cloud_choice', { sessionId: session.id, choice: choice.cloudChoice });
+    return;
   }
-  if (isLocalMode(choice.operatingMode)) {
-    await setLocalModel(session.id, choice.localModel);
-  } else {
+  if (choice.operatingMode !== session.operatingMode || isLocalMode(choice.operatingMode)) {
+    await invoke('session_set_target', {
+      sessionId: session.id,
+      operatingMode: choice.operatingMode,
+      localModel: choice.localModel,
+      cloudChoice: null,
+    });
+  }
+  if (choice.operatingMode === 'claude') {
     await setSessionModel(session.id, choice.model);
   }
-}
-
-/** Die Betriebsart der Session, für Claude und die lokalen; verwirft das Agenten-Modell. Nur, solange ihr Agent nicht arbeitet und noch keinen Verlauf hat (ADR 079).
- *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `internal` (die Betriebsart ist fest) */
-export async function setOperatingMode(
-  sessionId: string,
-  operatingMode: OperatingMode,
-): Promise<void> {
-  await invoke('session_set_operating_mode', { sessionId, operatingMode });
-}
-
-/** Das LM-Studio-Modell der Session; `null` heißt keines gewählt. Ein ruhender Agent startet dafür mit der
- *  nächsten gesendeten Nachricht neu.
- *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound` */
-export async function setLocalModel(sessionId: string, localModel: string | null): Promise<void> {
-  await invoke('session_set_local_model', { sessionId, localModel });
 }
 
 /** Wirkt sofort.

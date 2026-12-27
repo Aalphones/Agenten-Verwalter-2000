@@ -2,6 +2,7 @@ use crate::agents::event::{Effort, Mode, ModelId};
 use crate::error::CommandError;
 use crate::projects::model::{ProjectCreated, ProjectSummary};
 use crate::sessions::registry::{NewSession, SessionRegistry};
+use crate::sessions::target::CloudChoice;
 use crate::settings::model::OperatingMode;
 use crate::terminal::TerminalService;
 
@@ -28,6 +29,7 @@ pub async fn project_create(
     agent_model: Option<String>,
     operating_mode: OperatingMode,
     local_model: Option<String>,
+    cloud_choice: Option<CloudChoice>,
     effort: Effort,
     mode: Mode,
 ) -> Result<ProjectCreated, CommandError> {
@@ -41,6 +43,7 @@ pub async fn project_create(
             agent_model,
             operating_mode,
             local_model,
+            cloud_choice,
             effort,
             mode,
         },

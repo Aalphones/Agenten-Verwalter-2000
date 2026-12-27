@@ -9,6 +9,7 @@ use crate::agents::event::{Effort, ModelId};
 use crate::db::{enum_from_text, enum_to_text, station_completions};
 use crate::error::CommandError;
 use crate::implementation::model::{PendingCancel, PhaseMark, StationPlan, StationTier};
+use crate::sessions::target::CloudChoice;
 use crate::settings::model::OperatingMode;
 
 #[derive(Debug, Clone)]
@@ -79,6 +80,7 @@ pub struct StationRow {
     pub operating_mode: Option<OperatingMode>,
     pub agent_model: Option<String>,
     pub local_model: Option<String>,
+    pub cloud_choice: Option<CloudChoice>,
 }
 
 #[derive(Debug, Clone)]
@@ -112,7 +114,7 @@ const PHASE_COLUMNS: &str = "id, implementation_id, position, key, title, descri
      vars, fix_model, followup_review_model";
 const STATION_COLUMNS: &str = "s.id, s.phase_id, s.position, s.stage, s.model, s.by_user, \
      s.skill, s.brief, s.session_id, s.started_at, s.completed_at, s.result, s.effort, \
-     s.operating_mode, s.agent_model, s.local_model, s.tier";
+     s.operating_mode, s.agent_model, s.local_model, s.tier, s.cloud_provider_id, s.cloud_model_id";
 
 /// Legt die Umsetzung mit ihren Phasen und Stationen in einem Zug an.
 pub fn insert(
@@ -179,11 +181,12 @@ fn insert_phases(
         )?;
     }
     for station in stations {
+        let (provider, cloud_model) = CloudChoice::columns(station.cloud_choice.as_ref());
         connection.execute(
             "INSERT INTO implementation_stations (id, phase_id, position, stage, model, by_user, \
                  skill, brief, session_id, started_at, completed_at, result, effort, \
-                 operating_mode, agent_model, local_model, tier) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+                 operating_mode, agent_model, local_model, tier, cloud_provider_id, cloud_model_id) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
             params![
                 station.id,
                 station.phase_id,
@@ -206,6 +209,8 @@ fn insert_phases(
                 station.agent_model,
                 station.local_model,
                 station.tier.as_ref().map(enum_to_text).transpose()?,
+                provider,
+                cloud_model,
             ],
         )?;
     }
@@ -419,6 +424,7 @@ impl StoredStation {
                 operating_mode: None,
                 agent_model: row.get(14)?,
                 local_model: row.get(15)?,
+                cloud_choice: CloudChoice::from_columns(row.get(17)?, row.get(18)?),
             },
             model: row.get(4)?,
             effort: row.get(12)?,
@@ -473,11 +479,21 @@ pub fn set_station_session(
     station_id: &str,
     session_id: &str,
     started_at: f64,
+    cloud_choice: Option<&CloudChoice>,
 ) -> Result<(), CommandError> {
-    connection.execute(
-        "UPDATE implementation_stations SET session_id = ?2, started_at = ?3 WHERE id = ?1",
-        params![station_id, session_id, started_at],
+    let (provider, model) = CloudChoice::columns(cloud_choice);
+    let changed = connection.execute(
+        "UPDATE implementation_stations SET session_id = ?2, started_at = ?3,
+             cloud_provider_id = ?4, cloud_model_id = ?5,
+             operating_mode = CASE WHEN ?4 IS NOT NULL THEN 'standalone' ELSE operating_mode END
+         WHERE id = ?1 AND session_id IS NULL AND completed_at IS NULL",
+        params![station_id, session_id, started_at, provider, model],
     )?;
+    if changed == 0 {
+        return Err(CommandError::Implementation(
+            "Die Station hat schon begonnen oder wurde entfernt.".to_owned(),
+        ));
+    }
     Ok(())
 }
 
@@ -488,9 +504,10 @@ pub fn set_station_plan(
     station_id: &str,
     plan: &StationPlan,
 ) -> Result<usize, CommandError> {
+    let (provider, cloud_model) = CloudChoice::columns(plan.cloud_choice.as_ref());
     let changed: usize = connection.execute(
         "UPDATE implementation_stations SET model = ?2, effort = ?3, operating_mode = ?4, \
-             agent_model = ?5, local_model = ?6 \
+             agent_model = ?5, local_model = ?6, cloud_provider_id = ?7, cloud_model_id = ?8 \
          WHERE id = ?1 AND session_id IS NULL AND completed_at IS NULL",
         params![
             station_id,
@@ -499,6 +516,8 @@ pub fn set_station_plan(
             plan.operating_mode.as_ref().map(enum_to_text).transpose()?,
             plan.agent_model,
             plan.local_model,
+            provider,
+            cloud_model,
         ],
     )?;
     Ok(changed)
@@ -576,10 +595,12 @@ pub fn complete_station_with_followups(
             params![phase_id, position, shift],
         )?;
         for (offset, followup) in (1..).zip(followups) {
+            let (provider, cloud_model) = CloudChoice::columns(followup.cloud_choice.as_ref());
             transaction.execute(
                 "INSERT INTO implementation_stations (id, phase_id, position, stage, model, \
-                     by_user, skill, brief, effort, operating_mode, agent_model, local_model, tier) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                     by_user, skill, brief, effort, operating_mode, agent_model, local_model, tier, \
+                     cloud_provider_id, cloud_model_id) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
                 params![
                     followup.id,
                     phase_id,
@@ -598,6 +619,8 @@ pub fn complete_station_with_followups(
                     followup.agent_model,
                     followup.local_model,
                     followup.tier.as_ref().map(enum_to_text).transpose()?,
+                    provider,
+                    cloud_model,
                 ],
             )?;
         }

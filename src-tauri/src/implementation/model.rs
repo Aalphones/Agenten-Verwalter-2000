@@ -7,6 +7,7 @@ use ts_rs::TS;
 use crate::agents::event::{Attachment, Effort, ModelId, Question, QuestionKind};
 use crate::db::enum_from_text;
 use crate::sessions::model::SessionSummary;
+use crate::sessions::target::{CloudChoice, SessionTarget};
 use crate::settings::model::OperatingMode;
 
 pub const MAX_NAME_CHARS: usize = 80;
@@ -159,6 +160,7 @@ pub struct StationView {
     /// Geplantes Modell einer Übersetzer-Betriebsart; gilt nur für die eigene `operating_mode`.
     pub agent_model: Option<String>,
     pub local_model: Option<String>,
+    pub cloud_choice: Option<CloudChoice>,
     pub effort: Option<Effort>,
     pub by_user: bool,
     pub skill: Option<String>,
@@ -196,6 +198,7 @@ impl StationView {
             model: self.model.clone(),
             agent_model: self.agent_model.clone(),
             local_model: self.local_model.clone(),
+            cloud_choice: self.cloud_choice.clone(),
             effort: self.effort,
         }
     }
@@ -210,6 +213,7 @@ pub struct StationPlan {
     pub model: Option<ModelId>,
     pub agent_model: Option<String>,
     pub local_model: Option<String>,
+    pub cloud_choice: Option<CloudChoice>,
     pub effort: Option<Effort>,
 }
 
@@ -409,6 +413,14 @@ pub struct StationInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "string")]
     pub model: Option<String>,
+    /// Anbieter und Modell für Autark in der Cloud.
+    #[serde(
+        default,
+        rename = "cloudChoice",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[ts(optional)]
+    pub cloud_choice: Option<CloudChoice>,
     /// Wie `model` als Text, damit `validate` ein unbekanntes Wort mit seinem Feld meldet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "'low' | 'medium' | 'high' | 'xhigh' | 'max'")]
@@ -437,6 +449,9 @@ impl StationInput {
 
     /// Nur nach `validate` aufrufen: dann ist ein gesetzter Name bekannt.
     pub fn operating_mode(&self) -> Option<OperatingMode> {
+        if self.cloud_choice.is_some() {
+            return Some(OperatingMode::Standalone);
+        }
         self.operating_mode
             .as_deref()
             .and_then(|name: &str| enum_from_text::<OperatingMode>(name).ok())
@@ -476,6 +491,7 @@ impl StationInput {
             model: self.model_id(),
             agent_model: self.agent_model(),
             local_model: self.local_model(),
+            cloud_choice: self.cloud_choice.clone(),
             effort: self.effort_id(),
         }
     }
@@ -591,13 +607,47 @@ fn validate_station(
         1,
         MAX_STAGE_CHARS,
     )?;
-    if let Some(name) = &station.operating_mode
-        && station.operating_mode().is_none()
-    {
+    let explicit_mode = station
+        .operating_mode
+        .as_deref()
+        .map(enum_from_text::<OperatingMode>);
+    if let Some(Err(_)) = explicit_mode {
+        let name = station.operating_mode.as_deref().unwrap_or_default();
         return Err(format!(
             "{field}.operating_mode: unbekannte Betriebsart „{name}“ (claude, codex, gemini, \
              claudeCodeLocal, standalone)"
         ));
+    }
+    if let Some(choice) = &station.cloud_choice {
+        if station.model.is_some() || station.is_by_user() {
+            return Err(format!(
+                "{field}.cloudChoice: nur für eine Agenten-Station und ohne zusätzliches Modell zulässig"
+            ));
+        }
+        check_length(
+            &format!("{field}.cloudChoice.providerId"),
+            choice.provider_id.trim(),
+            1,
+            MAX_MODEL_CHARS,
+        )?;
+        check_length(
+            &format!("{field}.cloudChoice.modelId"),
+            choice.model_id.trim(),
+            1,
+            MAX_MODEL_CHARS,
+        )?;
+        let defaults = SessionTarget {
+            mode: OperatingMode::Claude,
+            cloud: None,
+            local_model: None,
+        };
+        SessionTarget::resolve(
+            explicit_mode.and_then(Result::ok),
+            None,
+            Some(choice.clone()),
+            &defaults,
+        )
+        .map_err(|error| format!("{field}.cloudChoice: {error}"))?;
     }
     let operating_mode: Option<OperatingMode> = station.operating_mode();
     if operating_mode == Some(OperatingMode::Gemini) && !context.gemini_available {

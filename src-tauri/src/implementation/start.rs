@@ -10,7 +10,6 @@ use super::hooks::{self, HookTexts};
 use super::model::{ImplementationView, PhaseView, StationState, StationView};
 use super::{START_DELAY, StationRef, announce, find_station, now_ms, schedule};
 use crate::agents::availability::AvailabilityService;
-use crate::agents::claude::local;
 use crate::agents::event::Effort;
 use crate::agents::models::{AgentModel, AgentModels};
 use crate::changes::model::ChangesReach;
@@ -23,6 +22,7 @@ use crate::lmstudio;
 use crate::report;
 use crate::sessions::model::SessionSummary;
 use crate::sessions::registry::SessionRegistry;
+use crate::sessions::target::SessionTarget;
 use crate::settings::model::{OperatingMode, TranslatorAgent};
 use crate::station_hooks::HookPoint;
 use crate::vault;
@@ -328,9 +328,14 @@ fn start_claimed(
         ));
     }
     // Vor dem Anlegen: sonst bliebe bei einer fehlenden Betriebsart eine leere Session zurück.
-    let mode: OperatingMode = startable_mode(app, registry, &view.project_id, station)?;
-    let created: SessionSummary = registry.create_fresh_for_station(&view.project_id)?;
-    registry.bind_station(app, implementation_id, station_id, &created.id)?;
+    let target = startable_target(app, registry, &view.project_id, station)?;
+    let mode = target.mode;
+    let created = registry.create_fresh_for_station(
+        &view.project_id,
+        implementation_id,
+        station_id,
+        target,
+    )?;
     if phase.mark.is_some() {
         registry.clear_phase_mark(&phase.id)?;
     }
@@ -404,33 +409,40 @@ fn start_claimed(
 
 /// Die Betriebsart, mit der die Station liefe — die eigene, sonst die geerbte —, sofern sie auf
 /// diesem Rechner gerade starten kann (ADR 079). Fragt bei den lokalen Betriebsarten LM Studio.
-fn startable_mode(
+fn startable_target(
     app: &AppHandle,
     registry: &SessionRegistry,
     project_id: &str,
     station: &StationView,
-) -> Result<OperatingMode, CommandError> {
-    let (inherited_mode, inherited_local_model) = registry.inherited_agent(project_id)?;
-    let mode: OperatingMode = station.operating_mode.unwrap_or(inherited_mode);
-    let local_model: Option<&str> = station
-        .local_model
-        .as_deref()
-        .or(inherited_local_model.as_deref());
-    let obstacle: Option<String> = match mode {
+) -> Result<SessionTarget, CommandError> {
+    let inherited = registry.inherited_agent(project_id)?;
+    let target = SessionTarget::resolve(
+        station.operating_mode,
+        station.local_model.clone(),
+        station.cloud_choice.clone(),
+        &inherited,
+    )?;
+    let local_model = target.local_model.as_deref();
+    let obstacle: Option<String> = match target.mode {
         OperatingMode::Claude => None,
         OperatingMode::Gemini => (!app.state::<AvailabilityService>().is_gemini_usable())
             .then(|| GEMINI_UNAVAILABLE.to_owned()),
         OperatingMode::Codex => (!app.state::<AvailabilityService>().is_codex_usable())
             .then(|| CODEX_UNAVAILABLE.to_owned()),
-        OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => {
-            local::resolve(mode, local_model, None)
-                .is_err()
-                .then(|| local_obstacle(local_model))
-        }
+        OperatingMode::ClaudeCodeLocal | OperatingMode::Standalone => registry
+            .check_station_target(&target, &station.id)
+            .err()
+            .map(|error| {
+                if target.cloud.is_some() {
+                    error.to_string()
+                } else {
+                    local_obstacle(local_model)
+                }
+            }),
     };
     match obstacle {
         Some(reason) => Err(CommandError::Implementation(reason)),
-        None => Ok(mode),
+        None => Ok(target),
     }
 }
 
@@ -467,9 +479,6 @@ fn apply_plan(
             let outcome = registry.set_agent(app, id, mode, agent_model);
             logged(registry, id, "Betriebsart oder Modell", outcome)?;
         }
-    } else if mode != created.operating_mode {
-        let outcome = registry.set_operating_mode(app, id, mode);
-        logged(registry, id, "Betriebsart", outcome)?;
     }
     let claude_model = station.model.clone().or_else(|| {
         if mode == OperatingMode::Claude {
@@ -482,10 +491,6 @@ fn apply_plan(
         && model != created.model
     {
         logged(registry, id, "Modell", registry.set_model(app, id, model))?;
-    }
-    if station.local_model.is_some() && station.local_model != created.local_model {
-        let outcome = registry.set_local_model(app, id, station.local_model.clone());
-        logged(registry, id, "Modell", outcome)?;
     }
     // Bei Gemini trägt die Stufe auch den Denkaufwand, aber nur ohne eigene Angabe der Station.
     let planned_effort: Option<Effort> = station.effort.or(station

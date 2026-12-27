@@ -16,10 +16,12 @@ import {
 import { useAgentModels } from '@/features/agentmodels/useAgentModels';
 import { RepositoryPicker } from '@/features/repositories/RepositoryPicker';
 import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
+import { useModelProviders } from '@/features/sessions/useModelProviders';
 import { VoiceButton } from '@/features/voice/VoiceButton';
 import {
   choiceLabel,
   choiceParts,
+  CLOUD_TRANSFER_NOTE,
   isLocalMode,
   isTranslatorMode,
   NOTE_BEFORE_START,
@@ -97,7 +99,10 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
   const claudeModels = useClaudeModelCatalog();
   const modelList: readonly AgentModel[] = agentModels.models?.models ?? NO_AGENT_MODELS;
   const chosenAgentModel: AgentModel | null = selectedAgentModel(modelList, choice.agentModel);
-  const shownAgent = choiceParts(choice, modelList, claudeModels);
+  const providers = useModelProviders(choice.cloudChoice !== null);
+  const provider = providers?.find(({ id }) => id === choice.cloudChoice?.providerId);
+  const cloudMissing = choice.cloudChoice !== null && providers !== null && provider === undefined;
+  const shownAgent = choiceParts(choice, modelList, claudeModels, provider?.name);
   const shownEffort: Effort = hasTranslator ? agentModelEffort(chosenAgentModel, effort) : effort;
   // Lokale Modelle kennen keine Denkaufwand-Stufen.
   const effortText: string | null = isLocal ? null : effortLabel(shownEffort);
@@ -109,7 +114,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
   const isDictating: boolean = useVoiceStore(
     (state) => state.owner === NEW_SESSION_OWNER && state.phase !== 'idle',
   );
-  const canStart: boolean = text.trim() !== '' && !isStarting && !isDictating;
+  const canStart: boolean = text.trim() !== '' && !isStarting && !isDictating && !cloudMissing;
   const currentMode = modeOption(mode);
 
   const { openPicker, handlePaste, isDragging } = useAttachmentInput({
@@ -178,6 +183,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
       choice.agentModel,
       choice.operatingMode,
       choice.localModel,
+      choice.cloudChoice,
       effort,
       mode,
     )
@@ -410,6 +416,13 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
               : `${repositoryCountLabel(repositoryIds.length)} · ${choiceLabel(choice, modelList, claudeModels)} · ${currentMode.label}`}
           </span>
         </div>
+        {choice.cloudChoice !== null && (
+          <p role="status">
+            {cloudMissing
+              ? 'Der gewählte Cloud-Anbieter wurde entfernt. Wähle ein neues Ziel.'
+              : `${provider?.name ?? 'Cloud'}. ${CLOUD_TRANSFER_NOTE}`}
+          </p>
+        )}
         {errorMessage !== null && (
           <p className="new-session__error" role="alert">
             {errorMessage}
@@ -427,6 +440,7 @@ function startChoice(settings: Settings | null, prefill: NewSessionPrefill | nul
     model: prefill?.model ?? settings?.defaultModel ?? 'sonnet',
     agentModel: settings?.defaultAgentModel ?? null,
     localModel: settings?.defaultLocalModel ?? null,
+    cloudChoice: null,
   };
 }
 

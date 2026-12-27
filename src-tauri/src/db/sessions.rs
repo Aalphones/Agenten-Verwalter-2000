@@ -6,6 +6,7 @@ use crate::db::{enum_from_text, enum_to_text};
 use crate::error::CommandError;
 use crate::prompt_cache::model::PromptCache;
 use crate::sessions::model::SessionStatus;
+use crate::sessions::target::CloudChoice;
 use crate::settings::model::OperatingMode;
 
 #[derive(Debug, Clone)]
@@ -57,6 +58,8 @@ pub struct SessionRow {
     pub operating_mode: OperatingMode,
     /// Modell in LM Studio für die lokalen Betriebsarten; `None`, solange keins gewählt ist.
     pub local_model: Option<String>,
+    pub cloud_choice: Option<CloudChoice>,
+    pub target_locked: bool,
 }
 
 /// Die Zeile, wie sie in der Datenbank steht; die Enum-Texte werden erst danach umgewandelt,
@@ -91,6 +94,8 @@ struct StoredRow {
     cli_scratchpad_dir: Option<String>,
     operating_mode: String,
     local_model: Option<String>,
+    cloud_choice: Option<CloudChoice>,
+    target_locked: bool,
 }
 
 impl StoredRow {
@@ -125,6 +130,8 @@ impl StoredRow {
             cli_scratchpad_dir: row.get(26)?,
             operating_mode: row.get(27)?,
             local_model: row.get(28)?,
+            cloud_choice: CloudChoice::from_columns(row.get(29)?, row.get(30)?),
+            target_locked: row.get(31)?,
         })
     }
 
@@ -160,6 +167,8 @@ impl StoredRow {
             // soll nicht den Start der App verhindern.
             operating_mode: enum_from_text(&self.operating_mode).unwrap_or(OperatingMode::Claude),
             local_model: self.local_model,
+            cloud_choice: self.cloud_choice,
+            target_locked: self.target_locked,
             prompt_cache: self
                 .prompt_cache
                 .as_deref()
@@ -174,13 +183,15 @@ impl StoredRow {
 /// ihre Umsetzung auch nicht. Die TL;DR-Spalten schreibt nur `db::tldr`, `cli_scratchpad_dir` nur
 /// `set_cli_scratchpad`.
 pub fn upsert(connection: &Connection, row: &SessionRow) -> Result<(), CommandError> {
+    let (provider, cloud_model) = CloudChoice::columns(row.cloud_choice.as_ref());
     connection.execute(
         "INSERT INTO sessions (id, name, status, model, effort, mode, created_at, running_ms, \
              context_used, context_window, has_agent_history, workspace_dir, scratchpad_dir, \
              project_id, number, last_activity_at, seen_at, handoff_line, chrome, agent_model, \
-             prompt_cache, name_auto, inquiry_of, operating_mode, local_model) \
+             prompt_cache, name_auto, inquiry_of, operating_mode, local_model, \
+             cloud_provider_id, cloud_model_id, target_locked) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, \
-             ?19, ?20, ?21, ?22, ?23, ?24, ?25) \
+             ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28) \
          ON CONFLICT(id) DO UPDATE SET \
              name = excluded.name, \
              status = excluded.status, \
@@ -200,7 +211,8 @@ pub fn upsert(connection: &Connection, row: &SessionRow) -> Result<(), CommandEr
              prompt_cache = excluded.prompt_cache, \
              name_auto = excluded.name_auto, \
              operating_mode = excluded.operating_mode, \
-             local_model = excluded.local_model",
+             local_model = excluded.local_model, cloud_provider_id = excluded.cloud_provider_id, \
+             cloud_model_id = excluded.cloud_model_id, target_locked = excluded.target_locked",
         params![
             row.id,
             row.name,
@@ -229,6 +241,9 @@ pub fn upsert(connection: &Connection, row: &SessionRow) -> Result<(), CommandEr
             row.inquiry_of,
             enum_to_text(&row.operating_mode)?,
             row.local_model,
+            provider,
+            cloud_model,
+            row.target_locked,
         ],
     )?;
     Ok(())
@@ -271,7 +286,7 @@ pub fn load_active(connection: &Connection) -> Result<Vec<SessionRow>, CommandEr
              context_used, context_window, has_agent_history, workspace_dir, scratchpad_dir, \
              COALESCE(project_id, id), number, tldr, tldr_at, tldr_seq, last_activity_at, seen_at, \
              handoff_line, chrome, agent_model, prompt_cache, name_auto, inquiry_of, \
-             cli_scratchpad_dir, operating_mode, local_model \
+             cli_scratchpad_dir, operating_mode, local_model, cloud_provider_id, cloud_model_id, target_locked \
          FROM sessions WHERE archived_at IS NULL ORDER BY created_at DESC",
     )?;
     let stored: Vec<StoredRow> = statement
@@ -290,7 +305,7 @@ pub fn load_for_project(
              context_used, context_window, has_agent_history, workspace_dir, scratchpad_dir, \
              project_id, number, tldr, tldr_at, tldr_seq, last_activity_at, seen_at, handoff_line, \
              chrome, agent_model, prompt_cache, name_auto, inquiry_of, cli_scratchpad_dir, \
-             operating_mode, local_model \
+             operating_mode, local_model, cloud_provider_id, cloud_model_id, target_locked \
          FROM sessions WHERE project_id = ?1 ORDER BY number",
     )?;
     let stored: Vec<StoredRow> = statement

@@ -122,13 +122,16 @@ export function stationInheritanceSource(
  *  die Station erbt, danach ihre eigene. */
 export function plannedAgent(station: StationView, base: SessionSummary): StationAgent {
   const operatingMode: OperatingMode = station.operatingMode ?? base.operatingMode;
+  const inheritsTarget = station.operatingMode === null && station.localModel === null;
+  const cloudChoice = station.cloudChoice ?? (inheritsTarget ? base.cloudChoice : null);
   return {
     operatingMode,
     model: station.model ?? base.model,
     agentModel: isTranslatorMode(operatingMode)
       ? (station.agentModel ?? inheritedAgentModel(operatingMode, base))
       : null,
-    localModel: station.localModel ?? base.localModel,
+    localModel: cloudChoice === null ? (station.localModel ?? base.localModel) : null,
+    cloudChoice,
     effort: station.effort ?? base.effort,
   };
 }
@@ -140,8 +143,8 @@ function inheritedAgentModel(operatingMode: OperatingMode, base: SessionSummary)
 }
 
 export function planOf(station: StationView): StationPlan {
-  const { operatingMode, model, agentModel, localModel, effort } = station;
-  return { operatingMode, model, agentModel, localModel, effort };
+  const { operatingMode, model, agentModel, localModel, cloudChoice, effort } = station;
+  return { operatingMode, model, agentModel, localModel, cloudChoice, effort };
 }
 
 /** Startwerte der ungestarteten Station, einschließlich der Empfehlung für ihre Betriebsart. */
@@ -175,7 +178,7 @@ export function startingAgent(
 }
 
 export function hasPlan(station: StationView): boolean {
-  return Object.values(planOf(station)).some((value: string | null) => value !== null);
+  return Object.values(planOf(station)).some((value: unknown) => value !== null);
 }
 
 /** Der Plan nach einer Wahl im Modellmenü: die Betriebsart und das Modell ihres Reiters; der Rest
@@ -185,7 +188,9 @@ export function planWithChoice(station: StationView, choice: AgentChoice): Stati
     ...planOf(station),
     operatingMode: choice.operatingMode,
     agentModel: isTranslatorMode(choice.operatingMode) ? choice.agentModel : null,
+    cloudChoice: choice.cloudChoice,
   };
+  if (choice.cloudChoice !== null) return { ...plan, model: null, localModel: null };
   if (isTranslatorMode(choice.operatingMode)) {
     return plan;
   }
@@ -220,7 +225,12 @@ export function blockingMode(
   planned: StationAgent | null,
   availability: AgentAvailability,
 ): OperatingMode | null {
-  if (planned === null || station.byUser || !AWAITING_START.includes(station.state)) {
+  if (
+    planned === null ||
+    planned.cloudChoice !== null ||
+    station.byUser ||
+    !AWAITING_START.includes(station.state)
+  ) {
     return null;
   }
   return isTabAvailable(tabOf(planned.operatingMode), availability) ? null : planned.operatingMode;
@@ -236,6 +246,12 @@ export function deviatesFromPlan(station: StationView, session: SessionSummary |
   const planned: StationAgent = plannedAgent(station, session);
   if (planned.operatingMode !== session.operatingMode) {
     return true;
+  }
+  if (planned.cloudChoice !== null || session.cloudChoice !== null) {
+    return (
+      planned.cloudChoice?.providerId !== session.cloudChoice?.providerId ||
+      planned.cloudChoice?.modelId !== session.cloudChoice?.modelId
+    );
   }
   if (!isLocalMode(session.operatingMode) && planned.effort !== session.effort) {
     return true;

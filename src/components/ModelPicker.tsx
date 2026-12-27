@@ -4,6 +4,7 @@ import { ModelMenuCacheWarning } from '@/components/ModelMenuCacheWarning';
 import type { ModelMenuWarning } from '@/components/ModelMenuCacheWarning';
 import { ModelMenuOptions } from '@/components/ModelMenuOptions';
 import { ModelPickerClaudePanel } from '@/components/ModelPickerClaudePanel';
+import { ModelPickerCloudPanel } from '@/components/ModelPickerCloudPanel';
 import { ModelPickerLocalPanel } from '@/components/ModelPickerLocalPanel';
 import { ModelPickerTabs } from '@/components/ModelPickerTabs';
 import type { ModelPickerTab } from '@/components/ModelPickerTabs';
@@ -26,7 +27,9 @@ import type { AgentChoice, AgentTab, LocalAgentMode, TranslatorMode } from '@/li
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { AgentModels } from '@/lib/bindings/AgentModels';
+import type { CloudChoice } from '@/lib/bindings/CloudChoice';
 import type { ModelId } from '@/lib/bindings/ModelId';
+import type { ModelProvider } from '@/lib/bindings/ModelProvider';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { StationView } from '@/lib/bindings/StationView';
 import './ModelMenu.css';
@@ -39,8 +42,9 @@ const TAB_LABELS: Record<AgentTab, string> = {
   codex: 'Codex',
   gemini: 'Gemini',
   lokal: 'Lokal',
+  cloud: 'Cloud',
 };
-const ALL_TABS: readonly AgentTab[] = ['claude', 'codex', 'gemini', 'lokal'];
+const ALL_TABS: readonly AgentTab[] = ['claude', 'codex', 'gemini', 'lokal', 'cloud'];
 
 /** Wo das Menü steht; danach richtet sich seine Überschrift. */
 export type ModelPickerPlace = 'session' | 'new' | 'station' | 'settings';
@@ -56,6 +60,7 @@ interface ModelPickerProps {
   /** Die festgelegte Betriebsart; `null`, solange sie sich wählen lässt. */
   lockedMode: OperatingMode | null;
   availability: AgentAvailability;
+  providers: readonly ModelProvider[] | null;
   onChange: (choice: AgentChoice) => void;
   onClose: () => void;
   placement: 'above' | 'below';
@@ -75,6 +80,7 @@ export function ModelPicker({
   value,
   lockedMode,
   availability,
+  providers,
   onChange,
   onClose,
   placement,
@@ -85,19 +91,27 @@ export function ModelPicker({
   recommendation,
 }: ModelPickerProps): ReactElement {
   const [pickedTab, setPickedTab] = useState<AgentTab | null>(null);
-  const tabs: AgentTab[] = ALL_TABS.filter((tab: AgentTab) => isTabAvailable(tab, availability));
-  const currentTab: AgentTab = tabOf(value.operatingMode);
+  const tabs: AgentTab[] = ALL_TABS.filter((tab: AgentTab) =>
+    tab === 'cloud'
+      ? place !== 'settings' && (providers?.length ?? 0) > 0
+      : isTabAvailable(tab, availability),
+  );
+  const currentTab: AgentTab = tabOf(value.operatingMode, value.cloudChoice);
   const startTab: AgentTab = tabs.includes(currentTab) ? currentTab : 'claude';
   const shownTab: AgentTab = pickedTab !== null && tabs.includes(pickedTab) ? pickedTab : startTab;
-  const lockedTab: AgentTab | null = lockedMode === null ? null : tabOf(lockedMode);
+  const lockedTab: AgentTab | null =
+    lockedMode === null ? null : tabOf(lockedMode, value.cloudChoice);
   const hasTabs: boolean = tabs.length > 1;
   // Ohne offenen Übersetzer-Reiter die Liste der Wahl: der Hinweiskasten nennt ihr Modell beim Namen.
   const listedMode: OperatingMode = isTranslatorTab(shownTab) ? shownTab : value.operatingMode;
   const agentModels = useAgentModels(listedMode, isTranslatorMode(listedMode));
   const modelList: AgentModel[] = agentModels.models?.models ?? [];
-  const missing: MissingNotice | null = tabs.includes(currentTab)
-    ? null
-    : missingNotice(value, lockedMode, listedMode === value.operatingMode ? modelList : []);
+  const missing: MissingNotice | null =
+    value.cloudChoice !== null
+      ? cloudMissingNotice(value.cloudChoice, lockedMode, providers)
+      : tabs.includes(currentTab)
+        ? null
+        : missingNotice(value, lockedMode, listedMode === value.operatingMode ? modelList : []);
 
   function renderTranslatorRows(mode: TranslatorMode): ReactElement {
     if (modelList.length === 0) {
@@ -122,7 +136,7 @@ export function ModelPicker({
         selected={checkedId}
         recommended={recommendedId}
         onPick={(id: string): void => {
-          onChange({ ...value, operatingMode: mode, agentModel: id });
+          onChange({ ...value, operatingMode: mode, agentModel: id, cloudChoice: null });
         }}
       />
     );
@@ -136,13 +150,31 @@ export function ModelPicker({
     if (isTranslatorTab(shownTab)) {
       return renderTranslatorRows(shownTab);
     }
+    if (shownTab === 'cloud' && providers !== null) {
+      return (
+        <ModelPickerCloudPanel
+          providers={providers}
+          selected={value.cloudChoice}
+          locked={lockedMode !== null}
+          onPick={(cloudChoice): void => {
+            onChange({
+              ...value,
+              operatingMode: 'standalone',
+              agentModel: null,
+              localModel: null,
+              cloudChoice,
+            });
+          }}
+        />
+      );
+    }
     if (shownTab === 'lokal') {
       return (
         <ModelPickerLocalPanel
           value={value}
           lockedMode={lockedMode}
           onPick={(operatingMode: LocalAgentMode, localModel: string): void => {
-            onChange({ ...value, operatingMode, agentModel: null, localModel });
+            onChange({ ...value, operatingMode, agentModel: null, localModel, cloudChoice: null });
           }}
         />
       );
@@ -152,7 +184,13 @@ export function ModelPicker({
         selected={value.operatingMode === 'claude' ? value.model : null}
         recommended={recommendation?.recommendedModel ?? null}
         onPick={(model: ModelId): void => {
-          onChange({ ...value, operatingMode: 'claude', agentModel: null, model });
+          onChange({
+            ...value,
+            operatingMode: 'claude',
+            agentModel: null,
+            model,
+            cloudChoice: null,
+          });
         }}
       />
     );
@@ -164,7 +202,7 @@ export function ModelPicker({
       placement={placement}
       align={align}
       width={MODEL_PICKER_WIDTH}
-      className="model-picker"
+      className={tabs.includes('cloud') ? 'model-picker model-picker--cloud' : 'model-picker'}
       onClose={onClose}
     >
       {leading !== undefined && (
@@ -211,7 +249,22 @@ export function ModelPicker({
 }
 
 function isTranslatorTab(tab: AgentTab): tab is TranslatorMode {
-  return tab !== 'lokal' && isTranslatorMode(tab);
+  return tab === 'codex' || tab === 'gemini';
+}
+
+function cloudMissingNotice(
+  choice: CloudChoice,
+  lockedMode: OperatingMode | null,
+  providers: readonly ModelProvider[] | null,
+): MissingNotice | null {
+  if (providers === null || providers.some(({ id }) => id === choice.providerId)) return null;
+  return {
+    lead: 'Der gewählte Cloud-Anbieter wurde entfernt.',
+    text:
+      lockedMode === null
+        ? `Modell „${choice.modelId}“. Wähle ein neues Ziel.`
+        : `Modell „${choice.modelId}“. Für ein anderes Ziel brauchst du eine neue Session.`,
+  };
 }
 
 function headText(place: ModelPickerPlace, lockedMode: OperatingMode | null): string {

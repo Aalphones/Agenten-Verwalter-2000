@@ -82,7 +82,7 @@ use verwalter_lib::{
         FileRef, SessionFile, SessionFileGroup, SessionFileOrigin, SessionFilesListing,
     },
     sessions::model::{
-        AwaitedScript, ChatEntryEvent, ChatPage, HandoffStartedEvent, SessionOverlap,
+        AwaitedScript, ChatEntryEvent, ChatPage, CloudChoice, HandoffStartedEvent, SessionOverlap,
         SessionStatus, SessionSummary,
     },
     settings::model::{
@@ -166,6 +166,7 @@ fn main() -> Result<(), ts_rs::ExportError> {
     ReportView::export_all(&cfg)?;
     ReportChangedEvent::export_all(&cfg)?;
     SessionSummary::export_all(&cfg)?;
+    CloudChoice::export_all(&cfg)?;
     SessionOverlap::export_all(&cfg)?;
     ChatPage::export_all(&cfg)?;
     ChatEntryEvent::export_all(&cfg)?;

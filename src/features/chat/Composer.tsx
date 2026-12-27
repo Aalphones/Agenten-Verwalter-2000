@@ -20,6 +20,7 @@ import { CacheColdHint } from '@/features/promptcache/CacheColdHint';
 import { LimitResumeHint } from './LimitResumeHint';
 import { ReviewCommentList } from '@/features/review/ReviewCommentList';
 import { SessionModelPicker } from '@/features/sessions/SessionModelPicker';
+import { useModelProviders } from '@/features/sessions/useModelProviders';
 import { openSide } from '@/features/side/openSide';
 import { SideWindow } from '@/features/side/SideWindow';
 import { VoiceButton } from '@/features/voice/VoiceButton';
@@ -34,6 +35,7 @@ import {
   ENGINE_LABELS,
   choiceOf,
   choiceParts,
+  CLOUD_TRANSFER_NOTE,
   isLocalMode,
   isTranslatorMode,
 } from '@/lib/agentChoice';
@@ -93,6 +95,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSending, setIsSending] = useState<boolean>(false);
+  const [isChoosingModel, setIsChoosingModel] = useState<boolean>(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const draft: string = useChatStore((state) => state.drafts[session.id] ?? '');
   const setDraft = useChatStore((state) => state.setDraft);
@@ -124,12 +127,29 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
 
   const isLocked: boolean = session.status === 'cancelled' || session.status === 'error';
   const isWaiting: boolean = session.status === 'waiting';
+  const providers = useModelProviders(session.cloudChoice !== null);
+  const provider = providers?.find(({ id }) => id === session.cloudChoice?.providerId);
+  const cloudMissing = session.cloudChoice !== null && providers !== null && provider === undefined;
   const hasContent: boolean = draft.trim() !== '' || pending.length > 0 || collected.length > 0;
-  const canSend: boolean = hasContent && !isSending && !isLocked && !isDictating;
+  const cloudBusy =
+    session.cloudChoice !== null && ACTIVE_STATUSES.includes(session.status) && !isWaiting;
+  const canSend: boolean =
+    hasContent &&
+    !isSending &&
+    !isLocked &&
+    !isDictating &&
+    !cloudBusy &&
+    !isChoosingModel &&
+    (!cloudMissing || isWaiting);
   const currentMode = modeOption(session.mode);
   // Nach einer Markierung durch den Sicherheitsfilter antwortet nur die Claude-Kommandozeile mit einem Ersatzmodell.
   const fallbackModel: string | null = hasTranslator || isLocal ? null : session.fallbackModel;
-  const { engine, model: chosenModel } = choiceParts(choiceOf(session), modelList, claudeModels);
+  const { engine, model: chosenModel } = choiceParts(
+    choiceOf(session),
+    modelList,
+    claudeModels,
+    provider?.name,
+  );
   const modelLabel: string = fallbackModel === null ? chosenModel : `${fallbackModel} · Ersatz`;
   // Modelle in LM Studio kennen keine Denkaufwand-Stufen.
   const effortText: string | null = isLocal
@@ -213,7 +233,12 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   function changeAgent(choice: AgentChoice): void {
     closeMenu();
     setErrorMessage(null);
-    applyAgentChoice(session, choice).catch(report);
+    setIsChoosingModel(true);
+    applyAgentChoice(session, choice)
+      .catch(report)
+      .finally((): void => {
+        setIsChoosingModel(false);
+      });
   }
 
   function changeMode(mode: Mode): void {
@@ -314,6 +339,13 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
       <div className={boxClass}>
         <LimitResumeHint session={session} />
         <CacheColdHint session={session} onSessionCreated={onSessionCreated} />
+        {session.cloudChoice !== null && (cloudMissing || session.status === 'new') && (
+          <p role="status" className="composer__cloud">
+            {cloudMissing
+              ? 'Der gewählte Cloud-Anbieter wurde entfernt.'
+              : `${provider?.name ?? 'Cloud'}. ${CLOUD_TRANSFER_NOTE}`}
+          </p>
+        )}
         <ReviewCommentList sessionId={session.id} />
         {pending.length > 0 && (
           <AttachmentRow
@@ -412,6 +444,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
               aria-haspopup="dialog"
               aria-expanded={openMenu === 'model'}
               aria-label={`Modell: ${engine} · ${modelLabel}${effortSuffix}`}
+              disabled={isChoosingModel}
               onClick={(): void => {
                 toggleMenu('model');
               }}

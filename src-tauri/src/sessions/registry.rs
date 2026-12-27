@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::agents::claude::local::{self, LocalBackend, LocalProgram};
+use crate::agents::claude::local::{LocalBackend, LocalProgram};
 use crate::agents::claude::locate::{self, find_claude};
 use crate::agents::claude::process::{ClaudeProcess, ProcessOutput, SpawnOptions, spawn};
 use crate::agents::claude::protocol::{
@@ -85,6 +85,7 @@ use crate::sessions::model::{
     AutoHandoff, AwaitedScript, ChatEntryEvent, ChatPage, HandoffHalt, HandoffKind, HandoffLine,
     SessionOverlap, SessionStatus, SessionSummary,
 };
+use crate::sessions::target::{CloudChoice, SessionTarget};
 use crate::sessions::{MAX_NAME_CHARS, handoff, name_from_task};
 use crate::settings;
 use crate::settings::model::{OperatingMode, Settings};
@@ -134,7 +135,7 @@ const MAX_LOG_LINES: usize = 300;
 const MAX_LOG_LINE_CHARS: usize = 500;
 const MAX_HISTORY_PAGE: u32 = 500;
 const RESUME_MESSAGE: &str = "Mach weiter.";
-const OPERATING_MODE_FIXED: &str = "Die Betriebsart lässt sich nach dem Start nicht mehr ändern.";
+const OPERATING_MODE_FIXED: &str = "Betriebsart und Cloud-Anbieter sind seit dem Start fest. Für ein anderes Ziel brauchst du eine neue Session.";
 /// Satz an den Agenten, wenn eine andere Session im selben Schreib-Ordner arbeitet (ADR 037).
 const OVERLAP_HINT: &str = "Hinweis des Verwalters: Eine andere Session arbeitet gerade im selben Ordner ({folder}, Session „{name}“). Ihre uncommitteten Änderungen dort sind nicht deine.";
 const ANSWER_SEPARATOR: &str = " · ";
@@ -264,6 +265,8 @@ struct SessionState {
     /// Modell in LM Studio für die lokalen Betriebsarten; was der laufende Prozess nutzt, steht in
     /// `process_backend`.
     local_model: Option<String>,
+    cloud_choice: Option<CloudChoice>,
+    target_locked: bool,
     effort: Effort,
     /// Denkaufwand, mit dem der laufende Prozess gestartet wurde — der lässt sich nur beim Start setzen.
     process_effort: Effort,
@@ -426,6 +429,7 @@ pub struct NewSession<'a> {
     pub operating_mode: OperatingMode,
     /// Modell in LM Studio für die lokalen Betriebsarten.
     pub local_model: Option<String>,
+    pub cloud_choice: Option<CloudChoice>,
     pub effort: Effort,
     pub mode: Mode,
 }
@@ -603,22 +607,50 @@ impl SessionRegistry {
         &self,
         session: &Session,
     ) -> Result<(OperatingMode, Option<LocalBackend>), CommandError> {
-        let (operating_mode, local_model) = {
-            let state = session.lock();
-            (state.operating_mode, state.local_model.clone())
+        let target = session.lock().target();
+        let backend = self.backend_for_target(session, &target)?;
+        Ok((target.mode, backend))
+    }
+
+    fn backend_for_target(
+        &self,
+        session: &Session,
+        target: &SessionTarget,
+    ) -> Result<Option<LocalBackend>, CommandError> {
+        let station_id = if target.cloud.is_some() {
+            self.station_of_session(&session.id)?.map(|(_, id)| id)
+        } else {
+            None
         };
-        let backend = local::resolve(operating_mode, local_model.as_deref(), None)?;
-        Ok((operating_mode, backend))
+        target.backend(&self.database, &session.id, station_id)
     }
 
     /// Womit ein Einmal-Aufruf zur Session läuft. Fragt LM Studio wie `agent_backend_for` — nie
     /// unter einer Session- oder Vorhaben-Sperre aufrufen.
     pub(crate) fn print_target_of(&self, session_id: &str) -> Result<PrintTarget, CommandError> {
         let session = self.get(session_id)?;
-        let (operating_mode, backend) = self.agent_backend_for(&session)?;
-        let agent_model: Option<String> = session.lock().agent_model.clone();
+        let (mut target, agent_model) = {
+            let state = session.lock();
+            (state.target(), state.agent_model.clone())
+        };
+        if let Some(cloud) = &mut target.cloud {
+            let active_model: Option<String> = self.database.with(|connection| {
+                Ok(connection.query_row(
+                    "SELECT cloud_active_model_id FROM sessions WHERE id = ?1",
+                    [session_id],
+                    |row| row.get(0),
+                )?)
+            })?;
+            cloud.model_id = active_model.ok_or_else(|| {
+                CommandError::Invalid(
+                    "Hilfsaufrufe für ein Cloud-Modell sind nach der ersten Nachricht möglich."
+                        .to_owned(),
+                )
+            })?;
+        }
+        let backend = self.backend_for_target(&session, &target)?;
         Ok(PrintTarget {
-            operating_mode,
+            operating_mode: target.mode,
             backend,
             agent_model,
         })
@@ -658,11 +690,20 @@ impl SessionRegistry {
             agent_model,
             operating_mode,
             local_model,
+            cloud_choice,
             effort,
             mode,
         } = request;
         // Vor dem Workspace: ein Fehler (LM Studio aus) lässt nichts zurück.
-        let backend = local::resolve(operating_mode, local_model.as_deref(), None)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let defaults = SessionTarget {
+            mode: operating_mode,
+            local_model: None,
+            cloud: None,
+        };
+        let target =
+            SessionTarget::resolve(Some(operating_mode), local_model, cloud_choice, &defaults)?;
+        let backend = target.backend(&self.database, &id, None)?;
         if let Some(agent) = operating_mode.translator() {
             translator::find_exe(agent)?;
         } else if !is_standalone(backend.as_ref()) {
@@ -673,7 +714,6 @@ impl SessionRegistry {
             .with(|connection| repository_rows::get_many(connection, repository_ids))?;
         let repositories = worktrees::main_checkouts(&rows)?;
         let project_id = uuid::Uuid::new_v4().to_string();
-        let id = uuid::Uuid::new_v4().to_string();
         let name = name_from_task(task);
         let workspace = new_session_workspace(app, &project_id)?;
         let task_attachments =
@@ -701,7 +741,8 @@ impl SessionRegistry {
         state.name_auto = true;
         state.agent_model = agent_model.filter(|_| operating_mode.translator().is_some());
         state.operating_mode = operating_mode;
-        state.local_model = local_model;
+        state.local_model = target.local_model.clone();
+        state.cloud_choice = target.cloud.clone();
         state.ticket_roots = worktrees::ticket_roots(&repositories);
         let mut project = ProjectState::new(name, state.created_at);
         project.name_auto = true;
@@ -728,9 +769,12 @@ impl SessionRegistry {
             auto_handoff: false,
         };
         let saved = self.database.with(|connection| {
-            project_rows::insert(connection, &project_row)?;
-            session_rows::upsert(connection, &row)?;
-            session_repositories::insert_all(connection, &id, &session.repositories())
+            let transaction = connection.transaction()?;
+            project_rows::insert(&transaction, &project_row)?;
+            session_rows::upsert(&transaction, &row)?;
+            session_repositories::insert_in(&transaction, &id, &session.repositories())?;
+            transaction.commit()?;
+            Ok(())
         });
         if let Err(error) = saved {
             self.discard_created(&session);
@@ -745,6 +789,7 @@ impl SessionRegistry {
             |state: &mut SessionState, outbox: &mut Outbox| {
                 // Ohne diese Zeile bekäme die neue Session nie ihre Datenbankzeile.
                 outbox.summary_dirty = true;
+                state.require_target(&target)?;
                 start_process(
                     app,
                     &session,
@@ -815,13 +860,20 @@ impl SessionRegistry {
     }
 
     /// Betriebsart und lokales Modell, die eine neue Station des Vorhabens erbte (ADR 079).
-    pub fn inherited_agent(
-        &self,
-        project_id: &str,
-    ) -> Result<(OperatingMode, Option<String>), CommandError> {
+    pub(crate) fn inherited_agent(&self, project_id: &str) -> Result<SessionTarget, CommandError> {
         let source: Arc<Session> = self.station_inheritance_source(project_id)?;
         let state = source.lock();
-        Ok((state.operating_mode, state.local_model.clone()))
+        Ok(state.target())
+    }
+
+    pub(crate) fn check_station_target(
+        &self,
+        target: &SessionTarget,
+        station_id: &str,
+    ) -> Result<(), CommandError> {
+        target
+            .backend(&self.database, "", Some(station_id.to_owned()))
+            .map(|_| ())
     }
 
     /// Wie `create_in_project`, legt aber immer eine neue Session an — auch wenn eine im Status
@@ -831,18 +883,26 @@ impl SessionRegistry {
         project_id: &str,
     ) -> Result<SessionSummary, CommandError> {
         let latest: Arc<Session> = self.latest_in_project(project_id)?;
-        self.create_fresh_from_project(project_id, &latest, &latest)
+        self.create_fresh_from_project(project_id, &latest, &latest, None)
     }
 
     /// Wie `create_fresh_in_project`, übernimmt Betriebsart, Modelle und Denkaufwand aber von der
     /// jüngsten Nicht-Stations-Session des Vorhabens (eine umgestellte Station färbt nicht ab).
-    pub fn create_fresh_for_station(
+    pub(crate) fn create_fresh_for_station(
         &self,
         project_id: &str,
+        implementation_id: &str,
+        station_id: &str,
+        target: SessionTarget,
     ) -> Result<SessionSummary, CommandError> {
         let latest: Arc<Session> = self.latest_in_project(project_id)?;
         let source: Arc<Session> = self.station_inheritance_source(project_id)?;
-        self.create_fresh_from_project(project_id, &latest, &source)
+        self.create_fresh_from_project(
+            project_id,
+            &latest,
+            &source,
+            Some((implementation_id, station_id, target)),
+        )
     }
 
     fn create_fresh_from_project(
@@ -850,14 +910,14 @@ impl SessionRegistry {
         project_id: &str,
         latest: &Arc<Session>,
         source: &Arc<Session>,
+        station: Option<(&str, &str, SessionTarget)>,
     ) -> Result<SessionSummary, CommandError> {
-        let (model, agent_model, operating_mode, local_model, effort, mode) = {
+        let (model, agent_model, inherited, effort, mode) = {
             let state = source.lock();
             (
                 state.model.clone(),
                 state.agent_model.clone(),
-                state.operating_mode,
-                state.local_model.clone(),
+                state.target(),
                 state.effort,
                 state.mode,
             )
@@ -865,9 +925,18 @@ impl SessionRegistry {
         let number = latest.number + 1;
         let id = uuid::Uuid::new_v4().to_string();
         let mut state = SessionState::new(format!("Session {number}"), model, effort, mode);
-        state.agent_model = agent_model;
-        state.operating_mode = operating_mode;
-        state.local_model = local_model;
+        let target = station.as_ref().map_or(&inherited, |(_, _, target)| target);
+        state.agent_model = agent_model.filter(|_| target.mode == inherited.mode);
+        state.operating_mode = target.mode;
+        state.local_model = target.local_model.clone();
+        if station.is_some() {
+            state.cloud_choice = target.cloud.clone();
+        } else if inherited.cloud.is_some() {
+            // Neue Sessions brauchen eine eigene Cloud-Wahl, auch wenn sie Autark übernehmen.
+            state.local_model = None;
+        }
+        state.station_of = station.as_ref().map(|(id, _, _)| (*id).to_owned());
+        state.target_locked = station.is_some();
         state.status = SessionStatus::New;
         // Die Vorhaben-Sperre hält ein gleichzeitiges `add_repository` an, bis die neue Session in
         // der Map steht — sonst verpasste sie das angehängte Repository. Die Sperre der neuen
@@ -888,16 +957,28 @@ impl SessionRegistry {
         });
         let row = row_of(&session, &session.lock());
         let saved = self.database.with(|connection| {
-            session_rows::upsert(connection, &row)?;
-            session_repositories::insert_all(connection, &id, &repositories)
+            let transaction =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            session_rows::upsert(&transaction, &row)?;
+            session_repositories::insert_in(&transaction, &id, &repositories)?;
+            if let Some((_, station_id, target)) = &station {
+                if let Some(choice) = &target.cloud {
+                    choice
+                        .reference(&transaction, &id, Some((*station_id).to_owned()))?
+                        .metadata_in(&transaction)?;
+                }
+                crate::db::implementations::set_station_session(
+                    &transaction,
+                    station_id,
+                    &id,
+                    now_ms(),
+                    target.cloud.as_ref(),
+                )?;
+            }
+            transaction.commit()?;
+            Ok(())
         });
-        if let Err(error) = saved {
-            // Der Workspace gehört dem Vorhaben und bleibt liegen.
-            let _ = self
-                .database
-                .with(|connection| session_rows::delete(connection, &id));
-            return Err(error);
-        }
+        saved?;
         self.lock_sessions().insert(id, Arc::clone(&session));
         drop(projects);
         let summary = summarize(&session, &session.lock());
@@ -1464,8 +1545,9 @@ impl SessionRegistry {
         // schon entfernt.
         limit_resume::cancel(app, session_id);
         // Vor `update`: die Abfrage bei LM Studio gehört nicht unter die Session-Sperre.
-        let backend_result: Result<(OperatingMode, Option<LocalBackend>), String> = self
-            .agent_backend_for(&session)
+        let target = session.lock().target();
+        let backend_result = self
+            .backend_for_target(&session, &target)
             .map_err(|error: CommandError| error.to_string());
         review::validate(comments)?;
         // Dateizugriffe gehören nicht unter die Session-Sperre.
@@ -1486,9 +1568,7 @@ impl SessionRegistry {
         // Text, dort hätte ein Anhang keinen Platz.
         let is_answering: bool = !session.lock().pending.is_empty();
         // Vor `update`: liest `~/.claude.json` und die `.mcp.json`-Dateien, nie unter der Sperre.
-        let has_translator: bool = backend_result.as_ref().is_ok_and(
-            |(mode, _): &(OperatingMode, Option<LocalBackend>)| mode.translator().is_some(),
-        );
+        let has_translator = target.mode.translator().is_some();
         let current_mcp_fingerprint: Option<u64> =
             mcp::mcp_fingerprint(&session, &session.repositories(), has_translator);
         let report_update: Option<ReportUpdate> = if is_answering {
@@ -1535,9 +1615,16 @@ impl SessionRegistry {
                 }
                 // Erst nach dem Zweig für Rückfragen: eine offene Rückfrage lässt sich auch dann
                 // beantworten, wenn LM Studio gerade aus ist.
-                let (operating_mode, backend) = backend_result
+                state.require_target(&target)?;
+                if target.cloud.is_some() && !state.is_resting() {
+                    return Err(CommandError::Invalid(
+                        "Autark arbeitet noch. Sende die nächste Nachricht nach Abschluss des laufenden Auftrags.".to_owned(),
+                    ));
+                }
+                let backend = backend_result
                     .clone()
                     .map_err(CommandError::LocalModelUnavailable)?;
+                let operating_mode = target.mode;
                 // Ohne Prozess (wiederhergestellte oder neue Session) startet der Agent hier, mit dem
                 // bisherigen Verlauf. Ein angehängtes Repository, ein Wechsel der Betriebsart, ein
                 // umgelegter Browser-Zugriff oder geänderte MCP-Konfigurationsdateien starten ihn
@@ -1902,7 +1989,8 @@ impl SessionRegistry {
 
     pub fn restart(&self, app: &AppHandle, session_id: &str) -> Result<(), CommandError> {
         let session = self.get(session_id)?;
-        let (operating_mode, backend) = self.agent_backend_for(&session)?;
+        let target = session.lock().target();
+        let backend = self.backend_for_target(&session, &target)?;
         update(
             app,
             &session,
@@ -1910,14 +1998,8 @@ impl SessionRegistry {
                 if state.status != SessionStatus::Error {
                     return Ok(());
                 }
-                start_process(
-                    app,
-                    &session,
-                    state,
-                    outbox,
-                    operating_mode,
-                    backend.as_ref(),
-                )?;
+                state.require_target(&target)?;
+                start_process(app, &session, state, outbox, target.mode, backend.as_ref())?;
                 state.pause_requested = false;
                 state.set_status(outbox, SessionStatus::Paused);
                 Ok(())
@@ -1989,11 +2071,12 @@ impl SessionRegistry {
             app,
             &session,
             |state: &mut SessionState, outbox: &mut Outbox| {
-                if state.operating_mode != operating_mode {
-                    state.require_open_mode()?;
-                }
-                state.operating_mode = operating_mode;
-                state.agent_model = agent_model.clone();
+                let target = SessionTarget {
+                    mode: operating_mode,
+                    local_model: state.local_model.clone(),
+                    cloud: None,
+                };
+                state.store_target(&session, target, agent_model.clone())?;
                 outbox.summary_dirty = true;
                 if state.process_mode != operating_mode {
                     return Ok(());
@@ -2009,43 +2092,27 @@ impl SessionRegistry {
         )
     }
 
-    /// Für Claude und die lokalen Betriebsarten; eine Übersetzer-Betriebsart setzt `set_agent`.
-    /// Verwirft das Agenten-Modell, weil dessen Kennung nur in der bisherigen Betriebsart galt.
-    /// Nur ohne Agenten-Verlauf (`require_open_mode`); wirkt mit dem nächsten Start des Agenten.
-    pub fn set_operating_mode(
+    /// Übernimmt Betriebsart und Modellziel gemeinsam. Der Prozess übernimmt es beim nächsten Turn.
+    pub fn set_target(
         &self,
         app: &AppHandle,
         session_id: &str,
         operating_mode: OperatingMode,
-    ) -> Result<(), CommandError> {
-        let session = self.get(session_id)?;
-        update(
-            app,
-            &session,
-            |state: &mut SessionState, outbox: &mut Outbox| {
-                state.require_open_mode()?;
-                state.operating_mode = operating_mode;
-                state.agent_model = None;
-                outbox.summary_dirty = true;
-                Ok(())
-            },
-        )
-    }
-
-    /// Gilt in den lokalen Betriebsarten ab dem nächsten Start des Agenten: `send` startet einen
-    /// ruhenden Agenten neu, sobald sich sein Backend unterscheidet.
-    pub fn set_local_model(
-        &self,
-        app: &AppHandle,
-        session_id: &str,
         local_model: Option<String>,
+        cloud_choice: Option<CloudChoice>,
     ) -> Result<(), CommandError> {
         let session = self.get(session_id)?;
         update(
             app,
             &session,
             |state: &mut SessionState, outbox: &mut Outbox| {
-                state.local_model = local_model;
+                let target = SessionTarget::resolve(
+                    Some(operating_mode),
+                    local_model,
+                    cloud_choice,
+                    &state.target(),
+                )?;
+                state.store_target(&session, target, None)?;
                 outbox.summary_dirty = true;
                 Ok(())
             },
@@ -2836,6 +2903,8 @@ impl SessionState {
             agent_model: None,
             operating_mode: OperatingMode::Claude,
             local_model: None,
+            cloud_choice: None,
+            target_locked: false,
             effort,
             process_effort: effort,
             process_chrome: false,
@@ -2940,6 +3009,8 @@ impl SessionState {
         state.agent_model = row.agent_model.clone();
         state.operating_mode = row.operating_mode;
         state.local_model = row.local_model.clone();
+        state.cloud_choice = row.cloud_choice.clone();
+        state.target_locked = row.target_locked;
         state.process_chrome = row.chrome;
         state.scratchpad_dir = row.scratchpad_dir.clone();
         state.cli_scratchpad_dir = row.cli_scratchpad_dir.clone();
@@ -3304,9 +3375,67 @@ impl SessionState {
     /// seinen eigenen, ein späterer Wechsel verlöre ihn. Ein arbeitender Agent zählt schon dazu,
     /// weil `has_agent_history` erst mit seiner Bereit-Meldung wahr wird.
     fn require_open_mode(&self) -> Result<(), CommandError> {
-        if self.has_agent_history || !self.is_resting() {
+        if self.target_locked || self.has_agent_history || !self.is_resting() {
             return Err(CommandError::Internal(OPERATING_MODE_FIXED.to_owned()));
         }
+        Ok(())
+    }
+
+    fn target(&self) -> SessionTarget {
+        SessionTarget {
+            mode: self.operating_mode,
+            local_model: self.local_model.clone(),
+            cloud: self.cloud_choice.clone(),
+        }
+    }
+
+    fn require_target(&self, expected: &SessionTarget) -> Result<(), CommandError> {
+        if self.target() != *expected {
+            return Err(CommandError::Invalid(
+                "Die Modellwahl wurde während des Starts geändert. Sende die Nachricht erneut."
+                    .to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn store_target(
+        &mut self,
+        session: &Session,
+        target: SessionTarget,
+        agent_model: Option<String>,
+    ) -> Result<(), CommandError> {
+        if target.mode != self.operating_mode || target.provider() != self.target().provider() {
+            self.require_open_mode()?;
+        }
+        session.database.with(|connection| {
+            let transaction =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            if let Some(cloud) = &target.cloud {
+                cloud
+                    .reference(&transaction, &session.id, None)?
+                    .metadata_in(&transaction)?;
+            }
+            let (provider, model) = CloudChoice::columns(target.cloud.as_ref());
+            transaction.execute(
+                "UPDATE sessions SET operating_mode = ?2, local_model = ?3, agent_model = ?4,
+                     cloud_provider_id = ?5, cloud_model_id = ?6 WHERE id = ?1",
+                rusqlite::params![
+                    session.id,
+                    crate::db::enum_to_text(&target.mode)?,
+                    target.local_model,
+                    agent_model,
+                    provider,
+                    model
+                ],
+            )?;
+            transaction.commit()?;
+            Ok(())
+        })?;
+        self.operating_mode = target.mode;
+        self.agent_model = agent_model;
+        self.local_model = target.local_model;
+        self.cloud_choice = target.cloud;
         Ok(())
     }
 
@@ -4596,6 +4725,8 @@ fn row_of(session: &Session, state: &SessionState) -> SessionRow {
         agent_model: state.agent_model.clone(),
         operating_mode: state.operating_mode,
         local_model: state.local_model.clone(),
+        cloud_choice: state.cloud_choice.clone(),
+        target_locked: state.target_locked,
         prompt_cache: state.prompt_cache.clone(),
         effort: state.effort,
         mode: state.mode,
@@ -4756,6 +4887,8 @@ fn summarize(session: &Session, state: &SessionState) -> SessionSummary {
         agent_model: state.agent_model.clone(),
         operating_mode: state.operating_mode,
         local_model: state.local_model.clone(),
+        cloud_choice: state.cloud_choice.clone(),
+        target_locked: state.target_locked,
         has_agent_history: state.has_agent_history,
         effort: state.effort,
         mode: state.mode,
@@ -4910,6 +5043,28 @@ fn start_process(
         Some(target) => target.mcp_off = mcp::disabled_everywhere(session),
         None => mcp::apply_disabled_everywhere(session),
     }
+    let active_cloud = backend.and_then(LocalBackend::cloud_reference);
+    let previous_cloud_model = session.database.with(|connection| {
+        let transaction =
+            connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let previous = transaction.query_row(
+            "SELECT cloud_active_model_id FROM sessions WHERE id = ?1",
+            [&session.id],
+            |row| row.get::<_, Option<String>>(0),
+        )?;
+        if let Some(reference) = active_cloud {
+            reference.metadata_in(&transaction)?;
+        }
+        transaction.execute(
+            "UPDATE sessions SET target_locked = 1, cloud_active_model_id = ?2 WHERE id = ?1",
+            rusqlite::params![
+                session.id,
+                active_cloud.map(|reference| reference.model_id.as_str())
+            ],
+        )?;
+        transaction.commit()?;
+        Ok(previous)
+    })?;
     let process = spawn(
         SpawnOptions {
             exe,
@@ -4936,7 +5091,22 @@ fn start_process(
         move |output: ProcessOutput| {
             handle_output(&callback_app, &callback_session, generation, output);
         },
-    )?;
+    );
+    let process = match process {
+        Ok(process) => process,
+        Err(error) => {
+            session.database.with(|connection| {
+                connection.execute(
+                    "UPDATE sessions SET target_locked = ?2, cloud_active_model_id = ?3 WHERE id = ?1",
+                    rusqlite::params![session.id, state.target_locked, previous_cloud_model],
+                )?;
+                Ok(())
+            })?;
+            return Err(error.into());
+        }
+    };
+    state.target_locked = true;
+    outbox.summary_dirty = true;
     state.process = Some(Arc::new(process));
     state.process_effort = state.effort;
     state.process_chrome = state.chrome;

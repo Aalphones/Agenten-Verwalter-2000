@@ -357,6 +357,7 @@ fn fix_stations(phase: &PhaseView, reporting: &StationView) -> Vec<StationRow> {
         operating_mode: plan.operating_mode,
         agent_model: plan.agent_model,
         local_model: plan.local_model,
+        cloud_choice: plan.cloud_choice,
         by_user: false,
         skill,
         brief,
@@ -389,6 +390,7 @@ fn force_claude_model(plan: &mut StationPlan, model: ModelId) {
     plan.operating_mode = Some(OperatingMode::Claude);
     plan.agent_model = None;
     plan.local_model = None;
+    plan.cloud_choice = None;
 }
 
 /// Was eine Station von ihrer Session wissen muss; die Registry liest es kurz unter der
@@ -555,6 +557,7 @@ fn station_view(
         model: station.model.clone(),
         agent_model: station.agent_model.clone(),
         local_model: station.local_model.clone(),
+        cloud_choice: station.cloud_choice.clone(),
         effort: station.effort,
         by_user: station.by_user,
         skill: station.skill.clone(),
@@ -758,6 +761,7 @@ pub fn station_rows(phase_id: &str, inputs: &[StationInput]) -> Vec<StationRow> 
                 operating_mode: plan.operating_mode,
                 agent_model: plan.agent_model,
                 local_model: plan.local_model,
+                cloud_choice: plan.cloud_choice,
                 by_user: station.is_by_user(),
                 skill: station.skill_name(),
                 brief: station.brief.clone().unwrap_or_default().trim().to_owned(),

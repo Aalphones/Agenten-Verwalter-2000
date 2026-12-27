@@ -83,3 +83,18 @@ pub(crate) fn current_entry(
         )
         .optional()
 }
+
+/// Letzter bekannter Eintrag dieser Revision. Eine Abrufstörung entzieht dem Modell keine
+/// Fähigkeiten. Für die Kostenfreigabe gilt weiterhin ausschließlich `current_entry`.
+pub(crate) fn known_entry(
+    connection: &Connection,
+    provider_id: &str,
+    revision: u32,
+    model_id: &str,
+) -> rusqlite::Result<Option<String>> {
+    connection.query_row(
+        "SELECT details FROM model_catalog_entries WHERE provider_id = ?1 AND revision = ?2 AND model_id = ?3",
+        params![provider_id, revision, model_id],
+        |row| row.get(0),
+    ).optional()
+}

@@ -5,6 +5,7 @@ use ts_rs::TS;
 use crate::agents::event::{ChatEntry, Effort, Mode, ModelId};
 use crate::prompt_cache::model::PromptCache;
 use crate::runs::model::{RunProgress, RunStatus};
+pub use crate::sessions::target::CloudChoice;
 use crate::settings::model::OperatingMode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -41,6 +42,8 @@ pub struct SessionSummary {
     pub operating_mode: OperatingMode,
     /// Modell in LM Studio für die lokalen Betriebsarten; `None`, solange keins gewählt ist.
     pub local_model: Option<String>,
+    pub cloud_choice: Option<CloudChoice>,
+    pub target_locked: bool,
     /// Der Agent hat schon einen Verlauf: die Betriebsart ist damit fest (ADR 079).
     pub has_agent_history: bool,
     pub created_at: f64,

@@ -1,7 +1,7 @@
 //! Tabelle `session_repositories`: die Repositories einer Session samt Checkout-Art und Basis.
 use std::path::PathBuf;
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Transaction, params};
 
 use crate::error::CommandError;
 use crate::worktrees::{RepositoryCheckout, SessionRepository};
@@ -20,26 +20,33 @@ pub fn insert_all(
     repositories: &[SessionRepository],
 ) -> Result<(), CommandError> {
     let transaction = connection.transaction()?;
-    {
-        let mut statement = transaction.prepare(INSERT_SQL)?;
-        for (index, repository) in repositories.iter().enumerate() {
-            let position =
-                i64::try_from(index).map_err(|error| CommandError::Internal(error.to_string()))?;
-            let (checkout, folder, branch) = checkout_columns(&repository.checkout);
-            statement.execute(params![
-                session_id,
-                position,
-                repository.name,
-                repository.repository_path.to_string_lossy(),
-                checkout,
-                folder,
-                branch,
-                repository.base_ref,
-                repository.base_commit,
-            ])?;
-        }
-    }
+    insert_in(&transaction, session_id, repositories)?;
     transaction.commit()?;
+    Ok(())
+}
+
+pub(crate) fn insert_in(
+    transaction: &Transaction<'_>,
+    session_id: &str,
+    repositories: &[SessionRepository],
+) -> Result<(), CommandError> {
+    let mut statement = transaction.prepare(INSERT_SQL)?;
+    for (index, repository) in repositories.iter().enumerate() {
+        let position =
+            i64::try_from(index).map_err(|error| CommandError::Internal(error.to_string()))?;
+        let (checkout, folder, branch) = checkout_columns(&repository.checkout);
+        statement.execute(params![
+            session_id,
+            position,
+            repository.name,
+            repository.repository_path.to_string_lossy(),
+            checkout,
+            folder,
+            branch,
+            repository.base_ref,
+            repository.base_commit,
+        ])?;
+    }
     Ok(())
 }
 

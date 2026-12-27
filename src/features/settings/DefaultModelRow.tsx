@@ -36,6 +36,7 @@ export function DefaultModelRow({
     model: settings.defaultModel,
     agentModel: settings.defaultAgentModel,
     localModel: settings.defaultLocalModel,
+    cloudChoice: null,
   };
   const claudeModels = useClaudeModelCatalog();
   const { engine, model } = choiceParts(choice, agentModels, claudeModels);

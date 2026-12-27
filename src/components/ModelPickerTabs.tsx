@@ -1,7 +1,8 @@
 import type { KeyboardEvent, ReactElement } from 'react';
 import './ModelPicker.css';
 
-const LOCK_TITLE = 'Betriebsart seit dem Start fest — für einen Wechsel eine neue Session anlegen';
+const LOCK_TITLE =
+  'Betriebsart und Cloud-Anbieter sind seit dem Start fest. Für einen Wechsel eine neue Session anlegen.';
 const CURRENT_TITLE = 'Aktuelle Wahl';
 
 export interface ModelPickerTab<Id extends string> {

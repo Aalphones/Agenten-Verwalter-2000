@@ -37,6 +37,15 @@ enum Destination {
     Cloud(CloudReference),
 }
 
+impl LocalBackend {
+    pub(crate) fn cloud_reference(&self) -> Option<&CloudReference> {
+        match &self.destination {
+            Destination::Cloud(reference) => Some(reference),
+            Destination::Local(_) => None,
+        }
+    }
+}
+
 /// `Ok(None)` bei Claude, Codex und Gemini. Fragt LM Studio (höchstens 3 s) — nie unter einer
 /// Session-Sperre aufrufen.
 pub(crate) fn resolve(

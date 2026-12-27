@@ -2,6 +2,7 @@ import { selectedAgentModel } from '@/features/agentmodels/agentModels';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { ClaudeModel } from '@/lib/bindings/ClaudeModel';
 import type { AgentModel } from '@/lib/bindings/AgentModel';
+import type { CloudChoice } from '@/lib/bindings/CloudChoice';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionStatus } from '@/lib/bindings/SessionStatus';
@@ -17,24 +18,27 @@ export interface AgentChoice {
   /** Modell einer Übersetzer-Betriebsart; `null` = deren Standardmodell. */
   agentModel: string | null;
   localModel: string | null;
+  cloudChoice: CloudChoice | null;
 }
 
 /** Betriebsarten, vor deren Agent ein Übersetzer in `verwalter.exe` steht (ADR 031, ADR 103). */
 export type TranslatorMode = Extract<OperatingMode, 'codex' | 'gemini'>;
 
 /** Reiter des Modellmenüs; „lokal“ fasst beide Betriebsarten mit LM Studio zusammen. */
-export type AgentTab = 'claude' | TranslatorMode | 'lokal';
+export type AgentTab = 'claude' | TranslatorMode | 'lokal' | 'cloud';
 
 export type LocalAgentMode = Extract<OperatingMode, 'claudeCodeLocal' | 'standalone'>;
 
 export const NOTE_BEFORE_START =
-  'Gilt für den Start dieser Session. Danach ist die Betriebsart fest.';
+  'Gilt für den Start dieser Session. Danach sind Betriebsart und Cloud-Anbieter fest.';
 export const NOTE_AFTER_START =
-  'Betriebsart seit dem Start fest. Das Modell gilt ab der nächsten Nachricht.';
+  'Betriebsart und Cloud-Anbieter sind seit dem Start fest. Das Modell gilt ab der nächsten Nachricht.';
 export const NOTE_STATION_AFTER_START =
-  'Wirkt auf die laufende Session. Betriebsart seit dem Start fest.';
+  'Das Modell gilt ab der nächsten Nachricht. Betriebsart und Cloud-Anbieter sind fest.';
 /** Steht dort, wo bei den anderen Betriebsarten die Punkte des Denkaufwands stehen. */
 export const EFFORT_LOCAL_NOTE = 'entfällt bei lokalen Modellen';
+export const CLOUD_TRANSFER_NOTE =
+  'Autark sendet Nachrichten, bisherigen Verlauf, Dateien im Kontext und Werkzeugausgaben an diesen Anbieter.';
 
 const UNKNOWN_DEFAULT_MODEL = 'Standard';
 
@@ -59,7 +63,8 @@ export function isTranslatorMode(mode: OperatingMode): mode is TranslatorMode {
   return mode === 'codex' || mode === 'gemini';
 }
 
-export function tabOf(mode: OperatingMode): AgentTab {
+export function tabOf(mode: OperatingMode, cloudChoice: CloudChoice | null = null): AgentTab {
+  if (cloudChoice !== null) return 'cloud';
   return isLocalMode(mode) ? 'lokal' : mode;
 }
 
@@ -88,7 +93,11 @@ export function choiceParts(
   choice: Readonly<AgentChoice>,
   agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[] = [],
+  providerName?: string,
 ): { engine: string; model: string } {
+  if (choice.cloudChoice !== null) {
+    return { engine: providerName ?? 'Cloud', model: choice.cloudChoice.modelId };
+  }
   const engine: string = ENGINE_LABELS[choice.operatingMode];
   if (choice.operatingMode === 'claude') {
     return { engine, model: modelName(choice.model, claudeModels) };
@@ -116,11 +125,13 @@ export function choiceOf(session: Readonly<SessionSummary>): AgentChoice {
     model: session.model,
     agentModel: session.agentModel,
     localModel: session.localModel,
+    cloudChoice: session.cloudChoice,
   };
 }
 
 /** Die Betriebsart, auf die die Session festgelegt ist; `null`, solange sie sich wählen lässt. */
 export function lockedModeOf(session: Readonly<SessionSummary>): OperatingMode | null {
-  const isFixed: boolean = session.hasAgentHistory || BUSY_STATUSES.includes(session.status);
+  const isFixed: boolean =
+    session.targetLocked || session.hasAgentHistory || BUSY_STATUSES.includes(session.status);
   return isFixed ? session.operatingMode : null;
 }

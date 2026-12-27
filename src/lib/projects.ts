@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type Event, type UnlistenFn } from '@tauri-apps/api/event';
+import type { CloudChoice } from '@/lib/bindings/CloudChoice';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { Mode } from '@/lib/bindings/Mode';
 import type { ModelId } from '@/lib/bindings/ModelId';
@@ -28,6 +29,7 @@ export function createProject(
   agentModel: string | null,
   operatingMode: OperatingMode,
   localModel: string | null,
+  cloudChoice: CloudChoice | null,
   effort: Effort,
   mode: Mode,
 ): Promise<ProjectCreated> {
@@ -39,6 +41,7 @@ export function createProject(
     agentModel,
     operatingMode,
     localModel,
+    cloudChoice,
     effort,
     mode,
   });
