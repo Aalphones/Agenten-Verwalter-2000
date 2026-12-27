@@ -4,6 +4,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::db::Database;
 use crate::db::cloud_costs::{self, CloudLimits};
+use crate::db::cloud_report::{self, CloudReport, CloudScope};
 use crate::providers::budget::BudgetError;
 use crate::providers::{
     ModelProviders, ProviderCatalog, ProviderError, ProviderService, ProviderVerification,
@@ -108,10 +109,19 @@ pub async fn cloud_limits_set(
     .await
 }
 
-async fn run_budget(
+/// Verbrauch eines Ausschnitts aus dem Anfragejournal samt Restbeträgen.
+#[tauri::command]
+pub async fn cloud_report(app: AppHandle, scope: CloudScope) -> Result<CloudReport, BudgetError> {
+    run_budget(app, move |connection| {
+        cloud_report::report(connection, &scope)
+    })
+    .await
+}
+
+async fn run_budget<T: Send + 'static>(
     app: AppHandle,
-    action: impl FnOnce(&mut rusqlite::Connection) -> Result<CloudLimits, BudgetError> + Send + 'static,
-) -> Result<CloudLimits, BudgetError> {
+    action: impl FnOnce(&mut rusqlite::Connection) -> Result<T, BudgetError> + Send + 'static,
+) -> Result<T, BudgetError> {
     tauri::async_runtime::spawn_blocking(move || {
         app.state::<Arc<Database>>()
             .with(|connection| Ok(action(connection)))

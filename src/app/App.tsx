@@ -19,6 +19,7 @@ import { useProjectArtifacts } from '@/features/artifacts/useProjectArtifacts';
 import { ChatView } from '@/features/chat/ChatView';
 import { useGitStatus } from '@/features/git/useGitStatus';
 import { implementationArtifacts } from '@/features/implementation/implementationArtifacts';
+import { CloudConsumptionView } from '@/features/consumption/CloudConsumptionView';
 import { ConsumptionCompare } from '@/features/consumption/ConsumptionCompare';
 import { ConsumptionView } from '@/features/consumption/ConsumptionView';
 import { NoteView } from '@/features/notes/NoteView';
@@ -411,13 +412,14 @@ export function App(): ReactElement {
     (isOverview
       ? !isImplementation && projectView === 'note'
       : !isMainReplaced && activeView === 'note');
-  // „Verbrauch“ steht nur im Menü, nicht in der Reiterleiste, und nur bei Claude-Sessions (nur sie haben einen Verlauf).
+  // „Verbrauch“ steht nur im Menü, nicht in der Reiterleiste: bei Claude-Sessions aus dem Verlauf, bei
+  // Cloud-Modellen aus dem Anfragejournal.
   const isConsumptionView: boolean =
     !isMainReplaced &&
     !isOverview &&
     activeView === 'consumption' &&
     currentSession !== undefined &&
-    currentSession.operatingMode === 'claude';
+    (currentSession.operatingMode === 'claude' || currentSession.cloudChoice !== null);
   const changesReach: ChangesReach = isOverview ? 'project' : 'session';
   const {
     changes,
@@ -854,6 +856,16 @@ export function App(): ReactElement {
     }
     if (isNoteTab) {
       return <NoteView projectId={session.projectId} />;
+    }
+    if (isConsumptionView && session.operatingMode !== 'claude') {
+      return (
+        <CloudConsumptionView
+          sessionId={session.id}
+          onClose={(): void => {
+            showView('chat');
+          }}
+        />
+      );
     }
     if (isConsumptionView) {
       return (

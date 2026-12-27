@@ -1,9 +1,8 @@
 # STATE
 
-**Aktiver Plan:** [Modellanbieter für Autark](docs/planning/2026-12-26_modellanbieter/README.md)
-**Phase:** 5/6 abgeschlossen — Cloud in Sessions und Stationen wählen
-**Nächster Schritt:** Phase 6 — [Verbrauch anzeigen und Auslieferung abschließen](docs/planning/2026-12-26_modellanbieter/phase-6-verbrauch.md)
-**Prüfstand:** Prüfkette Exit 0, neun native Prüffälle und vier Renderprüfungen bestanden. 🟡 Laufende Desktop-Oberfläche und echter Anbieterversand sind ungeprüft. Einzelheiten stehen im [Report-Back](docs/planning/2026-12-26_modellanbieter/phase-5-auswahl.md#report-back).
+**Aktiver Plan:** keiner
+
+**Zuletzt archiviert (Modellanbieter für Autark):** [docs/archive/2026-12/2026-12-26_modellanbieter/README.md](docs/archive/2026-12/2026-12-26_modellanbieter/README.md) (ADR 104, Migrationen bis 041), Release `v1.8.0` — alle sechs Phasen complete, Prüfkette grün, Prüffälle lokal mit JSON- und Stream-Antworten bestanden. 🟡 Laufende Desktop-Oberfläche und echter Anbieterversand sind ungeprüft (Follow-ups).
 
 **Zuletzt archiviert (Gemini als Betriebsart):** [docs/archive/2026-12/2026-12-23_gemini/README.md](docs/archive/2026-12/2026-12-23_gemini/README.md) (ADR 103, Migration 037), Release `v1.7.0` — alle acht Phasen complete, Prüfkette, `cargo check --release` und 85 Tests grün. 🟡 Nicht in der laufenden App gelaufen; Sessions, Stationen und der umgebaute Codex-Weg zeigen sich erst im Betrieb (Follow-ups).
 

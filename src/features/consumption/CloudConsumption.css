@@ -1,0 +1,67 @@
+.cloud-consumption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  margin-top: var(--space-3xl);
+  min-width: 0;
+
+  &__heading {
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+  }
+
+  &__help {
+    color: var(--color-fg-muted);
+    font-size: var(--font-size-sm);
+
+    & summary {
+      cursor: pointer;
+      width: fit-content;
+    }
+
+    & p {
+      max-width: 72ch;
+    }
+  }
+
+  &__figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-lg);
+  }
+
+  &__figure {
+    min-width: 150px;
+    padding: var(--space-lg) var(--space-xl);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-lg);
+  }
+
+  &__value {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__label {
+    color: var(--color-fg-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  &__link {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+.cloud-consumption-view {
+  padding: 0 var(--space-4xl) 40px var(--space-3xl);
+  max-width: 1240px;
+}

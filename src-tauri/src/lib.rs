@@ -360,6 +360,7 @@ pub fn run() {
             commands::consumption::consumption_backfill,
             commands::consumption::consumption_mark_add,
             commands::consumption::consumption_mark_remove,
+            commands::providers::cloud_report,
             commands::report::report_load,
             commands::report::report_of_session,
             commands::report::report_retidy,

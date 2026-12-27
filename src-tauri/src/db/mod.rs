@@ -6,6 +6,7 @@
 pub mod background;
 pub mod chat_entries;
 pub mod cloud_costs;
+pub mod cloud_report;
 pub mod consumption;
 pub mod consumption_kpis;
 pub mod design_candidates;

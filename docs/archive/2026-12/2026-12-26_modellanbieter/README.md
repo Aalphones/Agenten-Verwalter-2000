@@ -9,7 +9,7 @@ OpenAI-kompatible Anbieter im vorhandenen Autark-Agenten je Session oder Station
 | 3 | [Kosten reservieren und verbuchen](phase-3-budget.md) | heikel | complete |
 | 4 | [Autark mit Cloud-Modellen verbinden](phase-4-transport.md) | heikel | complete |
 | 5 | [Cloud in Sessions und Stationen wählen](phase-5-auswahl.md) | heikel | complete |
-| 6 | [Verbrauch anzeigen und Auslieferung abschließen](phase-6-verbrauch.md) | standard | pending |
+| 6 | [Verbrauch anzeigen und Auslieferung abschließen](phase-6-verbrauch.md) | standard | complete |
 
 ## Kontrakt
 
@@ -36,10 +36,24 @@ OpenAI-kompatible Anbieter im vorhandenen Autark-Agenten je Session oder Station
 
 ## Summary
 
+Autark nutzt neben LM Studio beliebig viele OpenAI-kompatible Anbieter, je Session oder Station. Cloud-Aufrufe werden vor dem Versand gegen optionale Tages- und Monatsgrenzen gebucht, der Verbrauch erscheint getrennt nach abgerechnet, offen und geschätzt. Zuordnung der finalen Kriterien im [Report-Back der Phase 6](phase-6-verbrauch.md#report-back).
+
 ## Files touched
+
+`src-tauri/src/providers/`, `src-tauri/src/standalone/llm*`, `src-tauri/src/db/{model_providers,model_catalogs,cloud_costs,cloud_report}.rs`, Migrationen bis 041, `src/features/{settings,sessions,implementation,consumption}/`, `docs/`.
 
 ## Commits
 
+Je Phase ein `feat`-Commit auf `main`, zuletzt Release `v1.8.0`.
+
 ## Deviations from plan
 
+- Die Verbrauchsprojektion liegt in `db/cloud_report.rs` statt in `db/cloud_costs.rs`.
+- Im Vergleich folgen die Cloud-Zahlen nur dem Zeitraum, nicht den Filtern für Stufe und Modell. Die Ansicht sagt das.
+- Eine Schätzung entsteht nur bei belegter Tarifbasis ohne Cache-Schreibanteil, sonst steht „unbekannt“.
+- Werden Stationen gelöscht oder neu angelegt, bleiben ihre Belege nur in der Gesamtsumme.
+
 ## Follow-ups
+
+- 🟡 Laufende Desktop-Oberfläche und echter Anbieterversand sind ungeprüft.
+- 🟡 Ob Venice `cost` auch im Stream vollständig meldet, zeigt erst ein echter Aufruf.

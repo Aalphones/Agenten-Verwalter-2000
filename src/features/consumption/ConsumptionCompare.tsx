@@ -3,6 +3,7 @@ import { useSessionsStore } from '@/stores/sessions';
 import type { CompareView } from '@/lib/bindings/CompareView';
 import type { MarkEffect } from '@/lib/bindings/MarkEffect';
 import type { MetricSeries } from '@/lib/bindings/MetricSeries';
+import { CloudConsumption } from './CloudConsumption';
 import { CompareChart, type NumberedMark } from './CompareChart';
 import { CompareFilters } from './CompareFilters';
 import { CompareMarks } from './CompareMarks';
@@ -51,6 +52,9 @@ import './ConsumptionCompare.css';
 const SECTION_ID_PREFIX = 'compare-section-';
 const ACTIVE_OFFSET = 72;
 const DEFAULT_METRIC = 'usd';
+const CLOUD_FILTER_NOTE =
+  'Die Cloud-Zahlen folgen nur dem Zeitraum, nicht den Filtern für Stufe und Modell.';
+const CLOUD_EMPTY_TEXT = 'Keine Cloud-Anfragen im Zeitraum.';
 
 type SectionKey = 'overview' | 'trend' | 'marks' | 'skills';
 
@@ -213,6 +217,11 @@ export function ConsumptionCompare({ onClose }: ConsumptionCompareProps): ReactE
                 <Kpi label={COMPARE_KPI_OPUS} value={formatShare(data.kpis.opusShare)} />
               </div>
             )}
+            <p className="consumption__note">{CLOUD_FILTER_NOTE}</p>
+            <CloudConsumption
+              scope={{ kind: 'all', rangeDays: filter.rangeDays }}
+              emptyText={CLOUD_EMPTY_TEXT}
+            />
           </section>
           <section
             id={`${SECTION_ID_PREFIX}trend`}

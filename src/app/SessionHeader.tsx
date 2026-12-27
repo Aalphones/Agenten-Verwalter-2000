@@ -235,7 +235,8 @@ export function SessionHeader({
                 <span className="session-header__menu-count">{String(sideQuestionCount)}</span>
               )}
             </button>
-            {session.operatingMode === CONSUMPTION_OPERATING_MODE && (
+            {(session.operatingMode === CONSUMPTION_OPERATING_MODE ||
+              session.cloudChoice !== null) && (
               <button
                 type="button"
                 className={`session-header__menu-item${activeView === 'consumption' ? ' session-header__menu-item--active' : ''}`}

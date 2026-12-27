@@ -32,6 +32,8 @@ Features: `projects` (Vorhaben), `terminal`, `sessions`, `tldr`, `chat`, `attach
 
 **Modelltransport in Autark:** `src-tauri/src/agents/claude/local.rs` übergibt die Cloud-Referenz beim Prozessstart. `src-tauri/src/standalone/llm.rs` bündelt den Modellversand für Turn, Verdichtung, Subagent, Druckmodus und WebFetch. `standalone/llm/cloud.rs` bindet Cloud-Versuche an Anbieterrevision und Session und bucht sie über `db/cloud_costs.rs`. `standalone/llm/response.rs` liest Modellantwort und Abrechnungsdaten aus SSE und JSON.
 
+**Cloud-Verbrauch:** `src-tauri/src/db/cloud_report.rs` summiert das Anfragejournal je Session, Umsetzung (mit Stationen) oder Zeitraum (Befehl `cloud_report` in `commands/providers.rs`). `src/features/consumption/CloudConsumption.tsx` zeigt den Abschnitt in Umsetzung und Vergleich, `CloudConsumptionView.tsx` in der Verbrauchsansicht einer Autark-Session mit Cloud-Modell, `useCloudReport.ts` lädt nach Verlaufs- und Sessionereignissen neu. Die Claude-Auswertungen lesen das Journal nicht.
+
 **Cloud-Auswahl für Autark:** `src/components/ModelPickerCloudPanel.tsx` zeigt Anbieter, Host, Katalog und Übermittlungshinweis. `src/features/sessions/useModelProviders.ts` beobachtet Anbieteränderungen. `src-tauri/src/sessions/target.rs` löst lokale, explizite und geerbte Ziele auf. `sessions/registry.rs` übernimmt die Wahl atomar und startet den Folgeprozess bei geänderter Anbieterrevision oder geändertem Modell. `db/sessions.rs` und `db/implementations.rs` speichern die Wahl (Migration 041). `implementation/start.rs` prüft das Stationsziel vor dem Anlegen ihrer Session.
 
 | Feature | Oberfläche | Core |

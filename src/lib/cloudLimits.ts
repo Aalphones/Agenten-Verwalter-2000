@@ -1,9 +1,16 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { BudgetError } from '@/lib/bindings/BudgetError';
 import type { CloudLimits } from '@/lib/bindings/CloudLimits';
+import type { CloudReport } from '@/lib/bindings/CloudReport';
+import type { CloudScope } from '@/lib/bindings/CloudScope';
 
 export function getCloudLimits(): Promise<CloudLimits> {
   return invoke<CloudLimits>('cloud_limits_get');
+}
+
+/** Verbrauch eines Ausschnitts aus dem Anfragejournal samt Restbeträgen. */
+export function loadCloudReport(scope: CloudScope): Promise<CloudReport> {
+  return invoke<CloudReport>('cloud_report', { scope });
 }
 
 export function setCloudLimits(dayUsd: string, monthUsd: string): Promise<CloudLimits> {

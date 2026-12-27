@@ -8,6 +8,7 @@ use super::{
     ProviderError, ProviderService,
     catalog::{CatalogModel, ProviderCatalog},
 };
+use crate::db::cloud_costs::Usage;
 use crate::db::{Database, cloud_costs, model_catalogs};
 
 const NANODOLLARS: u128 = 1_000_000_000;
@@ -94,6 +95,34 @@ impl Quote {
 
     pub fn upper_bound(&self) -> Option<i64> {
         self.bound.as_ref().map(|bound| bound.nanodollars)
+    }
+
+    /// Abgeleiteter Betrag aus Tarif und gemeldeten Tokens. `None`, sobald für einen Posten die
+    /// Menge oder der Tarif fehlt. Er belastet kein Limit.
+    pub(crate) fn estimate_usd(&self, usage: &Usage) -> Option<String> {
+        let bound = self.bound.as_ref()?;
+        let model: CatalogModel = serde_json::from_str(&bound.catalog_entry).ok()?;
+        let input = usage.input?;
+        let output = usage.output?;
+        // Ob Schreibanteile im Eingabewert stecken, ist je Anbieter offen.
+        if usage.cache_write.is_some_and(|tokens| tokens > 0) {
+            return None;
+        }
+        let has_read_rate = model.cache_read_usd_per_million.is_some();
+        let cache_read = match usage.cache_read {
+            Some(tokens) if tokens == 0 || has_read_rate => tokens,
+            None if !has_read_rate => 0,
+            _ => return None,
+        };
+        let per_million = Decimal::parse(&bound.rates.input)?
+            .multiply(input.checked_sub(cache_read)?.into())?
+            .add(Decimal::parse(&bound.rates.cache_read)?.multiply(cache_read.into())?)?
+            .add(Decimal::parse(&bound.rates.output)?.multiply(output.into())?)?;
+        let nanodollars = per_million
+            .multiply(1000)?
+            .round_up()?
+            .checked_add(bound.extra_nanodollars.into())?;
+        Some(format_usd(i128::try_from(nanodollars).ok()?))
     }
 
     pub(crate) fn price_key(&self) -> Result<Option<String>, BudgetError> {
@@ -293,6 +322,20 @@ pub(crate) fn format_usd(nanodollars: i128) -> String {
         .trim_end_matches('0')
         .trim_end_matches('.')
         .to_owned()
+}
+
+/// Exakte Summe zweier Belegtexte. `None` bei ungültigem Text oder Überlauf.
+pub(crate) fn add_decimal(total: &str, value: &str) -> Option<String> {
+    let sum = Decimal::parse(total)?.add(Decimal::parse(value)?)?;
+    let factor = 10_u128.checked_pow(sum.scale)?;
+    let whole = sum.value / factor;
+    let fraction = format!("{:0width$}", sum.value % factor, width = sum.scale as usize);
+    let fraction = fraction.trim_end_matches('0');
+    if sum.scale == 0 || fraction.is_empty() {
+        Some(whole.to_string())
+    } else {
+        Some(format!("{whole}.{fraction}"))
+    }
 }
 
 struct Decimal {

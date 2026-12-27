@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import type { ImplementationConsumption as ImplementationConsumptionData } from '@/lib/bindings/ImplementationConsumption';
 import type { StationConsumption } from '@/lib/bindings/StationConsumption';
 import type { StageSum } from '@/lib/bindings/StageSum';
+import { CloudConsumption, type CloudStationLabel } from './CloudConsumption';
 import { ConsumptionOwnRuns } from './ConsumptionOwnRuns';
 import { ConsumptionShare, shareOf } from './ConsumptionShare';
 import { ConsumptionThemes } from './ConsumptionThemes';
@@ -114,6 +115,14 @@ function overviewKpis(data: ImplementationConsumptionData): Kpi[] {
       extra: 'in jeder Station Posten 1',
     },
   ];
+}
+
+function cloudStationLabels(stations: readonly StationConsumption[]): CloudStationLabel[] {
+  return stations.map((station: StationConsumption): CloudStationLabel => ({
+    stationId: station.stationId,
+    label: `${station.stage} · ${station.phaseTitle}`,
+    sessionId: station.sessionId,
+  }));
 }
 
 function KpiCard({ kpi }: KpiCardProps): ReactElement {
@@ -282,6 +291,11 @@ export function ImplementationConsumption({
             />
             <p className="consumption__note">Klick auf eine Station öffnet ihren Beleg.</p>
           </section>
+          <CloudConsumption
+            scope={{ kind: 'implementation', implementationId }}
+            stations={cloudStationLabels(data.stations)}
+            onOpenStation={onOpenStation}
+          />
           <section
             className="implementation-consumption__section"
             aria-labelledby="implementation-consumption-themes"

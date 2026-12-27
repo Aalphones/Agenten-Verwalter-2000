@@ -152,8 +152,12 @@ fn ensure_limits(connection: &Connection) -> Result<Limits, BudgetError> {
 
 pub fn get(connection: &mut Connection) -> Result<CloudLimits, BudgetError> {
     let transaction = connection.transaction()?;
-    let limits = load_limits(&transaction)?;
-    snapshot(&transaction, limits.as_ref())
+    limits_snapshot(&transaction)
+}
+
+pub(crate) fn limits_snapshot(connection: &Connection) -> Result<CloudLimits, BudgetError> {
+    let limits = load_limits(connection)?;
+    snapshot(connection, limits.as_ref())
 }
 
 pub fn set(
