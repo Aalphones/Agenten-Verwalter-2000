@@ -1,7 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { ModelProvider } from '@/lib/bindings/ModelProvider';
 import type { ModelProviders } from '@/lib/bindings/ModelProviders';
+import type { ProviderCatalog } from '@/lib/bindings/ProviderCatalog';
 import type { ProviderError } from '@/lib/bindings/ProviderError';
+import type { ProviderVerification } from '@/lib/bindings/ProviderVerification';
+
+export const VENICE_URL = 'https://api.venice.ai/api/v1';
 
 interface SaveProvider {
   id: string | null;
@@ -14,6 +18,16 @@ interface SaveProvider {
 /** @throws {ProviderError} */
 export function listProviders(): Promise<ModelProviders> {
   return invoke<ModelProviders>('providers_list');
+}
+
+/** @throws {ProviderError} */
+export function loadProviderCatalog(id: string, refresh: boolean): Promise<ProviderCatalog> {
+  return invoke<ProviderCatalog>('providers_models', { id, refresh });
+}
+
+/** @throws {ProviderError} */
+export function verifyProvider(id: string): Promise<ProviderVerification> {
+  return invoke<ProviderVerification>('providers_verify', { id });
 }
 
 /** @throws {ProviderError} */

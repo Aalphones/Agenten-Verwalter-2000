@@ -10,6 +10,7 @@ pub mod consumption_kpis;
 pub mod design_candidates;
 pub mod implementations;
 pub mod migrations;
+pub(crate) mod model_catalogs;
 pub(crate) mod model_providers;
 pub mod own_runs;
 pub mod pending_commit_scans;

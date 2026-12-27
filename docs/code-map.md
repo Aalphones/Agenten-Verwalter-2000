@@ -26,7 +26,7 @@ Features: `projects` (Vorhaben), `terminal`, `sessions`, `tldr`, `chat`, `attach
 
 ## Tabelle
 
-**Modellanbieter für Autark:** `src/features/settings/ModelProvidersRow.tsx` und `ModelProviderDialog.tsx` verwalten Anbieter in den Einstellungen. Der Wrapper `src/lib/providers.ts` ruft `src-tauri/src/commands/providers.rs` auf. `src-tauri/src/providers/` prüft Adressen und Revisionen, verwaltet Schlüssel im Windows-Anmeldespeicher und arbeitet die Aufräumliste ab. Datenbankzugriffe liegen in `src-tauri/src/db/model_providers.rs` (Migration 038, [ADR 104](decisions/104-agent-und-modellanbieter.md)).
+**Modellanbieter für Autark:** `src/features/settings/ModelProvidersRow.tsx` und `ModelProviderDialog.tsx` verwalten Anbieter. `ModelCatalogDialog.tsx` zeigt den Katalog und den geprüften Schlüsselstatus des geöffneten Anbieters. Der Wrapper `src/lib/providers.ts` ruft `src-tauri/src/commands/providers.rs` auf. `src-tauri/src/providers/` prüft Adressen und Revisionen, verwaltet Schlüssel im Windows-Anmeldespeicher und arbeitet die Aufräumliste ab. `providers/catalog.rs` bündelt Abrufe, normalisiert die Modellangaben und prüft Venice-Schlüssel. SQLite-Zugriffe liegen in `db/model_providers.rs` und `db/model_catalogs.rs` (Migrationen 038 und 039, [ADR 104](decisions/104-agent-und-modellanbieter.md)).
 
 | Feature | Oberfläche | Core |
 |---|---|---|

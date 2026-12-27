@@ -11,7 +11,7 @@ use model::{LocalModel, LocalModelKind, LocalModels};
 
 pub const URL_VARIABLE: &str = "VERWALTER_LMSTUDIO_URL";
 const DEFAULT_URL: &str = "http://localhost:1234";
-const TIMEOUT: Duration = Duration::from_secs(3);
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(3);
 const MODEL_TYPE_LLM: &str = "llm";
 const MODEL_TYPE_VLM: &str = "vlm";
 const STATE_LOADED: &str = "loaded";

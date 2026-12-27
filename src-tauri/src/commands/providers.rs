@@ -3,7 +3,10 @@ use std::sync::Arc;
 use tauri::{AppHandle, Manager};
 
 use crate::db::Database;
-use crate::providers::{ModelProviders, ProviderError, ProviderService, SaveProvider};
+use crate::providers::{
+    ModelProviders, ProviderCatalog, ProviderError, ProviderService, ProviderVerification,
+    SaveProvider,
+};
 
 async fn run<T: Send + 'static>(
     app: AppHandle,
@@ -22,6 +25,29 @@ async fn run<T: Send + 'static>(
 #[tauri::command]
 pub async fn providers_list(app: AppHandle) -> Result<ModelProviders, ProviderError> {
     run(app, ProviderService::list).await
+}
+
+#[tauri::command]
+pub async fn providers_models(
+    app: AppHandle,
+    id: String,
+    refresh: bool,
+) -> Result<ProviderCatalog, ProviderError> {
+    run(app, move |providers, database| {
+        providers.models(database, &id, refresh)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn providers_verify(
+    app: AppHandle,
+    id: String,
+) -> Result<ProviderVerification, ProviderError> {
+    run(app, move |providers, database| {
+        providers.verify(database, &id)
+    })
+    .await
 }
 
 #[tauri::command]

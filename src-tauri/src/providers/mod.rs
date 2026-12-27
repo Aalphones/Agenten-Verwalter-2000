@@ -1,5 +1,8 @@
 //! Anbieter für Autark. Schlüssel und deren Referenzen gehören nicht in die IPC-Antwort.
+mod catalog;
 mod credentials;
+
+pub use catalog::{ProviderCatalog, ProviderVerification};
 
 use std::fs::{File, OpenOptions};
 use std::path::{Path, PathBuf};
@@ -31,7 +34,7 @@ pub struct ModelProviders {
     cleanup_pending: bool,
 }
 
-#[derive(Debug, thiserror::Error, Serialize, TS)]
+#[derive(Clone, Debug, thiserror::Error, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum ProviderError {
     #[error("Der Anbieter wurde inzwischen geändert oder gelöscht. Öffne den Eintrag erneut.")]
@@ -72,6 +75,7 @@ impl From<rusqlite::Error> for ProviderError {
 
 pub struct ProviderService {
     lock_path: PathBuf,
+    catalog_requests: catalog::CatalogRequests,
 }
 
 pub struct SaveProvider {
@@ -86,6 +90,7 @@ impl ProviderService {
     pub fn new(data_dir: &Path) -> Self {
         Self {
             lock_path: data_dir.join("model-providers.lock"),
+            catalog_requests: catalog::CatalogRequests::default(),
         }
     }
 

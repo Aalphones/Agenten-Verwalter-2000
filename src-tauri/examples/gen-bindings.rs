@@ -70,7 +70,7 @@ use verwalter_lib::{
     notices::model::{Denial, Notice},
     projects::model::{ProjectCreated, ProjectSummary},
     prompt_cache::model::PromptCache,
-    providers::{ModelProviders, ProviderError},
+    providers::{ModelProviders, ProviderCatalog, ProviderError, ProviderVerification},
     recovery::{RecoveryKind, RecoveryNotice},
     report::model::{ReportChangedEvent, ReportView},
     repositories::model::{KnownRepository, RepositoryKind},
@@ -376,6 +376,8 @@ fn main() -> Result<(), ts_rs::ExportError> {
     QuotaForecast::export_all(&cfg)?;
     SessionOverview::export_all(&cfg)?;
     ModelProviders::export_all(&cfg)?;
+    ProviderCatalog::export_all(&cfg)?;
+    ProviderVerification::export_all(&cfg)?;
     ProviderError::export_all(&cfg)?;
     Ok(())
 }

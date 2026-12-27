@@ -48,20 +48,42 @@ mod windows {
     }
 
     pub(crate) fn exists(reference: &str) -> Result<bool, ProviderError> {
+        with_blob(reference, |blob| Ok(!blob.is_empty())).map(|present| present.unwrap_or(false))
+    }
+
+    pub(crate) fn read(reference: &str) -> Result<Option<String>, ProviderError> {
+        with_blob(reference, |blob| {
+            std::str::from_utf8(blob)
+                .map(str::to_owned)
+                .map_err(|_| ProviderError::KeyRead)
+        })
+        .map(|key| key.filter(|value| !value.is_empty()))
+    }
+
+    fn with_blob<T>(
+        reference: &str,
+        read: impl FnOnce(&[u8]) -> Result<T, ProviderError>,
+    ) -> Result<Option<T>, ProviderError> {
         let target = target(reference)?;
         let mut entry = ptr::null_mut();
         // Bei Erfolg liefert Windows einen gültigen Puffer, der mit CredFree freigegeben wird.
         unsafe {
             if CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut entry) == 0 {
                 return if GetLastError() == ERROR_NOT_FOUND {
-                    Ok(false)
+                    Ok(None)
                 } else {
                     Err(ProviderError::KeyRead)
                 };
             }
-            let has_key = (*entry).CredentialBlobSize > 0;
+            let size = (*entry).CredentialBlobSize as usize;
+            let blob = if size == 0 {
+                &[]
+            } else {
+                std::slice::from_raw_parts((*entry).CredentialBlob, size)
+            };
+            let result = read(blob);
             CredFree(entry.cast());
-            Ok(has_key)
+            result.map(Some)
         }
     }
 
@@ -90,12 +112,16 @@ mod unsupported {
         Err(ProviderError::Unsupported)
     }
 
+    pub(crate) fn read(_reference: &str) -> Result<Option<String>, ProviderError> {
+        Err(ProviderError::Unsupported)
+    }
+
     pub(crate) fn delete(_reference: &str) -> Result<(), ProviderError> {
         Err(ProviderError::Unsupported)
     }
 }
 
 #[cfg(not(windows))]
-pub(super) use unsupported::{delete, exists, write};
+pub(super) use unsupported::{delete, exists, read, write};
 #[cfg(windows)]
-pub(super) use windows::{delete, exists, write};
+pub(super) use windows::{delete, exists, read, write};

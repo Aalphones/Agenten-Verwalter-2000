@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
+import { ModelCatalogDialog } from '@/features/settings/ModelCatalogDialog';
 import { ModelProviderDialog } from '@/features/settings/ModelProviderDialog';
 import type { ProviderAction } from '@/features/settings/ModelProviderDialog';
 import { SettingRow } from '@/features/settings/SettingRow';
 import type { ModelProviders } from '@/lib/bindings/ModelProviders';
+import type { ModelProvider } from '@/lib/bindings/ModelProvider';
 import { listProviders, providerErrorText } from '@/lib/providers';
 import './ModelProvidersRow.css';
 
@@ -12,6 +14,7 @@ export function ModelProvidersRow(): ReactElement {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [action, setAction] = useState<ProviderAction | null>(null);
+  const [catalogProvider, setCatalogProvider] = useState<ModelProvider | null>(null);
   const [loadVersion, setLoadVersion] = useState(0);
 
   useEffect(() => {
@@ -78,6 +81,15 @@ export function ModelProvidersRow(): ReactElement {
                 <div className="model-providers-row__actions">
                   <button
                     type="button"
+                    aria-label={`Modellkatalog von ${provider.name} öffnen`}
+                    onClick={(): void => {
+                      setCatalogProvider(provider);
+                    }}
+                  >
+                    Modellkatalog
+                  </button>
+                  <button
+                    type="button"
                     aria-label={`${provider.name} bearbeiten`}
                     onClick={(): void => {
                       choose({ kind: 'edit', provider });
@@ -133,6 +145,19 @@ export function ModelProvidersRow(): ReactElement {
             setAction(null);
           }}
           onChanged={changed}
+        />
+      )}
+      {catalogProvider !== null && (
+        <ModelCatalogDialog
+          key={`${catalogProvider.id}:${String(catalogProvider.revision)}`}
+          provider={catalogProvider}
+          onClose={(): void => {
+            setCatalogProvider(null);
+          }}
+          onConflict={(): void => {
+            setCatalogProvider(null);
+            changed(true);
+          }}
         />
       )}
     </SettingRow>

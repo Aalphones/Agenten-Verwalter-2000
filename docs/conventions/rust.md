@@ -52,6 +52,7 @@ src-tauri/src/
 - rusqlite ist synchron: längere Zugriffe laufen nicht auf dem Tauri-Haupt-Thread.
 - Chat und Events werden seitenweise gelesen (Cursor), nie vollständig in den Speicher geladen.
 - Bei Modellanbieter-Änderungen gilt die Reihenfolge Dateisperre vor Datenbank-Mutex. Der Windows-Anmeldespeicher wird außerhalb des SQLite-Mutex angesprochen. API-Schlüssel gelangen ausschließlich als Eingabe über IPC. Rückgaben und Diagnosen verwenden Schlüsselstatus und feste Fehlertexte ([ADR 104](../decisions/104-agent-und-modellanbieter.md)).
+- Bei Modellkatalogen erfolgen Netzabrufe außerhalb von Dateisperre und Datenbank-Mutex. Vor der Übernahme eines Ergebnisses Aktivstatus und Revision unter der Dateisperre prüfen. Preise als exakten Dezimaltext in USD je Million Tokens führen. Mehrdeutige oder fehlende Angaben bleiben unbekannt.
 
 ## Typen für die UI
 

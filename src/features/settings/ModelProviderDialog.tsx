@@ -2,10 +2,8 @@ import { useId, useRef, useState } from 'react';
 import type { ChangeEvent, ReactElement, SubmitEvent } from 'react';
 import { Dialog } from '@/components/Dialog';
 import type { ModelProvider } from '@/lib/bindings/ModelProvider';
-import { deleteProvider, providerErrorText, saveProvider } from '@/lib/providers';
+import { VENICE_URL, deleteProvider, providerErrorText, saveProvider } from '@/lib/providers';
 import './ModelProviderDialog.css';
-
-const VENICE_URL = 'https://api.venice.ai/api/v1';
 
 export type ProviderAction =
   { kind: 'add' } | { kind: 'edit' | 'replace' | 'delete'; provider: ModelProvider };

@@ -217,6 +217,8 @@ pub fn run() {
             commands::app::app_info,
             commands::projects::project_list,
             commands::providers::providers_list,
+            commands::providers::providers_models,
+            commands::providers::providers_verify,
             commands::providers::providers_save,
             commands::providers::providers_delete,
             commands::projects::project_create,
