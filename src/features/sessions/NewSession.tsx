@@ -136,8 +136,9 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
     setOpenMenu(null);
   }
 
-  function changeAgent(next: AgentChoice): void {
+  function changeAgent(next: AgentChoice, cloudEffort?: Effort): void {
     setPickedAgent(next);
+    if (cloudEffort !== undefined) setEffort(cloudEffort);
     closeMenu();
   }
 
@@ -367,6 +368,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
                   value={choice}
                   lockedMode={null}
                   onChange={changeAgent}
+                  cloudEffort={effort}
                   onClose={closeMenu}
                   placement="below"
                   align="start"

@@ -266,6 +266,7 @@ struct SessionState {
     /// `process_backend`.
     local_model: Option<String>,
     cloud_choice: Option<CloudChoice>,
+    cloud_activity: Option<super::model::CloudActivity>,
     target_locked: bool,
     effort: Effort,
     /// Denkaufwand, mit dem der laufende Prozess gestartet wurde — der lässt sich nur beim Start setzen.
@@ -2155,7 +2156,13 @@ impl SessionRegistry {
             |state: &mut SessionState, outbox: &mut Outbox| {
                 state.effort = effort;
                 outbox.summary_dirty = true;
-                if state.process_mode.translator().is_none() {
+                if state.process_mode.translator().is_none()
+                    && state
+                        .process_backend
+                        .as_ref()
+                        .and_then(|backend| backend.cloud_reference())
+                        .is_none()
+                {
                     return Ok(());
                 }
                 // Kein Neustart nötig: der Übersetzer hat den neuen Wert.
@@ -2924,6 +2931,7 @@ impl SessionState {
             limit_resume_at: None,
             limit_resume_held: false,
             thinking_since: None,
+            cloud_activity: None,
             auto_chain: 0,
             seen_at: now,
             is_viewed: false,
@@ -3542,6 +3550,7 @@ impl SessionState {
         self.status = status;
         if status != SessionStatus::Running {
             self.thinking_since = None;
+            self.cloud_activity = None;
         }
         outbox.summary_dirty = true;
         if matches!(
@@ -4917,6 +4926,7 @@ fn summarize(session: &Session, state: &SessionState) -> SessionSummary {
         awaited_script: state.awaited_script(),
         running_command: state.running_command(),
         thinking_since: state.thinking_since,
+        cloud_activity: state.cloud_activity.clone(),
         station_of: state.station_of.clone(),
         inquiry_of: state.inquiry_of.clone(),
     }
@@ -5254,7 +5264,25 @@ fn handle_output(app: &AppHandle, session: &Arc<Session>, generation: u32, outpu
                 return Ok(());
             }
             match output {
-                ProcessOutput::Stderr(line) => state.push_log(line),
+                ProcessOutput::Stderr(line) => {
+                    if let Some(payload) = line.strip_prefix(super::model::CLOUD_ACTIVITY_PREFIX) {
+                        if matches!(
+                            state.status,
+                            SessionStatus::Starting | SessionStatus::Running
+                        ) && state
+                            .process_backend
+                            .as_ref()
+                            .and_then(|backend| backend.cloud_reference())
+                            .is_some()
+                            && let Ok(activity) = serde_json::from_str(payload)
+                        {
+                            state.cloud_activity = Some(activity);
+                            outbox.summary_dirty = true;
+                        }
+                    } else {
+                        state.push_log(line);
+                    }
+                }
                 ProcessOutput::Line(line) => {
                     for event in state.translator.handle_line(&line) {
                         state.apply_event(outbox, event);

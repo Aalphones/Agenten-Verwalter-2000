@@ -49,7 +49,7 @@ interface CardStackProps {
   /** Verbrauch der Umsetzung; `null`, solange er fehlt oder nicht geladen werden konnte. */
   consumption: ImplementationConsumption | null;
   onPickPlan: (stationId: string, plan: StationPlan) => void;
-  onPickChoice: (stationId: string, choice: AgentChoice) => void;
+  onPickChoice: (stationId: string, choice: AgentChoice, cloudEffort?: Effort) => void;
   onPickEffort: (stationId: string, effort: Effort) => void;
   onFocus: (focusId: string) => void;
   onBackToCurrent: () => void;

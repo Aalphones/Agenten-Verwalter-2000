@@ -33,7 +33,7 @@ pub struct AgentArgs {
     pub append_system_prompt: Option<String>,
     pub json_schema: Option<String>,
     pub tools_disabled: bool,
-    /// Nur der Übersetzer der Betriebsart Codex wertet ihn aus; der eigene Agent überliest ihn.
+    /// Für den Übersetzer der Betriebsart Codex und Cloud-Modelle in Autark.
     pub effort: Option<Effort>,
     /// `outputStyle` aus `--settings`; gilt statt des Stils aus den Einstellungsdateien. Nur der
     /// Übersetzer der Betriebsart Codex wertet ihn aus.

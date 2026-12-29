@@ -272,13 +272,13 @@ export function ImplementationView({
     );
   }
 
-  function pickChoice(stationId: string, choice: AgentChoice): void {
+  function pickChoice(stationId: string, choice: AgentChoice, cloudEffort?: Effort): void {
     const sessionId: string | null = sessionIdOf(stationId);
     const target: SessionSummary | undefined = sessions.find(
       (session: SessionSummary) => session.id === sessionId,
     );
     if (target !== undefined) {
-      run(() => applyAgentChoice(target, choice), 'Modell nicht gewechselt');
+      run(() => applyAgentChoice(target, choice, cloudEffort), 'Modellwahl nicht gespeichert');
     }
   }
 

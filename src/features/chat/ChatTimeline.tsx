@@ -33,6 +33,7 @@ import { UserMessage } from '@/features/chat/UserMessage';
 import { useQuestionAnswer, type QuestionAnswering } from '@/features/chat/useQuestionAnswer';
 import { useQuestionKeys } from '@/features/chat/useQuestionKeys';
 import { WorkingIndicator } from '@/features/chat/WorkingIndicator';
+import { CloudActivityLine } from '@/features/chat/CloudActivityLine';
 import { ENGINE_LABELS } from '@/lib/agentChoice';
 import type { Artifact } from '@/lib/bindings/Artifact';
 import type { ArtifactList } from '@/lib/bindings/ArtifactList';
@@ -443,15 +444,20 @@ export function ChatTimeline({
       stageKey: `${statusFigure.slot ?? ''}|${statusFigure.target}|${String(statusFigure.roll)}`,
     });
     return (
-      <WorkingIndicator
-        text={statusLine}
-        calls={statusFigure.calls}
-        todo={activeTodo}
-        thinkingSeconds={statusFigure.thinkingSeconds}
-        run={run}
-        figure={figureParts.figure}
-        rider={figureParts.rider}
-      />
+      <>
+        <WorkingIndicator
+          text={statusLine}
+          calls={statusFigure.calls}
+          todo={activeTodo}
+          thinkingSeconds={statusFigure.thinkingSeconds}
+          run={run}
+          figure={figureParts.figure}
+          rider={figureParts.rider}
+        />
+        {session.cloudActivity != null && (
+          <CloudActivityLine activity={session.cloudActivity} sessionId={session.id} />
+        )}
+      </>
     );
   }
 

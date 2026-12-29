@@ -172,6 +172,13 @@ fn build_command(opts: &SpawnOptions) -> Command {
 /// dieselben Argumente, damit sie den Prompt-Cache des Hauptprozesses liest (ADR 044).
 pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission_mode: &str) {
     command.arg("--model").arg(model_arg(opts));
+    if opts
+        .local
+        .as_ref()
+        .is_some_and(|backend| backend.cloud_reference().is_some())
+    {
+        command.arg("--effort").arg(opts.effort.cli_value());
+    }
     // Das lokale Modell kennt keinen Denkaufwand, und Artefakte veröffentlicht nur Anthropic.
     if opts.local.is_none() {
         command

@@ -230,11 +230,11 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
       });
   }
 
-  function changeAgent(choice: AgentChoice): void {
+  function changeAgent(choice: AgentChoice, cloudEffort?: Effort): void {
     closeMenu();
     setErrorMessage(null);
     setIsChoosingModel(true);
-    applyAgentChoice(session, choice)
+    applyAgentChoice(session, choice, cloudEffort)
       .catch(report)
       .finally((): void => {
         setIsChoosingModel(false);

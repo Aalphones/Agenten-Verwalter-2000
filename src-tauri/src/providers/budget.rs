@@ -133,7 +133,12 @@ impl Quote {
     }
 
     pub(crate) fn check_catalog(&self, connection: &Connection) -> Result<(), BudgetError> {
-        if !self.catalog_refreshed || self.fetched_at.is_none() {
+        if !self.catalog_refreshed
+            || !self
+                .fetched_at
+                .as_deref()
+                .is_some_and(super::catalog::catalog_is_recent)
+        {
             return Err(BudgetError::StaleCatalog);
         }
         let bound = self.bound.as_ref().ok_or(BudgetError::UnknownCeiling)?;
@@ -174,13 +179,13 @@ impl ProviderService {
         revision: u32,
         model_id: &str,
         request: Option<RequestBounds>,
-    ) -> Result<(Quote, Option<CatalogModel>, bool), BudgetError> {
+    ) -> Result<(Quote, Option<CatalogModel>), BudgetError> {
         let refresh = limits_enabled(database)?;
         let catalog = self
-            .models_at_revision(database, provider_id, revision, refresh)
+            .models_at_revision(database, provider_id, revision, refresh, true)
             .map_err(catalog_error)?;
         let (quote, model) = quote(provider_id, model_id, &catalog, refresh, request)?;
-        Ok((quote, model.cloned(), refresh))
+        Ok((quote, model.cloned()))
     }
 }
 

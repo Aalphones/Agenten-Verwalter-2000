@@ -1,5 +1,6 @@
 //! Gemeinsamer Versandweg für OpenAI-kompatible Modellaufrufe.
 mod cloud;
+mod cloud_transport;
 mod response;
 
 use std::io::BufReader;
@@ -50,6 +51,8 @@ pub struct Completion {
     pub cost_usd: Option<String>,
     pub cost_diem: Option<String>,
     pub finish_reason: Option<String>,
+    pub provider_rejected: bool,
+    pub retry_after_seconds: Option<u64>,
 }
 
 #[derive(Debug, Clone)]
@@ -60,7 +63,7 @@ pub enum LlmError {
 
 pub(crate) fn complete(
     request: &ChatRequest<'_>,
-    cancel: &AtomicBool,
+    cancel: &Arc<AtomicBool>,
 ) -> Result<Completion, LlmError> {
     match request.target {
         Target::Local(base_url) => complete_local(base_url, request, cancel),

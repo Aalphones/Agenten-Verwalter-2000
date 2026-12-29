@@ -1,15 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Popover } from '@/components/Popover';
+import { SeverityIcon } from '@/components/SeverityIcon';
 import { formatClock, formatPercent } from '@/features/context/formatTokens';
 import { UsageProviderSection } from '@/features/usage/UsageProviderSection';
 import { behaviorText } from '@/features/usage/usageTexts';
+import type { CloudPeriod } from '@/lib/bindings/CloudPeriod';
 import type { UsageBreakdown } from '@/lib/bindings/UsageBreakdown';
 import type { UsageOverview } from '@/lib/bindings/UsageOverview';
 import type { UsageProvider } from '@/lib/bindings/UsageProvider';
 import type { UsageShare } from '@/lib/bindings/UsageShare';
 import type { UsageSnapshot } from '@/lib/bindings/UsageSnapshot';
 import type { UsageStatus } from '@/lib/bindings/UsageStatus';
+import { budgetErrorText, getCloudLimits } from '@/lib/cloudLimits';
+import { severityOf } from '@/lib/severity';
 import { refreshUsage } from '@/lib/usage';
 import { useSessionsStore } from '@/stores/sessions';
 import './UsagePopover.css';
@@ -37,19 +41,49 @@ interface UsagePopoverProps {
   onClose: () => void;
 }
 
+interface CloudQuotaResult {
+  request: number;
+  month: CloudPeriod | null;
+  error: string | null;
+}
+
 export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactElement {
-  const openConsumptionCompare = useSessionsStore((state) => state.openConsumptionCompare);
   const [period, setPeriod] = useState<Period>('day');
+  const [cloudRequest, setCloudRequest] = useState(0);
+  const [cloudQuota, setCloudQuota] = useState<CloudQuotaResult | null>(null);
   // Das Fenster wird bei jedem Öffnen neu eingehängt; so bleibt der Reset-Zeitpunkt beim Rendern stabil.
   const [now] = useState<number>(() => Date.now());
+  const openConsumptionCompare = useSessionsStore((state) => state.openConsumptionCompare);
   const claude: UsageStatus | null = overview?.claude ?? null;
   const codex: UsageStatus | null = overview?.codex ?? null;
   const gemini: UsageStatus | null = overview?.gemini ?? null;
   const isLoading: boolean =
-    claude?.isLoading === true || codex?.isLoading === true || gemini?.isLoading === true;
+    cloudQuota?.request !== cloudRequest ||
+    claude?.isLoading === true ||
+    codex?.isLoading === true ||
+    gemini?.isLoading === true;
   const fetchedAt: number | null = oldestFetch([claude, codex, gemini]);
 
+  useEffect(() => {
+    let active = true;
+    void getCloudLimits()
+      .then(({ month }): void => {
+        if (active) {
+          setCloudQuota({ request: cloudRequest, month, error: null });
+        }
+      })
+      .catch((reason: unknown): void => {
+        if (active) {
+          setCloudQuota({ request: cloudRequest, month: null, error: budgetErrorText(reason) });
+        }
+      });
+    return (): void => {
+      active = false;
+    };
+  }, [cloudRequest]);
+
   function refresh(): void {
+    setCloudRequest((request: number): number => request + 1);
     refreshProvider('claude');
     if (codex !== null) {
       refreshProvider('codex');
@@ -133,6 +167,7 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
             now={now}
           />
         )}
+        {renderCloudQuota(cloudQuota)}
         <div className="usage-popover__foot">
           <span className="usage-popover__foot-start">
             <button
@@ -156,6 +191,53 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
         </div>
       </div>
     </Popover>
+  );
+}
+
+function renderCloudQuota(result: CloudQuotaResult | null): ReactElement | null {
+  const month = result?.month;
+  if (month?.limitUsd == null) {
+    return result?.error == null ? null : (
+      <p className="usage-popover__error" role="status">
+        {result.error}
+      </p>
+    );
+  }
+  const limit = Number(month.limitUsd);
+  const remaining = month.remainingUsd === null ? null : Number(month.remainingUsd);
+  const percent =
+    remaining === null ? null : limit === 0 ? 100 : ((limit - remaining) / limit) * 100;
+  const severity = percent === null ? null : severityOf(percent);
+  return (
+    <section className="usage-popover__provider">
+      <h3 className="usage-popover__provider-name">Cloud-Anbieter</h3>
+      <div
+        className={`usage-popover__limit${severity === null ? '' : ` severity severity--${severity}`}`}
+      >
+        <div className="usage-popover__limit-head">
+          <span className="usage-popover__limit-name">
+            {severity !== null && <SeverityIcon severity={severity} />}
+            Monatsgrenze
+          </span>
+          {percent !== null && (
+            <span className="usage-popover__percent">{formatPercent(percent, 1)}</span>
+          )}
+        </div>
+        {percent !== null && (
+          <div className="usage-popover__bar" aria-hidden="true">
+            <span className="usage-popover__fill" style={{ width: `${String(percent)}%` }} />
+          </div>
+        )}
+        <p className="usage-popover__note">
+          {month.remainingUsd === null
+            ? `Restbetrag unklar · Grenze ${month.limitUsd.replace('.', ',')} USD`
+            : `${month.remainingUsd.replace('.', ',')} von ${month.limitUsd.replace('.', ',')} USD verfügbar`}
+        </p>
+        {month.block !== null && (
+          <p className="usage-popover__error">{budgetErrorText(month.block)}</p>
+        )}
+      </div>
+    </section>
   );
 }
 

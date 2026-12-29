@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, mpsc};
+use std::time::Duration;
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -11,12 +13,15 @@ use url::Url;
 use super::{
     ProviderError, ProviderService, credentials, current_at_revision, http_agent, in_database,
 };
+use crate::agents::event::Effort;
 use crate::db::Database;
 use crate::db::model_catalogs::{self, Snapshot};
 use crate::db::model_providers::{self, ProviderRow};
 
 pub(crate) const VENICE: &str = "https://api.venice.ai/api/v1";
 const MAX_RESPONSE_BYTES: u64 = 2 * 1024 * 1024;
+const CATALOG_TIMEOUT: Duration = Duration::from_secs(10);
+const MAX_CATALOG_AGE: Duration = Duration::from_secs(60);
 const NON_TEXT_TYPES: &[&str] = &[
     "asr",
     "audio",
@@ -41,6 +46,9 @@ pub struct CatalogModel {
     pub(crate) max_output: Option<u32>,
     pub(crate) tools: Option<bool>,
     pub(crate) vision: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub(crate) reasoning_efforts: Option<Vec<Effort>>,
     pub(crate) offline: bool,
     pub(super) input_usd_per_million: Option<String>,
     pub(super) output_usd_per_million: Option<String>,
@@ -65,7 +73,7 @@ pub struct ProviderCatalog {
     pub(super) error: Option<CatalogError>,
 }
 
-#[derive(Clone, Copy, Serialize, TS)]
+#[derive(Clone, Copy, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub(super) enum CatalogError {
     MissingKey,
@@ -106,8 +114,14 @@ pub(super) struct CatalogRequests(Mutex<HashMap<String, Flight>>);
 
 impl ProviderService {
     pub fn models(&self, database: &Database, id: &str, refresh: bool) -> CatalogResult {
-        let revision = active_provider(database, id)?.revision;
-        self.models_at_revision(database, id, revision, refresh)
+        let provider = active_provider(database, id)?;
+        self.models_at_revision(
+            database,
+            id,
+            provider.revision,
+            refresh || provider.base_url == VENICE,
+            !refresh,
+        )
     }
 
     pub(super) fn models_at_revision(
@@ -116,6 +130,7 @@ impl ProviderService {
         id: &str,
         revision: u32,
         refresh: bool,
+        allow_recent: bool,
     ) -> CatalogResult {
         loop {
             let mut requests = self
@@ -158,7 +173,7 @@ impl ProviderService {
                 },
             );
             drop(requests);
-            let result = self.refresh_catalog(database, id, revision);
+            let result = self.refresh_catalog_shared(database, id, revision, allow_recent);
             let mut requests = self
                 .catalog_requests
                 .0
@@ -175,10 +190,36 @@ impl ProviderService {
         }
     }
 
+    fn refresh_catalog_shared(
+        &self,
+        database: &Database,
+        id: &str,
+        revision: u32,
+        allow_recent: bool,
+    ) -> CatalogResult {
+        let started = Utc::now();
+        let file = self.lock_file(id, "catalog")?;
+        file.lock().map_err(|_| ProviderError::Access)?;
+        let snapshot = in_database(database, |connection| {
+            current_at_revision(connection, Some(id), Some(revision))?;
+            Ok(model_catalogs::load(connection, id)?)
+        })?;
+        if snapshot.as_ref().is_some_and(|snapshot| {
+            snapshot.revision == revision
+                && !snapshot.refresh_failed
+                && (DateTime::parse_from_rfc3339(&snapshot.fetched_at)
+                    .is_ok_and(|fetched| fetched >= started)
+                    || (allow_recent && catalog_is_recent(&snapshot.fetched_at)))
+        }) {
+            return stored_catalog(revision, snapshot);
+        }
+        self.refresh_catalog(database, id, revision)
+    }
+
     fn refresh_catalog(&self, database: &Database, id: &str, revision: u32) -> CatalogResult {
         let (provider, key) = self.request_credentials(database, id, revision)?;
         let result = match key {
-            Ok(Some(key)) => get_json(&provider.base_url, &["models"], &key)
+            Ok(Some(key)) => get_catalog_json(&provider.base_url, &key)
                 .map_err(RequestError::catalog)
                 .and_then(|body| parse_models(&body, provider.base_url == VENICE, &key)),
             Ok(None) => Err(CatalogError::MissingKey),
@@ -219,6 +260,9 @@ impl ProviderService {
                     })
                 }
                 Err(error) => {
+                    eprintln!(
+                        "Cloud · Modellkatalog konnte nicht aktualisiert werden ({error:?})."
+                    );
                     model_catalogs::mark_stale(connection, id)?;
                     let mut catalog =
                         stored_catalog(revision, model_catalogs::load(connection, id)?)?;
@@ -293,6 +337,13 @@ impl ProviderService {
     }
 }
 
+pub(super) fn catalog_is_recent(fetched_at: &str) -> bool {
+    DateTime::parse_from_rfc3339(fetched_at)
+        .ok()
+        .and_then(|fetched| (Utc::now() - fetched.with_timezone(&Utc)).to_std().ok())
+        .is_some_and(|age| age <= MAX_CATALOG_AGE)
+}
+
 fn active_provider(database: &Database, id: &str) -> Result<ProviderRow, ProviderError> {
     in_database(database, |connection| {
         model_providers::active(connection, id)?.ok_or(ProviderError::Conflict)
@@ -341,7 +392,24 @@ impl RequestError {
     }
 }
 
-fn get_json(base_url: &str, path: &[&str], key: &str) -> Result<Value, RequestError> {
+fn get_catalog_json(base_url: &str, key: &str) -> Result<Value, RequestError> {
+    let result = get_json(base_url, &["models"], key, CATALOG_TIMEOUT);
+    if matches!(
+        result,
+        Err(RequestError::Network | RequestError::Http(500..=599))
+    ) {
+        std::thread::sleep(Duration::from_secs(1));
+        return get_json(base_url, &["models"], key, CATALOG_TIMEOUT);
+    }
+    result
+}
+
+fn get_json(
+    base_url: &str,
+    path: &[&str],
+    key: &str,
+    timeout: Duration,
+) -> Result<Value, RequestError> {
     let mut url = Url::parse(base_url).map_err(|_| RequestError::Network)?;
     url.path_segments_mut()
         .map_err(|_| RequestError::Network)?
@@ -354,7 +422,7 @@ fn get_json(base_url: &str, path: &[&str], key: &str) -> Result<Value, RequestEr
         .get(url.as_str())
         .header(AUTHORIZATION, authorization)
         .config()
-        .timeout_global(Some(crate::lmstudio::TIMEOUT))
+        .timeout_global(Some(timeout))
         .build()
         .call()
         .map_err(|error| match error {
@@ -377,7 +445,12 @@ fn get_json(base_url: &str, path: &[&str], key: &str) -> Result<Value, RequestEr
 }
 
 fn verify_venice(key: &str) -> KeyStatus {
-    key_status(get_json(VENICE, &["api_keys", "rate_limits"], key))
+    key_status(get_json(
+        VENICE,
+        &["api_keys", "rate_limits"],
+        key,
+        CATALOG_TIMEOUT,
+    ))
 }
 
 fn key_status(result: Result<Value, RequestError>) -> KeyStatus {
@@ -432,6 +505,7 @@ fn parse_models(body: &Value, venice: bool, key: &str) -> Result<Vec<CatalogMode
             max_output: positive_tokens(&spec["maxCompletionTokens"]),
             tools: capabilities["supportsFunctionCalling"].as_bool(),
             vision: capabilities["supportsVision"].as_bool(),
+            reasoning_efforts: reasoning_efforts(id, venice, capabilities),
             offline: spec["offline"].as_bool() == Some(true),
             input_usd_per_million: price("input"),
             output_usd_per_million: price("output"),
@@ -452,6 +526,21 @@ fn parse_models(body: &Value, venice: bool, key: &str) -> Result<Vec<CatalogMode
         return Err(CatalogError::Schema);
     }
     Ok(models)
+}
+
+fn reasoning_efforts(id: &str, venice: bool, capabilities: &Value) -> Option<Vec<Effort>> {
+    if !venice {
+        return None;
+    }
+    let supports = capabilities["supportsReasoningEffort"].as_bool();
+    if supports == Some(false) {
+        return None;
+    }
+    if id == "deepseek-v4-1-flash-1214-unrestricted" {
+        // Für dieses Modell dokumentiert Venice low, high und max als Denkaufwand-Stufen.
+        return Some(vec![Effort::Low, Effort::High, Effort::Max]);
+    }
+    (supports == Some(true)).then_some(vec![Effort::Low, Effort::Medium, Effort::High])
 }
 
 fn positive_tokens(value: &Value) -> Option<u32> {

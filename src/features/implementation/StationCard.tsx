@@ -71,7 +71,7 @@ interface StationCardProps {
   /** Mittlerer Preis der Stufe für eine offene Station. */
   expected: ExpectedCost | null;
   onPickPlan: (stationId: string, plan: StationPlan) => void;
-  onPickChoice: (stationId: string, choice: AgentChoice) => void;
+  onPickChoice: (stationId: string, choice: AgentChoice, cloudEffort?: Effort) => void;
   onPickEffort: (stationId: string, effort: Effort) => void;
   onOpenChat: (stationId: string) => void;
   onShowChanges: (stationId: string) => void;
@@ -295,8 +295,8 @@ export function StationCard({
             onPickPlan={(plan: StationPlan): void => {
               onPickPlan(station.id, plan);
             }}
-            onPickChoice={(choice: AgentChoice): void => {
-              onPickChoice(station.id, choice);
+            onPickChoice={(choice: AgentChoice, cloudEffort?: Effort): void => {
+              onPickChoice(station.id, choice, cloudEffort);
             }}
             onPickEffort={(effort: Effort): void => {
               onPickEffort(station.id, effort);

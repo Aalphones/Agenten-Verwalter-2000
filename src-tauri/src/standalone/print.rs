@@ -1,7 +1,7 @@
 //! Druckmodus: eine strukturierte Einmal-Antwort ohne Werkzeuge und Transkript — der Weg, auf dem
 //! TL;DR und Commit-Vorschläge in der Betriebsart Autark ohne Claude-Kommandozeile antworten.
 use std::io::{self, Read};
-use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, atomic::AtomicBool};
 
 use serde_json::{Value, json};
 
@@ -70,7 +70,7 @@ fn answer(
         response_format: Some(&response_format),
     };
     // Niemand bricht den Druckmodus ab: der Verwalter beendet den Prozess nach seinem Zeitlimit.
-    let never_cancelled = AtomicBool::new(false);
+    let never_cancelled = Arc::new(AtomicBool::new(false));
     let completion =
         llm::complete(&request, &never_cancelled).map_err(|error: LlmError| match error {
             LlmError::Cancelled => "Abgebrochen".to_owned(),

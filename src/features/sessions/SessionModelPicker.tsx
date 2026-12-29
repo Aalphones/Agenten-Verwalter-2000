@@ -10,13 +10,14 @@ import {
   NOTE_STATION_AFTER_START,
 } from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
+import type { Effort } from '@/lib/bindings/Effort';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 
 interface SessionModelPickerProps {
   session: SessionSummary;
   place: 'session' | 'station';
-  onChange: (choice: AgentChoice) => void;
+  onChange: (choice: AgentChoice, cloudEffort?: Effort) => void;
   onClose: () => void;
   placement: 'above' | 'below';
   align: 'start' | 'end';
@@ -46,6 +47,7 @@ export function SessionModelPicker({
       value={choiceOf(session)}
       lockedMode={lockedMode}
       onChange={onChange}
+      cloudEffort={session.effort}
       onClose={onClose}
       placement={placement}
       align={align}

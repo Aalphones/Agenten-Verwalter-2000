@@ -33,6 +33,7 @@ use super::tools::{
     self, AGENT_TOOL, ASK_USER_TOOL, INTERRUPTED, ToolContext, ToolImage, ToolOutput,
 };
 use crate::agents::event::Mode;
+use crate::sessions::model::CloudPhase;
 
 /// Grenze gegen Endlosschleifen eines Modells, das nie aufhört, Werkzeuge zu rufen.
 const MAX_TOOL_ROUNDS: u32 = 50;
@@ -152,6 +153,11 @@ pub enum Outcome {
 pub enum TurnEvent {
     /// Fürs Transkript, in dieser Reihenfolge: eine Antwort samt ihren Werkzeug-Ergebnissen.
     Messages(Vec<Value>),
+    /// Vor dem nächsten Cloud-Aufruf muss die Werkzeugrunde im Transkript stehen.
+    Checkpoint {
+        messages: Vec<Value>,
+        saved: mpsc::SyncSender<bool>,
+    },
     /// Der Verlauf ohne Systemprompt nach dem Verdichten — ersetzt das ganze Transkript. Kommt
     /// hinter allen `Messages`, die der Turn davor geschickt hat.
     Compacted(Vec<Value>),
@@ -199,9 +205,27 @@ pub fn run_rounds(job: &mut TurnJob) -> Outcome {
             job.notify(TurnEvent::Messages(vec![answer]));
             return Outcome::Completed(completion.text);
         }
+        if let Target::Cloud(cloud) = &job.shared.target {
+            cloud.activity(CloudPhase::Tool, None, None);
+        }
         let round_messages = run_tools(job, &completion, &calls);
         job.messages.extend(round_messages.iter().cloned());
-        job.notify(TurnEvent::Messages(round_messages));
+        if matches!(&job.shared.target, Target::Cloud(_))
+            && let Role::Main { events } = &job.role
+        {
+            let (saved, confirmation) = mpsc::sync_channel(1);
+            let event = TurnEvent::Checkpoint {
+                messages: round_messages,
+                saved,
+            };
+            if events.send(event).is_err() || confirmation.recv().ok() != Some(true) {
+                return Outcome::Failed(
+                    "Die Werkzeugergebnisse konnten nicht gespeichert werden.".to_owned(),
+                );
+            }
+        } else {
+            job.notify(TurnEvent::Messages(round_messages));
+        }
         if let Role::Subagent { task_id, .. } = &job.role {
             tool_uses = tool_uses.saturating_add(u32::try_from(calls.len()).unwrap_or(u32::MAX));
             job.shared.tasks.report_progress(task_id, tool_uses);

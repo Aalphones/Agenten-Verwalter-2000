@@ -1,6 +1,6 @@
 //! Verdichten: ein Verlauf, der das Fenster füllt, wird bis auf den laufenden Turn durch eine
 //! Zusammenfassung des Modells ersetzt.
-use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, atomic::AtomicBool};
 
 use serde_json::{Value, json};
 
@@ -25,7 +25,7 @@ pub(crate) fn compact(
     target: &Target,
     model: &str,
     messages: &[Value],
-    cancel: &AtomicBool,
+    cancel: &Arc<AtomicBool>,
     focus: Option<&str>,
 ) -> Result<Vec<Value>, LlmError> {
     let turn_start = messages.iter().rposition(content::starts_turn).unwrap_or(0);
@@ -46,7 +46,7 @@ fn summarize(
     target: &Target,
     model: &str,
     head: &[Value],
-    cancel: &AtomicBool,
+    cancel: &Arc<AtomicBool>,
     focus: Option<&str>,
 ) -> Result<String, LlmError> {
     let mut request_messages: Vec<Value> =

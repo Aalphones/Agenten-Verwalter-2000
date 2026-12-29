@@ -96,6 +96,20 @@ impl ProviderService {
         }
     }
 
+    pub(crate) fn lock_file(&self, id: &str, purpose: &str) -> Result<File, ProviderError> {
+        let id = Uuid::parse_str(id).map_err(|_| ProviderError::Conflict)?;
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(
+                self.lock_path
+                    .with_file_name(format!("model-provider-{id}-{purpose}.lock")),
+            )
+            .map_err(|_| ProviderError::Access)
+    }
+
     /// Die Dateisperre gilt auch über mehrere App-Prozesse derselben Datenbank. Das Schließen
     /// des Handles gibt sie frei, auch bei Prozessabbruch zwischen Vormerkung und Aktivierung.
     fn lock(&self) -> Result<File, ProviderError> {

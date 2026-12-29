@@ -101,15 +101,25 @@ export async function setSessionAgent(
  *  beendet sein Ausweichmodell.
  *  @throws {import('@/lib/bindings/CommandError').CommandError} wie die einzelnen Befehle */
 export async function applyAgentChoice(
-  session: Readonly<Pick<SessionSummary, 'id' | 'operatingMode'>>,
+  session: Readonly<Pick<SessionSummary, 'id' | 'operatingMode' | 'cloudChoice'>>,
   choice: Readonly<AgentChoice>,
+  cloudEffort?: Effort,
 ): Promise<void> {
   if (isTranslatorMode(choice.operatingMode)) {
     await setSessionAgent(session.id, choice.operatingMode, choice.agentModel);
     return;
   }
   if (choice.cloudChoice !== null) {
-    await invoke('session_set_cloud_choice', { sessionId: session.id, choice: choice.cloudChoice });
+    const sameCloudModel =
+      choice.cloudChoice.providerId === session.cloudChoice?.providerId &&
+      choice.cloudChoice.modelId === session.cloudChoice.modelId;
+    if (!sameCloudModel || cloudEffort === undefined) {
+      await invoke('session_set_cloud_choice', {
+        sessionId: session.id,
+        choice: choice.cloudChoice,
+      });
+    }
+    if (cloudEffort !== undefined) await setSessionEffort(session.id, cloudEffort);
     return;
   }
   if (choice.operatingMode !== session.operatingMode || isLocalMode(choice.operatingMode)) {

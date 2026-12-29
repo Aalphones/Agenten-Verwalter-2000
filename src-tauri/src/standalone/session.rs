@@ -23,7 +23,7 @@ use super::args::{self, AgentArgs, Start};
 use super::compact;
 use super::context::{self, ContextMeasure};
 use super::hooks::Hooks;
-use super::llm::LlmError;
+use super::llm::{LlmError, Target};
 use super::mcp::{self, McpAccess, McpServers};
 use super::output::{self, Output};
 use super::paths::{self, Roots};
@@ -416,6 +416,21 @@ impl Session {
                 }
                 None => self.reply_error(request_id, "model fehlt"),
             },
+            "set_effort" => {
+                let effort = request
+                    .get("effort")
+                    .and_then(Value::as_str)
+                    .and_then(args::effort_from_cli);
+                if let (Target::Cloud(cloud), Some(effort)) = (&self.shared.target, effort) {
+                    cloud.set_effort(effort);
+                    self.reply_success(request_id);
+                } else {
+                    self.reply_error(
+                        request_id,
+                        "Denkaufwand kann für dieses Ziel nicht geändert werden",
+                    );
+                }
+            }
             "get_context_usage" => {
                 let mut tools = self.tools.clone();
                 tools.extend(self.mcp_access.definitions(&self.shared.mcp));
@@ -595,7 +610,12 @@ impl Session {
         // Ein getipptes `/name` wird zum Inhalt des Skills; ins Transkript geht der ersetzte Text.
         let content = invocation::expand_message(content, &self.home, &self.skill_roots);
         let message = content::user_message(&content, self.has_vision);
-        if let Err(error) = self.transcript.append(message) {
+        let resume_tools = matches!(&self.shared.target, Target::Cloud(_))
+            && plain_resume_message(&content)
+            && self.transcript.messages.last().is_some_and(|last| {
+                last["role"] == "tool" || (last["role"] == "user" && !content::starts_turn(last))
+            });
+        if !resume_tools && let Err(error) = self.transcript.append(message) {
             self.shared.output.line(&output::result_error(
                 &self.shared.session_id,
                 &error,
@@ -670,7 +690,12 @@ impl Session {
                 )),
             };
             match event {
-                TurnEvent::Messages(messages) => self.append_round(messages),
+                TurnEvent::Messages(messages) => {
+                    self.append_round(messages);
+                }
+                TurnEvent::Checkpoint { messages, saved } => {
+                    let _ = saved.send(self.append_round(messages));
+                }
                 TurnEvent::Compacted(messages) => self.replace_history(messages),
                 TurnEvent::Measured(measure) => self.measure = measure,
                 TurnEvent::Done(outcome) => {
@@ -682,7 +707,7 @@ impl Session {
     }
 
     /// Auch nach Esc landet die Runde im Transkript: zu jedem `tool_calls` gehören seine Ergebnisse.
-    fn append_round(&mut self, messages: Vec<Value>) {
+    fn append_round(&mut self, messages: Vec<Value>) -> bool {
         for message in messages {
             let Err(error) = self.transcript.append(message) else {
                 continue;
@@ -691,8 +716,9 @@ impl Session {
                 turn.cancel.store(true, Ordering::SeqCst);
                 turn.transcript_error.get_or_insert(error);
             }
-            return;
+            return false;
         }
+        true
     }
 
     /// Der Turn hat den Verlauf verdichtet; die Datei folgt ihm, sonst käme nach einem Neustart
@@ -745,4 +771,13 @@ impl Session {
         };
         self.shared.output.line(&line);
     }
+}
+
+fn plain_resume_message(content: &Value) -> bool {
+    let has_only_text = content.is_string()
+        || content
+            .as_array()
+            .is_some_and(|blocks| blocks.len() == 1 && blocks[0]["type"] == "text");
+    has_only_text
+        && invocation::first_text(content).is_some_and(|text| text.trim() == "Mach weiter.")
 }

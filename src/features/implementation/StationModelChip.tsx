@@ -54,7 +54,7 @@ interface StationModelChipProps {
   /** Modellliste der Übersetzer-Betriebsart für Startvorschau und Denkaufwand. */
   agentModels: readonly AgentModel[];
   onPickPlan: (plan: StationPlan) => void;
-  onPickChoice: (choice: AgentChoice) => void;
+  onPickChoice: (choice: AgentChoice, cloudEffort?: Effort) => void;
   onPickEffort: (effort: Effort) => void;
 }
 
@@ -183,9 +183,11 @@ export function StationModelChip({
           recommendation={station}
           value={agent}
           lockedMode={null}
-          onChange={(choice: AgentChoice): void => {
-            onPickPlan(planWithChoice(station, choice));
+          onChange={(choice: AgentChoice, cloudEffort?: Effort): void => {
+            const plan = planWithChoice(station, choice);
+            onPickPlan(cloudEffort === undefined ? plan : { ...plan, effort: cloudEffort });
           }}
+          cloudEffort={agent.effort}
           onClose={close}
           placement="below"
           align="end"

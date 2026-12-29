@@ -1,0 +1,30 @@
+.cloud-activity {
+  margin: var(--space-sm) 0 0;
+  padding-inline-start: var(--space-xl);
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-xs);
+
+  &__status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-lg);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & strong {
+    color: var(--color-fg-primary);
+  }
+
+  & summary {
+    width: fit-content;
+    cursor: pointer;
+  }
+
+  & pre {
+    max-height: 12rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

@@ -106,7 +106,7 @@ impl Environment {
                 .ok_or_else(|| "Benutzerordner unbekannt".to_owned())?
                 .join(DATA_DIR_NAME);
             let (cloud, context_window, has_vision) =
-                CloudConnection::open(&data_dir, reference.clone())?;
+                CloudConnection::open(&data_dir, reference.clone(), args.effort)?;
             return Ok(Self {
                 target: Target::Cloud(Arc::new(cloud)),
                 context_window,

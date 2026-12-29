@@ -22,6 +22,34 @@ pub enum SessionStatus {
     New,
 }
 
+pub(crate) const CLOUD_ACTIVITY_PREFIX: &str = "verwalter-cloud-status ";
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CloudPhase {
+    Queued,
+    Catalog,
+    Waiting,
+    Receiving,
+    Tool,
+    Backoff,
+    RateLimit,
+    Interrupted,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CloudActivity {
+    pub phase: CloudPhase,
+    pub model: String,
+    pub provider: String,
+    pub started_at: f64,
+    pub timeout_seconds: Option<u32>,
+    pub attempt: Option<u32>,
+    pub max_attempts: u32,
+    pub billed_usd: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionSummary {
@@ -43,6 +71,8 @@ pub struct SessionSummary {
     /// Modell in LM Studio für die lokalen Betriebsarten; `None`, solange keins gewählt ist.
     pub local_model: Option<String>,
     pub cloud_choice: Option<CloudChoice>,
+    /// Laufender Cloud-Zustand, ausschließlich im Speicher.
+    pub cloud_activity: Option<CloudActivity>,
     pub target_locked: bool,
     /// Der Agent hat schon einen Verlauf: die Betriebsart ist damit fest (ADR 079).
     pub has_agent_history: bool,

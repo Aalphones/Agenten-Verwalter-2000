@@ -37,7 +37,16 @@ impl StreamError {
                 Some(value) => match value.as_str() {
                     Some("invalid_api_key") => status_message(401),
                     Some("insufficient_credits" | "insufficient_balance") => status_message(402),
-                    Some("rate_limit_exceeded") => status_message(429),
+                    Some(
+                        "rate_limit_exceeded"
+                        | "RATE_LIMIT_EXCEEDED"
+                        | "model_overloaded"
+                        | "MODEL_OVERLOADED",
+                    ) => status_message(429),
+                    Some(
+                        "model_offline" | "MODEL_OFFLINE" | "model_at_capacity"
+                        | "MODEL_AT_CAPACITY",
+                    ) => status_message(503),
                     text => status_message(
                         value
                             .as_u64()
@@ -84,6 +93,7 @@ pub(super) fn read_stream(
     let mut calls = BTreeMap::new();
     let mut buffer = Vec::new();
     let mut provider_error = None;
+    let mut rejection = None;
     loop {
         check_cancel(cancel)?;
         buffer.clear();
@@ -100,10 +110,15 @@ pub(super) fn read_stream(
             Err(error) if protocol == Protocol::Local => {
                 return Err(StreamError::Failed(error.to_string()));
             }
-            Err(_) => {
+            Err(error) => {
                 check_cancel(cancel)?;
                 return Err(provider_error.unwrap_or_else(|| {
-                    StreamError::Failed("Der Cloud-Stream wurde unterbrochen.".to_owned())
+                    let message = if super::cloud_transport::is_read_timeout(&error) {
+                        "Im Cloud-Stream sind keine weiteren Daten eingetroffen."
+                    } else {
+                        "Die Verbindung wurde während des Cloud-Streams unterbrochen."
+                    };
+                    StreamError::Failed(message.to_owned())
                 }));
             }
         }
@@ -134,6 +149,15 @@ pub(super) fn read_stream(
         check_cancel(cancel)?;
         if provider_error.is_none() {
             provider_error = StreamError::provider(&chunk, protocol);
+            if provider_error.is_some()
+                && protocol == Protocol::Cloud
+                && calls.is_empty()
+                && completion.text.is_empty()
+                && completion.reasoning.is_empty()
+            {
+                rejection = Some(chunk);
+                continue;
+            }
         }
         if provider_error.is_some() && protocol == Protocol::Local {
             break;
@@ -144,9 +168,37 @@ pub(super) fn read_stream(
     }
     check_cancel(cancel)?;
     if let Some(error) = provider_error {
+        if let Some(rejection) = rejection {
+            read_rejection(&rejection, completion);
+        }
         return Err(error);
     }
     finish_calls(calls, completion, protocol)
+}
+
+pub(super) fn read_rejection(body: &Value, completion: &mut Completion) {
+    let error = &body["error"];
+    let code = error
+        .get("code")
+        .or_else(|| body.get("code"))
+        .and_then(Value::as_str);
+    completion.provider_rejected = matches!(
+        code,
+        Some(
+            "MODEL_OFFLINE"
+                | "model_offline"
+                | "MODEL_AT_CAPACITY"
+                | "model_at_capacity"
+                | "RATE_LIMIT_EXCEEDED"
+                | "rate_limit_exceeded"
+                | "MODEL_OVERLOADED"
+                | "model_overloaded"
+        )
+    );
+    completion.retry_after_seconds = error
+        .get("retry_after")
+        .or_else(|| body.get("retry_after"))
+        .and_then(Value::as_u64);
 }
 
 pub(super) fn read_json(response: &Value, completion: &mut Completion) -> Result<(), StreamError> {
