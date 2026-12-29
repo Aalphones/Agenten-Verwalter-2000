@@ -461,7 +461,8 @@ fn positive_tokens(value: &Value) -> Option<u32> {
 }
 
 pub(crate) fn json_decimal(value: &Value) -> Option<String> {
-    // arbitrary_precision erhält die JSON-Ziffern. Exponenten werden ohne Rundung aufgelöst.
+    // Kommazahlen kommen als kürzeste f64-Darstellung an, Exponenten werden hier aufgelöst.
+    // `arbitrary_precision` bleibt aus: es bricht das Lesen von `f64` in getaggten Enums (Chat-Verlauf).
     let number = value.as_number()?.to_string();
     if number.starts_with('-') || number.len() > 64 {
         return None;
