@@ -186,13 +186,3 @@ pub async fn session_set_target(
 ) -> Result<(), CommandError> {
     registry.set_target(&app, &session_id, operating_mode, local_model, cloud_choice)
 }
-
-#[tauri::command]
-pub async fn session_set_cloud_choice(
-    app: tauri::AppHandle,
-    registry: tauri::State<'_, SessionRegistry>,
-    session_id: String,
-    choice: Option<CloudChoice>,
-) -> Result<(), CommandError> {
-    registry.set_target(&app, &session_id, OperatingMode::Standalone, None, choice)
-}

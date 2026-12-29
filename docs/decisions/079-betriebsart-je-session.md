@@ -47,7 +47,7 @@ Gesetzt in der Planung:
 
 ## Betriebsart an der Session
 
-- Betriebsart und lokales Modell sind Felder der Session (`sessions.operating_mode`, `sessions.local_model`). Jeder Agent-Start liest sie von dort (`agent_backend_for`); LM Studio wird weiter ohne Session-Sperre gefragt.
+- Betriebsart und lokales Modell sind Felder der Session (`sessions.operating_mode`, `sessions.local_model`). Jeder Agent-Start liest sie von dort (`backend_for_target`); LM Studio wird weiter ohne Session-Sperre gefragt.
 - Der Neustart-Vergleich bleibt: Ein ruhender Agent startet beim nächsten Senden neu, wenn Betriebsart oder Backend vom laufenden Prozess abweichen.
 - Der Core lehnt den Wechsel der Betriebsart ab, sobald die Session einen Verlauf hat. Das lokale Modell lässt sich immer ändern.
 - Ein unbekannter gespeicherter Wert wird als `claude` gelesen, damit die Session ladbar bleibt.

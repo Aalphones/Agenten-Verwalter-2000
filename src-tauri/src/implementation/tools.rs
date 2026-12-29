@@ -231,7 +231,7 @@ fn phases_schema(min_stations: u32) -> Value {
                     "model": { "type": "string", "minLength": 1, "maxLength": MAX_MODEL_CHARS, "description": "claude oder ohne operating_mode: fable, opusplan, opus, sonnet, haiku; codex: Kennung aus der Modellliste von Codex; gemini: Kennung aus der Modellliste von Gemini; claudeCodeLocal und standalone: Kennung des Modells in LM Studio" },
                     "cloudChoice": {
                         "type": "object",
-                        "description": "Cloud-Ziel für Autark. Setzt standalone, darf mit keiner anderen Betriebsart und keinem zusätzlichen model kombiniert werden.",
+                        "description": "Cloud-Ziel für standalone (Autark, ohne operating_mode die Vorgabe) oder claudeCodeLocal (Claude Code). Darf mit keiner anderen Betriebsart und keinem zusätzlichen model kombiniert werden.",
                         "additionalProperties": false,
                         "required": ["providerId", "modelId"],
                         "properties": {

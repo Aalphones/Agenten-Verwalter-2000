@@ -6,7 +6,7 @@ use std::thread;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::{SessionRegistry, now_ms};
+use super::{PrintTarget, SessionRegistry, now_ms};
 use crate::agents::claude::locate::{self, find_claude};
 use crate::agents::claude::process::SpawnOptions;
 use crate::agents::claude::side::{SideAnswer, SideRequest, run_side};
@@ -40,11 +40,21 @@ impl SessionRegistry {
         }
         let session = self.get(session_id)?;
         // Vor jeder Sperre: fragt LM Studio bis zu 3 s.
-        let (operating_mode, backend) = self.agent_backend_for(&session)?;
+        let PrintTarget {
+            operating_mode,
+            backend,
+            ..
+        } = self.print_target_of(session_id)?;
         if operating_mode == OperatingMode::Standalone || operating_mode.translator().is_some() {
             return Err(CommandError::Internal(UNSUPPORTED_MODE.to_owned()));
         }
-        let exe = find_claude().ok_or(CommandError::ClaudeNotFound)?;
+        let (exe, leading_args) = match &backend {
+            Some(backend) => backend.launcher()?,
+            None => (
+                find_claude().ok_or(CommandError::ClaudeNotFound)?,
+                Vec::new(),
+            ),
+        };
         if !locate::has_transcript(&session.id) {
             return Err(CommandError::Internal(NO_HISTORY.to_owned()));
         }
@@ -115,7 +125,7 @@ impl SessionRegistry {
             SideRequest {
                 options: SpawnOptions {
                     exe,
-                    leading_args: Vec::new(),
+                    leading_args,
                     cwd: session.workspace.clone(),
                     session_id: session.id.clone(),
                     resume: true,

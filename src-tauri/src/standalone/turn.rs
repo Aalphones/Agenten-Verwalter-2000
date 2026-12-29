@@ -329,6 +329,7 @@ fn ask_model(job: &TurnJob) -> Result<Completion, Outcome> {
         model: &job.model,
         messages: &job.messages,
         tools: &tools,
+        tool_choice: None,
         response_format: None,
     };
     match llm::complete(&request, &job.cancel) {

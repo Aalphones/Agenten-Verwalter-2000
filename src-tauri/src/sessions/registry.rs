@@ -28,7 +28,6 @@ use crate::agents::event::{
     AgentEvent, Attachment, ChatEntry, Effort, Mode, ModelId, Question, QuestionAnswer,
     QuestionKind, RateLimitInfo, TaskEnd, TaskKind, TodoItem, ToolDetail, ToolState, TurnEnd,
 };
-use crate::agents::standalone;
 use crate::agents::translator::{self, TranslatorTarget};
 use crate::attachments;
 use crate::background::model::{
@@ -601,18 +600,8 @@ impl SessionRegistry {
         Ok(registry)
     }
 
-    /// Betriebsart der Session und, in den lokalen Betriebsarten, das Backend aus LM Studio. Fragt
-    /// LM Studio — nie unter einer Session- oder Vorhaben-Sperre aufrufen; die eigene Sperre auf
-    /// die Session ist vor dem Aufruf wieder frei.
-    pub(crate) fn agent_backend_for(
-        &self,
-        session: &Session,
-    ) -> Result<(OperatingMode, Option<LocalBackend>), CommandError> {
-        let target = session.lock().target();
-        let backend = self.backend_for_target(session, &target)?;
-        Ok((target.mode, backend))
-    }
-
+    /// Das Modellziel, wenn es nicht Claude, Codex oder Gemini ist. Fragt LM Studio — nie unter einer
+    /// Session- oder Vorhaben-Sperre aufrufen.
     fn backend_for_target(
         &self,
         session: &Session,
@@ -626,7 +615,7 @@ impl SessionRegistry {
         target.backend(&self.database, &session.id, station_id)
     }
 
-    /// Womit ein Einmal-Aufruf zur Session läuft. Fragt LM Studio wie `agent_backend_for` — nie
+    /// Womit ein Einmal-Aufruf zur Session läuft. Fragt LM Studio wie `backend_for_target` — nie
     /// unter einer Session- oder Vorhaben-Sperre aufrufen.
     pub(crate) fn print_target_of(&self, session_id: &str) -> Result<PrintTarget, CommandError> {
         let session = self.get(session_id)?;
@@ -933,7 +922,7 @@ impl SessionRegistry {
         if station.is_some() {
             state.cloud_choice = target.cloud.clone();
         } else if inherited.cloud.is_some() {
-            // Neue Sessions brauchen eine eigene Cloud-Wahl, auch wenn sie Autark übernehmen.
+            // Neue Sessions brauchen eine eigene Cloud-Wahl, auch wenn sie die Betriebsart übernehmen.
             state.local_model = None;
         }
         state.station_of = station.as_ref().map(|(id, _, _)| (*id).to_owned());
@@ -973,7 +962,7 @@ impl SessionRegistry {
                     station_id,
                     &id,
                     now_ms(),
-                    target.cloud.as_ref(),
+                    target,
                 )?;
             }
             transaction.commit()?;
@@ -1617,7 +1606,10 @@ impl SessionRegistry {
                 // Erst nach dem Zweig für Rückfragen: eine offene Rückfrage lässt sich auch dann
                 // beantworten, wenn LM Studio gerade aus ist.
                 state.require_target(&target)?;
-                if target.cloud.is_some() && !state.is_resting() {
+                if target.cloud.is_some()
+                    && target.mode == OperatingMode::Standalone
+                    && !state.is_resting()
+                {
                     return Err(CommandError::Invalid(
                         "Autark arbeitet noch. Sende die nächste Nachricht nach Abschluss des laufenden Auftrags.".to_owned(),
                     ));
@@ -2160,8 +2152,7 @@ impl SessionRegistry {
                     && state
                         .process_backend
                         .as_ref()
-                        .and_then(|backend| backend.cloud_reference())
-                        .is_none()
+                        .is_none_or(|backend: &LocalBackend| !backend.has_live_effort())
                 {
                     return Ok(());
                 }
@@ -4969,14 +4960,15 @@ fn start_process(
             translator::leading_args(target.agent),
             translator::has_history(target.agent, &session.id),
         )
-    } else if is_standalone(backend) {
-        let has_transcript = crate::standalone::transcript_path(&session.id)
-            .is_some_and(|path: PathBuf| path.exists());
-        (
-            standalone::program()?,
-            standalone::leading_args(),
-            has_transcript,
-        )
+    } else if let Some(backend) = backend {
+        let (exe, leading_args) = backend.launcher()?;
+        let has_transcript = if backend.program == LocalProgram::Standalone {
+            crate::standalone::transcript_path(&session.id)
+                .is_some_and(|path: PathBuf| path.exists())
+        } else {
+            locate::has_transcript(&session.id)
+        };
+        (exe, leading_args, has_transcript)
     } else {
         let exe = find_claude().ok_or(CommandError::ClaudeNotFound)?;
         (exe, Vec::new(), locate::has_transcript(&session.id))

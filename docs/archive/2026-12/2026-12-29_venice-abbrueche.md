@@ -2,7 +2,7 @@
 
 | Phase | Titel | Stufe | Status |
 |---|---|---|---|
-| 1 | Denktext, Wiederholung und Fehlercode | standard | in progress |
+| 1 | Denktext, Wiederholung und Fehlercode | standard | complete |
 
 ## Befund (29.12.2026, Datenbank-Kopie)
 
@@ -48,10 +48,20 @@ Unbekannte Fehlercodes erschienen als „Der Cloud-Anbieter hat den Modellaufruf
 
 ## Summary
 
+Autark schickt bei Cloud-Modellen den Denktext zurück, wiederholt abgebrochene Antworten höchstens zweimal und nennt den Fehlercode des Anbieters. Entscheidung: [ADR 106](../../decisions/106-denktext-und-wiederholung.md).
+
 ## Files touched
+
+`src-tauri/src/standalone/`, `src-tauri/src/sessions/`, `docs/decisions/106-denktext-und-wiederholung.md`, `docs/decisions/104-agent-und-modellanbieter.md`, `docs/conventions/rust.md`, `docs/code-map.md`
 
 ## Commits
 
+`bf683cbd` (Umsetzung), Release `v1.10.0`
+
 ## Deviations from plan
 
+Keine.
+
 ## Follow-ups
+
+- Im Betrieb prüfen, ob die Eingabe nach einer langen Antwort um mindestens deren Ausgabe wächst.

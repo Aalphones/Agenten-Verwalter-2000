@@ -111,12 +111,15 @@ export async function applyAgentChoice(
   }
   if (choice.cloudChoice !== null) {
     const sameCloudModel =
+      choice.operatingMode === session.operatingMode &&
       choice.cloudChoice.providerId === session.cloudChoice?.providerId &&
       choice.cloudChoice.modelId === session.cloudChoice.modelId;
     if (!sameCloudModel || cloudEffort === undefined) {
-      await invoke('session_set_cloud_choice', {
+      await invoke('session_set_target', {
         sessionId: session.id,
-        choice: choice.cloudChoice,
+        operatingMode: choice.operatingMode,
+        localModel: null,
+        cloudChoice: choice.cloudChoice,
       });
     }
     if (cloudEffort !== undefined) await setSessionEffort(session.id, cloudEffort);

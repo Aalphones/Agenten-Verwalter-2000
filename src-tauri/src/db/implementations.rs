@@ -9,7 +9,7 @@ use crate::agents::event::{Effort, ModelId};
 use crate::db::{enum_from_text, enum_to_text, station_completions};
 use crate::error::CommandError;
 use crate::implementation::model::{PendingCancel, PhaseMark, StationPlan, StationTier};
-use crate::sessions::target::CloudChoice;
+use crate::sessions::target::{CloudChoice, SessionTarget};
 use crate::settings::model::OperatingMode;
 
 #[derive(Debug, Clone)]
@@ -474,20 +474,27 @@ pub fn update_phase_head(
 }
 
 /// Bindet die Station an ihre frisch gestartete Session.
-pub fn set_station_session(
+pub(crate) fn set_station_session(
     connection: &Connection,
     station_id: &str,
     session_id: &str,
     started_at: f64,
-    cloud_choice: Option<&CloudChoice>,
+    target: &SessionTarget,
 ) -> Result<(), CommandError> {
-    let (provider, model) = CloudChoice::columns(cloud_choice);
+    let (provider, model) = CloudChoice::columns(target.cloud.as_ref());
     let changed = connection.execute(
         "UPDATE implementation_stations SET session_id = ?2, started_at = ?3,
              cloud_provider_id = ?4, cloud_model_id = ?5,
-             operating_mode = CASE WHEN ?4 IS NOT NULL THEN 'standalone' ELSE operating_mode END
+             operating_mode = CASE WHEN ?4 IS NOT NULL THEN ?6 ELSE operating_mode END
          WHERE id = ?1 AND session_id IS NULL AND completed_at IS NULL",
-        params![station_id, session_id, started_at, provider, model],
+        params![
+            station_id,
+            session_id,
+            started_at,
+            provider,
+            model,
+            enum_to_text(&target.mode)?
+        ],
     )?;
     if changed == 0 {
         return Err(CommandError::Implementation(

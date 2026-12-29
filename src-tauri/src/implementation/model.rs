@@ -413,7 +413,7 @@ pub struct StationInput {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "string")]
     pub model: Option<String>,
-    /// Anbieter und Modell für Autark in der Cloud.
+    /// Anbieter und Modell in der Cloud, für `standalone` (Vorgabe) oder `claudeCodeLocal`.
     #[serde(
         default,
         rename = "cloudChoice",
@@ -449,12 +449,16 @@ impl StationInput {
 
     /// Nur nach `validate` aufrufen: dann ist ein gesetzter Name bekannt.
     pub fn operating_mode(&self) -> Option<OperatingMode> {
-        if self.cloud_choice.is_some() {
-            return Some(OperatingMode::Standalone);
-        }
-        self.operating_mode
+        let explicit = self
+            .operating_mode
             .as_deref()
-            .and_then(|name: &str| enum_from_text::<OperatingMode>(name).ok())
+            .and_then(|name: &str| enum_from_text::<OperatingMode>(name).ok());
+        // Eine Cloud-Wahl ohne Betriebsart läuft in Autark.
+        explicit.or_else(|| {
+            self.cloud_choice
+                .is_some()
+                .then_some(OperatingMode::Standalone)
+        })
     }
 
     /// Das Claude-Modell; `None`, wenn `model` für eine andere Betriebsart gilt. Nur nach

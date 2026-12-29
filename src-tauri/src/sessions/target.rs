@@ -64,7 +64,7 @@ pub(crate) struct SessionTarget {
 }
 
 impl SessionTarget {
-    /// Nur eine Station ohne eigene Zielwahl übernimmt den Cloud-Anbieter ihrer Vorlage.
+    /// Eine Cloud-Wahl ohne Betriebsart läuft in Autark. Nur eine Station ohne eigene Zielwahl übernimmt den Cloud-Anbieter ihrer Vorlage.
     pub fn resolve(
         mode: Option<OperatingMode>,
         local_model: Option<String>,
@@ -72,17 +72,18 @@ impl SessionTarget {
         inherited: &Self,
     ) -> Result<Self, CommandError> {
         if let Some(cloud) = cloud {
-            if mode.is_some_and(|mode| mode != OperatingMode::Standalone)
+            let mode = mode.unwrap_or(OperatingMode::Standalone);
+            if !mode.is_local()
                 || local_model.is_some()
                 || cloud.provider_id.trim().is_empty()
                 || cloud.model_id.trim().is_empty()
             {
                 return Err(CommandError::LocalModelUnavailable(
-                    "Eine Cloud-Wahl braucht Anbieter und Modell in Autark. Wähle dafür kein lokales Modell.".to_owned(),
+                    "Eine Cloud-Wahl braucht Anbieter und Modell in Claude Code oder Autark. Wähle dafür kein lokales Modell.".to_owned(),
                 ));
             }
             return Ok(Self {
-                mode: OperatingMode::Standalone,
+                mode,
                 local_model: None,
                 cloud: Some(cloud),
             });

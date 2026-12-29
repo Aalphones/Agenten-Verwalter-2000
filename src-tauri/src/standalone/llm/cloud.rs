@@ -36,7 +36,7 @@ const MAX_ATTEMPTS: u32 = 3;
 const MAX_RETRY_WAIT: Duration = Duration::from_secs(120);
 const WAIT_POLL: Duration = Duration::from_millis(100);
 const MAX_REPLY_BYTES: u64 = 32 * 1024 * 1024;
-const INVALID_SCOPE: &str = "Dem Cloud-Aufruf fehlt die passende Autark-Session oder Station.";
+const INVALID_SCOPE: &str = "Dem Cloud-Aufruf fehlt die passende Session oder Station.";
 const UNREADABLE_REPLY: &str = "Die Antwort des Cloud-Anbieters ist nicht lesbar.";
 
 /// Interne Startargumente, ohne URL oder Zugangsdaten.
@@ -73,7 +73,7 @@ impl CloudReference {
         }
         if model.tools == Some(false) {
             return Err(CommandError::LocalModelUnavailable(format!(
-                "Das Modell „{}“ unterstützt keine Werkzeuge für Autark.",
+                "Das Modell „{}“ unterstützt keine Werkzeuge.",
                 self.model_id,
             )));
         }
@@ -94,15 +94,15 @@ impl CloudReference {
     }
 
     fn check_scope(&self, connection: &Connection) -> Result<(), CommandError> {
-        let standalone: bool = connection.query_row(
-            "SELECT EXISTS(SELECT 1 FROM sessions WHERE id = ?1 AND operating_mode = 'standalone'
+        let is_bound: bool = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sessions WHERE id = ?1
+                AND operating_mode IN ('standalone', 'claudeCodeLocal')
                 AND cloud_provider_id = ?2 AND cloud_active_model_id = ?3 AND target_locked = 1)",
             [&self.session_id, &self.provider_id, &self.model_id],
             |row| row.get(0),
         )?;
         let station = db::implementations::station_of_session(connection, &self.session_id)?;
-        if !standalone || self.station_id.as_deref() != station.as_ref().map(|(_, id)| id.as_str())
-        {
+        if !is_bound || self.station_id.as_deref() != station.as_ref().map(|(_, id)| id.as_str()) {
             return Err(CommandError::LocalModelUnavailable(
                 INVALID_SCOPE.to_owned(),
             ));

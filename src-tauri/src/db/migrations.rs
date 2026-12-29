@@ -5,7 +5,7 @@ use crate::error::CommandError;
 
 /// Eine neue Migration hängt als neue Datei hinten an und verlängert diese Liste;
 /// eine bestehende wird nie geändert, weil sie auf fremden Rechnern schon gelaufen ist.
-const MIGRATIONS: [&str; 41] = [
+const MIGRATIONS: [&str; 42] = [
     include_str!("migrations/001_sessions_and_chat.sql"),
     include_str!("migrations/002_repositories_and_worktrees.sql"),
     include_str!("migrations/003_background.sql"),
@@ -47,6 +47,7 @@ const MIGRATIONS: [&str; 41] = [
     include_str!("migrations/039_model_catalogs.sql"),
     include_str!("migrations/040_cloud_costs.sql"),
     include_str!("migrations/041_cloud_choices.sql"),
+    include_str!("migrations/042_cloud_claude_code.sql"),
 ];
 
 pub fn run(connection: &mut Connection) -> Result<(), CommandError> {
@@ -70,7 +71,7 @@ pub(super) fn require_current(connection: &Connection) -> Result<(), CommandErro
     let version: u32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     if usize::try_from(version).ok() != Some(MIGRATIONS.len()) {
         return Err(CommandError::Database(
-            "Die Autark-Datenbank hat eine andere Schema-Version als der Agent.".to_owned(),
+            "Die Datenbank hat eine andere Schema-Version als der Agent.".to_owned(),
         ));
     }
     Ok(())

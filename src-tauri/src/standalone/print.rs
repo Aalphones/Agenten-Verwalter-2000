@@ -67,6 +67,7 @@ fn answer(
         model: &args.model,
         messages: &messages,
         tools: &[],
+        tool_choice: None,
         response_format: Some(&response_format),
     };
     // Niemand bricht den Druckmodus ab: der Verwalter beendet den Prozess nach seinem Zeitlimit.

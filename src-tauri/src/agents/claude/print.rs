@@ -12,10 +12,9 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
-use crate::agents::claude::local::{self, LocalBackend, LocalProgram};
+use crate::agents::claude::local::{self, LocalBackend};
 use crate::agents::claude::locate::find_claude;
 use crate::agents::event::ModelId;
-use crate::agents::standalone;
 use crate::agents::translator::{self, TranslatorTarget};
 use crate::db::own_runs::OwnRunRecord;
 use crate::db::{Database, own_runs};
@@ -82,7 +81,8 @@ pub struct PrintAnswer {
 
 /// Das Programm, das einen Einmal-Aufruf beantwortet, samt der Betriebsart der Session
 /// (ADR 079): die Claude-Kommandozeile, in „Autark“ der eigene Agent (ADR 017), in „Codex“ nur
-/// ohne gefundene `claude.exe` der Übersetzer (ADR 031).
+/// ohne gefundene `claude.exe` der Übersetzer (ADR 031). Ein LM-Studio- oder Cloud-Modell bringt
+/// sein Programm mit (`LocalBackend::launcher`).
 pub struct PrintProgram {
     pub exe: PathBuf,
     pub leading_args: Vec<String>,
@@ -123,16 +123,12 @@ pub fn print_program(app: &AppHandle, session_id: &str) -> Result<PrintProgram, 
             translator: Some(TranslatorTarget::locate(agent, model)?),
         });
     }
-    let is_standalone = backend
-        .as_ref()
-        .is_some_and(|local: &LocalBackend| local.program == LocalProgram::Standalone);
-    let (exe, leading_args) = if is_standalone {
-        (standalone::program()?, standalone::leading_args())
-    } else {
-        (
+    let (exe, leading_args) = match &backend {
+        Some(backend) => backend.launcher()?,
+        None => (
             find_claude().ok_or(CommandError::ClaudeNotFound)?,
             Vec::new(),
-        )
+        ),
     };
     Ok(PrintProgram {
         exe,

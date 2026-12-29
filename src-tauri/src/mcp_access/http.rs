@@ -1,4 +1,4 @@
-//! Das Stück HTTP, das der MCP-Zugang braucht: Kopf lesen, danach genau `Content-Length` Bytes
+//! Das Stück HTTP für MCP-Zugang und Claude Code mit Cloud-Modell: Kopf lesen, danach genau `Content-Length` Bytes
 //! Körper, Antwort schreiben. Nie `Access-Control-*`: keine Seite im Browser soll eine Antwort
 //! lesen dürfen (ADR 046).
 use std::io::{self, Read, Write};
@@ -73,12 +73,16 @@ pub fn read_head(stream: &mut TcpStream) -> Option<Head> {
 }
 
 /// Genau `Content-Length` Bytes Körper; die Grenze wird vor dem Lesen geprüft.
-pub fn read_body(stream: &mut TcpStream, head: Head) -> Result<Vec<u8>, BodyError> {
+pub fn read_body(
+    stream: &mut TcpStream,
+    head: Head,
+    max_bytes: usize,
+) -> Result<Vec<u8>, BodyError> {
     let length: usize = head
         .header("content-length")
         .and_then(|value: &str| value.parse().ok())
         .ok_or(BodyError::LengthRequired)?;
-    if length > MAX_BODY_BYTES {
+    if length > max_bytes {
         return Err(BodyError::TooLarge);
     }
     let mut body = head.rest;
@@ -101,8 +105,8 @@ pub struct Reply {
     pub reason: &'static str,
     pub content_type: &'static str,
     pub body: Vec<u8>,
-    /// Kopf `Mcp-Session-Id`, nur auf `initialize`.
-    pub session_id: Option<String>,
+    /// Weitere Kopfzeilen.
+    pub headers: Vec<(&'static str, String)>,
 }
 
 pub fn write_reply(stream: &mut TcpStream, reply: &Reply) -> io::Result<()> {
@@ -114,8 +118,8 @@ pub fn write_reply(stream: &mut TcpStream, reply: &Reply) -> io::Result<()> {
         reply.content_type,
         reply.body.len()
     );
-    if let Some(session_id) = &reply.session_id {
-        head.push_str(&format!("Mcp-Session-Id: {session_id}\r\n"));
+    for (name, value) in &reply.headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
     }
     head.push_str("\r\n");
     stream.write_all(head.as_bytes())?;

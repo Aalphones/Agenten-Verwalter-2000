@@ -214,7 +214,7 @@ impl Connection {
                 true,
             );
         }
-        let body = match http::read_body(stream, head) {
+        let body = match http::read_body(stream, head, http::MAX_BODY_BYTES) {
             Ok(body) => body,
             Err(BodyError::LengthRequired) => {
                 return (
@@ -241,14 +241,17 @@ impl Connection {
                 reason: "OK",
                 content_type: APPLICATION_JSON,
                 body: serde_json::to_vec(&body).unwrap_or_default(),
-                session_id: is_initialize.then_some(session_id),
+                headers: is_initialize
+                    .then_some(("Mcp-Session-Id", session_id))
+                    .into_iter()
+                    .collect(),
             },
             Outcome::Accepted => Reply {
                 status: 202,
                 reason: "Accepted",
                 content_type: APPLICATION_JSON,
                 body: Vec::new(),
-                session_id: None,
+                headers: Vec::new(),
             },
         };
         (reply, false)
@@ -261,6 +264,6 @@ fn text_reply(status: u16, reason: &'static str, text: &str) -> Reply {
         reason,
         content_type: TEXT_PLAIN,
         body: text.as_bytes().to_vec(),
-        session_id: None,
+        headers: Vec::new(),
     }
 }

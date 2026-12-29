@@ -11,7 +11,7 @@ interface CloudConsumptionViewProps {
   onClose: () => void;
 }
 
-/** Verbrauch einer Autark-Session mit Cloud-Modell. Sie hat keinen Claude-Verlauf. */
+/** Verbrauch einer Session mit Cloud-Modell, aus dem Anfragejournal statt aus dem Claude-Verlauf. */
 export function CloudConsumptionView({
   sessionId,
   onClose,

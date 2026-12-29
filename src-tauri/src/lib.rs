@@ -7,6 +7,7 @@ pub mod artifacts;
 pub mod attachments;
 pub mod background;
 pub mod changes;
+pub mod claude_cloud;
 pub mod cli_update;
 pub mod codex;
 pub mod codex_account;
@@ -247,7 +248,6 @@ pub fn run() {
             commands::sessions::session_set_chrome,
             commands::sessions::session_set_agent,
             commands::sessions::session_set_target,
-            commands::sessions::session_set_cloud_choice,
             commands::sessions::session_log,
             commands::chat::chat_history,
             commands::chat::chat_send,

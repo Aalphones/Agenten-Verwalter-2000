@@ -92,6 +92,7 @@ fn answer_question(context: &ToolContext, prompt: &str, page_text: &str) -> Resu
         model: &context.model,
         messages: &messages,
         tools: &[],
+        tool_choice: None,
         response_format: None,
     };
     let completion =

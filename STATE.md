@@ -2,6 +2,8 @@
 
 **Aktiver Plan:** keiner
 
+**Zuletzt archiviert (Cloud-Modelle auch über Claude Code):** [docs/archive/2026-12/2026-12-29_cloud-ueber-claude-code.md](docs/archive/2026-12/2026-12-29_cloud-ueber-claude-code.md) (ADR 107, Migration 042) und [docs/archive/2026-12/2026-12-29_venice-abbrueche.md](docs/archive/2026-12/2026-12-29_venice-abbrueche.md) (ADR 106), Release `v1.10.0` — Prüfkette, 85 Tests und Läufe der echten `claude.exe` gegen einen nachgestellten Anbieter bestanden. 🟡 Kein Lauf gegen Venice, Oberfläche nicht angesehen.
+
 **Zuletzt archiviert (Offene Cloud-Kosten schätzen):** [docs/archive/2026-12/2026-12-29_cloud-offene-kosten.md](docs/archive/2026-12/2026-12-29_cloud-offene-kosten.md) (ADR 105, keine Migration), Release `v1.9.1` — Prüfkette grün, Rechnung an einer Datenbank-Kopie bestätigt. 🟡 Oberfläche nicht angesehen; offen, ob Venice abgebrochene Anfragen berechnet und ob die Abbrüche seit `v1.9.0` ausbleiben.
 
 **Zuletzt archiviert (Modellanbieter für Autark):** [docs/archive/2026-12/2026-12-26_modellanbieter/README.md](docs/archive/2026-12/2026-12-26_modellanbieter/README.md) (ADR 104, Migrationen bis 041), Release `v1.8.0` — alle sechs Phasen complete, Prüfkette grün, Prüffälle lokal mit JSON- und Stream-Antworten bestanden. 🟡 Laufende Desktop-Oberfläche und echter Anbieterversand sind ungeprüft (Follow-ups).
