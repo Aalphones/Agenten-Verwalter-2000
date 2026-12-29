@@ -2,7 +2,7 @@
 
 | Phase | Titel | Stufe | Status |
 |---|---|---|---|
-| 1 | Schätzbetrag und getrennte Anzeige | standard | pending |
+| 1 | Schätzbetrag und getrennte Anzeige | standard | complete |
 
 ## Befund (29.12.2026, Datenbank-Kopie)
 
@@ -22,14 +22,12 @@ Die Monatsgrenze zeigte 1,854 USD Verbrauch. Abgerechnet waren 0,083 USD (44 Anf
 
 ## Checkliste
 
-- [ ] `src-tauri/src/db/cloud_costs.rs`: SQL-Ausdruck für den angerechneten Betrag als Konstante; `totals()` verwendet ihn; `CloudPeriod` bekommt `billed_usd`, `open_usd`, `open_count` des Zeitraums. Ausdruck: bei `status = 'open'` `MIN(reserved_usd, COALESCE(<MAX(actual_usd) der Zeilen mit status 'settled', actual_usd_overflow = 0 und gleichem provider_id, model_id, price_key>, reserved_usd))`, sonst `reserved_usd`. `MIN` liefert bei `reserved_usd IS NULL` weiter `NULL`.
-- [ ] `src-tauri/src/db/cloud_report.rs`: `held_usd` aus demselben Ausdruck, Kommentar am Feld anpassen.
-- [ ] `pnpm bindings`
-- [ ] `src/features/usage/UsagePopover.tsx` (`renderCloudQuota`): Zeile „abgerechnet … · offen geschätzt … (n)“, Tooltip.
-- [ ] `src/features/settings/CloudLimitsRow.tsx` („Offen (geschätzt)“) und Info-Text in `settingsCatalog.ts`.
-- [ ] `src/features/consumption/CloudConsumption.tsx`: Spalte und Kennzahl „Offen“ prüfen, Wortlaut „reserviert“ ersetzen.
-- [ ] `docs/decisions/105-offene-cloud-kosten.md`, Glossar (Cloud-Kostengrenzen, Cloud-Kostenbeleg, Cloud-Verbrauch, Kontingent).
-- [ ] Prüfkette, Gegenrechnung des Ausdrucks an der Datenbank-Kopie, Release `v1.9.1`.
+- [x] `src-tauri/src/db/cloud_costs.rs`: SQL-Ausdruck für den angerechneten Betrag, `CloudPeriod` mit `billed_usd`, `open_usd`, `open_count`.
+- [x] `src-tauri/src/db/cloud_report.rs`: `held_usd` aus demselben Ausdruck.
+- [x] `pnpm bindings`
+- [x] Verbrauchsfenster, Einstellungen und Verbrauchsansicht.
+- [x] ADR 105, Glossar.
+- [x] Prüfkette, Gegenrechnung an der Datenbank-Kopie, Release `v1.9.1`.
 
 ## Von mir gesetzt
 
@@ -40,16 +38,26 @@ Die Monatsgrenze zeigte 1,854 USD Verbrauch. Abgerechnet waren 0,083 USD (44 Anf
 ## Risiken
 
 - Die Grenze ist nicht mehr garantiert: teurere oder parallele offene Anfragen als der bisherige Höchstwert können sie überschreiten.
-- Unsicherste Stelle: ob Venice die abgebrochenen Anfragen berechnet hat. Prüfen: Einzelposten in der Venice-Abrechnung gegen die Zeiten der offenen Buchungen.
-- Ob die Abbrüche seit `v1.9.0` ausbleiben, ist ungeprüft. Prüfen: offene Buchungen mit Versand nach dem Release zählen.
+- Ob Venice die abgebrochenen Anfragen berechnet hat, ist ungeprüft.
 - Fehlerklassen (Rust, SQLite, React) geprüft: keine einschlägig.
 
 ## Summary
 
+Offene Cloud-Anfragen werden mit dem höchsten Beleg desselben Modells und Tarifs angerechnet. Die Rechnung an der Datenbank-Kopie ergibt abgerechnet 0,082589 USD, offen 0,128593 USD, verfügbar 9,788818 USD.
+
 ## Files touched
+
+`src-tauri/src/db/cloud_costs.rs`, `src-tauri/src/db/cloud_report.rs`, `src/features/usage/UsagePopover.tsx`, `src/features/settings/CloudLimitsRow.tsx`, `src/features/settings/settingsCatalog.ts`, `src/features/consumption/CloudConsumption.tsx`, `src/lib/bindings/`, `docs/decisions/105-offene-cloud-kosten.md`, `docs/glossary.md`
 
 ## Commits
 
+`192386ac` (Plan), `4e02cd5d` (Umsetzung)
+
 ## Deviations from plan
 
+Das Verbrauchsfenster rundet alle USD-Beträge auf zwei Nachkommastellen. In der Verbrauchsansicht heißt die bisherige Spalte „Geschätzt“ jetzt „Aus Tokens“, damit sie sich vom geschätzten offenen Betrag unterscheidet.
+
 ## Follow-ups
+
+- Venice-Einzelposten gegen die Zeiten der offenen Buchungen halten.
+- Offene Buchungen mit Versand nach `v1.9.0` zählen, um zu sehen, ob die Abbrüche ausbleiben.
