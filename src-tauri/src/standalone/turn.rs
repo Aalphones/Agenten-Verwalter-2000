@@ -35,9 +35,6 @@ use super::tools::{
 use crate::agents::event::Mode;
 use crate::sessions::model::CloudPhase;
 
-/// Grenze gegen Endlosschleifen eines Modells, das nie aufhört, Werkzeuge zu rufen.
-const MAX_TOOL_ROUNDS: u32 = 50;
-const MAX_SUBAGENT_TOOL_ROUNDS: u32 = 30;
 /// Takt beim Warten auf die Antwort einer Rückfrage; dazwischen wird der Abbruch geprüft.
 const ANSWER_POLL_INTERVAL: Duration = Duration::from_millis(50);
 const REQUEST_ID_PREFIX: &str = "agent-";
@@ -173,12 +170,6 @@ pub fn run(mut job: TurnJob) {
 }
 
 pub fn run_rounds(job: &mut TurnJob) -> Outcome {
-    let max_rounds = if job.is_main() {
-        MAX_TOOL_ROUNDS
-    } else {
-        MAX_SUBAGENT_TOOL_ROUNDS
-    };
-    let mut tool_rounds: u32 = 0;
     let mut tool_uses: u32 = 0;
     loop {
         if let Err(outcome) = make_room(job) {
@@ -232,10 +223,6 @@ pub fn run_rounds(job: &mut TurnJob) -> Outcome {
         }
         if job.cancel.load(Ordering::SeqCst) {
             return Outcome::Aborted;
-        }
-        tool_rounds += 1;
-        if tool_rounds >= max_rounds {
-            return Outcome::Failed(format!("Abgebrochen nach {max_rounds} Werkzeug-Schritten."));
         }
     }
 }
