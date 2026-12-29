@@ -17,6 +17,7 @@ use ureq::http::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue, RETRY_AFTER};
 use url::Url;
 use uuid::Uuid;
 
+use super::fault::ProviderFault;
 use super::response::{self, Protocol, StreamError};
 use super::{ChatRequest, Completion, LlmError, cloud_transport::Timeouts, request_body};
 use crate::agents::event::Effort;
@@ -25,7 +26,9 @@ use crate::db::{self, Database, model_catalogs, model_providers};
 use crate::error::CommandError;
 use crate::providers::budget::{BudgetError, RequestBounds};
 use crate::providers::{self, CatalogModel, ProviderError, ProviderService};
-use crate::sessions::model::{CLOUD_ACTIVITY_PREFIX, CloudActivity, CloudPhase};
+use crate::sessions::model::{
+    CLOUD_ACTIVITY_PREFIX, CLOUD_MESSAGE_PREFIX, CLOUD_NOTE_PREFIX, CloudActivity, CloudPhase,
+};
 
 const UNKNOWN_CONTEXT_WINDOW: u32 = 8_192;
 const DEFAULT_OUTPUT_LIMIT: u32 = 4_096;
@@ -125,7 +128,8 @@ struct AttemptRequest<'a> {
 
 enum AttemptResult {
     Complete(Completion),
-    Rejected {
+    /// Nicht versandt, kostenfrei abgewiesen oder unterwegs abgebrochen: ein neuer Versuch lohnt.
+    Repeatable {
         message: String,
         retry_after: Option<Duration>,
         rate_limited: bool,
@@ -218,7 +222,7 @@ impl CloudConnection {
         for number in 1..=MAX_ATTEMPTS {
             match self.attempt(&request, &timeouts, number, cancel)? {
                 AttemptResult::Complete(completion) => return Ok(completion),
-                AttemptResult::Rejected {
+                AttemptResult::Repeatable {
                     message,
                     retry_after,
                     rate_limited,
@@ -226,7 +230,9 @@ impl CloudConnection {
                     if number == MAX_ATTEMPTS
                         || retry_after.is_some_and(|delay| delay > MAX_RETRY_WAIT)
                     {
-                        return Err(LlmError::Failed(message));
+                        return Err(LlmError::Failed(format!(
+                            "{message} Versuch {number} von {MAX_ATTEMPTS}."
+                        )));
                     }
                     let delay = retry_after
                         .unwrap_or_default()
@@ -353,7 +359,7 @@ impl CloudConnection {
                 }
                 response::check_cancel(cancel)?;
                 return if unsent {
-                    Ok(AttemptResult::Rejected {
+                    Ok(AttemptResult::Repeatable {
                         message,
                         retry_after: None,
                         rate_limited: false,
@@ -384,12 +390,12 @@ impl CloudConnection {
             && completion.cost_diem.is_none()
             && completion.prompt_tokens.is_none()
             && completion.completion_tokens.is_none();
-        let retryable = sent.is_err()
+        let is_free_rejection = sent.is_err()
             && ((request.venice
                 && (status == 429 || confirmed_rejection || completion.provider_rejected)
                 && no_receipt)
                 || (matches!(status, 429 | 500..=599) && explicit_zero_cost(&completion)));
-        let booking = if retryable && no_receipt {
+        let booking = if is_free_rejection && no_receipt {
             self.release_free(attempt)?;
             "kostenfrei abgewiesen".to_owned()
         } else {
@@ -405,27 +411,33 @@ impl CloudConnection {
         ));
         response::check_cancel(cancel)?;
         if let Err(error) = sent {
-            let StreamError::Failed(message) = error else {
-                return Err(LlmError::Cancelled);
+            let (message, is_interrupted) = match error {
+                StreamError::Cancelled => return Err(LlmError::Cancelled),
+                StreamError::Failed(message) => (message, false),
+                StreamError::Interrupted(message) => (message, true),
             };
-            if retryable {
-                let retry_after =
-                    header_delay.max(completion.retry_after_seconds.map(Duration::from_secs));
-                return Ok(AttemptResult::Rejected {
-                    message,
-                    retry_after,
-                    rate_limited: status == 429 || (status == 200 && retry_after.is_some()),
-                });
-            }
-            if status == 200 {
+            self.note_failure(&message, &completion, request.key);
+            if status == 200 && !is_free_rejection {
                 self.activity(CloudPhase::Interrupted, None, Some(number));
             }
-            let message = if completion.cost_usd.is_none() && (status == 200 || status >= 500) {
+            let has_open_cost = !is_free_rejection
+                && completion.cost_usd.is_none()
+                && (status == 200 || status >= 500);
+            let message = if has_open_cost {
                 with_open_cost(&message)
             } else {
                 message
             };
-            return Err(LlmError::Failed(message));
+            if !is_free_rejection && !is_interrupted {
+                return Err(LlmError::Failed(message));
+            }
+            let retry_after =
+                header_delay.max(completion.retry_after_seconds.map(Duration::from_secs));
+            return Ok(AttemptResult::Repeatable {
+                message,
+                retry_after,
+                rate_limited: status == 429 || (status == 200 && retry_after.is_some()),
+            });
         }
         if contains_key(&completion, request.key) {
             return Err(LlmError::Failed(UNREADABLE_REPLY.to_owned()));
@@ -437,8 +449,22 @@ impl CloudConnection {
         self.book(|connection| cloud_costs::release(connection, attempt, Release::ConfirmedFree))
     }
 
+    /// Landet auch in `verwalter.log`: nur feste Texte, Zahlen und Kennungen.
     fn note(&self, detail: &str) {
-        eprintln!("Cloud · {detail}");
+        eprintln!("{CLOUD_NOTE_PREFIX}{detail}");
+    }
+
+    fn note_failure(&self, message: &str, completion: &Completion, key: &str) {
+        self.note(&format!(
+            "{message} Empfangen: {} Zeichen Denktext, {} Zeichen Antwort.",
+            completion.reasoning.chars().count(),
+            completion.text.chars().count()
+        ));
+        if let Some(text) = &completion.provider_message
+            && !text.contains(key)
+        {
+            eprintln!("{CLOUD_MESSAGE_PREFIX}{text}");
+        }
     }
 
     pub(crate) fn activity(
@@ -666,15 +692,20 @@ fn read_reply(
         .is_some_and(|media_type| media_type.trim().eq_ignore_ascii_case("application/json"));
     let reader = reply.into_body().into_reader();
     if !status.is_success() {
+        let mut message = response::status_message(status.as_u16());
         if let Ok(body) = read_json_body(reader, cancel) {
             response::read_receipt(&body, completion);
-            response::read_rejection(&body, completion);
+            let fault = ProviderFault::read(&body);
+            message = fault.describe_status(status.as_u16());
+            fault.record(false, completion);
             *confirmed_rejection =
                 status.is_server_error() && body["credits_refunded"].as_bool() == Some(true);
         }
-        return Err(StreamError::Failed(response::status_message(
-            status.as_u16(),
-        )));
+        return Err(if status.is_server_error() {
+            StreamError::Interrupted(message)
+        } else {
+            StreamError::Failed(message)
+        });
     }
     if is_json {
         return response::read_json(&read_json_body(reader, cancel)?, completion);
@@ -692,9 +723,9 @@ fn read_json_body(mut reader: impl Read, cancel: &AtomicBool) -> Result<Value, S
             let message = if super::cloud_transport::is_read_timeout(&error) {
                 "Der Cloud-Anbieter hat die Antwort nicht weiter übertragen."
             } else {
-                UNREADABLE_REPLY
+                "Die Verbindung wurde während der Cloud-Antwort unterbrochen."
             };
-            StreamError::Failed(message.to_owned())
+            StreamError::Interrupted(message.to_owned())
         })?;
         if size == 0 {
             break;
@@ -741,7 +772,9 @@ impl From<StreamError> for LlmError {
     fn from(error: StreamError) -> Self {
         match error {
             StreamError::Cancelled => Self::Cancelled,
-            StreamError::Failed(message) => Self::Failed(message),
+            StreamError::Failed(message) | StreamError::Interrupted(message) => {
+                Self::Failed(message)
+            }
         }
     }
 }

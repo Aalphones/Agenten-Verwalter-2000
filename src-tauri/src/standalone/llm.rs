@@ -1,6 +1,7 @@
 //! Gemeinsamer Versandweg für OpenAI-kompatible Modellaufrufe.
 mod cloud;
 mod cloud_transport;
+mod fault;
 mod response;
 
 use std::io::BufReader;
@@ -53,6 +54,7 @@ pub struct Completion {
     pub finish_reason: Option<String>,
     pub provider_rejected: bool,
     pub retry_after_seconds: Option<u64>,
+    pub provider_message: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -103,7 +105,7 @@ fn complete_local(
     let mut completion = Completion::default();
     read_stream(reader, cancel, Protocol::Local, &mut completion).map_err(|error| match error {
         StreamError::Cancelled => LlmError::Cancelled,
-        StreamError::Failed(message) => failed(message),
+        StreamError::Failed(message) | StreamError::Interrupted(message) => failed(message),
     })?;
     Ok(completion)
 }

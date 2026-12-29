@@ -52,7 +52,9 @@ fn summarize(
     let mut request_messages: Vec<Value> =
         vec![json!({ "role": "system", "content": SUMMARY_SYSTEM_PROMPT })];
     for message in head {
-        content::push_merged(&mut request_messages, &content::without_images(message));
+        let mut plain = content::without_images(message);
+        content::remove_reasoning(&mut plain);
+        content::push_merged(&mut request_messages, &plain);
     }
     let request_text = match focus.map(str::trim) {
         Some(focus) if !focus.is_empty() => format!("{SUMMARY_REQUEST} Focus on: {focus}"),

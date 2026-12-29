@@ -8,6 +8,11 @@ const IMAGE_PART_TYPE: &str = "image_url";
 /// Grobe Schätzung der Token aus der Zeichenzahl, wo das Modell keine Zahl meldet.
 pub const CHARS_PER_TOKEN: usize = 4;
 
+/// Denktext des Modells in einer Assistant-Nachricht.
+const REASONING_FIELD: &str = "reasoning_content";
+/// Venice setzt diesen Text an die Stelle eines verschlüsselten Denktexts.
+const ENCRYPTED_REASONING: &str = "[Some reasoning content is encrypted]";
+
 /// Steht an Stelle eines Bilds, das das geladene Modell nicht lesen kann.
 pub const IMAGE_OMITTED_TEXT: &str =
     "[Bild weggelassen: das geladene Modell versteht keine Bilder]";
@@ -75,6 +80,20 @@ pub fn without_images(message: &Value) -> Value {
     copy
 }
 
+/// Legt den Denktext in die Assistant-Nachricht: ohne ihn plant ein Denkmodell nach jedem
+/// Werkzeugschritt von vorn. Ein verschlüsselter Denktext sagt dem Modell nichts und bleibt weg.
+pub fn set_reasoning(message: &mut Value, reasoning: &str) {
+    if !reasoning.is_empty() && !reasoning.contains(ENCRYPTED_REASONING) {
+        message[REASONING_FIELD] = Value::from(reasoning);
+    }
+}
+
+pub fn remove_reasoning(message: &mut Value) {
+    if let Some(fields) = message.as_object_mut() {
+        fields.remove(REASONING_FIELD);
+    }
+}
+
 /// Hängt `message` ans Ende von `list`; folgt eine Benutzer-Nachricht auf eine Benutzer-Nachricht,
 /// werden beide zusammengelegt — manche Chat-Vorlagen lehnen zwei in Folge ab.
 pub fn push_merged(list: &mut Vec<Value>, message: &Value) {
@@ -106,9 +125,13 @@ pub fn merge_user(previous: &mut Value, next: &Value) -> bool {
     true
 }
 
-/// Zeichen der Texte einer Nachricht; Bilder zählen nicht.
+/// Zeichen der Texte einer Nachricht samt Denktext; Bilder zählen nicht.
 pub fn text_chars(message: &Value) -> usize {
-    match message.get("content") {
+    let reasoning_chars = message
+        .get(REASONING_FIELD)
+        .and_then(Value::as_str)
+        .map_or(0, |reasoning: &str| reasoning.chars().count());
+    let content_chars = match message.get("content") {
         Some(Value::String(text)) => text.chars().count(),
         Some(Value::Array(parts)) => parts
             .iter()
@@ -116,7 +139,8 @@ pub fn text_chars(message: &Value) -> usize {
             .map(|text: &str| text.chars().count())
             .sum(),
         _ => 0,
-    }
+    };
+    reasoning_chars + content_chars
 }
 
 fn role_of(message: &Value) -> Option<&str> {

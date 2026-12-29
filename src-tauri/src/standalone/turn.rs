@@ -192,23 +192,23 @@ pub fn run_rounds(job: &mut TurnJob) -> Outcome {
             Err(outcome) => return outcome,
         };
         let calls: Vec<ParsedCall> = completion.tool_calls.iter().map(ParsedCall::from).collect();
+        let answer = assistant_message(&job.shared.target, &completion, &calls);
         job.measure = ContextMeasure::after_answer(
             completion.prompt_tokens,
             completion.completion_tokens,
             &job.messages,
-            completion.text.chars().count(),
+            content::text_chars(&answer),
         );
         job.notify(TurnEvent::Measured(job.measure));
         write_answer(job, &completion, &calls);
         if calls.is_empty() {
-            let answer = json!({ "role": "assistant", "content": completion.text });
             job.notify(TurnEvent::Messages(vec![answer]));
             return Outcome::Completed(completion.text);
         }
         if let Target::Cloud(cloud) = &job.shared.target {
             cloud.activity(CloudPhase::Tool, None, None);
         }
-        let round_messages = run_tools(job, &completion, &calls);
+        let round_messages = run_tools(job, answer, &calls);
         job.messages.extend(round_messages.iter().cloned());
         if matches!(&job.shared.target, Target::Cloud(_))
             && let Role::Main { events } = &job.role
@@ -277,8 +277,13 @@ fn make_room(job: &mut TurnJob) -> Result<(), Outcome> {
             )),
         })?;
     let mut messages: Vec<Value> = vec![system.clone()];
-    messages.extend(compacted.iter().cloned());
-    let measure = ContextMeasure::estimated(&messages);
+    messages.extend(compacted);
+    let mut measure = ContextMeasure::estimated(&messages);
+    if measure.tokens > threshold {
+        // Den Denktext früherer Schritte kann das Modell neu bilden, die Werkzeug-Ergebnisse nicht.
+        messages.iter_mut().for_each(content::remove_reasoning);
+        measure = ContextMeasure::estimated(&messages);
+    }
     if measure.tokens > threshold {
         return Err(Outcome::Failed(
             "Kontext voll und Verdichten fehlgeschlagen: der laufende Turn füllt das Fenster allein."
@@ -293,7 +298,7 @@ fn make_room(job: &mut TurnJob) -> Result<(), Outcome> {
             Some(measure.tokens),
         ));
     }
-    job.notify(TurnEvent::Compacted(compacted));
+    job.notify(TurnEvent::Compacted(messages[1..].to_vec()));
     job.notify(TurnEvent::Measured(measure));
     job.messages = messages;
     job.measure = measure;
@@ -392,8 +397,8 @@ fn assistant_blocks(completion: &Completion, calls: &[ParsedCall]) -> Vec<Value>
 /// jeder noch offene Aufruf ein Ergebnis „unterbrochen“ — ein `tool_calls` ohne alle Ergebnisse
 /// direkt dahinter lehnt die Chat-Vorlage beim nächsten Start ab. Gelesene Bilder folgen hinter
 /// allen Ergebnissen als Benutzer-Nachricht: Werkzeug-Nachrichten tragen keine Bilder.
-fn run_tools(job: &TurnJob, completion: &Completion, calls: &[ParsedCall]) -> Vec<Value> {
-    let mut messages: Vec<Value> = vec![assistant_message(completion, calls)];
+fn run_tools(job: &TurnJob, answer: Value, calls: &[ParsedCall]) -> Vec<Value> {
+    let mut messages: Vec<Value> = vec![answer];
     let mut result_blocks: Vec<Value> = Vec::with_capacity(calls.len());
     let mut images: Vec<ToolImage> = Vec::new();
     for call in calls {
@@ -552,14 +557,20 @@ fn permission_answer(response: &Value, original: &Value) -> Result<Value, ToolOu
     }
 }
 
-/// Argumente in der gelesenen Form — unlesbare als `{}`, sonst lehnt die Chat-Vorlage den
-/// Verlauf beim nächsten Start womöglich ab.
-fn assistant_message(completion: &Completion, calls: &[ParsedCall]) -> Value {
-    let content = if completion.text.is_empty() {
-        Value::Null
-    } else {
-        Value::from(completion.text.as_str())
-    };
+/// Die Antwort für den Verlauf. Argumente in der gelesenen Form — unlesbare als `{}`, sonst lehnt
+/// die Chat-Vorlage den Verlauf beim nächsten Start womöglich ab. Cloud-Modelle bekommen ihren
+/// Denktext zurück; der Verlauf für LM Studio bleibt ohne ihn.
+fn assistant_message(target: &Target, completion: &Completion, calls: &[ParsedCall]) -> Value {
+    let mut message = json!({ "role": "assistant", "content": completion.text });
+    if matches!(target, Target::Cloud(_)) {
+        content::set_reasoning(&mut message, &completion.reasoning);
+    }
+    if calls.is_empty() {
+        return message;
+    }
+    if completion.text.is_empty() {
+        message["content"] = Value::Null;
+    }
     let tool_calls: Vec<Value> = calls
         .iter()
         .map(|call: &ParsedCall| {
@@ -570,5 +581,6 @@ fn assistant_message(completion: &Completion, calls: &[ParsedCall]) -> Value {
             })
         })
         .collect();
-    json!({ "role": "assistant", "content": content, "tool_calls": tool_calls })
+    message["tool_calls"] = Value::Array(tool_calls);
+    message
 }

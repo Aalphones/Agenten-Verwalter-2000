@@ -5254,6 +5254,7 @@ fn schedule_worktree_cleanup(workspace: PathBuf, repositories: Vec<SessionReposi
 }
 
 fn handle_output(app: &AppHandle, session: &Arc<Session>, generation: u32, output: ProcessOutput) {
+    log_cloud_note(&session.id, &output);
     // Die Ausgabeverarbeitung schreibt nie in den Prozess — es gibt keinen Fehler zu melden.
     let _ = update(
         app,
@@ -5293,6 +5294,20 @@ fn handle_output(app: &AppHandle, session: &Arc<Session>, generation: u32, outpu
             Ok(())
         },
     );
+}
+
+/// Das Protokoll der Session lebt nur im Speicher; die Ursache eines Abbruchs muss sich auch nach
+/// einem Neustart noch finden lassen.
+fn log_cloud_note(session_id: &str, output: &ProcessOutput) {
+    let ProcessOutput::Stderr(line) = output else {
+        return;
+    };
+    if line.starts_with(super::model::CLOUD_MESSAGE_PREFIX) {
+        return;
+    }
+    if let Some(note) = line.strip_prefix(super::model::CLOUD_NOTE_PREFIX) {
+        diagnostics::log("cloud", &format!("Session {session_id}: {note}"));
+    }
 }
 
 fn describe_stale(output: ProcessOutput) -> String {

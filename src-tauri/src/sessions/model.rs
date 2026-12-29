@@ -23,6 +23,10 @@ pub enum SessionStatus {
 }
 
 pub(crate) const CLOUD_ACTIVITY_PREFIX: &str = "verwalter-cloud-status ";
+/// Zeilen des Cloud-Protokolls; `CloudActivityLine.tsx` filtert danach, `verwalter.log` hebt sie auf.
+pub(crate) const CLOUD_NOTE_PREFIX: &str = "Cloud · ";
+/// Meldungstext des Anbieters. Er kann die Anfrage zitieren und fehlt deshalb in `verwalter.log`.
+pub(crate) const CLOUD_MESSAGE_PREFIX: &str = "Cloud · Meldung des Anbieters: ";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
