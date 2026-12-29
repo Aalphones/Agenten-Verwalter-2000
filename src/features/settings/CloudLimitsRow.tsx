@@ -100,7 +100,7 @@ function CloudLimitsForm({ initial }: { initial: CloudLimits }): ReactElement {
       </div>
       {limits.timezone !== null && <p>Zeitzone für beide Grenzen: {limits.timezone}</p>}
       <p>
-        Reserviert und offen: {localUsd(limits.openUsd)} USD in {limits.openCount}{' '}
+        Offen (geschätzt): {localUsd(limits.openUsd)} USD in {limits.openCount}{' '}
         {limits.openCount === 1 ? 'Buchung' : 'Buchungen'}
       </p>
       {limits.unknownOpen && <p>Weitere offene Anfragen haben keinen bekannten Betrag.</p>}

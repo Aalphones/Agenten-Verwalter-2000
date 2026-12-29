@@ -21,6 +21,10 @@ import './UsagePopover.css';
 const USAGE_POPOVER_WIDTH = 380;
 
 const NUMBER_FORMAT = new Intl.NumberFormat('de-DE');
+const USD_FORMAT = new Intl.NumberFormat('de-DE', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 const PERIODS = ['day', 'week'] as const;
 type Period = (typeof PERIODS)[number];
@@ -35,6 +39,8 @@ const CLAUDE_NO_LIMITS_TEXT =
   'Für dieses Konto meldet Claude kein Kontingent (zum Beispiel bei Anmeldung per API-Schlüssel).';
 const CODEX_NO_LIMITS_TEXT = 'Für dieses Konto meldet Codex kein Kontingent.';
 const GEMINI_NO_LIMITS_TEXT = 'Für dieses Konto meldet Gemini kein Kontingent.';
+const CLOUD_EXPLANATION =
+  'Abgerechnet ist vom Anbieter belegt. Offene Anfragen haben keinen Beleg: Sie zählen mit dem höchsten abgerechneten Betrag desselben Modells und Tarifs, ohne Beleg mit ihrer Höchstgrenze.';
 
 interface UsagePopoverProps {
   overview: UsageOverview | null;
@@ -194,6 +200,10 @@ export function UsagePopover({ overview, onClose }: UsagePopoverProps): ReactEle
   );
 }
 
+function usd(value: string): string {
+  return USD_FORMAT.format(Number(value));
+}
+
 function renderCloudQuota(result: CloudQuotaResult | null): ReactElement | null {
   const month = result?.month;
   if (month?.limitUsd == null) {
@@ -230,8 +240,11 @@ function renderCloudQuota(result: CloudQuotaResult | null): ReactElement | null 
         )}
         <p className="usage-popover__note">
           {month.remainingUsd === null
-            ? `Restbetrag unklar · Grenze ${month.limitUsd.replace('.', ',')} USD`
-            : `${month.remainingUsd.replace('.', ',')} von ${month.limitUsd.replace('.', ',')} USD verfügbar`}
+            ? `Restbetrag unklar · Grenze ${usd(month.limitUsd)} USD`
+            : `${usd(month.remainingUsd)} von ${usd(month.limitUsd)} USD verfügbar`}
+        </p>
+        <p className="usage-popover__note" title={CLOUD_EXPLANATION}>
+          {`${usd(month.billedUsd)} USD abgerechnet · ${usd(month.openUsd)} USD offen geschätzt (${NUMBER_FORMAT.format(month.openCount)})`}
         </p>
         {month.block !== null && (
           <p className="usage-popover__error">{budgetErrorText(month.block)}</p>

@@ -50,7 +50,7 @@ pub struct CloudTotals {
     pub billed_count: u32,
     /// Ein Betrag ließ sich nicht addieren.
     pub billed_incomplete: bool,
-    /// Gebundene Reservierungen ohne USD-Abrechnung.
+    /// Auf die Grenzen angerechneter Betrag der Versuche ohne USD-Abrechnung.
     pub held_usd: String,
     pub open_count: u32,
     pub unknown_count: u32,
@@ -120,7 +120,7 @@ struct Attempt {
     provider_id: String,
     provider_name: String,
     model_id: String,
-    reserved: Option<i64>,
+    counted: Option<i64>,
     billed_usd: Option<String>,
     billed_diem: Option<String>,
     estimated_usd: Option<String>,
@@ -128,7 +128,7 @@ struct Attempt {
     issue: bool,
 }
 
-/// `held` sammelt die Reservierungen in Nanodollar, damit erst am Ende formatiert wird.
+/// `held` sammelt die angerechneten Beträge in Nanodollar, damit erst am Ende formatiert wird.
 #[derive(Default)]
 struct Sum {
     totals: CloudTotals,
@@ -147,8 +147,8 @@ impl Sum {
             }
         } else {
             totals.open_count += 1;
-            match attempt.reserved {
-                Some(reserved) => self.held += i128::from(reserved),
+            match attempt.counted {
+                Some(counted) => self.held += i128::from(counted),
                 None => totals.unknown_count += 1,
             }
         }
@@ -259,10 +259,11 @@ fn attempts(connection: &Connection, scope: &CloudScope) -> Result<Vec<Attempt>,
         ),
     };
     let mut statement = connection.prepare(&format!(
-        "SELECT station_id, provider_id, provider_name, model_id, reserved_usd, actual_usd_text,
+        "SELECT station_id, provider_id, provider_name, model_id, {counted}, actual_usd_text,
             actual_diem, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
             overrun OR conflict, quote
-         FROM cloud_requests WHERE status != 'released' AND {clause} ORDER BY started_at, id"
+         FROM cloud_requests WHERE status != 'released' AND {clause} ORDER BY started_at, id",
+        counted = cloud_costs::COUNTED_USD
     ))?;
     let mut rows = statement.query(params![key])?;
     let mut result = Vec::new();
@@ -286,7 +287,7 @@ fn attempts(connection: &Connection, scope: &CloudScope) -> Result<Vec<Attempt>,
             provider_id: row.get(1)?,
             provider_name: row.get(2)?,
             model_id: row.get(3)?,
-            reserved: row.get(4)?,
+            counted: row.get(4)?,
             billed_usd,
             billed_diem: row.get(6)?,
             estimated_usd,

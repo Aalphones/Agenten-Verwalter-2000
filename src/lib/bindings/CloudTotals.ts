@@ -15,7 +15,7 @@ billedCount: number,
  */
 billedIncomplete: boolean, 
 /**
- * Gebundene Reservierungen ohne USD-Abrechnung.
+ * Auf die Grenzen angerechneter Betrag der Versuche ohne USD-Abrechnung.
  */
 heldUsd: string, openCount: number, unknownCount: number, 
 /**

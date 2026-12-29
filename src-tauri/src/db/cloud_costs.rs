@@ -10,6 +10,18 @@ use uuid::Uuid;
 use super::model_providers::{self, ProviderRow};
 use crate::providers::budget::{BudgetError, Quote, canonical, format_usd, parse_usd};
 
+/// Angerechneter Betrag eines Versuchs ohne USD-Abrechnung. Eine versendete Anfrage zählt mit dem
+/// höchsten Beleg desselben Anbieters, Modells und Tarifs, höchstens mit ihrer Reservierung.
+/// `NULL` ohne Reservierung. Nur in Abfragen ohne Alias auf `cloud_requests` verwenden.
+pub(crate) const COUNTED_USD: &str = "CASE WHEN status = 'open' THEN MIN(reserved_usd, COALESCE((
+        SELECT MAX(receipt.actual_usd) FROM cloud_requests receipt
+        WHERE receipt.provider_id = cloud_requests.provider_id
+            AND receipt.model_id = cloud_requests.model_id
+            AND receipt.price_key = cloud_requests.price_key
+            AND receipt.status = 'settled' AND receipt.actual_usd > 0
+            AND receipt.actual_usd_overflow = 0
+    ), reserved_usd)) ELSE reserved_usd END";
+
 struct Limits {
     timezone: Tz,
     day: Option<i64>,
@@ -34,6 +46,10 @@ struct CloudPeriod {
     limit_usd: Option<String>,
     remaining_usd: Option<String>,
     block: Option<BudgetError>,
+    billed_usd: String,
+    /// Offene und reservierte Versuche mit ihrem angerechneten Betrag.
+    open_usd: String,
+    open_count: u32,
 }
 
 #[derive(Default)]
@@ -67,6 +83,9 @@ impl Totals {
                     .err()
                     .or_else(|| (i128::from(limit) == self.billed + self.open).then_some(exhausted))
             }),
+            billed_usd: format_usd(self.billed),
+            open_usd: format_usd(self.open),
+            open_count: self.open_count,
         }
     }
 }
@@ -249,7 +268,7 @@ fn totals(
         Period::AllOpen => ("?1 IS NULL AND status IN ('reserved', 'open')", None),
     };
     let mut statement = connection.prepare_cached(&format!(
-        "SELECT actual_usd, reserved_usd, actual_usd_overflow FROM cloud_requests
+        "SELECT actual_usd, {COUNTED_USD}, actual_usd_overflow FROM cloud_requests
          WHERE {period_clause} AND (?2 IS NULL OR id != ?2)"
     ))?;
     let mut rows = statement.query(params![key, except])?;
@@ -260,10 +279,10 @@ fn totals(
             (Some(billed), _) => {
                 result.billed += i128::from(billed) + i128::from(row.get::<_, bool>(2)?)
             }
-            (None, reserved) => {
+            (None, counted) => {
                 result.open_count = result.open_count.saturating_add(1);
-                if let Some(reserved) = reserved {
-                    result.open += i128::from(reserved);
+                if let Some(counted) = counted {
+                    result.open += i128::from(counted);
                 } else {
                     result.unknown = true;
                 }

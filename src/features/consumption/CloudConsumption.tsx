@@ -12,7 +12,7 @@ const HEADING = 'Cloud-Verbrauch';
 const UNKNOWN = 'unbekannt';
 const PARTIAL = 'Teilsumme';
 const EXPLANATION =
-  'Alle Werte stammen aus dem Anfragejournal, je Versuch einmal. „Abgerechnet“ ist vom Anbieter belegt. „Offen“ ist die reservierte Obergrenze von Versuchen ohne USD-Abrechnung. „Geschätzt“ ist aus Tarif und Tokens abgeleitet und belastet keine Grenze. Die Restbeträge gelten für alle Cloud-Anfragen gemeinsam. Freigegebene Versuche zählen nicht.';
+  'Alle Werte stammen aus dem Anfragejournal, je Versuch einmal. „Abgerechnet“ ist vom Anbieter belegt. „Offen“ ist der auf die Grenzen angerechnete Schätzbetrag von Versuchen ohne USD-Abrechnung: der höchste abgerechnete Betrag desselben Modells und Tarifs, ohne Beleg die Höchstgrenze. „Aus Tokens“ ist aus Tarif und Tokens abgeleitet und belastet keine Grenze. Die Restbeträge gelten für alle Cloud-Anfragen gemeinsam. Freigegebene Versuche zählen nicht.';
 
 const DECIMAL = new Intl.NumberFormat('de-DE', {
   minimumFractionDigits: 2,
@@ -151,7 +151,7 @@ function UsageTable({
     { label: 'Versuche', text: (totals): string => formatCount(totals.attempts) },
     { label: 'Abgerechnet', text: billedText },
     { label: 'Offen', text: heldText },
-    { label: 'Geschätzt', text: estimateText },
+    { label: 'Aus Tokens', text: estimateText },
     { label: 'Eingabe ohne Cache', text: inputText },
     {
       label: 'Cache gelesen',
@@ -261,8 +261,8 @@ export function CloudConsumption({
         <>
           <div className="cloud-consumption__figures">
             <Figure label="Abgerechnet" value={billedText(total)} note={billedNote(total)} />
-            <Figure label="Offen oder reserviert" value={heldText(total)} note={openNote(total)} />
-            <Figure label="Geschätzt" value={estimateText(total)} note={estimateNote(total)} />
+            <Figure label="Offen (geschätzt)" value={heldText(total)} note={openNote(total)} />
+            <Figure label="Aus Tokens" value={estimateText(total)} note={estimateNote(total)} />
             <Figure label="Rest heute" value={remainingText(limits.day)} />
             <Figure label="Rest diesen Monat" value={remainingText(limits.month)} />
           </div>

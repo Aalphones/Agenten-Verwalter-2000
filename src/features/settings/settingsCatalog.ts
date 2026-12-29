@@ -110,7 +110,7 @@ const ENTRY_DATA = {
     category: 'agent',
     section: 'Modellanbieter',
     label: 'Kostengrenzen',
-    info: 'Tages- und Monatsgrenze gelten für alle Cloud-Modellanfragen dieses Verwalters. Ein leeres Feld schaltet die jeweilige Grenze aus. 0 USD sperrt alle Anfragen. Reservierte und offene Beträge zählen bis zur Abrechnung mit.',
+    info: 'Tages- und Monatsgrenze gelten für alle Cloud-Modellanfragen dieses Verwalters. Ein leeres Feld schaltet die jeweilige Grenze aus. 0 USD sperrt alle Anfragen. Offene Anfragen zählen bis zur Abrechnung geschätzt mit: mit dem höchsten abgerechneten Betrag desselben Modells und Tarifs, ohne Beleg mit ihrer Höchstgrenze.',
     keywords: 'Cloud Budget Limit USD Tag Monat Kosten Rest offen',
   },
   markUnsourced: {
