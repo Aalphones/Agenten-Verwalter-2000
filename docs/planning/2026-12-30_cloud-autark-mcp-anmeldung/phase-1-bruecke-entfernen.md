@@ -19,15 +19,24 @@ Lesen: `src-tauri/src/agents/claude/local.rs`, `src-tauri/src/sessions/target.rs
 
 ## Checkliste
 
-- [ ] `src-tauri/src/claude_cloud/{mod,server,request,reply}.rs` löschen, `pub mod claude_cloud;` in `lib.rs` und den Unterbefehl in `main.rs` entfernen.
-- [ ] `agents/claude/local.rs`: den Cloud-Zweig in `launcher()` entfernen; `resolve()` nimmt Cloud nur noch für `Standalone` (Fehlertext aus AK 2 für `ClaudeCodeLocal`, sonst „Cloud-Modelle laufen nur über Autark.“).
-- [ ] `sessions/target.rs` `resolve()`: AK 3.
-- [ ] `commands/implementation.rs` und die Treffer von `cloud` in `implementation/{model,start}.rs` prüfen: keine Stelle wählt `ClaudeCodeLocal` für ein Cloud-Ziel. Die Doku-Kommentare an `StationInput` (erzeugt `src/lib/bindings/StationInput.ts`) und die Werkzeug-Beschreibung von `implementation_create`/`set_phases`, die `claudeCodeLocal` für Cloud nennt, anpassen (Grep nach `claudeCodeLocal` in `src-tauri/src`).
-- [ ] Neue Datei `db/migrations/043_cloud_only_standalone.sql` und in `db/migrations.rs` nach 042 eintragen. Inhalt: `UPDATE implementation_stations SET operating_mode = 'standalone' WHERE operating_mode = 'claudeCodeLocal' AND cloud_provider_id IS NOT NULL AND session_id IS NULL;` und `UPDATE sessions SET operating_mode = 'standalone' WHERE operating_mode = 'claudeCodeLocal' AND cloud_provider_id IS NOT NULL AND has_agent_history = 0 AND target_locked = 0;` (Spaltennamen gegen `db/sessions.rs` prüfen). Die CHECK-Regel aus 042 bleibt: alte Sessions mit Verlauf behalten ihren Wert.
-- [ ] `ModelPickerCloudPanel.tsx`: `AGENT_TABS`, `AGENT_NOTES`, `pickedAgent`, `shownAgent` und die Prop `agent` entfernen; `ModelPicker.tsx`: `cloudAgentOf` entfernen. `LocalAgentMode` bleibt für den LM-Studio-Reiter.
-- [ ] `pnpm bindings`, `scripts/check.ps1` grün, `cargo check --release` (Release-only-Fehler).
-- [ ] `docs/decisions/108-cloud-nur-autark.md` schreiben (10 Zeilen: Kontext, Optionen, Entscheidung, Konsequenzen), ADR 107 als „ersetzt durch 108“ markieren.
-- [ ] `docs/code-map.md` (Zeile mit `claude_cloud`), `docs/conventions/rust.md` (Erwähnung von `claude_cloud`), `docs/glossary.md` falls die Brücke dort steht.
-- [ ] Commit, `scripts/phase-done.ps1 -PlanDir docs/planning/2026-12-30_cloud-autark-mcp-anmeldung -Phase 1`, Plan-Stand committen.
+- [x] `src-tauri/src/claude_cloud/{mod,server,request,reply}.rs` löschen, `pub mod claude_cloud;` in `lib.rs` und den Unterbefehl in `main.rs` entfernen.
+- [x] `agents/claude/local.rs`: den Cloud-Zweig in `launcher()` entfernen; `resolve()` nimmt Cloud nur noch für `Standalone` (Fehlertext aus AK 2 für `ClaudeCodeLocal`, sonst „Cloud-Modelle laufen nur über Autark.“).
+- [x] `sessions/target.rs` `resolve()`: AK 3.
+- [x] `commands/implementation.rs` und die Treffer von `cloud` in `implementation/{model,start}.rs` prüfen: keine Stelle wählt `ClaudeCodeLocal` für ein Cloud-Ziel. Die Doku-Kommentare an `StationInput` (erzeugt `src/lib/bindings/StationInput.ts`) und die Werkzeug-Beschreibung von `implementation_create`/`set_phases`, die `claudeCodeLocal` für Cloud nennt, anpassen (Grep nach `claudeCodeLocal` in `src-tauri/src`).
+- [x] Neue Datei `db/migrations/043_cloud_only_standalone.sql` und in `db/migrations.rs` nach 042 eintragen. Inhalt: `UPDATE implementation_stations SET operating_mode = 'standalone' WHERE operating_mode = 'claudeCodeLocal' AND cloud_provider_id IS NOT NULL AND session_id IS NULL;` und `UPDATE sessions SET operating_mode = 'standalone' WHERE operating_mode = 'claudeCodeLocal' AND cloud_provider_id IS NOT NULL AND has_agent_history = 0 AND target_locked = 0;` (Spaltennamen gegen `db/sessions.rs` prüfen). Die CHECK-Regel aus 042 bleibt: alte Sessions mit Verlauf behalten ihren Wert.
+- [x] `ModelPickerCloudPanel.tsx`: `AGENT_TABS`, `AGENT_NOTES`, `pickedAgent`, `shownAgent` und die Prop `agent` entfernen; `ModelPicker.tsx`: `cloudAgentOf` entfernen. `LocalAgentMode` bleibt für den LM-Studio-Reiter.
+- [x] `pnpm bindings`, `scripts/check.ps1` grün, `cargo check --release` (Release-only-Fehler).
+- [x] `docs/decisions/108-cloud-nur-autark.md` schreiben (10 Zeilen: Kontext, Optionen, Entscheidung, Konsequenzen), ADR 107 als „ersetzt durch 108“ markieren.
+- [x] `docs/code-map.md` (Zeile mit `claude_cloud`), `docs/conventions/rust.md` (Erwähnung von `claude_cloud`), `docs/glossary.md` falls die Brücke dort steht.
+- [x] Commit, `scripts/phase-done.ps1 -PlanDir docs/planning/2026-12-30_cloud-autark-mcp-anmeldung -Phase 1`, Plan-Stand committen.
 
 ## Report-Back
+
+Commit `785d6897`. Alle sechs Abnahmekriterien sind am Code abgeglichen. `scripts/check.ps1` (exit 0), `cargo check --release` und 85 vorhandene Tests (`cargo test --lib`) grün; Migration 043 gegen Testzeilen in einer Speicher-Datenbank mit Schema 042 geprüft (7 Fälle, 0 Abweichungen). Nicht in der laufenden App angesehen.
+
+Über die Checkliste hinaus:
+
+- Auch die übrigen Änderungen des Brücken-Commits `4ccc2f11` sind zurückgenommen, die nur ihr dienten: `tool_choice` in `standalone::llm::ChatRequest`, die freie Körpergrenze und Kopfzeilenliste in `mcp_access/http.rs`, die Prüfregel in `standalone/llm/cloud.rs`, Texte in Einstellungen, Glossar und Konventionen.
+- `SessionTarget::for_successor()` und `StationView::plan()` setzen bei einer Cloud-Wahl `standalone`. Sonst hätten Folge-Sessions und Folgestationen einer alten Vorlage `claudeCodeLocal` geerbt und wären nicht gestartet.
+
+Bekannt: In einer alten Session „Claude Code mit Cloud-Modell“ lässt sich im Menü noch „Cloud-Modell übernehmen“ klicken; es endet mit der Meldung, dass die Betriebsart fest ist.

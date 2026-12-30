@@ -12,7 +12,7 @@ Der verbindliche Entwurf liegt in [artifacts/](artifacts/README.md).
 
 | Phase | Inhalt | Status | Komplexität |
 |---|---|---|---|
-| 1 | [Cloud nur noch über Autark](phase-1-bruecke-entfernen.md) | pending | standard |
+| 1 | [Cloud nur noch über Autark](phase-1-bruecke-entfernen.md) | complete | standard |
 | 2 | [Denkaufwand rechts, Auswahl bleibt](phase-2-denkaufwand-und-auswahl.md) | pending | standard |
 | 3 | [Katalogangaben, Standardmodell, Zuletzt benutzt](phase-3-katalog-und-standardmodell.md) | pending | standard |
 | 4 | [Modellsuche, Einstellungen, Cloud-Reiter](phase-4-modellsuche-oberflaeche.md) | pending | standard |
