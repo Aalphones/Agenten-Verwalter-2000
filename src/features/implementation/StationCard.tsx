@@ -39,7 +39,6 @@ import type { AgentChoice, TranslatorMode } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { Effort } from '@/lib/bindings/Effort';
-import { CLOUD_TRANSFER_NOTE } from '@/lib/agentChoice';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import type { StationConsumption } from '@/lib/bindings/StationConsumption';
@@ -305,11 +304,8 @@ export function StationCard({
           <span className="station-card__number">{number}</span>
         </div>
       </div>
-      {session === null && cloud != null && !cloudMissing && (
-        <p className="station-card__state" title={CLOUD_TRANSFER_NOTE}>
-          {station.cloudChoice === null ? 'Geerbtes Cloud-Ziel. ' : ''}
-          {CLOUD_TRANSFER_NOTE}
-        </p>
+      {session === null && cloud != null && !cloudMissing && station.cloudChoice === null && (
+        <p className="station-card__state">Geerbtes Cloud-Ziel.</p>
       )}
       <p className="station-card__phase">{phase.title}</p>
       {renderRecommendation()}

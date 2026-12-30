@@ -4,7 +4,7 @@ import {
   selectedAgentModel,
 } from '@/features/agentmodels/agentModels';
 import type { DisplayStatus } from '@/features/sessions/sessionStatus';
-import { isLocalMode, isTabAvailable, isTranslatorMode, tabOf } from '@/lib/agentChoice';
+import { hasEffort, isLocalMode, isTabAvailable, isTranslatorMode, tabOf } from '@/lib/agentChoice';
 import type { AgentChoice } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { AgentModel } from '@/lib/bindings/AgentModel';
@@ -237,7 +237,7 @@ export function blockingMode(
 }
 
 /** Die laufende Session weicht vom Plan der Station ab. Ein leerer Plan-Wert zählt nie, ebenso
- *  wenig das Modell einer Betriebsart, in der die Session nicht läuft; lokal gibt es keinen
+ *  wenig das Modell einer Betriebsart, in der die Session nicht läuft; LM Studio hat keinen
  *  Denkaufwand. */
 export function deviatesFromPlan(station: StationView, session: SessionSummary | null): boolean {
   if (session === null) {
@@ -247,14 +247,14 @@ export function deviatesFromPlan(station: StationView, session: SessionSummary |
   if (planned.operatingMode !== session.operatingMode) {
     return true;
   }
+  if (hasEffort(session.operatingMode, session.cloudChoice) && planned.effort !== session.effort) {
+    return true;
+  }
   if (planned.cloudChoice !== null || session.cloudChoice !== null) {
     return (
       planned.cloudChoice?.providerId !== session.cloudChoice?.providerId ||
       planned.cloudChoice?.modelId !== session.cloudChoice?.modelId
     );
-  }
-  if (!isLocalMode(session.operatingMode) && planned.effort !== session.effort) {
-    return true;
   }
   if (isTranslatorMode(session.operatingMode)) {
     return planned.agentModel !== session.agentModel;

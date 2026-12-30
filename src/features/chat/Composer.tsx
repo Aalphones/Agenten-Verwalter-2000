@@ -21,6 +21,7 @@ import { LimitResumeHint } from './LimitResumeHint';
 import { ReviewCommentList } from '@/features/review/ReviewCommentList';
 import { SessionModelPicker } from '@/features/sessions/SessionModelPicker';
 import { useModelProviders } from '@/features/sessions/useModelProviders';
+import { useProviderCatalog } from '@/features/sessions/useProviderCatalog';
 import { openSide } from '@/features/side/openSide';
 import { SideWindow } from '@/features/side/SideWindow';
 import { VoiceButton } from '@/features/voice/VoiceButton';
@@ -35,7 +36,8 @@ import {
   ENGINE_LABELS,
   choiceOf,
   choiceParts,
-  CLOUD_TRANSFER_NOTE,
+  cloudEffort,
+  hasEffort,
   isLocalMode,
   isTranslatorMode,
 } from '@/lib/agentChoice';
@@ -128,6 +130,8 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   const isLocked: boolean = session.status === 'cancelled' || session.status === 'error';
   const isWaiting: boolean = session.status === 'waiting';
   const providers = useModelProviders(session.cloudChoice !== null);
+  const catalog = useProviderCatalog(session.cloudChoice?.providerId ?? null);
+  const cloudModel = catalog?.models.find(({ id }) => id === session.cloudChoice?.modelId);
   const provider = providers?.find(({ id }) => id === session.cloudChoice?.providerId);
   const cloudMissing = session.cloudChoice !== null && providers !== null && provider === undefined;
   const hasContent: boolean = draft.trim() !== '' || pending.length > 0 || collected.length > 0;
@@ -151,12 +155,15 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
     provider?.name,
   );
   const modelLabel: string = fallbackModel === null ? chosenModel : `${fallbackModel} · Ersatz`;
-  // Modelle in LM Studio kennen keine Denkaufwand-Stufen.
-  const effortText: string | null = isLocal
-    ? null
-    : effortLabel(
-        hasTranslator ? agentModelEffort(sessionAgentModel, session.effort) : session.effort,
-      );
+  const shownEffort: Effort = hasTranslator
+    ? agentModelEffort(sessionAgentModel, session.effort)
+    : cloudEffort(cloudModel, session.effort);
+  const efforts =
+    session.cloudChoice === null
+      ? agentModelEfforts(sessionAgentModel)
+      : (cloudModel?.reasoningEfforts ?? []);
+  const showEffort = hasEffort(session.operatingMode, session.cloudChoice);
+  const effortText: string | null = showEffort ? effortLabel(shownEffort) : null;
   const effortSuffix: string = effortText === null ? '' : `, Denkaufwand ${effortText}`;
   const modelNote: string = ACTIVE_STATUSES.includes(session.status)
     ? NOTE_WHILE_ACTIVE
@@ -210,12 +217,20 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
     setIsSending(true);
     setErrorMessage(null);
     useSideStore.getState().clearNotice(session.id);
-    sendMessage(
-      session.id,
-      text,
-      attachmentIds,
-      sentComments.map((entry: CollectedComment) => entry.comment),
-    )
+    // Aus älteren Sessions kann noch eine Stufe stammen, die dieses Modell nicht anbietet.
+    const savedEffort =
+      session.cloudChoice !== null && !isWaiting && shownEffort !== session.effort
+        ? setSessionEffort(session.id, shownEffort)
+        : Promise.resolve();
+    savedEffort
+      .then(() =>
+        sendMessage(
+          session.id,
+          text,
+          attachmentIds,
+          sentComments.map((entry: CollectedComment) => entry.comment),
+        ),
+      )
       .then(() => {
         useAttachmentsStore.getState().clearIds(session.id, attachmentIds);
         useReviewStore.getState().clearIds(session.id, commentIds);
@@ -230,11 +245,11 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
       });
   }
 
-  function changeAgent(choice: AgentChoice, cloudEffort?: Effort): void {
+  function changeAgent(choice: AgentChoice, pickedEffort?: Effort): void {
     closeMenu();
     setErrorMessage(null);
     setIsChoosingModel(true);
-    applyAgentChoice(session, choice, cloudEffort)
+    applyAgentChoice(session, choice, pickedEffort)
       .catch(report)
       .finally((): void => {
         setIsChoosingModel(false);
@@ -248,8 +263,18 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   }
 
   function changeEffort(effort: Effort): void {
+    if (isChoosingModel) return;
     setErrorMessage(null);
-    setSessionEffort(session.id, effort).catch(report);
+    if (session.cloudChoice === null) {
+      setSessionEffort(session.id, effort).catch(report);
+      return;
+    }
+    setIsChoosingModel(true);
+    setSessionEffort(session.id, cloudEffort(cloudModel, effort))
+      .catch(report)
+      .finally(() => {
+        setIsChoosingModel(false);
+      });
   }
 
   function cycleMode(): void {
@@ -339,11 +364,9 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
       <div className={boxClass}>
         <LimitResumeHint session={session} />
         <CacheColdHint session={session} onSessionCreated={onSessionCreated} />
-        {session.cloudChoice !== null && (cloudMissing || session.status === 'new') && (
+        {cloudMissing && (
           <p role="status" className="composer__cloud">
-            {cloudMissing
-              ? 'Der gewählte Cloud-Anbieter wurde entfernt.'
-              : `${provider?.name ?? 'Cloud'}. ${CLOUD_TRANSFER_NOTE}`}
+            Der gewählte Cloud-Anbieter wurde entfernt.
           </p>
         )}
         <ReviewCommentList sessionId={session.id} />
@@ -497,13 +520,14 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
               {openMenu === 'mode' && (
                 <ModeMenu
                   mode={session.mode}
-                  effort={session.effort}
+                  effort={shownEffort}
                   onModeChange={changeMode}
                   onEffortChange={changeEffort}
                   onClose={closeMenu}
                   placement="above"
-                  showEffort={!isLocal}
-                  efforts={hasTranslator ? agentModelEfforts(sessionAgentModel) : undefined}
+                  showEffort={showEffort}
+                  efforts={efforts}
+                  modelName={session.cloudChoice?.modelId}
                 />
               )}
             </div>
@@ -542,7 +566,8 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
             onClose={closeCommandMenu}
             session={session}
             onEffortChange={changeEffort}
-            efforts={hasTranslator ? agentModelEfforts(sessionAgentModel) : undefined}
+            effort={shownEffort}
+            efforts={efforts}
             isSkillsOnly={false}
           />
         )}

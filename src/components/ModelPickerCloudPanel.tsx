@@ -1,21 +1,17 @@
 import { useEffect, useId, useState } from 'react';
 import type { ReactElement } from 'react';
 import { ModelMenuRow } from '@/components/ModelMenuRow';
-import { CLOUD_TRANSFER_NOTE } from '@/lib/agentChoice';
 import type { CatalogModel } from '@/lib/bindings/CatalogModel';
 import type { CloudChoice } from '@/lib/bindings/CloudChoice';
-import type { Effort } from '@/lib/bindings/Effort';
 import type { ModelProvider } from '@/lib/bindings/ModelProvider';
 import type { ProviderCatalog } from '@/lib/bindings/ProviderCatalog';
 import { loadProviderCatalog, providerErrorText } from '@/lib/providers';
-import { effortLabel } from '@/lib/labels';
 
 interface ModelPickerCloudPanelProps {
   providers: readonly ModelProvider[];
   selected: CloudChoice | null;
   locked: boolean;
-  effort: Effort | undefined;
-  onPick: (choice: CloudChoice, effort?: Effort) => void;
+  onPick: (choice: CloudChoice, model: CatalogModel) => void;
 }
 
 const PAGE_SIZE = 25;
@@ -25,7 +21,6 @@ export function ModelPickerCloudPanel({
   providers,
   selected,
   locked,
-  effort,
   onPick,
 }: ModelPickerCloudPanelProps): ReactElement {
   const [pickedProvider, setPickedProvider] = useState<string | null>(null);
@@ -63,7 +58,6 @@ export function ModelPickerCloudPanel({
           key={`${provider.id}/${String(provider.revision)}`}
           provider={provider}
           selectedModel={selected?.providerId === provider.id ? selected.modelId : null}
-          effort={effort}
           onPick={onPick}
         />
       )}
@@ -74,11 +68,10 @@ export function ModelPickerCloudPanel({
 interface CloudModelsProps {
   provider: ModelProvider;
   selectedModel: string | null;
-  effort: Effort | undefined;
-  onPick: (choice: CloudChoice, effort?: Effort) => void;
+  onPick: (choice: CloudChoice, model: CatalogModel) => void;
 }
 
-function CloudModels({ provider, selectedModel, effort, onPick }: CloudModelsProps): ReactElement {
+function CloudModels({ provider, selectedModel, onPick }: CloudModelsProps): ReactElement {
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{
     attempt: number;
@@ -86,13 +79,10 @@ function CloudModels({ provider, selectedModel, effort, onPick }: CloudModelsPro
     error: string | null;
   } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const [pickedEffort, setPickedEffort] = useState<Effort | undefined>(undefined);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const { id, revision, baseUrl } = provider;
   const searchId = useId();
-  const transferId = useId();
-  const effortId = useId();
 
   useEffect(() => {
     let active = true;
@@ -123,17 +113,11 @@ function CloudModels({ provider, selectedModel, effort, onPick }: CloudModelsPro
     model.id.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
   const selected = models.find(({ id: modelId }) => modelId === (picked ?? selectedModel));
-  const efforts = selected?.reasoningEfforts ?? [];
-  const requestedEffort = pickedEffort ?? effort;
-  const shownEffort = efforts.find((candidate) => candidate === requestedEffort);
   const canApply = !loading && currentRevision && selected !== undefined && modelEnabled(selected);
 
   return (
     <>
       <p className="model-picker__cloud-host">Host {new URL(baseUrl).host}</p>
-      <p id={transferId} className="model-picker__cloud-host">
-        {CLOUD_TRANSFER_NOTE}
-      </p>
       <button
         type="button"
         className="model-picker__cloud-action"
@@ -188,7 +172,6 @@ function CloudModels({ provider, selectedModel, effort, onPick }: CloudModelsPro
                 isDisabled={loading || !currentRevision || !modelEnabled(model)}
                 onPick={(): void => {
                   setPicked(model.id);
-                  setPickedEffort(undefined);
                 }}
               />
             ))}
@@ -204,38 +187,12 @@ function CloudModels({ provider, selectedModel, effort, onPick }: CloudModelsPro
               Weitere Modelle anzeigen
             </button>
           )}
-          {effort !== undefined && efforts.length > 0 && (
-            <div className="model-picker__cloud">
-              <label htmlFor={effortId}>Denkaufwand</label>
-              <select
-                id={effortId}
-                value={shownEffort ?? ''}
-                disabled={!canApply}
-                onChange={(event): void => {
-                  const value = event.currentTarget.value;
-                  setPickedEffort(efforts.find((candidate) => candidate === value));
-                }}
-              >
-                {shownEffort === undefined && (
-                  <option value="" disabled>
-                    Modellstandard
-                  </option>
-                )}
-                {efforts.map((candidate) => (
-                  <option key={candidate} value={candidate}>
-                    {effortLabel(candidate)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
           <button
             type="button"
             className="model-picker__cloud-action"
-            aria-describedby={transferId}
             disabled={!canApply}
             onClick={(): void => {
-              if (canApply) onPick({ providerId: id, modelId: selected.id }, pickedEffort);
+              if (canApply) onPick({ providerId: id, modelId: selected.id }, selected);
             }}
           >
             Cloud-Modell übernehmen

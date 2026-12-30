@@ -47,7 +47,7 @@ export function SessionModelPicker({
       value={choiceOf(session)}
       lockedMode={lockedMode}
       onChange={onChange}
-      cloudEffort={session.effort}
+      effort={session.effort}
       onClose={onClose}
       placement={placement}
       align={align}

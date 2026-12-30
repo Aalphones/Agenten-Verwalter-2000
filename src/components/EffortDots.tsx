@@ -9,9 +9,13 @@ interface EffortDotsProps {
   onChange: (effort: Effort) => void;
   /** Die Stufen, die das Modell kennt; fehlt die Angabe, gelten alle. */
   efforts?: readonly Effort[] | undefined;
+  modelName?: string | undefined;
 }
 
-export function EffortDots({ value, onChange, efforts }: EffortDotsProps): ReactElement {
+export function EffortDots({ value, onChange, efforts, modelName }: EffortDotsProps): ReactElement {
+  if (efforts?.length === 0 && modelName !== undefined) {
+    return <span className="effort-dots__value">Denkaufwand: {modelName} hat keine Stufen.</span>;
+  }
   const offered: readonly EffortOption[] =
     efforts === undefined
       ? EFFORT_OPTIONS

@@ -23,10 +23,12 @@ import {
 import type { StationAgent } from '@/features/implementation/stationState';
 import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
 import { SessionModelPicker } from '@/features/sessions/SessionModelPicker';
+import { useProviderCatalog } from '@/features/sessions/useProviderCatalog';
 import {
   choiceOf,
+  cloudEffort,
   EFFORT_LOCAL_NOTE,
-  isLocalMode,
+  hasEffort,
   isTranslatorMode,
   lockedModeOf,
 } from '@/lib/agentChoice';
@@ -76,18 +78,21 @@ export function StationModelChip({
   const isDone: boolean = station.state === 'done';
   const isUnstarted: boolean = station.sessionId === null && !isDone;
   const base: SessionSummary | null = isUnstarted ? inherited : session;
+  const agent: StationAgent | null =
+    base === null
+      ? null
+      : isUnstarted
+        ? startingAgent(station, base, agentModels)
+        : { ...choiceOf(base), effort: base.effort };
+  const catalog = useProviderCatalog(agent?.cloudChoice?.providerId ?? null);
+  const cloudModel = catalog?.models.find(({ id }) => id === agent?.cloudChoice?.modelId);
 
-  if (base === null || (station.byUser && !isDone && !hasPlan(station))) {
+  if (agent === null || (station.byUser && !isDone && !hasPlan(station))) {
     return null;
   }
 
-  const agent: StationAgent = isUnstarted
-    ? startingAgent(station, base, agentModels)
-    : { ...choiceOf(base), effort: base.effort };
-  const text: string =
-    agent.cloudChoice === null
-      ? chipText(agent, agentModels, claudeModels)
-      : `${providerName ?? 'Cloud'} · ${agent.cloudChoice.modelId}`;
+  const shownEffort = cloudEffort(cloudModel, agent.effort);
+  const text = chipText({ ...agent, effort: shownEffort }, agentModels, claudeModels, providerName);
   const tone: ChipTone = chipTone();
   const className: string =
     tone === 'neutral' ? 'station-chip' : `station-chip station-chip--${tone}`;
@@ -119,15 +124,13 @@ export function StationModelChip({
     setIsOpen(false);
   }
 
-  function renderEffort(onPick: (effort: Effort) => void): ReactElement {
+  function renderEffort(agent: StationAgent, onPick: (effort: Effort) => void): ReactElement {
     const mode: OperatingMode = agent.operatingMode;
-    if (isLocalMode(mode)) {
+    if (!hasEffort(mode, agent.cloudChoice)) {
       return (
         <div className="station-chip__effort station-chip__effort--off">
           <span className="station-chip__effort-title">{CHIP_EFFORT_TITLE}</span>
-          <span>
-            {agent.cloudChoice === null ? EFFORT_LOCAL_NOTE : 'entfällt bei Cloud-Modellen'}
-          </span>
+          <span>{EFFORT_LOCAL_NOTE}</span>
         </div>
       );
     }
@@ -137,9 +140,14 @@ export function StationModelChip({
     return (
       <div className="station-chip__effort">
         <EffortDots
-          value={effectiveEffort(agent, agentModels)}
+          value={effectiveEffort({ ...agent, effort: shownEffort }, agentModels)}
           onChange={onPick}
-          efforts={agentModelEfforts(agentModel)}
+          efforts={
+            agent.cloudChoice === null
+              ? agentModelEfforts(agentModel)
+              : (cloudModel?.reasoningEfforts ?? [])
+          }
+          modelName={agent.cloudChoice?.modelId}
         />
       </div>
     );
@@ -161,8 +169,16 @@ export function StationModelChip({
         type="button"
         className="station-chip__reset"
         onClick={(): void => {
-          onPickChoice(planned);
-          if (!isLocalMode(planned.operatingMode) && planned.effort !== current.effort) {
+          if (planned.cloudChoice !== null) {
+            onPickChoice(planned, planned.effort);
+          } else {
+            onPickChoice(planned);
+          }
+          if (
+            planned.cloudChoice === null &&
+            hasEffort(planned.operatingMode, null) &&
+            planned.effort !== current.effort
+          ) {
             onPickEffort(planned.effort);
           }
         }}
@@ -172,7 +188,7 @@ export function StationModelChip({
     );
   }
 
-  function renderMenu(): ReactElement | null {
+  function renderMenu(agent: StationAgent): ReactElement | null {
     if (!isOpen) {
       return null;
     }
@@ -183,16 +199,16 @@ export function StationModelChip({
           recommendation={station}
           value={agent}
           lockedMode={null}
-          onChange={(choice: AgentChoice, cloudEffort?: Effort): void => {
+          onChange={(choice: AgentChoice, pickedEffort?: Effort): void => {
             const plan = planWithChoice(station, choice);
-            onPickPlan(cloudEffort === undefined ? plan : { ...plan, effort: cloudEffort });
+            onPickPlan(pickedEffort === undefined ? plan : { ...plan, effort: pickedEffort });
           }}
-          cloudEffort={agent.effort}
+          effort={agent.effort}
           onClose={close}
           placement="below"
           align="end"
           note={CHIP_NOTE_PLAN}
-          leading={renderEffort((effort: Effort): void => {
+          leading={renderEffort(agent, (effort: Effort): void => {
             onPickPlan({ ...planOf(station), effort });
           })}
         />
@@ -209,7 +225,7 @@ export function StationModelChip({
         align="end"
         leading={
           <>
-            {renderEffort(onPickEffort)}
+            {renderEffort(agent, onPickEffort)}
             {renderReset(session)}
           </>
         }
@@ -233,7 +249,7 @@ export function StationModelChip({
         {text}
         {suffix}
       </button>
-      {renderMenu()}
+      {renderMenu(agent)}
     </div>
   );
 }

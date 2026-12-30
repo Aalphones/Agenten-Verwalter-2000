@@ -498,7 +498,7 @@ fn apply_plan(
         .filter(|_| mode == OperatingMode::Gemini));
     if let Some(effort) = planned_effort
         && effort != created.effort
-        && mode.has_effort()
+        && (mode.has_effort() || created.cloud_choice.is_some())
     {
         let outcome = registry.set_effort(app, id, effort);
         logged(registry, id, "Denkaufwand", outcome)?;

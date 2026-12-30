@@ -36,10 +36,14 @@ pub async fn providers_models(
     id: String,
     refresh: bool,
 ) -> Result<ProviderCatalog, ProviderError> {
-    run(app, move |providers, database| {
+    let catalog = run(app.clone(), move |providers, database| {
         providers.models(database, &id, refresh)
     })
-    .await
+    .await?;
+    if refresh {
+        let _ = app.emit("providers://changed", ());
+    }
+    Ok(catalog)
 }
 
 #[tauri::command]

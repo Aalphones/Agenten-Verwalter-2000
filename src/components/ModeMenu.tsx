@@ -17,10 +17,11 @@ interface ModeMenuProps {
   onClose: () => void;
   placement: 'above' | 'below';
   align?: 'start' | 'end';
-  /** `false` in der Betriebsart Claude Code + LM Studio: dort gibt es keinen Denkaufwand. */
+  /** Bei LM Studio bleibt die Auswahl ausgeblendet. */
   showEffort?: boolean;
   /** Die Stufen, die das Modell kennt; fehlt die Angabe, gelten alle. */
   efforts?: readonly Effort[] | undefined;
+  modelName?: string | undefined;
 }
 
 export function ModeMenu({
@@ -33,6 +34,7 @@ export function ModeMenu({
   align = 'end',
   showEffort = true,
   efforts,
+  modelName,
 }: ModeMenuProps): ReactElement {
   return (
     <Popover
@@ -70,7 +72,12 @@ export function ModeMenu({
       })}
       {showEffort && (
         <div className="mode-menu__foot">
-          <EffortDots value={effort} onChange={onEffortChange} efforts={efforts} />
+          <EffortDots
+            value={effort}
+            onChange={onEffortChange}
+            efforts={efforts}
+            modelName={modelName}
+          />
         </div>
       )}
     </Popover>

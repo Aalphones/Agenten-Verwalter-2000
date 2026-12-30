@@ -3,7 +3,7 @@ import { MENU_LABEL } from '@/features/consumption/consumptionTexts';
 import type { StationRef } from '@/features/implementation/implementationOrder';
 import { effectiveEffort, stateLabel } from '@/features/implementation/stationState';
 import type { StationAgent } from '@/features/implementation/stationState';
-import { choiceLabel, isLocalMode, missingModeLead } from '@/lib/agentChoice';
+import { choiceLabel, hasEffort, missingModeLead } from '@/lib/agentChoice';
 import type { ClaudeModel } from '@/lib/bindings/ClaudeModel';
 import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { ImplementationView } from '@/lib/bindings/ImplementationView';
@@ -384,9 +384,10 @@ export function chipText(
   agent: StationAgent,
   agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[],
+  providerName?: string,
 ): string {
-  const choice: string = choiceLabel(agent, agentModels, claudeModels);
-  if (isLocalMode(agent.operatingMode)) {
+  const choice: string = choiceLabel(agent, agentModels, claudeModels, providerName);
+  if (!hasEffort(agent.operatingMode, agent.cloudChoice)) {
     return choice;
   }
   return `${choice} · ${effortLabel(effectiveEffort(agent, agentModels)).toLowerCase()}`;

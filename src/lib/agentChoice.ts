@@ -1,8 +1,10 @@
 import { selectedAgentModel } from '@/features/agentmodels/agentModels';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
+import type { CatalogModel } from '@/lib/bindings/CatalogModel';
 import type { ClaudeModel } from '@/lib/bindings/ClaudeModel';
 import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { CloudChoice } from '@/lib/bindings/CloudChoice';
+import type { Effort } from '@/lib/bindings/Effort';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
 import type { SessionStatus } from '@/lib/bindings/SessionStatus';
@@ -37,8 +39,6 @@ export const NOTE_STATION_AFTER_START =
   'Das Modell gilt ab der nächsten Nachricht. Betriebsart und Cloud-Anbieter sind fest.';
 /** Steht dort, wo bei den anderen Betriebsarten die Punkte des Denkaufwands stehen. */
 export const EFFORT_LOCAL_NOTE = 'entfällt bei lokalen Modellen';
-export const CLOUD_TRANSFER_NOTE =
-  'Autark sendet Nachrichten, bisherigen Verlauf, Dateien im Kontext und Werkzeugausgaben an diesen Anbieter.';
 
 const UNKNOWN_DEFAULT_MODEL = 'Standard';
 
@@ -53,9 +53,22 @@ export const ENGINE_LABELS: Record<OperatingMode, string> = {
 /** In diesen Status arbeitet der Agent: der Core nimmt keinen Wechsel der Betriebsart an. */
 const BUSY_STATUSES: readonly SessionStatus[] = ['starting', 'running', 'waiting'];
 
-/** Betriebsarten, deren Modell in LM Studio läuft — ohne Denkaufwand-Stufen. */
+/** Betriebsarten, die ohne Cloud-Wahl in LM Studio laufen. */
 export function isLocalMode(mode: OperatingMode): mode is LocalAgentMode {
   return mode === 'claudeCodeLocal' || mode === 'standalone';
+}
+
+export function hasEffort(mode: OperatingMode, cloudChoice: CloudChoice | null): boolean {
+  return !isLocalMode(mode) || cloudChoice !== null;
+}
+
+/** Behält die gewählte Stufe, sonst gilt die Vorgabe des Modells oder seine höchste Stufe. */
+export function cloudEffort(model: CatalogModel | undefined, current: Effort): Effort {
+  const efforts = model?.reasoningEfforts;
+  if (efforts === undefined || efforts.includes(current)) return current;
+  const preferred = model?.defaultReasoningEffort;
+  if (preferred !== undefined && efforts.includes(preferred)) return preferred;
+  return efforts[efforts.length - 1] ?? current;
 }
 
 /** Entspricht `OperatingMode::translator` im Core. */
@@ -114,8 +127,9 @@ export function choiceLabel(
   choice: Readonly<AgentChoice>,
   agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[] = [],
+  providerName?: string,
 ): string {
-  const { engine, model } = choiceParts(choice, agentModels, claudeModels);
+  const { engine, model } = choiceParts(choice, agentModels, claudeModels, providerName);
   return `${engine} · ${model}`;
 }
 

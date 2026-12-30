@@ -22,6 +22,13 @@ pub(crate) const VENICE: &str = "https://api.venice.ai/api/v1";
 const MAX_RESPONSE_BYTES: u64 = 2 * 1024 * 1024;
 const CATALOG_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_CATALOG_AGE: Duration = Duration::from_secs(60);
+const REASONING_EFFORTS: [Effort; 5] = [
+    Effort::Low,
+    Effort::Medium,
+    Effort::High,
+    Effort::Xhigh,
+    Effort::Max,
+];
 const NON_TEXT_TYPES: &[&str] = &[
     "asr",
     "audio",
@@ -49,6 +56,9 @@ pub struct CatalogModel {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub(crate) reasoning_efforts: Option<Vec<Effort>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    default_reasoning_effort: Option<Effort>,
     pub(crate) offline: bool,
     pub(super) input_usd_per_million: Option<String>,
     pub(super) output_usd_per_million: Option<String>,
@@ -486,6 +496,13 @@ fn parse_models(body: &Value, venice: bool, key: &str) -> Result<Vec<CatalogMode
             &Value::Null
         };
         let capabilities = &spec["capabilities"];
+        let reasoning_efforts = reasoning_efforts(capabilities);
+        let default_reasoning_effort = reasoning_efforts.as_ref().and_then(|_| {
+            let default = capabilities["defaultReasoningEffort"].as_str()?;
+            REASONING_EFFORTS
+                .into_iter()
+                .find(|effort| effort.cli_value() == default)
+        });
         let pricing = &spec["pricing"];
         // Venice nennt Preise für Textmodelle in USD je Million. Generisches /models legt
         // kein Preisfeld und keine Einheit fest. Staffelpreise sind keine festen Tarife.
@@ -505,7 +522,8 @@ fn parse_models(body: &Value, venice: bool, key: &str) -> Result<Vec<CatalogMode
             max_output: positive_tokens(&spec["maxCompletionTokens"]),
             tools: capabilities["supportsFunctionCalling"].as_bool(),
             vision: capabilities["supportsVision"].as_bool(),
-            reasoning_efforts: reasoning_efforts(id, venice, capabilities),
+            reasoning_efforts,
+            default_reasoning_effort,
             offline: spec["offline"].as_bool() == Some(true),
             input_usd_per_million: price("input"),
             output_usd_per_million: price("output"),
@@ -528,19 +546,20 @@ fn parse_models(body: &Value, venice: bool, key: &str) -> Result<Vec<CatalogMode
     Ok(models)
 }
 
-fn reasoning_efforts(id: &str, venice: bool, capabilities: &Value) -> Option<Vec<Effort>> {
-    if !venice {
+fn reasoning_efforts(capabilities: &Value) -> Option<Vec<Effort>> {
+    if capabilities["supportsReasoningEffort"].as_bool() == Some(false) {
         return None;
     }
-    let supports = capabilities["supportsReasoningEffort"].as_bool();
-    if supports == Some(false) {
-        return None;
-    }
-    if id == "deepseek-v4-1-flash-1214-unrestricted" {
-        // Für dieses Modell dokumentiert Venice low, high und max als Denkaufwand-Stufen.
-        return Some(vec![Effort::Low, Effort::High, Effort::Max]);
-    }
-    (supports == Some(true)).then_some(vec![Effort::Low, Effort::Medium, Effort::High])
+    let advertised = capabilities["reasoningEffortOptions"].as_array()?;
+    let efforts: Vec<Effort> = REASONING_EFFORTS
+        .into_iter()
+        .filter(|effort| {
+            advertised
+                .iter()
+                .any(|option| option.as_str() == Some(effort.cli_value()))
+        })
+        .collect();
+    (!efforts.is_empty()).then_some(efforts)
 }
 
 fn positive_tokens(value: &Value) -> Option<u32> {

@@ -5,7 +5,7 @@ import { Popover } from '@/components/Popover';
 import { rowKey, rowText } from '@/features/chat/commandMenuRows';
 import type { CommandRow, CommandSection } from '@/features/chat/commandMenuRows';
 import { problemShort } from '@/features/mcp/mcpTexts';
-import { EFFORT_LOCAL_NOTE, isLocalMode } from '@/lib/agentChoice';
+import { EFFORT_LOCAL_NOTE, hasEffort } from '@/lib/agentChoice';
 import type { Effort } from '@/lib/bindings/Effort';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
 import './CommandMenu.css';
@@ -26,6 +26,7 @@ interface CommandMenuProps {
   onClose: () => void;
   session: SessionSummary | null;
   onEffortChange: (effort: Effort) => void;
+  effort?: Effort;
   /** Die Stufen, die das Modell der Session anbietet; ohne Angabe alle. */
   efforts?: readonly Effort[] | undefined;
   /** Nur Skills im Menü: dann erklärt der leere Zustand, wo Skills liegen. */
@@ -47,6 +48,7 @@ export function CommandMenu({
   onClose,
   session,
   onEffortChange,
+  effort,
   efforts,
   isSkillsOnly,
   placement = 'above',
@@ -62,7 +64,7 @@ export function CommandMenu({
 
   function renderRow(row: CommandRow): ReactElement {
     if (row.kind === 'effort') {
-      if (session !== null && isLocalMode(session.operatingMode)) {
+      if (session !== null && !hasEffort(session.operatingMode, session.cloudChoice)) {
         return (
           <div key="effort" className="command-menu__effort command-menu__effort--off">
             <span className="command-menu__effort-title">Denkaufwand</span>
@@ -73,7 +75,12 @@ export function CommandMenu({
       return (
         <div key="effort" className="command-menu__effort">
           {session !== null && (
-            <EffortDots value={session.effort} onChange={onEffortChange} efforts={efforts} />
+            <EffortDots
+              value={effort ?? session.effort}
+              onChange={onEffortChange}
+              efforts={efforts}
+              modelName={session.cloudChoice?.modelId}
+            />
           )}
         </div>
       );

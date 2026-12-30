@@ -918,12 +918,12 @@ impl SessionRegistry {
         let target = station.as_ref().map_or(&inherited, |(_, _, target)| target);
         state.agent_model = agent_model.filter(|_| target.mode == inherited.mode);
         state.operating_mode = target.mode;
-        state.local_model = target.local_model.clone();
+        state.local_model = target
+            .local_model
+            .clone()
+            .filter(|_| target.cloud.is_none());
         if station.is_some() {
             state.cloud_choice = target.cloud.clone();
-        } else if inherited.cloud.is_some() {
-            // Neue Sessions brauchen eine eigene Cloud-Wahl, auch wenn sie die Betriebsart übernehmen.
-            state.local_model = None;
         }
         state.station_of = station.as_ref().map(|(id, _, _)| (*id).to_owned());
         state.target_locked = station.is_some();
@@ -945,11 +945,21 @@ impl SessionRegistry {
             state: Mutex::new(state),
             deleted: AtomicBool::new(false),
         });
-        let row = row_of(&session, &session.lock());
+        let mut state = session.lock();
         let saved = self.database.with(|connection| {
             let transaction =
                 connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-            session_rows::upsert(&transaction, &row)?;
+            // Neue Sessions erben das Cloud-Ziel, solange es im Katalog des Anbieters nutzbar ist.
+            if station.is_none()
+                && let Some(choice) = &inherited.cloud
+                && choice
+                    .reference(&transaction, &id, None)
+                    .and_then(|reference| reference.metadata_in(&transaction))
+                    .is_ok()
+            {
+                state.cloud_choice = Some(choice.clone());
+            }
+            session_rows::upsert(&transaction, &row_of(&session, &state))?;
             session_repositories::insert_in(&transaction, &id, &repositories)?;
             if let Some((_, station_id, target)) = &station {
                 if let Some(choice) = &target.cloud {
@@ -969,6 +979,7 @@ impl SessionRegistry {
             Ok(())
         });
         saved?;
+        drop(state);
         self.lock_sessions().insert(id, Arc::clone(&session));
         drop(projects);
         let summary = summarize(&session, &session.lock());

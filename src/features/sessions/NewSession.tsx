@@ -17,12 +17,13 @@ import { useAgentModels } from '@/features/agentmodels/useAgentModels';
 import { RepositoryPicker } from '@/features/repositories/RepositoryPicker';
 import { LiveModelPicker } from '@/features/sessions/LiveModelPicker';
 import { useModelProviders } from '@/features/sessions/useModelProviders';
+import { useProviderCatalog } from '@/features/sessions/useProviderCatalog';
 import { VoiceButton } from '@/features/voice/VoiceButton';
 import {
   choiceLabel,
   choiceParts,
-  CLOUD_TRANSFER_NOTE,
-  isLocalMode,
+  cloudEffort,
+  hasEffort,
   isTranslatorMode,
   NOTE_BEFORE_START,
 } from '@/lib/agentChoice';
@@ -93,19 +94,26 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
     (state) => state.pending[NEW_SESSION_KEY] ?? NO_ATTACHMENTS,
   );
   const removeAttachment = useAttachmentsStore((state) => state.remove);
-  const isLocal: boolean = isLocalMode(choice.operatingMode);
   const hasTranslator: boolean = isTranslatorMode(choice.operatingMode);
   const agentModels = useAgentModels(choice.operatingMode, hasTranslator);
   const claudeModels = useClaudeModelCatalog();
   const modelList: readonly AgentModel[] = agentModels.models?.models ?? NO_AGENT_MODELS;
   const chosenAgentModel: AgentModel | null = selectedAgentModel(modelList, choice.agentModel);
   const providers = useModelProviders(choice.cloudChoice !== null);
+  const catalog = useProviderCatalog(choice.cloudChoice?.providerId ?? null);
+  const cloudModel = catalog?.models.find(({ id }) => id === choice.cloudChoice?.modelId);
   const provider = providers?.find(({ id }) => id === choice.cloudChoice?.providerId);
   const cloudMissing = choice.cloudChoice !== null && providers !== null && provider === undefined;
   const shownAgent = choiceParts(choice, modelList, claudeModels, provider?.name);
-  const shownEffort: Effort = hasTranslator ? agentModelEffort(chosenAgentModel, effort) : effort;
-  // Lokale Modelle kennen keine Denkaufwand-Stufen.
-  const effortText: string | null = isLocal ? null : effortLabel(shownEffort);
+  const shownEffort: Effort = hasTranslator
+    ? agentModelEffort(chosenAgentModel, effort)
+    : cloudEffort(cloudModel, effort);
+  const efforts =
+    choice.cloudChoice === null
+      ? agentModelEfforts(chosenAgentModel)
+      : (cloudModel?.reasoningEfforts ?? []);
+  const showEffort = hasEffort(choice.operatingMode, choice.cloudChoice);
+  const effortText: string | null = showEffort ? effortLabel(shownEffort) : null;
   const modelButtonLabel = `Modell: ${shownAgent.engine} · ${shownAgent.model}${
     effortText === null ? '' : `, Denkaufwand ${effortText}`
   }`;
@@ -136,9 +144,9 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
     setOpenMenu(null);
   }
 
-  function changeAgent(next: AgentChoice, cloudEffort?: Effort): void {
+  function changeAgent(next: AgentChoice, pickedEffort?: Effort): void {
     setPickedAgent(next);
-    if (cloudEffort !== undefined) setEffort(cloudEffort);
+    if (pickedEffort !== undefined) setEffort(pickedEffort);
     closeMenu();
   }
 
@@ -185,7 +193,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
       choice.operatingMode,
       choice.localModel,
       choice.cloudChoice,
-      effort,
+      choice.cloudChoice === null ? effort : shownEffort,
       mode,
     )
       .then((created: ProjectCreated) => {
@@ -368,7 +376,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
                   value={choice}
                   lockedMode={null}
                   onChange={changeAgent}
-                  cloudEffort={effort}
+                  effort={effort}
                   onClose={closeMenu}
                   placement="below"
                   align="start"
@@ -393,13 +401,14 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
               {openMenu === 'mode' && (
                 <ModeMenu
                   mode={mode}
-                  effort={effort}
+                  effort={shownEffort}
                   onModeChange={setMode}
                   onEffortChange={setEffort}
                   onClose={closeMenu}
                   placement="below"
-                  showEffort={!isLocal}
-                  efforts={hasTranslator ? agentModelEfforts(chosenAgentModel) : undefined}
+                  showEffort={showEffort}
+                  efforts={efforts}
+                  modelName={choice.cloudChoice?.modelId}
                 />
               )}
             </div>
@@ -418,12 +427,8 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
               : `${repositoryCountLabel(repositoryIds.length)} · ${choiceLabel(choice, modelList, claudeModels)} · ${currentMode.label}`}
           </span>
         </div>
-        {choice.cloudChoice !== null && (
-          <p role="status">
-            {cloudMissing
-              ? 'Der gewählte Cloud-Anbieter wurde entfernt. Wähle ein neues Ziel.'
-              : `${provider?.name ?? 'Cloud'}. ${CLOUD_TRANSFER_NOTE}`}
-          </p>
+        {cloudMissing && (
+          <p role="status">Der gewählte Cloud-Anbieter wurde entfernt. Wähle ein neues Ziel.</p>
         )}
         {errorMessage !== null && (
           <p className="new-session__error" role="alert">

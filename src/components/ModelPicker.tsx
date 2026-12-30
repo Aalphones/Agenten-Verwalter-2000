@@ -27,8 +27,8 @@ import type { AgentChoice, AgentTab, LocalAgentMode, TranslatorMode } from '@/li
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
 import type { AgentModel } from '@/lib/bindings/AgentModel';
 import type { AgentModels } from '@/lib/bindings/AgentModels';
+import type { CatalogModel } from '@/lib/bindings/CatalogModel';
 import type { CloudChoice } from '@/lib/bindings/CloudChoice';
-import type { Effort } from '@/lib/bindings/Effort';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { ModelProvider } from '@/lib/bindings/ModelProvider';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
@@ -62,8 +62,7 @@ interface ModelPickerProps {
   lockedMode: OperatingMode | null;
   availability: AgentAvailability;
   providers: readonly ModelProvider[] | null;
-  onChange: (choice: AgentChoice, cloudEffort?: Effort) => void;
-  cloudEffort?: Effort | undefined;
+  onChange: (choice: AgentChoice, cloudModel?: CatalogModel) => void;
   onClose: () => void;
   placement: 'above' | 'below';
   align: 'start' | 'end';
@@ -84,7 +83,6 @@ export function ModelPicker({
   availability,
   providers,
   onChange,
-  cloudEffort,
   onClose,
   placement,
   align,
@@ -159,8 +157,7 @@ export function ModelPicker({
           providers={providers}
           selected={value.cloudChoice}
           locked={lockedMode !== null}
-          effort={cloudEffort}
-          onPick={(cloudChoice, effort): void => {
+          onPick={(cloudChoice, model): void => {
             onChange(
               {
                 ...value,
@@ -169,7 +166,7 @@ export function ModelPicker({
                 localModel: null,
                 cloudChoice,
               },
-              effort,
+              model,
             );
           }}
         />

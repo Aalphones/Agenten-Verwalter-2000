@@ -2,14 +2,41 @@ import type { ComponentProps, ReactElement } from 'react';
 import { ModelPicker } from '@/components/ModelPicker';
 import { useAgentAvailability } from '@/features/sessions/useAgentAvailability';
 import { useModelProviders } from '@/features/sessions/useModelProviders';
+import { cloudEffort } from '@/lib/agentChoice';
+import type { AgentChoice } from '@/lib/agentChoice';
 import type { AgentAvailability } from '@/lib/bindings/AgentAvailability';
+import type { Effort } from '@/lib/bindings/Effort';
 
-type LiveModelPickerProps = Omit<ComponentProps<typeof ModelPicker>, 'availability' | 'providers'>;
+interface LiveModelPickerProps extends Omit<
+  ComponentProps<typeof ModelPicker>,
+  'availability' | 'providers' | 'onChange'
+> {
+  effort?: Effort | undefined;
+  onChange: (choice: AgentChoice, cloudEffort?: Effort) => void;
+}
 
 /** Das Modellmenü mit der Verfügbarkeit des Core. Das Menü hängt erst beim Öffnen ein, damit
  *  fragt jedes Öffnen neu nach. */
-export function LiveModelPicker(props: LiveModelPickerProps): ReactElement {
+export function LiveModelPicker({
+  effort,
+  onChange,
+  ...props
+}: LiveModelPickerProps): ReactElement {
   const availability: AgentAvailability = useAgentAvailability(props.value.operatingMode);
   const providers = useModelProviders(props.place !== 'settings');
-  return <ModelPicker {...props} availability={availability} providers={providers} />;
+  return (
+    <ModelPicker
+      {...props}
+      availability={availability}
+      providers={providers}
+      onChange={(choice, cloudModel): void => {
+        onChange(
+          choice,
+          cloudModel !== undefined && effort !== undefined
+            ? cloudEffort(cloudModel, effort)
+            : undefined,
+        );
+      }}
+    />
+  );
 }
