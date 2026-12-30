@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf · Cloud-Modelle und MCP-Anmeldung</title>
+<style>
+/* Tokens: hell = app theme.css, dunkel = der Skin aus deinen Screenshots */
+:root{
+  --bg-base:#ffffff;--bg-sidebar:#f8f8f8;--bg-surface:#ffffff;--bg-popover:#ffffff;--bg-hover:#f0f0f0;--bg-selected:#e4e6f1;
+  --border-subtle:#e5e5e5;--border:#cecece;--fg:#3c3c3c;--fg-2:#555555;--fg-muted:#646464;--accent:#a8461f;--on-accent:#ffffff;
+  --accent-subtle:rgba(196,87,47,.10);--accent-text:#a8461f;--ok:#146c33;--run:#2563eb;--wait:#8a5700;--wait-subtle:rgba(138,87,0,.10);
+  --err:#c23029;--scrim:rgba(0,0,0,.32);--toggle-off:#c8c8c8;--toggle-on:#c4572f;--on-toggle:#ffffff;--shadow:0 10px 30px rgb(0 0 0 / .14);
+  --sans:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;--mono:'Cascadia Code','Cascadia Mono',Consolas,ui-monospace,monospace;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg-base:#1b201f;--bg-sidebar:#141817;--bg-surface:#202524;--bg-popover:#232827;--bg-hover:#2d3331;--bg-selected:#383f3c;
+  --border-subtle:#2f3634;--border:#414947;--fg:#dde2e0;--fg-2:#c0c7c4;--fg-muted:#a7b0ad;--accent:#5fbf7f;--on-accent:#0c2014;
+  --accent-subtle:rgba(95,191,127,.16);--accent-text:#82d29c;--ok:#5fbf7f;--run:#5b9dff;--wait:#f2b33d;--wait-subtle:rgba(242,179,61,.12);
+  --err:#f47067;--scrim:rgba(0,0,0,.55);--toggle-off:#4a524f;--toggle-on:#5fbf7f;--on-toggle:#f5f5f5;--shadow:0 10px 30px rgb(0 0 0 / .45);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;scrollbar-color:var(--border) transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg-base);color:var(--fg);font:13px/1.45 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+button,input[type],select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none !important}
+.muted{color:var(--fg-muted)}
+.mono{font-family:var(--mono)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Entwurfsleiste (nicht Teil der App) */
+.proto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 12px;background:var(--bg-sidebar);border-bottom:1px dashed var(--border)}
+.proto strong{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-muted)}
+.proto nav{display:flex;flex-wrap:wrap;gap:4px}
+.proto button{min-height:28px;padding:0 10px;border:1px solid var(--border);border-radius:999px;background:transparent;font-size:12px}
+.proto button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.proto .end{margin-left:auto;display:flex;gap:4px}
+.proto-info{padding:8px 16px 10px;background:var(--bg-sidebar);border-bottom:1px dashed var(--border);font-size:12px;color:var(--fg-2);max-height:34vh;overflow:auto}
+.proto-info ul{margin:4px 0 0;padding-left:18px}
+
+/* App: Chat */
+.app{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column}
+.session-head{display:flex;gap:10px;align-items:center;min-height:42px;padding:0 20px;border-bottom:1px solid var(--border-subtle)}
+.session-head b{font-weight:600}
+.chat{flex:1;min-height:0;overflow:auto;padding:20px 32px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:720px}
+.msg.user{align-self:flex-end;background:var(--bg-hover);border-radius:10px;padding:8px 12px}
+.composer{padding:6px 32px 18px}
+.box{position:relative;border:1px solid var(--border);border-radius:10px;background:var(--bg-surface)}
+.box textarea{width:100%;min-height:52px;padding:11px 14px 4px;border:0;background:transparent;resize:none;font-size:13.5px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 6px 6px}
+.bar .end{margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--fg-2)}
+.chip:hover,.chip[aria-expanded="true"]{background:var(--bg-hover)}
+.model-chip{color:var(--fg);font-size:12px;border-radius:15px;max-width:100%}
+.model-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.send{width:30px;height:30px;border:0;border-radius:6px;background:var(--accent);color:var(--on-accent)}
+.anchor{position:relative;min-width:0}
+
+/* Popover */
+.popover{position:absolute;z-index:10;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:1px;padding:4px;max-height:min(70vh,520px);overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg-popover);box-shadow:var(--shadow)}
+.popover.models{left:0;width:360px}
+.popover.modes{right:0;width:430px}
+.phead{display:flex;padding:6px 10px;font-size:12px;color:var(--fg-muted)}
+.phead span{flex:1}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;margin:2px 6px 4px;padding:2px;border:1px solid var(--border-subtle);border-radius:8px}
+.tabs button{flex:1;min-height:26px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg-2);font-weight:500}
+.tabs button[aria-selected="true"]{background:var(--bg-selected);color:var(--fg)}
+.section{padding:8px 10px 2px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-muted)}
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:5px 10px;border:0;border-radius:5px;background:transparent;text-align:left}
+.row:hover,.row[aria-checked="true"]{background:var(--bg-hover)}
+.row .text{flex:1;min-width:0;display:flex;flex-direction:column}
+.row .name{font-weight:500;overflow-wrap:anywhere}
+.row .hint{font-size:12px;color:var(--fg-muted)}
+.browse{margin:6px;min-height:34px;border:1px solid var(--border);border-radius:6px;background:transparent;display:flex;align-items:center;justify-content:center;gap:8px}
+.browse:hover{background:var(--bg-hover)}
+.pfoot{margin-top:3px;padding:7px 10px 5px;border-top:1px solid var(--border-subtle);font-size:12px;color:var(--fg-muted)}
+.mode{display:flex;gap:12px;width:100%;padding:8px 10px;border:0;border-radius:6px;background:transparent;text-align:left}
+.mode:hover,.mode[aria-checked="true"]{background:var(--bg-hover)}
+.mode .ico{width:18px;font-family:var(--mono)}
+.mode .text{flex:1;display:flex;flex-direction:column;gap:2px}
+.mode .name{font-weight:500}
+.mode .hint{font-size:12px;color:var(--fg-muted)}
+.effort{display:flex;align-items:center;gap:12px;margin-top:3px;padding:8px 10px 6px;border-top:1px solid var(--border-subtle)}
+.effort .title{flex:1}
+.dots{display:flex;align-items:center;padding:3px 6px;border-radius:999px;background:var(--bg-hover)}
+.dots button{display:flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;background:transparent}
+.dots i{width:5px;height:5px;border-radius:50%;background:var(--fg-muted)}
+.dots i.max{background:var(--accent)}
+.dots button[aria-pressed="true"] i{width:12px;height:12px;background:var(--fg)}
+
+/* Dialog */
+.scrim{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--scrim)}
+.dialog{display:flex;flex-direction:column;width:680px;max-width:100%;max-height:100%;overflow:hidden;border:1px solid var(--border);border-radius:10px;background:var(--bg-popover);box-shadow:var(--shadow)}
+.dialog.wide{width:900px;height:100%;max-height:720px}
+.dhead{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 12px 20px}
+.dhead .heading{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dhead h2{margin:0;font-size:15px;font-weight:600}
+.dhead .sub{font-size:12px;color:var(--fg-muted)}
+.iconbtn{display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--fg-2)}
+.iconbtn:hover:not(:disabled){background:var(--bg-hover);color:var(--fg)}
+.iconbtn:disabled{opacity:.45}
+.iconbtn.danger:hover{color:var(--err)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:transparent;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--bg-hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.primary:hover{background:var(--accent);filter:brightness(1.07)}
+.btn.small{min-height:26px;padding:0 10px;font-size:12px}
+.btn.quiet{border-color:transparent}
+.linkbtn{padding:0;border:0;background:none;color:var(--accent-text);font-size:12px;text-decoration:underline;text-underline-offset:2px}
+.dfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px 10px 20px;border-top:1px solid var(--border-subtle)}
+.dfoot .info{flex:1;min-width:180px;font-size:12px;color:var(--fg-muted)}
+.input{width:100%;min-width:0;height:30px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg-base)}
+.input::placeholder{color:var(--fg-muted)}
+select.input{padding-right:4px}
+
+/* Modellkatalog */
+.cat-tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 8px}
+.cat-tools .search{flex:1 1 260px}
+.cat-tools select{width:auto;flex:0 0 auto}
+.filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 20px 10px}
+.filters button[aria-pressed]{min-height:26px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:transparent;font-size:12px}
+.filters button[aria-pressed="true"]{background:var(--accent-subtle);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+.filters .count{margin-left:auto;font-size:12px;color:var(--fg-muted)}
+.cat-body{flex:1;min-height:0;display:grid;grid-template-columns:170px minmax(0,1fr);border-top:1px solid var(--border-subtle)}
+.families{overflow:auto;padding:8px 8px 8px 12px;border-right:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:1px}
+.families button{display:flex;gap:8px;min-height:28px;align-items:center;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg-2);text-align:left}
+.families button span{flex:1}
+.families button small{color:var(--fg-muted)}
+.families button[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg);font-weight:600}
+.family-select{display:none}
+.list{overflow:auto;min-height:0;padding:4px 10px 8px}
+.model{border-bottom:1px solid var(--border-subtle)}
+.model-line{display:grid;grid-template-columns:minmax(0,1fr) 64px 108px 116px;align-items:center;gap:10px;padding:6px 6px}
+.model-open{display:flex;flex-direction:column;gap:2px;min-width:0;padding:2px 4px;border:0;border-radius:6px;background:transparent;text-align:left}
+.model-open:hover{background:var(--bg-hover)}
+.model-title{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:600}
+.model-id{font:11px/1.4 var(--mono);color:var(--fg-muted);overflow-wrap:anywhere}
+.tag{padding:0 6px;border:1px solid var(--border);border-radius:4px;font-size:11px;font-weight:400;color:var(--fg-2)}
+.tag.std{border-color:var(--accent);color:var(--accent-text);font-weight:600}
+.num{font-size:12px;text-align:right;color:var(--fg-2);white-space:nowrap}
+.num small{display:block;color:var(--fg-muted);font-size:11px}
+.pick{justify-self:end}
+.model.off .model-title,.model.off .num{color:var(--fg-muted)}
+.model.current{background:var(--accent-subtle)}
+.detail{padding:2px 10px 10px;font-size:12px;color:var(--fg-2)}
+.detail p{margin:0 0 6px;max-width:70ch}
+.detail dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 12px;margin:0}
+.detail dt{color:var(--fg-muted)}
+.detail dd{margin:0}
+.state{padding:28px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;color:var(--fg-2)}
+.skeleton{height:44px;margin:6px 0;border-radius:8px;background:var(--bg-hover)}
+
+/* Einstellungen */
+.settings-head{display:flex;align-items:center;gap:16px;min-height:48px;padding:0 20px;border-bottom:1px solid var(--border-subtle)}
+.settings-head h1{margin:0;font-size:13.5px;font-weight:600}
+.settings{flex:1;min-height:0;display:grid;grid-template-columns:216px minmax(0,1fr)}
+.settings nav{padding:12px;background:var(--bg-sidebar);border-right:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:2px}
+.settings nav div{padding:6px 10px;border-radius:6px}
+.settings nav div.on{background:var(--bg-selected);font-weight:600}
+.settings nav small{display:block;color:var(--fg-muted);font-weight:400}
+.settings main{overflow:auto;padding:20px 24px;max-width:780px}
+.stitle{margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-muted)}
+.srow{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:center;padding:8px 0;border-top:1px solid var(--border-subtle)}
+.srow.stacked{grid-template-columns:minmax(0,1fr)}
+.provider{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:8px}
+.provider-top{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.provider-top .details{display:grid;color:var(--fg-2);font-size:12.5px}
+.provider-top .details strong{color:var(--fg);font-size:13px}
+.actions{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
+.default-line{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-top:8px;border-top:1px solid var(--border-subtle)}
+.default-line label{font-weight:600}
+.default-btn{display:flex;align-items:center;gap:10px;min-height:34px;padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:transparent;text-align:left}
+.default-btn:hover{background:var(--bg-hover)}
+
+/* MCP */
+.mcp-tools{display:flex;gap:8px;padding:0 20px 12px}
+.agent{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:12px;color:var(--fg-2)}
+.agent i{width:8px;height:8px;border:1.5px solid var(--fg-muted);border-radius:50%}
+.mcp-list{flex:1;min-height:0;overflow:auto;padding:0 14px 12px}
+.group-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;padding:10px 6px 6px}
+.group-head h3{margin:0;font-size:12px;font-weight:600;color:var(--fg-2)}
+.group-head .where{margin-left:auto;font:11px var(--mono);color:var(--fg-muted)}
+.servers{display:flex;flex-direction:column;gap:6px}
+.server{border:1px solid var(--border-subtle);border-radius:8px}
+.server.open{border-color:var(--border);background:var(--bg-hover)}
+.server-head{display:grid;grid-template-columns:minmax(0,1fr) 118px auto 60px;align-items:center;gap:6px;padding:4px 8px 4px 4px}
+.server-toggle{display:flex;align-items:center;gap:10px;min-width:0;min-height:40px;padding:4px 6px;border:0;border-radius:6px;background:transparent;text-align:left}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--fg-muted)}
+.dot.ok{background:var(--ok);border-color:var(--ok)}
+.dot.auth{background:var(--wait);border-color:var(--wait)}
+.dot.busy{background:var(--run);border-color:var(--run)}
+.server-toggle .text{display:flex;flex-direction:column;min-width:0}
+.server-toggle .name{font:600 13.5px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.server-toggle .meta{font-size:12px;color:var(--fg-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status{font-size:12.5px;text-align:right;color:var(--fg-muted);white-space:nowrap}
+.status.ok{color:var(--ok)}
+.status.auth{color:var(--wait)}
+.status.busy{color:var(--run)}
+.server-actions{display:flex;justify-content:flex-end;align-items:center;gap:2px}
+.switch{position:relative;justify-self:end;width:54px;height:20px;padding:0;border:0;border-radius:999px;background:var(--toggle-on)}
+.switch::after{content:'';position:absolute;top:3px;right:3px;width:14px;height:14px;border-radius:50%;background:var(--on-toggle)}
+.server-body{padding:4px 14px 12px 34px;font-size:12.5px}
+.facts{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 10px;margin:0 0 10px}
+.facts dt{color:var(--fg-muted)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+.tools{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+.tools li{padding:1px 6px;border:1px solid var(--border);border-radius:4px;font:11.5px var(--mono)}
+.form{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:2px 20px 16px}
+.form>*{flex:none}
+.label{display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:var(--fg-2)}
+.note{display:block;margin-top:4px;font-size:11.5px;color:var(--fg-muted)}
+.scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.scope{display:flex;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:12.5px}
+.scope:has([type="radio"]:checked){border-color:var(--accent);background:var(--accent-subtle)}
+.scope b{display:block}
+.scope small{display:block;color:var(--fg-muted)}
+.scope [type="radio"]{margin:3px 0 0;accent-color:var(--accent)}
+.segments{display:inline-flex;align-self:flex-start;flex-wrap:wrap;overflow:hidden;border:1px solid var(--border);border-radius:6px}
+.segments button{min-height:28px;padding:0 12px;border:0;border-left:1px solid var(--border);background:transparent;font-size:12.5px}
+.segments button:first-child{border-left:0}
+.segments button[aria-pressed="true"]{background:var(--accent-subtle);color:var(--accent-text);font-weight:600}
+.columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;align-items:start}
+.authbox{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:8px}
+.authrow{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.ok-text{color:var(--ok)}
+.run-text{color:var(--run)}
+
+@media (max-width:900px){
+  .popover.modes,.popover.models{position:fixed;left:8px;right:8px;bottom:8px;width:auto;max-height:80vh;z-index:45}
+  .cat-body{grid-template-columns:minmax(0,1fr)}
+  .families{display:none}
+  .family-select{display:block}
+  .settings{grid-template-columns:minmax(0,1fr)}
+  .settings nav{display:none}
+}
+@media (max-width:600px){
+  .proto .end{margin-left:0}
+  .proto button{min-height:40px}
+  .chat,.composer{padding-left:12px;padding-right:12px}
+  .scrim{padding:0;align-items:flex-end}
+  .dialog,.dialog.wide{width:100%;height:auto;max-height:92%;border-width:1px 0 0;border-radius:14px 14px 0 0}
+  .dialog.wide{height:92%}
+  .btn,.input,.chip,.send,.tabs button,.filters button[aria-pressed],.segments button,.default-btn,.linkbtn{min-height:40px}
+  .btn.small{min-height:40px}
+  .input{height:40px}
+  .iconbtn,.send{width:40px;height:40px}
+  .dots button{width:40px;height:40px}
+  .model-line{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
+  .model-line .num{text-align:left;padding-left:4px}
+  .pick{grid-column:2;grid-row:1}
+  .server-head{grid-template-columns:minmax(0,1fr) 60px}
+  .server-head .status{display:none}
+  .server-actions{grid-column:1/-1;grid-row:2;justify-content:flex-start;padding-left:24px;flex-wrap:wrap}
+  .switch{grid-column:2;grid-row:1}
+  .scopes,.columns{grid-template-columns:minmax(0,1fr)}
+  .srow{grid-template-columns:minmax(0,1fr)}
+  .facts{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</head>
+<body>
+<div class="proto">
+  <strong>Entwurf</strong>
+  <nav aria-label="Bildschirme">
+    <button type="button" data-screen="chat">1 · Eingabeleiste</button>
+    <button type="button" data-screen="catalog">2 · Modellsuche</button>
+    <button type="button" data-screen="settings">3 · Einstellungen</button>
+    <button type="button" data-screen="mcp">4 · MCP-Server</button>
+  </nav>
+  <div class="end">
+    <button type="button" id="info-toggle" aria-expanded="false">Was ändert sich?</button>
+    <button type="button" id="theme-toggle">Hell / Dunkel</button>
+  </div>
+</div>
+<div class="proto-info hidden" id="proto-info"></div>
+<div class="app" id="app"></div>
+
+<script>
+const MODELS = [{"id":"gemini-4-carbon","n":"Gemini 4 Carbon","f":"Gemini","c":1000000,"o":65536,"pi":5,"po":25,"pc":0.25,"v":true,"k":false,"e":["low","medium","high"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1794268800,"d":"Gemini 4 Carbon is Google's frontier model for long-horizon agentic work across software engineering, scientific reasoning, and cybersecurity defense, with a unified 1M token context window and deeper tunable thinking than Gemini 4 Argon."},{"id":"gemini-4-argon","n":"Gemini 4 Argon","f":"Gemini","c":1000000,"o":65536,"pi":5,"po":25,"pc":0.25,"v":true,"k":false,"e":["low","medium","high"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1791849600,"d":"Gemini 4 Argon is Google's frontier model for complex workflows across software engineering, enterprise knowledge work, and cybersecurity defense, with a unified 1M token context window and tunable thinking."},{"id":"gemini-4-neon","n":"Gemini 4 Neon","f":"Gemini","c":1000000,"o":65536,"pi":3.75,"po":18.75,"pc":0.1875,"v":true,"k":false,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1795046400,"d":"Gemini 4 Neon is Google's low-latency model for coding, multi-step reasoning, and multimodal understanding in agentic workflows, with a unified 1M token context window and tunable thinking."},{"id":"gemini-4-hydrogen","n":"Gemini 4 Hydrogen","f":"Gemini","c":1000000,"o":65536,"pi":1.875,"po":9.375,"pc":0.09375,"v":true,"k":false,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1794614400,"d":"Gemini 4 Hydrogen is Google's fast, efficient model for coding and agentic work, with a unified 1M token context window and tunable thinking."},{"id":"gemini-helium","n":"Gemini Helium","f":"Gemini","c":1000000,"o":65536,"pi":1.875,"po":9.375,"pc":0.09375,"v":true,"k":false,"e":["low","medium","high","xhigh"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1797552000,"d":"Gemini Helium is Google's fast, efficient model for coding and agentic work, with a unified 1M token context window and tunable thinking."},{"id":"gemini-3-6-flash","n":"Gemini 3.6 Flash","f":"Gemini","c":1000000,"o":65536,"pi":0.9375,"po":4.6875,"pc":0.09375,"v":true,"k":false,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1783555200,"d":"Gemini 3.6 Flash, the successor to Gemini 3.5 Flash, is a high speed, high value thinking model with 1M context, designed for agentic workflows, multi-turn chat, and coding assistance. It delivers near Pro level reasoning with substantially lower latency."},{"id":"gemini-3-7-flash","n":"Gemini 3.7 Flash","f":"Gemini","c":1000000,"o":65536,"pi":0.9375,"po":4.6875,"pc":0.09375,"v":true,"k":false,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1786665600,"d":"Gemini 3.7 Flash, the successor to Gemini 3.6 Flash, is built for complex coding, agentic workflows, and reliable multi-step execution, with 1M context and tunable thinking."},{"id":"gemini-3-8-flash","n":"Gemini 3.8 Flash","f":"Gemini","c":1000000,"o":65536,"pi":0.9375,"po":4.6875,"pc":0.09375,"v":true,"k":false,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1788307200,"d":"Gemini 3.8 Flash, the successor to Gemini 3.7 Flash, is built for complex coding, agentic workflows, and reliable multi-step execution, with 1M context and tunable thinking."},{"id":"gemini-3-5-flash-lite","n":"Gemini 3.5 Flash-Lite","f":"Gemini","c":1000000,"o":65536,"pi":0.375,"po":3.125,"pc":0.0375,"v":true,"k":false,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1783555200,"d":"Gemini 3.5 Flash-Lite is the fastest, most cost-efficient Gemini 3.5 model with 1M context, ideal for everyday questions, summarization, and lightweight coding tasks."},{"id":"z-ai-glm-5-3","n":"GLM 5.3","f":"GLM","c":1000000,"o":131072,"pi":1.75,"po":5.5,"pc":0.325,"v":false,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1787011200,"d":"GLM-5.3 is a large-scale reasoning model from Z.ai, built for complex software engineering and long-horizon agent tasks. It supports text input and output with a 1M-token context window, and improves on GLM-5.2 in coding and in the balance between performance and token efficiency."},{"id":"z-ai-glm-5-3-flash","n":"GLM 5.3 Flash","f":"GLM","c":1048576,"o":131072,"pi":0.15,"po":0.5,"pc":0.03,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1787270400,"d":"GLM-5.3 Flash is a reasoning model designed for coding, sustained agentic work, and production workloads. It is suited for long-horizon software engineering, complex reasoning, and workflows that combine text with visual context."},{"id":"z-ai-glm-5-4","n":"GLM 5.4","f":"GLM","c":1000000,"o":131072,"pi":1.4,"po":4.4,"pc":0.26,"v":true,"k":true,"e":["low","high","max"],"ed":"max","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1795392000,"d":"GLM-5.4 is Z.ai's latest flagship and first Loop Transformer, built for generalized coding with native vision, a 1M-token context window, and configurable thinking effort."},{"id":"zai-org-glm-5-2","n":"GLM 5.2","f":"GLM","c":1000000,"o":131072,"pi":1.4,"po":4.4,"pc":0.26,"v":false,"k":true,"e":["high","max"],"ed":"max","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1781568000,"d":"GLM-5.2, the successor to GLM-5.1, is a large language model developed by Z.ai, featuring significantly enhanced reasoning capabilities, improved instruction following, and support for multiple languages. Supports a longer context window than GLM-5.1 for processing extensive text and detailed analysis with fast infe…"},{"id":"z-ai-glm-5v-turbo","n":"GLM 5V Turbo","f":"GLM","c":200000,"o":32768,"pi":1.5,"po":5,"pc":0.3,"v":true,"k":true,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1775001600,"d":"GLM-5V-Turbo is Z.ai's first native multimodal agent foundation model, built for vision-based coding and agent-driven tasks with image and text inputs."},{"id":"olafangensan-glm-4.7-flash-heretic","n":"GLM 4.7 Flash Heretic","f":"Weitere","c":200000,"o":24000,"pi":0.035,"po":0.2,"pc":0.0175,"v":false,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":true,"p":"private","b":false,"off":false,"cr":1770163200,"d":"GLM-4.7-Flash-Heretic is an unrestricted experimental variant of GLM-4.7-Flash, optimized for creative freedom and unfiltered dialogue with fast inference speed."},{"id":"zai-org-glm-4.6","n":"GLM 4.6","f":"GLM","c":198000,"o":16384,"pi":0.43,"po":1.75,"pc":0.08,"v":false,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1711929600,"d":"GLM-4.6 is a large language model developed by Z.ai, featuring strong reasoning capabilities and support for multiple languages. Supports a large context window for processing extensive text and detailed analysis."},{"id":"zai-org-glm-4.7","n":"GLM 4.7","f":"GLM","c":198000,"o":16384,"pi":0.4,"po":1.75,"pc":0.08,"v":false,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1766534400,"d":"GLM-4.7, the successor to GLM-4.6, is a large language model developed by Z.ai, featuring strong reasoning capabilities and support for multiple languages. Supports a large context window for processing extensive text and detailed analysis."},{"id":"venice-uncensored-1-2","n":"Venice Unrestricted 1.2","f":"Weitere","c":128000,"o":8192,"pi":0.1,"po":0.45,"pc":null,"v":true,"k":false,"e":[],"ed":null,"t":true,"u":true,"p":"private","b":false,"off":false,"cr":1775001600,"d":"Venice Unrestricted 1.2 is designed for maximum creative freedom and authentic interaction. Built for open-ended exploration, roleplay, and unfiltered dialogue with improved capabilities over 1.1."},{"id":"venice-uncensored-role-play","n":"Venice Role Play Unrestricted","f":"Weitere","c":128000,"o":4096,"pi":0.25,"po":1,"pc":null,"v":true,"k":false,"e":[],"ed":null,"t":true,"u":true,"p":"private","b":false,"off":false,"cr":1771545600,"d":"Optimized for creative roleplay scenarios with maximum freedom. Designed for immersive storytelling, character interactions, and open-ended creative writing."},{"id":"qwen-4-max","n":"Qwen 4 Max","f":"Qwen","c":262144,"o":65536,"pi":1.875,"po":5.625,"pc":0.09375,"v":true,"k":true,"e":["low","medium","high","xhigh"],"ed":"xhigh","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1794794400,"d":"Qwen 4 Max is the flagship model of the Qwen 4 series. It accepts text and image input, thinks by default with adjustable reasoning effort, and supports a 262K-token context window."},{"id":"qwen-4-35b-a3b","n":"Qwen 4 35B A3B","f":"Qwen","c":500000,"o":65536,"pi":0.04,"po":0.3,"pc":null,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":true,"off":false,"cr":1796342400,"d":"Qwen 4 35B A3B is a native vision-language mixture-of-experts model with 35B total parameters and ~3B active per token. Strong at agentic coding, STEM reasoning, and tool use, with image and video understanding and a 500K-token context window."},{"id":"qwen-3-8-2-4t-a95b","n":"Qwen 3.8 2.4T","f":"Qwen","c":262144,"o":65536,"pi":2,"po":6,"pc":0.25,"v":false,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1786492800,"d":"Qwen 3.8 2.4T is Alibaba's open-weight 2.4-trillion-parameter MoE model (95B active), with major gains in software engineering, research, and long-horizon agentic tasks. It is text-only, requires thinking mode, and supports a 262K-token context window."},{"id":"qwen-3-8-max","n":"Qwen 3.8 Max","f":"Qwen","c":1000000,"o":131072,"pi":2.5,"po":7.5,"pc":0.3125,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1784678400,"d":"Qwen 3.8 Max is Alibaba's flagship 2.4-trillion-parameter MoE model, with major gains over Qwen 3.7 Max in software engineering and office-productivity workflows and strong long-horizon, multi-agent performance. It accepts both text and vision-language input (images and video), operates in thinking mode only, and su…"},{"id":"qwen-3-8-27b","n":"Qwen 3.8 27B","f":"Qwen","c":262144,"o":65536,"pi":0.225,"po":1.6,"pc":null,"v":true,"k":true,"e":["low","medium","xhigh"],"ed":"xhigh","t":true,"u":true,"p":"private","b":true,"off":false,"cr":1786924800,"d":"Qwen 3.8 27B is a native vision-language dense model with 27B parameters. It improves coding, professional work, research, and long-horizon agentic tasks, with flexible thinking control and image and video understanding. It supports a native 262K-token context window."},{"id":"qwen-3-8-flash","n":"Qwen 3.8 Flash","f":"Qwen","c":1000000,"o":131072,"pi":0.14,"po":0.49,"pc":0.014,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1788998400,"d":"Qwen 3.8 Flash is a multimodal model in the Qwen family, pairing strong reasoning and generation with remarkable speed. It natively supports a 1M-token context window, so it can process long documents, entire codebases, and complex conversations in a single pass. It excels at coding assistance, agentic workflows, an…"},{"id":"qwen-3-7-max","n":"Qwen 3.7 Max","f":"Qwen","c":1000000,"o":65536,"pi":2.7,"po":8.05,"pc":0.27,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1779408000,"d":"Qwen 3.7 Max is the largest model in the Qwen 3.7 series, with deep thinking, function calling, prompt caching, and multimodal input support for images and video. It excels at programming, office and productivity tasks, and long-running autonomous agent workflows."},{"id":"qwen-3-7-plus","n":"Qwen 3.7 Plus","f":"Qwen","c":1000000,"o":65536,"pi":0.5,"po":2,"pc":0.05,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1780358400,"d":"Qwen 3.7 Plus, the successor to Qwen 3.6 Plus, is a reasoning model from Alibaba with exceptional performance across coding, reasoning, and general knowledge tasks. Features mixed reasoning, function calling, and multimodal input support."},{"id":"qwen-3-6-plus","n":"Qwen 3.6 Plus Unrestricted","f":"Qwen","c":1000000,"o":65536,"pi":0.3125,"po":1.875,"pc":0.03125,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":true,"p":"anonymized","b":false,"off":false,"cr":1775433600,"d":"Qwen 3.6 Plus Unrestricted is an unrestricted variant of Alibaba's Qwen 3.6 Plus, a reasoning model with exceptional performance across coding, reasoning, and general knowledge tasks. Features mixed reasoning, function calling, and multimodal input support."},{"id":"qwen3-6-27b","n":"Qwen 3.6 27B","f":"Qwen","c":256000,"o":65536,"pi":0.32,"po":3.2,"pc":null,"v":true,"k":true,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1776988800,"d":"The Qwen 3.6 27B native vision-language dense model builds upon the 3.5-27B version, with key improvements in agentic coding capabilities and enhanced STEM reasoning and inference skills. In the vision modality, it demonstrates significant advances in spatial intelligence, object localization, and detection, while v…"},{"id":"qwen3-6-35b-a3b","n":"Qwen 3.6 35B A3B","f":"Qwen","c":256000,"o":65536,"pi":0.1,"po":1,"pc":null,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":true,"off":false,"cr":1784505600,"d":"Qwen 3.6 35B A3B is a fast mixture-of-experts model with 35B total parameters and ~3B active per token. Strong at agentic coding, STEM reasoning, and tool use, with a native 256K context window."},{"id":"qwen3-5-397b-a17b","n":"Qwen 3.5 397B","f":"Qwen","c":128000,"o":32768,"pi":0.75,"po":4.5,"pc":null,"v":true,"k":true,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1771200000,"d":"Qwen 3.5 is a reasoning model from Alibaba featuring a 397B parameter Mixture-of-Experts architecture with 17B active parameters. It excels at complex reasoning, coding, and general knowledge tasks."},{"id":"qwen3-5-35b-a3b","n":"Qwen 3.5 35B A3B","f":"Qwen","c":256000,"o":16384,"pi":0.15,"po":1,"pc":0.05,"v":true,"k":true,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1771977600,"d":"Qwen 3.5 35B A3B is a highly efficient MoE model with 35B total parameters and only 3B active parameters. It surpasses the larger Qwen3-235B-A22B while being 6.7x smaller, excelling at reasoning, coding, and general knowledge tasks."},{"id":"qwen3-235b-a22b-instruct-2507","n":"Qwen 3 235B A22B Instruct 2507","f":"Qwen","c":128000,"o":16384,"pi":0.15,"po":0.75,"pc":null,"v":false,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1745903059,"d":"Answers directly, without a reasoning step. Built for in-depth research and handling long, complex documents. Ideal for technical work and high-precision tasks."},{"id":"qwen3-next-80b","n":"Qwen 3 Next 80b","f":"Qwen","c":256000,"o":16384,"pi":0.35,"po":1.9,"pc":null,"v":false,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1745903059,"d":"Optimized for speed and efficiency."},{"id":"qwen3-vl-235b-a22b","n":"Qwen3 VL 235B","f":"Qwen","c":128000,"o":16384,"pi":0.21,"po":1.9,"pc":0.1,"v":true,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1768521600,"d":"Qwen3-VL 235B vision-language model with MoE architecture. The largest model in the Qwen3-VL series, with superior visual perception, OCR, and multimodal reasoning."},{"id":"qwen3-coder-480b-a35b-instruct-turbo","n":"Qwen 3 Coder 480B Turbo","f":"Qwen","c":256000,"o":65536,"pi":0.35,"po":1.5,"pc":0.04,"v":false,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1769472000,"d":"Turbo variant of Qwen3 Coder 480B, optimized for faster inference on code tasks."},{"id":"google-gemma-4-26b-a4b-it","n":"Google Gemma 4 26B A4B Instruct","f":"Gemma","c":256000,"o":16384,"pi":0.13,"po":0.4,"pc":0.05,"v":true,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1775088000,"d":"Gemma 4 26B A4B is a Mixture-of-Experts model from Google DeepMind with 26B total parameters and only 4B active per token, offering fast inference at high quality. It handles text, image, and video input, supports 256K context, function calling, and reasoning with configurable thinking modes."},{"id":"google-gemma-4-31b-it","n":"Google Gemma 4 31B Instruct","f":"Gemma","c":256000,"o":16384,"pi":0.12,"po":0.36,"pc":0.05,"v":true,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1775174400,"d":"Gemma 4 31B is a dense model from Google DeepMind with 31B parameters, delivering frontier-level reasoning performance. It handles text, image, and video input, supports 256K context, function calling, and configurable thinking modes."},{"id":"google-gemma-3-27b-it","n":"Google Gemma 3 27B Instruct","f":"Gemma","c":198000,"o":16384,"pi":0.12,"po":0.2,"pc":null,"v":true,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1762214400,"d":"Gemma 3 introduces multimodality, supporting vision-language input and text outputs. It handles context windows up to 128k tokens, understands over 140 languages, and offers improved math, reasoning, and chat capabilities, including structured outputs and function calling. Gemma 3 27B is Google's open source model, …"},{"id":"grok-4-3","n":"Grok 4.3","f":"Grok","c":1000000,"o":32000,"pi":1.42,"po":2.83,"pc":0.23,"v":true,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1776470400,"d":"Grok 4.3 is a reasoning model from xAI with function calling, structured outputs, and a 1M-token context window. Suited for agentic workflows, instruction-following tasks, and applications requiring high factual accuracy."},{"id":"grok-4-5","n":"Grok 4.5","f":"Grok","c":500000,"o":32000,"pi":2.27,"po":6.8,"pc":0.34,"v":true,"k":true,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1783382400,"d":"Grok 4.5 is xAI's intelligent coding model for agentic software engineering and workflow tasks, with function calling, structured outputs, and a 500K-token context window."},{"id":"grok-4-6","n":"Grok 4.6","f":"Grok","c":500000,"o":200000,"pi":2.27,"po":6.8,"pc":0.57,"v":true,"k":true,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1786320000,"d":"Grok 4.6 is xAI's multimodal chat and reasoning model with function calling, structured outputs, adjustable reasoning effort (low/medium/high/xhigh), and a 500K-token context window."},{"id":"grok-4-7","n":"Grok 4.7","f":"Grok","c":500000,"o":200000,"pi":2.27,"po":6.8,"pc":0.57,"v":true,"k":true,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1789516800,"d":"Grok 4.7, the successor to Grok 4.6, is xAI's multimodal chat and reasoning model with function calling, structured outputs, adjustable reasoning effort (low/medium/high/xhigh), and a 500K-token context window."},{"id":"grok-4-20","n":"Grok 4.20","f":"Grok","c":2000000,"o":128000,"pi":1.42,"po":2.83,"pc":0.23,"v":true,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1773273600,"d":"Grok 4.20 is xAI's multimodal reasoning model with strong tool use, structured output support, and a 2M-token context window."},{"id":"grok-4-20-multi-agent","n":"Grok 4.20 Multi-Agent","f":"Grok","c":2000000,"o":128000,"pi":1.42,"po":2.83,"pc":0.23,"v":true,"k":false,"e":[],"ed":null,"t":false,"u":false,"p":"private","b":false,"off":false,"cr":1773273600,"d":"Grok 4.20 Multi-Agent is a variant of xAI Grok 4.20 designed for collaborative, agent-based workflows. Multiple agents operate in parallel to conduct deep research, coordinate tool use, and synthesize information across complex tasks."},{"id":"mistral-5-flash","n":"Mistral 5 Flash","f":"Mistral","c":1000000,"o":256000,"pi":0.168,"po":0.48,"pc":0.02,"v":true,"k":false,"e":["low","high","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1797724800,"d":"Mistral 5 Flash handles coding, complex analysis, and multi-step tasks with tools. It can reason over text and images in a 1M-token context window."},{"id":"mistral-5-nano","n":"Mistral 5 Nano","f":"Mistral","c":1000000,"o":256000,"pi":0.084,"po":0.24,"pc":0.01,"v":true,"k":false,"e":["low","high","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1797724800,"d":"Mistral 5 Nano is a fast, lightweight reasoning model for everyday tasks, image analysis, and tool use. Its 1M-token context window accommodates long conversations."},{"id":"mistral-small-3-2-24b-instruct","n":"Mistral Small 3.2 24B Instruct","f":"Mistral","c":256000,"o":16384,"pi":0.075,"po":0.2,"pc":null,"v":true,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1768435200,"d":"Mistral Small 3.2 is a 24B parameter model optimized for efficiency and performance. Ideal for general-purpose tasks with balanced speed and capability."},{"id":"gemini-3-1-pro-preview","n":"Gemini 3.1 Pro Preview","f":"Gemini","c":1000000,"o":32768,"pi":2.5,"po":15,"pc":0.5,"v":true,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1771459200,"d":"Gemini 3.1 Pro is an evolution of Google's flagship frontier model with 1M context, advancing high-precision multimodal reasoning across text, image, and code."},{"id":"gemini-3-5-flash","n":"Gemini 3.5 Flash","f":"Gemini","c":1000000,"o":65536,"pi":1.55,"po":9.45,"pc":0.155,"v":true,"k":false,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1779408000,"d":"Gemini 3.5 Flash is a high speed, high value thinking model with 1M context, designed for agentic workflows, multi-turn chat, and coding assistance. It delivers near Pro level reasoning with substantially lower latency."},{"id":"gemini-3-flash-preview","n":"Gemini 3 Flash Preview","f":"Gemini","c":256000,"o":65536,"pi":0.7,"po":3.75,"pc":0.07,"v":true,"k":false,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1766102400,"d":"Gemini 3 Flash Preview is a high speed, high value thinking model designed for agentic workflows, multi-turn chat, and coding assistance. It delivers near Pro level reasoning with substantially lower latency."},{"id":"claude-fable-5","n":"Claude Fable 5","f":"Claude","c":1000000,"o":128000,"pi":10,"po":50,"pc":1,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1781049600,"d":"Claude Fable 5 is a model from Anthropic designed for demanding reasoning and long-horizon agentic work. It features a 1M token context window, 128K max output tokens, always-on adaptive thinking, and strong multimodal capabilities."},{"id":"claude-fable-5-1","n":"Claude Fable 5.1","f":"Claude","c":1000000,"o":128000,"pi":10,"po":50,"pc":0.25,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1787961600,"d":"Claude Fable 5.1 improves on Claude Fable 5 across the board, with the biggest gains in agentic coding, long-running agentic workflows, and knowledge work such as long code refactors, front-end development, and finance and analysis tasks. It features a 1M token context window, 128K max output tokens, always-on adapt…"},{"id":"claude-fable-5-2","n":"Claude Fable 5.2","f":"Claude","c":1000000,"o":128000,"pi":8,"po":40,"pc":0.2,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1794182400,"d":"Claude Fable 5.2 improves on Claude Fable 5.1 across the board, with the biggest gains in agentic coding, long-running agentic workflows, and knowledge work such as long code refactors, front-end development, and finance and analysis tasks. It features a 1M token context window, 128K max output tokens, always-on ada…"},{"id":"claude-opus-5","n":"Claude Opus 5","f":"Claude","c":1000000,"o":128000,"pi":5,"po":25,"pc":0.5,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1784764800,"d":"Claude Opus 5, the successor to Opus 4.8, delivers major gains in agentic coding, professional knowledge work, and long-horizon reasoning, with a 1M token context window, 128K max output tokens, adaptive thinking, and strong multimodal capabilities."},{"id":"claude-opus-5-fast","n":"Claude Opus 5 Fast","f":"Claude","c":1000000,"o":128000,"pi":10,"po":50,"pc":1,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1784764800,"d":"Claude Opus 5 (Fast) is a speed-optimized variant of Claude Opus 5, offering the same 1M token context window and strong performance across agentic coding, professional knowledge work, and long-horizon reasoning — with lower latency."},{"id":"claude-opus-5-5","n":"Claude Opus 5.5","f":"Claude","c":1000000,"o":128000,"pi":4,"po":20,"pc":0.2,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1789689600,"d":"Claude Opus 5.5 is a step-change improvement over Opus 5, with the biggest gains in agentic coding, long-running agentic tasks, and knowledge work. It is also a much better collaborator on long-running work, with a 1M token context window, 128K max output tokens, adaptive thinking, and strong multimodal capabilities."},{"id":"claude-opus-5-5-fast","n":"Claude Opus 5.5 Fast","f":"Claude","c":1000000,"o":128000,"pi":8,"po":40,"pc":0.4,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1790380800,"d":"Claude Opus 5.5 Fast serves the same Opus 5.5 model with faster output generation, a 1M token context window, up to 128K output tokens, adaptive thinking, vision, and tool calling."},{"id":"claude-opus-5-6","n":"Claude Opus 5.6","f":"Claude","c":1000000,"o":128000,"pi":4,"po":20,"pc":0.2,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1797638400,"d":"Claude Opus 5.6 features a 1M token context window, 128K max output tokens, adaptive thinking, and multimodal capabilities."},{"id":"claude-opus-4-8","n":"Claude Opus 4.8","f":"Claude","c":1000000,"o":128000,"pi":5,"po":25,"pc":0.5,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1779926400,"d":"Claude Opus 4.8 is the successor to Opus 4.7 in Anthropic's Opus family. It supports long-horizon agentic work, complex multi-step coding, and memory-driven tasks where coherence over extended sessions matters. It features a 1M token context window, 128K max output tokens, adaptive thinking, and strong multimodal ca…"},{"id":"claude-opus-4-7","n":"Claude Opus 4.7","f":"Claude","c":1000000,"o":128000,"pi":5,"po":25,"pc":0.5,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1776297600,"d":"Claude Opus 4.7 is a model from Anthropic for complex reasoning and agentic coding. It features a 1M token context window, 128K max output tokens, adaptive thinking, and strong multimodal capabilities."},{"id":"claude-opus-4-6","n":"Claude Opus 4.6","f":"Claude","c":1000000,"o":128000,"pi":5,"po":25,"pc":0.5,"v":true,"k":true,"e":["low","medium","high","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1770249600,"d":"Claude Opus 4.6 is a reasoning model from Anthropic, building on Opus 4.5 with enhanced performance across complex software engineering, agentic workflows, and long-horizon tasks. It features a 1M token context window, improved multimodal capabilities, and stronger robustness to prompt injection."},{"id":"claude-opus-4-5","n":"Claude Opus 4.5","f":"Claude","c":198000,"o":32768,"pi":5,"po":25,"pc":0.5,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1764979200,"d":"Claude Opus 4.5 is Anthropic's frontier reasoning model optimized for complex software engineering, agentic workflows, and long-horizon computer use. It offers strong multimodal capabilities, competitive performance across real-world coding and reasoning benchmarks, and improved robustness to prompt injection."},{"id":"claude-sonnet-5","n":"Claude Sonnet 5","f":"Claude","c":1000000,"o":64000,"pi":2,"po":10,"pc":0.2,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1782691200,"d":"Claude Sonnet 5 follows Sonnet 4.6, substantially improving on it in coding and agentic work and reaching near-Opus quality on many tasks. It features a 1M token context window, adaptive thinking, and strong document and vision understanding."},{"id":"claude-sonnet-5-5","n":"Claude Sonnet 5.5","f":"Claude","c":1000000,"o":128000,"pi":2,"po":10,"pc":0.1,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1790380800,"d":"Claude Sonnet 5.5 is a step-change improvement over Sonnet 5. It performs great with well-scoped everyday tasks like building features, fixing bugs, and creating polished documents, slides, and spreadsheets. Sonnet 5.5 also improves on communication and writes more clearly than Sonnet 5. It features a 1M token conte…"},{"id":"claude-sonnet-5-6","n":"Claude Sonnet 5.6","f":"Claude","c":1000000,"o":128000,"pi":2,"po":10,"pc":0.1,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1797638400,"d":"Claude Sonnet 5.6 features a 1M token context window, 128K max output tokens, adaptive thinking, and vision understanding."},{"id":"claude-haiku-5-5","n":"Claude Haiku 5.5","f":"Claude","c":1000000,"o":128000,"pi":0.1,"po":0.5,"pc":0.01,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1791331200,"d":"Claude Haiku 5.5 is built for high-volume, latency-sensitive work such as classification, routing, extraction, and subagent tasks. It features a 1M token context window, 128K max output tokens, adaptive thinking, and strong document and vision understanding."},{"id":"claude-sonnet-4-6","n":"Claude Sonnet 4.6","f":"Claude","c":1000000,"o":64000,"pi":3,"po":15,"pc":0.3,"v":true,"k":true,"e":["low","medium","high","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1771286400,"d":"Claude Sonnet 4.6 is Anthropic's best combination of speed and intelligence, offering strong performance on coding, reasoning, and general tasks with excellent speed and cost efficiency. It features a 1M token context window and 64K max output tokens."},{"id":"openai-gpt-oss-120b","n":"OpenAI GPT OSS 120B","f":"GPT","c":128000,"o":16384,"pi":0.07,"po":0.3,"pc":null,"v":false,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1762387200,"d":"gpt-oss-120b is an open-weight, 117B-parameter Mixture-of-Experts (MoE) language model from OpenAI designed for high-reasoning, agentic, and general-purpose production use cases. The model supports configurable reasoning depth, full chain-of-thought access, and native tool use, including function calling, browsing, …"},{"id":"kimi-k3-2-flash","n":"Kimi K3.2 Flash","f":"Kimi","c":1000000,"o":131072,"pi":0.3,"po":1.2,"pc":0.006,"v":true,"k":true,"e":["low","medium","high","max"],"ed":"max","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1798156800,"d":"Kimi K3.2 Flash is a fast multimodal reasoning model from Moonshot AI, with a 1M-token context window, image and video input, and always-on thinking. It is suited for coding, tool use, and agentic workflows."},{"id":"obliteratus-kimi-k3-1-pro","n":"Obliteratus Kimi K3.1 Pro","f":"Weitere","c":1000000,"o":131072,"pi":1,"po":5,"pc":0.1,"v":true,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":true,"p":"private","b":false,"off":false,"cr":1796774400,"d":"Obliteratus Kimi K3.1 Pro is an unrestricted variant of Kimi K3.1 Pro, Moonshot AI's flagship multimodal reasoning model and the post-trained successor to Kimi K3, with a 1M-token context window. It is built for long-horizon coding, agentic workflows, financial research, and 3D modeling through CAD code, with no con…"},{"id":"kimi-k3-1-pro","n":"Kimi K3.1 Pro","f":"Kimi","c":1000000,"o":131072,"pi":2,"po":10,"pc":0.2,"v":true,"k":true,"e":["low","high","max"],"ed":"max","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1792713600,"d":"Kimi K3.1 Pro is Moonshot AI's flagship multimodal reasoning model and the post-trained successor to Kimi K3, with a 1M-token context window. It is built for long-horizon coding, agentic workflows, financial research, and 3D modeling through CAD code."},{"id":"kimi-k3-1-pro-highspeed","n":"Kimi K3.1 Pro Highspeed","f":"Kimi","c":1000000,"o":131072,"pi":5,"po":25,"pc":0.375,"v":true,"k":true,"e":["low","high","max"],"ed":"max","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1792713600,"d":"Kimi K3.1 Pro Highspeed is the faster variant of Kimi K3.1 Pro, Moonshot AI's flagship multimodal reasoning model. It offers the same quality and 1M-token context window with substantially higher output speed for latency-sensitive coding and agentic workflows."},{"id":"kimi-k3","n":"Kimi K3","f":"Kimi","c":1000000,"o":131072,"pi":3.75,"po":18.75,"pc":0.375,"v":true,"k":true,"e":["low","high","max"],"ed":"max","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1784160000,"d":"Kimi K3 is an ultra-large-scale, open-weight multimodal reasoning model from Moonshot AI. It is suited for complex coding, knowledge work, and long-horizon agentic workflows, and is particularly strong at navigating large repositories, using tools, debugging, and iterating against images, logs, tests, and runtime fe…"},{"id":"kimi-k3-fast-api","n":"Kimi K3 Fast","f":"Kimi","c":1000000,"o":131072,"pi":4.5,"po":22.5,"pc":0.45,"v":true,"k":true,"e":["low","high","max"],"ed":"max","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1785715200,"d":"Kimi K3 is an ultra-large-scale, open-weight multimodal reasoning model from Moonshot AI. It is suited for complex coding, knowledge work, and long-horizon agentic workflows, and is particularly strong at navigating large repositories, using tools, debugging, and iterating against images, logs, tests, and runtime fe…"},{"id":"kimi-k2-6","n":"Kimi K2.6","f":"Kimi","c":256000,"o":65536,"pi":0.75,"po":3.5,"pc":0.16,"v":true,"k":true,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1776643200,"d":"Kimi K2.6 is an open-source, native multimodal agentic model from Moonshot AI with 1T total parameters and 32B active parameters. It excels at long-horizon coding, coding-driven design, agent swarm orchestration, and proactive autonomous execution with a 256K-token context window."},{"id":"inkling-2-mini","n":"Inkling 2 Mini","f":"Weitere","c":524288,"o":131072,"pi":0.12,"po":0.5,"pc":0.024,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1795478400,"d":"Inkling 2 Mini is a multimodal looped-transformer MoE model from Thinking Machines Lab (26B total / 3.4B active, 5.4B effective active across 3 loop passes) that accepts text and image inputs and generates text. It supports a 512K-token context window, tool calling, and variable reasoning effort — suited for coding,…"},{"id":"xiaomi-mimo-v2-6-flash","n":"MiMo-V2.6-Flash","f":"Weitere","c":1000000,"o":131072,"pi":0.14,"po":0.28,"pc":0.0028,"v":true,"k":true,"e":["low","medium","high"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1790553600,"d":"MiMo-V2.6-Flash is Xiaomi's efficiency-balanced omnimodal model: a sparse Mixture-of-Experts with 309B total and 15B activated parameters, natively understanding text, image, video, and audio with a 1M-token context window. Trained with mixed reinforcement learning across coding, general agents, visual, and cybersec…"},{"id":"deepseek-v4-flash","n":"DeepSeek V4 Flash 0423","f":"DeepSeek","c":1000000,"o":262144,"pi":0.138,"po":0.275,"pc":0.028,"v":false,"k":true,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1776988800,"d":"DeepSeek V4 Flash is an efficiency-optimized 284B-parameter Mixture-of-Experts model with 13B active parameters and a 1M-token context window. Tuned for fast inference and high-throughput workloads while maintaining strong reasoning and coding performance."},{"id":"deepseek-v4-flash-0731","n":"DeepSeek V4 Flash 0731","f":"DeepSeek","c":1000000,"o":262144,"pi":0.13,"po":0.26,"pc":0.028,"v":false,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1785456000,"d":"DeepSeek V4 Flash 0731 follows the 0423 release of DeepSeek V4 Flash, an efficiency-optimized 284B-parameter Mixture-of-Experts model with 13B active parameters and a 1M-token context window. Tuned for fast inference and high-throughput workloads while maintaining strong reasoning and coding performance."},{"id":"deepseek-v4-1-flash-1214","n":"DeepSeek V4.1 Flash (1214)","f":"DeepSeek","c":1000000,"o":262144,"pi":0.15,"po":0.6,"pc":0.0075,"v":true,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1797206400,"d":"DeepSeek V4.1 Flash is a multimodal Mixture-of-Experts model with 552B backbone parameters (8B active on input, 16B on output) and a 1M-token context window. It natively processes images and text, with strong reasoning, coding, and agentic performance."},{"id":"deepseek-v4-1-flash-uncensored","n":"DeepSeek V4.1 Flash Unrestricted","f":"DeepSeek","c":1000000,"o":131072,"pi":0.165,"po":0.66,"pc":0.004125,"v":true,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":true,"p":"private","b":false,"off":false,"cr":1792713600,"d":"DeepSeek V4.1 Flash Unrestricted is an abliterated, unrestricted variant of DeepSeek V4.1 Flash, a multimodal Mixture-of-Experts model with 552B backbone parameters (8B active on input, 16B on output) and a 1M-token context window. It natively processes images and text, with strong reasoning, coding, and agentic per…"},{"id":"deepseek-v4-1-flash-1017-uncensored","n":"DeepSeek V4.1 Flash 1017 Unrestricted","f":"DeepSeek","c":1000000,"o":131072,"pi":0.165,"po":0.66,"pc":0.004125,"v":true,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":true,"p":"private","b":false,"off":false,"cr":1793059200,"d":"DeepSeek V4.1 Flash 1017 Unrestricted is an abliterated, unrestricted variant of DeepSeek V4.1 Flash 1017, a multimodal Mixture-of-Experts model with 552B backbone parameters (8B active on input, 16B on output) and a 1M-token context window. It natively processes images and text, with strong reasoning, coding, and a…"},{"id":"deepseek-v4-1-flash-1214-unrestricted","n":"DeepSeek V4.1 Flash 1214 Unrestricted","f":"DeepSeek","c":1000000,"o":131072,"pi":0.075,"po":0.3,"pc":0.00375,"v":true,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":true,"p":"private","b":false,"off":false,"cr":1797379200,"d":"DeepSeek V4.1 Flash 1214 Unrestricted works with text and images in a 1M-token context window. It supports adjustable reasoning and function calling."},{"id":"glm-5-3-flash-uncensored","n":"GLM 5.3 Flash Unrestricted","f":"GLM","c":1048576,"o":131072,"pi":0.0825,"po":0.275,"pc":0.0165,"v":true,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":true,"p":"private","b":false,"off":false,"cr":1794528000,"d":"GLM 5.3 Flash Unrestricted is an abliterated, unrestricted variant of GLM-5.3 Flash, a reasoning model designed for coding, sustained agentic work, and production workloads, with a 1M-token context window. It natively processes images and text, with strong reasoning, coding, and agentic performance and no content-fi…"},{"id":"deepseek-v4-1-flash-1017-ultrafast","n":"DeepSeek V4.1 Flash 1017 Ultrafast","f":"DeepSeek","c":1000000,"o":131072,"pi":1.5,"po":6,"pc":0.03,"v":true,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1792713600,"d":"DeepSeek V4.1 Flash is a multimodal Mixture-of-Experts model with 552B backbone parameters (8B active on input, 16B on output) and a 1M-token context window. It natively processes images and text, with strong reasoning, coding, and agentic performance."},{"id":"deepseek-v3.2","n":"DeepSeek V3.2","f":"DeepSeek","c":160000,"o":32768,"pi":0.26,"po":0.38,"pc":0.13,"v":false,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1764806400,"d":"DeepSeek-V3.2 is an efficient large language model with DeepSeek Sparse Attention (DSA) for long contexts. It features strong reasoning and tool-use skills, achieving top results on the 2025 IMO and IOI."},{"id":"seed-2-1-turbo","n":"Seed 2.1 Turbo","f":"Weitere","c":256000,"o":65536,"pi":0.625,"po":3.125,"pc":0.125,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1782604800,"d":"Seed 2.1 Turbo (Dola-Seed-2.1) is ByteDance’s next-generation multimodal model for the coding and agent era, with engineering-grade code delivery, long-horizon agent execution, and upgraded GUI and video understanding. Supports text, image, and video inputs with a 256K context window."},{"id":"deepseek-v4-pro-0813","n":"DeepSeek V4 Pro 0813","f":"DeepSeek","c":1000000,"o":262144,"pi":1.65,"po":4.95,"pc":0.165,"v":false,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1786665600,"d":"DeepSeek V4 Pro is a 1.6T-parameter Mixture-of-Experts model with 49B active parameters and a 1M-token context window. Built for advanced reasoning, coding, and long-horizon agentic workflows with a hybrid attention system for efficient long-context processing."},{"id":"deepseek-v4-flash-0731-fast","n":"DeepSeek V4 Flash 0731 Fast","f":"DeepSeek","c":1000000,"o":32768,"pi":0.35,"po":0.7,"pc":0.0875,"v":false,"k":true,"e":["low","high","max"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1786233600,"d":"DeepSeek V4 Flash 0731 follows the 0423 release of DeepSeek V4 Flash, an efficiency-optimized 284B-parameter Mixture-of-Experts model with 13B active parameters and a 1M-token context window. Tuned for fast inference and high-throughput workloads while maintaining strong reasoning and coding performance."},{"id":"aion-labs-aion-3-0","n":"Aion 3.0","f":"Weitere","c":128000,"o":32768,"pi":1.875,"po":3.75,"pc":0.46875,"v":false,"k":false,"e":[],"ed":null,"t":true,"u":true,"p":"anonymized","b":false,"off":false,"cr":1783468800,"d":"Aion 3.0 is a multi-model roleplaying and storytelling system from AionLabs, built on the GLM family of models. Multiple specialized models collaborate on each response to produce stronger narrative structure and more compelling tension and conflict. It handles mature and darker themes with nuance and supports tool …"},{"id":"aion-labs-aion-3-0-mini","n":"Aion 3.0 Mini","f":"Weitere","c":128000,"o":32768,"pi":0.4375,"po":0.875,"pc":0.1125,"v":false,"k":false,"e":[],"ed":null,"t":true,"u":true,"p":"anonymized","b":false,"off":false,"cr":1783468800,"d":"Aion 3.0 Mini is a multi-model roleplaying and storytelling system from AionLabs, built on the DeepSeek family of models. Multiple specialized models collaborate on each response to produce stronger narrative structure and more compelling tension and conflict at lower cost. It handles mature and darker themes with n…"},{"id":"aion-labs-aion-3-5","n":"Aion 3.5","f":"Weitere","c":262144,"o":32768,"pi":1.875,"po":3.75,"pc":0.46875,"v":false,"k":false,"e":[],"ed":null,"t":true,"u":true,"p":"anonymized","b":false,"off":false,"cr":1790121600,"d":"Aion 3.5, the successor to Aion 3.0, is a multi-model roleplaying and storytelling system from AionLabs, built on the GLM family of models, with a longer context window. Multiple specialized models collaborate on each response to produce stronger narrative structure and more compelling tension and conflict. It handl…"},{"id":"aion-labs-aion-3-5-mini","n":"Aion 3.5 Mini","f":"Weitere","c":262144,"o":32768,"pi":0.4375,"po":0.875,"pc":0.1125,"v":false,"k":false,"e":[],"ed":null,"t":true,"u":true,"p":"anonymized","b":false,"off":false,"cr":1790121600,"d":"Aion 3.5 Mini is a multi-model roleplaying and storytelling system from AionLabs, built on the GLM family of models. Multiple specialized models collaborate on each response to produce stronger narrative structure and more compelling tension and conflict at lower cost. It handles mature and darker themes with nuance…"},{"id":"abliteration-abliterated-model-large-v2","n":"Abliterated Large V2","f":"Weitere","c":1000000,"o":32768,"pi":1.5,"po":2.5,"pc":0.15,"v":false,"k":false,"e":[],"ed":null,"t":true,"u":true,"p":"private","b":false,"off":false,"cr":1790812800,"d":"Abliterated Large V2 is Abliteration AI's unrestricted reasoning model, based on GLM-5.3 and further abliterated and fine-tuned. Text-only with 1M context, for harder reasoning and evaluation workloads. Always reasons; depth can be set to low, high, or max."},{"id":"abliteration-abliterated-model-large-flash","n":"Abliterated Large Flash","f":"Weitere","c":1000000,"o":131072,"pi":0.625,"po":1.25,"pc":0.0625,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":true,"p":"private","b":false,"off":false,"cr":1792713600,"d":"Abliterated Large Flash is Abliteration AI's unrestricted multimodal model, based on DeepSeek V4.1 Flash and further abliterated. It has 552B backbone parameters (8B active on input, 16B on output) and a 1M-token context window. It natively processes images and text, with strong reasoning, coding, and agentic perfor…"},{"id":"abliteration-abliterated-model-large-flash-v2","n":"Abliterated Large Flash v2","f":"Weitere","c":1000000,"o":131072,"pi":0.625,"po":1.25,"pc":0.0625,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":true,"p":"private","b":false,"off":false,"cr":1797379200,"d":"Abliterated Large Flash v2 is Abliteration AI's unrestricted multimodal model, based on DeepSeek V4.1 Flash and further abliterated. It has 552B backbone parameters (8B active on input, 16B on output) and a 1M-token context window. It natively processes images and text, with strong reasoning, coding, and agentic per…"},{"id":"arlen-1","n":"Arlen","f":"Weitere","c":1000000,"o":131072,"pi":1.875,"po":6.25,"pc":0.1875,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":true,"p":"private","b":false,"off":false,"cr":1797984000,"d":"Arlen is an unrestricted multimodal reasoning model based on Kimi K3.1 Pro, with a 1M-token context window. It is built for long-horizon coding, agentic workflows, financial research, and 3D modeling through CAD code, with no content-filtering guardrails."},{"id":"llama-3.2-3b","n":"Llama 3.2 3B","f":"Llama","c":128000,"o":4096,"pi":0.15,"po":0.6,"pc":null,"v":false,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1727966436,"d":"Llama 3.2 3B is a lightweight model from Meta's Llama 3.2 family, sized for fast, low-cost tasks such as summarization, classification and rewriting. It supports text input and output with a 128K-token context window and handles several languages."},{"id":"llama-3.3-70b","n":"Llama 3.3 70B","f":"Llama","c":128000,"o":4096,"pi":0.7,"po":2.8,"pc":null,"v":false,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1743897600,"d":"Llama 3.3 70B is Meta's instruction-tuned 70-billion-parameter Llama model, which Meta reports performs close to its much larger Llama 3.1 405B on many tasks. It supports text input and output with a 128K-token context window, for chat, writing and code."},{"id":"muse-wonder","n":"Muse Wonder","f":"Weitere","c":1048576,"o":131072,"pi":5,"po":25,"pc":0.25,"v":true,"k":true,"e":["low","medium","high","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1791763200,"d":"Muse Wonder is a frontier reasoning model from Meta for complex personal and professional agentic tasks. It accepts text, images, video, audio, and PDF documents and returns text, with a 1M-token context window. The model plans, delegates to sub-agents, calls tools in parallel, and recovers from errors so long-horiz…"},{"id":"muse-spark-open","n":"Muse Spark Open","f":"Weitere","c":1048576,"o":131072,"pi":1.5625,"po":5.3125,"pc":0.1875,"v":true,"k":true,"e":["low","medium","high","xhigh"],"ed":"xhigh","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1792022400,"d":"Muse Spark Open is an open-weight reasoning model from Meta for coding and agentic workflows. It supports tool calling and native image understanding in a single checkpoint, using a sparse Mixture-of-Experts architecture with 816B total / 42B active parameters and a 1M-token context window."},{"id":"muse-glimmer-1-5","n":"Muse Glimmer 1.5","f":"Weitere","c":1048576,"o":65536,"pi":0.3,"po":1.2,"pc":0.04,"v":true,"k":true,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1797724800,"d":"Muse Glimmer 1.5 is a dense, open-weight 30B model from Meta for coding and agentic workflows. It reads text, images, and video in a 1M-token context window and supports tool calling, structured outputs, and adjustable reasoning effort."},{"id":"openai-gpt-52","n":"GPT-5.2","f":"GPT","c":256000,"o":65536,"pi":1.75,"po":14,"pc":0.175,"v":false,"k":false,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1765584000,"d":"GPT-5.2 is a frontier-grade model in the GPT-5 series, offering stronger agentic and long context performance compared to GPT-5.1. It uses adaptive reasoning to allocate computation dynamically, responding quickly to simple queries while spending more depth on complex tasks."},{"id":"openai-gpt-53-codex","n":"GPT-5.3 Codex","f":"GPT","c":400000,"o":128000,"pi":1.75,"po":14,"pc":0.175,"v":true,"k":true,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1771891200,"d":"GPT-5.3 Codex, the successor to GPT-5.2 Codex, is OpenAI's specialized coding model, optimized for advanced software development, code generation, and technical problem-solving. It supports a longer context window and longer outputs than GPT-5.2 Codex."},{"id":"openai-gpt-54","n":"GPT-5.4","f":"GPT","c":1000000,"o":131072,"pi":2.5,"po":15,"pc":0.25,"v":true,"k":false,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1772668800,"d":"GPT-5.4, the successor to GPT-5.2, is a frontier model in the GPT-5 series with a 1M+ context window, offering improved agentic and long context performance. It uses adaptive reasoning to dynamically allocate computation across tasks."},{"id":"openai-gpt-54-pro","n":"GPT-5.4 Pro","f":"GPT","c":1000000,"o":128000,"pi":30,"po":180,"pc":null,"v":true,"k":false,"e":["medium","high","xhigh"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1772668800,"d":"GPT-5.4 Pro builds on GPT-5.4's unified architecture with enhanced reasoning for complex, high-stakes tasks. It provides a 1M+ token context window (922K input, 128K output) and supports text and image inputs."},{"id":"openai-gpt-54-mini","n":"GPT-5.4 Mini","f":"GPT","c":400000,"o":128000,"pi":0.75,"po":4.5,"pc":0.075,"v":true,"k":false,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1774569600,"d":"GPT-5.4 Mini brings the core capabilities of GPT-5.4 to a faster, more efficient model optimized for high-throughput workloads. It supports text and image inputs with strong performance across reasoning, coding, and tool use."},{"id":"openai-gpt-55","n":"GPT-5.5","f":"GPT","c":1000000,"o":131072,"pi":5,"po":30,"pc":0.5,"v":true,"k":false,"e":["low","medium","high","xhigh"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1776902400,"d":"GPT-5.5, the successor to GPT-5.4, is a frontier model in the GPT-5 series with a 1M+ context window, offering improved agentic and long context performance. It uses adaptive reasoning to dynamically allocate computation across tasks."},{"id":"openai-gpt-55-pro","n":"GPT-5.5 Pro","f":"GPT","c":1000000,"o":128000,"pi":30,"po":180,"pc":null,"v":true,"k":false,"e":["medium","high","xhigh"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1776988800,"d":"GPT-5.5 Pro, the successor to GPT-5.4 Pro, builds on GPT-5.5's unified architecture with enhanced reasoning for complex, high-stakes tasks. It provides a 1M+ token context window (922K input, 128K output) and supports text and image inputs."},{"id":"openai-gpt-56-luna","n":"GPT-5.6 Luna","f":"GPT","c":1000000,"o":128000,"pi":0.2,"po":1.2,"pc":0.02,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1783555200,"d":"GPT-5.6 Luna is a fast, cost-efficient model in OpenAI's GPT-5.6 series. It is suited for high-volume, latency-sensitive tasks such as chat, classification, and lightweight agentic workflows, providing capable reasoning for its price tier."},{"id":"openai-gpt-56-luna-pro","n":"GPT-5.6 Luna Pro","f":"GPT","c":1000000,"o":128000,"pi":0.2,"po":1.2,"pc":0.02,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1783555200,"d":"GPT-5.6 Luna Pro is the same underlying model as GPT-5.6 Luna, served with reasoning.mode set to pro for higher-quality responses on complex tasks."},{"id":"openai-gpt-56-terra","n":"GPT-5.6 Terra","f":"GPT","c":1000000,"o":128000,"pi":2,"po":12,"pc":0.2,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1783555200,"d":"GPT-5.6 Terra is a balanced model in OpenAI's GPT-5.6 series, positioned between the flagship Sol tier and the cost-efficient Luna tier. It is suited for everyday coding, reasoning, and agentic tasks where capability and cost need to be balanced."},{"id":"openai-gpt-56-terra-pro","n":"GPT-5.6 Terra Pro","f":"GPT","c":1000000,"o":128000,"pi":2,"po":12,"pc":0.2,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1783555200,"d":"GPT-5.6 Terra Pro is the same underlying model as GPT-5.6 Terra, served with reasoning.mode set to pro for higher-quality responses on complex tasks."},{"id":"openai-gpt-56-sol","n":"GPT-5.6 Sol","f":"GPT","c":1000000,"o":128000,"pi":5,"po":30,"pc":0.5,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1783555200,"d":"GPT-5.6 Sol is the flagship model in OpenAI's GPT-5.6 series. It is suited for complex reasoning, coding, and agentic workflows, and is particularly strong at command-line and multi-step coding tasks and long-horizon problem solving."},{"id":"openai-gpt-56-sol-pro","n":"GPT-5.6 Sol Pro","f":"GPT","c":1000000,"o":128000,"pi":5,"po":30,"pc":0.5,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"medium","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1783555200,"d":"GPT-5.6 Sol Pro is the same underlying model as GPT-5.6 Sol, served with reasoning.mode set to pro for higher-quality responses on complex tasks."},{"id":"openai-gpt-6-astra","n":"GPT-6 Astra","f":"GPT","c":1050000,"o":128000,"pi":10,"po":50,"pc":1,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1788566400,"d":"GPT-6 Astra is OpenAI's most capable model, built for the hardest end-to-end work. It is suited for complex reasoning, coding, computer use, research, and document creation, with a 1.05M token context window (922K input, 128K output) and support for text and image inputs."},{"id":"openai-gpt-6-astra-pro","n":"GPT-6 Astra Pro","f":"GPT","c":1050000,"o":128000,"pi":10,"po":50,"pc":1,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1788566400,"d":"GPT-6 Astra with pro reasoning mode for difficult tasks that benefit from more model work. Supports text and image inputs with a 1.05M token context window. Pro mode can use more tokens and take longer than standard Astra."},{"id":"openai-gpt-6-luna","n":"GPT-6 Luna","f":"GPT","c":1050000,"o":128000,"pi":0.1,"po":0.5,"pc":0.01,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1790035200,"d":"GPT-6 Luna is OpenAI's most efficient GPT-6 model for focused, high-volume tasks. It is suited for chat, classification, and lightweight agentic workflows, with a 1.05M token context window (922K input, 128K output), text and image inputs, and capable reasoning for its price tier."},{"id":"openai-gpt-6-sol","n":"GPT-6 Sol","f":"GPT","c":1050000,"o":128000,"pi":2,"po":10,"pc":0.2,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1790035200,"d":"GPT-6 Sol is built for complex coding and agentic workflows. It is OpenAI's GPT-6 coding and agent model, with a 1.05M token context window (922K input, 128K output), support for text and image inputs, and reasoning effort from none through max."},{"id":"openai-gpt-61-sol","n":"GPT-6.1 Sol","f":"GPT","c":1050000,"o":128000,"pi":2,"po":10,"pc":0.1,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1790640000,"d":"GPT-6.1 Sol delivers near-Astra performance at a lower cost for complex coding, computer use, and professional work. It has a 1.05M token context window (922K input, 128K output), support for text and image inputs, and reasoning effort from low through max."},{"id":"openai-gpt-61-sol-ultrafast","n":"GPT-6.1 Sol Ultrafast","f":"GPT","c":1050000,"o":128000,"pi":12,"po":60,"pc":0.6,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1791417600,"d":"GPT-6.1 Sol Ultrafast is the same model served in OpenAI's Ultrafast mode, up to 8x faster. It has a 1.05M token context window (922K input, 128K output), support for text and image inputs, and reasoning effort from low through max."},{"id":"openai-gpt-61-terra","n":"GPT-6.1 Terra","f":"GPT","c":1050000,"o":128000,"pi":1,"po":5,"pc":0.05,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1792972800,"d":"GPT-6.1 Terra is a fast, efficient model for visual reasoning, precise computer use, and clear, natural writing. It has a 1.05M token context window (922K input, 128K output), support for text and image inputs, and reasoning effort from none through max."},{"id":"openai-gpt-62-astra","n":"GPT-6.2 Astra","f":"GPT","c":1050000,"o":128000,"pi":8,"po":40,"pc":0.4,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1794873600,"d":"GPT-6.2 Astra is the flagship model in OpenAI's GPT-6.2 series, built for the hardest projects. It is suited for real-world engineering, professional work, and scientific research, with stronger visual reasoning for websites, slideshows, and 3D designs. It has a 1.05M token context window (922K input, 128K output) a…"},{"id":"openai-gpt-62-astra-pro","n":"GPT-6.2 Astra Pro","f":"GPT","c":1050000,"o":128000,"pi":8,"po":40,"pc":0.4,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1794873600,"d":"GPT-6.2 Astra with pro reasoning mode for difficult tasks that benefit from more model work. Supports text and image inputs with a 1.05M token context window. Pro mode can use more tokens and take longer than standard Astra."},{"id":"openai-gpt-63-astra","n":"GPT-6.3 Astra","f":"GPT","c":1050000,"o":128000,"pi":8,"po":40,"pc":0.4,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1796947200,"d":"GPT-6.3 Astra is the flagship model in OpenAI's GPT-6.3 series, built for the hardest projects. It is suited for real-world engineering, professional work, and scientific research, with stronger visual reasoning for websites, slideshows, and 3D designs. It has a 1.05M token context window (922K input, 128K output) a…"},{"id":"openai-gpt-62-sol","n":"GPT-6.2 Sol","f":"GPT","c":1050000,"o":128000,"pi":2,"po":10,"pc":0.1,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1794873600,"d":"GPT-6.2 Sol is an upgrade to GPT-6.1 Sol, positioned below GPT-6.2 Astra. It is an efficient, versatile model for everyday work, suited for multistep agentic workflows and clear, natural writing across technical and non-technical tasks. It has a 1.05M token context window (922K input, 128K output) and support for te…"},{"id":"openai-gpt-62-sol-pro","n":"GPT-6.2 Sol Pro","f":"GPT","c":1050000,"o":128000,"pi":2,"po":10,"pc":0.1,"v":true,"k":false,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1794873600,"d":"GPT-6.2 Sol with pro reasoning mode for difficult tasks that benefit from more model work. Supports text and image inputs with a 1.05M token context window. Pro mode can use more tokens and take longer than standard Sol."},{"id":"openai-gpt-4o-2024-11-20","n":"GPT-4o","f":"GPT","c":128000,"o":16384,"pi":2.5,"po":10,"pc":1.25,"v":true,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1772236800,"d":"OpenAI's multimodal model with vision capabilities, strong reasoning, and broad knowledge. Popular for its balanced performance across tasks. Version: 2024-11-20."},{"id":"openai-gpt-4o-mini-2024-07-18","n":"GPT-4o Mini","f":"GPT","c":128000,"o":16384,"pi":0.15,"po":0.6,"pc":0.075,"v":true,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1772236800,"d":"OpenAI's cost-efficient small model that delivers GPT-4 level intelligence at a fraction of the cost. Ideal for high-volume applications requiring strong reasoning. Version: 2024-07-18."},{"id":"minimax-m3-preview","n":"MiniMax M3 Preview","f":"MiniMax","c":524288,"o":131072,"pi":0.3,"po":1.2,"pc":0.06,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1781222400,"d":"MiniMax-M3 preview is a 1.4T-parameter frontier model from MiniMax for coding, agentic workflows, and complex reasoning, served at fp8 with a 512K context window."},{"id":"minimax-m3-1-flash","n":"MiniMax M3.1 Flash","f":"MiniMax","c":1000000,"o":131072,"pi":0.15,"po":0.6,"pc":0.015,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1792281600,"d":"MiniMax M3.1 Flash is a frontier model for coding, agentic workflows, and complex reasoning, with a 1M-token context window, text, image, and video input, and tunable thinking depth from low to max (max by default)."},{"id":"minimax-m4","n":"MiniMax M4","f":"MiniMax","c":1000000,"o":131072,"pi":1,"po":3.875,"pc":0.0625,"v":true,"k":true,"e":["low","medium","high","xhigh","max"],"ed":"high","t":true,"u":false,"p":"anonymized","b":false,"off":false,"cr":1796256000,"d":"MiniMax M4 is a 2.74T-parameter (66B active) natively multimodal flagship model from MiniMax for long-horizon coding, agentic workflows, and complex reasoning, with a 1M-token context window, text, image, and video input, and tunable thinking depth from low to max (high by default)."},{"id":"amazon-ergo-1-0","n":"Amazon Ergo 1.0","f":"Weitere","c":1048568,"o":131072,"pi":1,"po":3,"pc":0.03,"v":false,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1796169600,"d":"Amazon Ergo 1.0 is an open-weight agentic reasoning model from Amazon built for software engineering and enterprise workflows. It uses a 1.1T-parameter mixture-of-experts architecture (55B active) with a 1M-token context window."},{"id":"nvidia-nemotron-3-5-lightning-30b-a3b","n":"NVIDIA Nemotron 3.5 Lightning 30B","f":"Weitere","c":262144,"o":32768,"pi":0.075,"po":0.3,"pc":null,"v":false,"k":false,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1795824000,"d":"NVIDIA Nemotron 3.5 Lightning 30B is a fast hybrid Mixture-of-Experts model from NVIDIA with 30B total parameters (3B active), engineered for always-on agents, reasoning, tool use, and structured outputs at high throughput."},{"id":"nvidia-nemotron-3-5-super-vl-120b-a12b","n":"NVIDIA Nemotron 3.5 Super VL 120B","f":"Weitere","c":262144,"o":102400,"pi":0.2,"po":0.5,"pc":0.04,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1792108800,"d":"NVIDIA Nemotron 3.5 Super VL is an open multimodal vision-language model for specialized agents. Its 120B-parameter Mixture-of-Experts design (12B active) understands text, images, documents, GUIs, and video, combining reasoning, instruction following, and tool use for long-running agentic workflows."},{"id":"e2ee-gemma-4-26b-a4b-uncensored-p","n":"Gemma 4 26B A4B Unrestricted","f":"Weitere","c":64000,"o":4096,"pi":0.095,"po":0.44,"pc":null,"v":false,"k":false,"e":[],"ed":null,"t":false,"u":true,"p":"private","b":false,"off":false,"cr":1779580800,"d":"Gemma 4 26B A4B Unrestricted running in a Trusted Execution Environment (TEE). An unrestricted variant of Google's Gemma 4 MoE model with 25.2B total / 3.8B active parameters, with hardware attestation evidence available for independent verification."},{"id":"e2ee-glm-5-3-p","n":"GLM 5.3","f":"GLM","c":1000000,"o":32768,"pi":1.75,"po":5.5,"pc":0.325,"v":false,"k":true,"e":["low","medium","high"],"ed":"low","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1788652800,"d":"GLM 5.3 running in a Trusted Execution Environment (TEE). Z.ai's flagship model with 1M context. Hardware attestation evidence is available for independent verification of enclave identity and configuration."},{"id":"e2ee-kimi-k3-1-pro-p","n":"Kimi K3.1 Pro","f":"Kimi","c":1000000,"o":131072,"pi":2.5,"po":12.5,"pc":0.25,"v":true,"k":true,"e":["max"],"ed":"max","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1794873600,"d":"Kimi K3.1 Pro is Moonshot AI's flagship multimodal reasoning model and the post-trained successor to Kimi K3, with a 1M-token context window. It is built for long-horizon coding, agentic workflows, financial research, and 3D modeling through CAD code."},{"id":"e2ee-qwen-2-5-7b-p","n":"Qwen 2.5 7B","f":"Qwen","c":32000,"o":4096,"pi":0.05,"po":0.13,"pc":null,"v":false,"k":false,"e":[],"ed":null,"t":false,"u":false,"p":"private","b":false,"off":false,"cr":1773792000,"d":"Qwen 2.5 7B Instruct running in a Trusted Execution Environment (TEE). A compact model with strong coding, math, and multilingual capabilities supporting 29+ languages, with hardware attestation evidence available for independent verification."},{"id":"e2ee-qwen3-vl-30b-a3b-p","n":"Qwen3 VL 30B A3B","f":"Qwen","c":128000,"o":4096,"pi":0.25,"po":0.9,"pc":null,"v":true,"k":false,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1773792000,"d":"Qwen3 VL 30B A3B running in a Trusted Execution Environment (TEE). A multimodal model unifying text generation with visual understanding for images, with hardware attestation evidence available for independent verification."},{"id":"e2ee-qwen3-6-35b-a3b","n":"Qwen 3.6 35B A3B FP8","f":"Qwen","c":32000,"o":4096,"pi":0.182,"po":1.18,"pc":0.06,"v":false,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1779235200,"d":"Qwen 3.6 35B A3B FP8 running in a Trusted Execution Environment (TEE). A fast mixture-of-experts model with ~3B active parameters per token. Hardware attestation evidence is available for independent verification of enclave identity and configuration."},{"id":"e2ee-deepseek-v4-1-flash-1017","n":"DeepSeek V4.1 Flash 1017","f":"DeepSeek","c":1000000,"o":8192,"pi":0.3,"po":1.2,"pc":0.006,"v":false,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1783382400,"d":"DeepSeek V4.1 Flash 1017 running in a Trusted Execution Environment (TEE). Hardware attestation evidence is available for independent verification of enclave identity and configuration."},{"id":"e2ee-deepseek-v4-1-flash-1017-abliterated","n":"DeepSeek V4.1 Flash 1017 Abliterated","f":"DeepSeek","c":1000000,"o":131072,"pi":0.1875,"po":0.75,"pc":0.00375,"v":false,"k":true,"e":[],"ed":null,"t":true,"u":true,"p":"private","b":false,"off":false,"cr":1793836800,"d":"DeepSeek V4.1 Flash 1017 Abliterated running in a Trusted Execution Environment (TEE). A text-only reasoning and coding model with refusal behavior removed and a 1M-token context window. Hardware attestation evidence is available for independent verification of enclave identity and configuration."},{"id":"e2ee-glm-5-3-flash","n":"GLM 5.3 Flash","f":"GLM","c":1000000,"o":32768,"pi":0.16,"po":0.54,"pc":0.038,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1788652800,"d":"GLM 5.3 Flash running in a Trusted Execution Environment (TEE). A fast, low-cost multimodal model with 1M context. Hardware attestation evidence is available for independent verification of enclave identity and configuration."},{"id":"e2ee-qwen3-8-27b","n":"Qwen 3.8 27B","f":"Qwen","c":262144,"o":8192,"pi":0.47,"po":3.53,"pc":0.047,"v":true,"k":true,"e":[],"ed":null,"t":true,"u":false,"p":"private","b":false,"off":false,"cr":1788652800,"d":"Qwen 3.8 27B running in a Trusted Execution Environment (TEE). A multimodal model with 262K context supporting text and image input. Hardware attestation evidence is available for independent verification of enclave identity and configuration."},{"id":"hy4","n":"Hy4","f":"Weitere","c":1048576,"o":64000,"pi":0.834,"po":2.501,"pc":0.042,"v":true,"k":true,"e":["low","high"],"ed":"high","t":true,"u":false,"p":"private","b":false,"off":false,"cr":1795564800,"d":"Hy4 is a 770B-parameter Mixture-of-Experts flagship model from the Tencent Hy team, with 49B parameters active per token and a 1M-token context window. It is post-trained for software engineering, office and data analysis, game development, and scientific research, with strong long-horizon reasoning, tool use, and a…"}];
+const STAND = "30.12. 16:41";
+const EFFORT = {low:'Niedrig',medium:'Mittel',high:'Hoch',xhigh:'Sehr hoch',max:'Max'};
+const DEFAULT_ID = 'deepseek-v4-1-flash-1214-unrestricted';
+const byId = Object.fromEntries(MODELS.map(m => [m.id, m]));
+const params = new URLSearchParams(location.search);
+const variant = params.get('variante');
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const state = {
+  screen: params.get('schirm') || 'chat',
+  choice: {engine:'Autark', model: DEFAULT_ID, effort: 'high'},
+  standard: variant === 'leer' ? null : DEFAULT_ID,
+  recent: ['deepseek-v4-1-flash-1214-unrestricted','qwen3-coder-480b-a35b-instruct-turbo','claude-sonnet-5-6'],
+  popover: params.get('offen'), tab: 'cloud', mode: 'auto',
+  catalog: {context:'session', q: params.get('q') || '', family:'Alle', sort:'new', filters:new Set(), open: params.get('detail'), shown:40},
+  mcp: {view: params.get('ansicht') || 'list', open: params.get('server') || 'linear', auth: params.get('login') || 'none', transport:'http', scope:'user', oauth:'idle', test:'idle', linear:'auth', busy:null, stamp:'09:12'},
+  info: false,
+};
+
+const ICON = {
+  search:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>',
+  close:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
+  back:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>',
+  reload:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3"/></svg>',
+  edit:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 13 .6-2.8L10.9 3l2.1 2.1-7.2 7.3z"/></svg>',
+  trash:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5 5 13h6l.5-8.5"/></svg>',
+};
+
+const price = v => v == null ? '–' : v.toLocaleString('de-DE', {minimumFractionDigits:2, maximumFractionDigits:2});
+const ctx = n => !n ? 'unbekannt' : n >= 1e6 ? (n/1e6).toLocaleString('de-DE',{maximumFractionDigits:1})+' M' : Math.round(n/1000)+' k';
+const hint = m => `${ctx(m.c)} Kontext · ${price(m.pi)} / ${price(m.po)} $${m.v ? ' · Bilder' : ''}`;
+const model = () => byId[state.choice.model];
+
+/* ---------- Eingabeleiste ---------- */
+function effortFor(m) {
+  if (!m || !m.e.length) return null;
+  if (m.e.includes(state.choice.effort)) return state.choice.effort;
+  return m.ed && m.e.includes(m.ed) ? m.ed : m.e[Math.floor(m.e.length/2)];
+}
+
+function row(m, checked, action) {
+  return `<button type="button" class="row" role="menuitemradio" aria-checked="${checked}" data-act="${action}" data-id="${esc(m.id)}">
+    <span class="text"><span class="name">${esc(m.n)}</span><span class="hint">${hint(m)}</span></span>${checked ? '<span aria-hidden="true">✓</span>' : ''}</button>`;
+}
+
+function modelMenu() {
+  const tabs = ['claude','codex','gemini','lokal','cloud'];
+  const names = {claude:'Claude',codex:'Codex',gemini:'Gemini',lokal:'Lokal',cloud:'Cloud'};
+  let body = '';
+  if (state.tab !== 'cloud') {
+    body = `<div class="pfoot">Reiter „${names[state.tab]}“ bleibt, wie er heute ist.</div>`;
+  } else {
+    const std = state.standard && byId[state.standard];
+    const recent = state.recent.filter(id => id !== state.standard && byId[id]).slice(0,3);
+    body = `<div class="section">Standard für Venice</div>` + (std
+      ? row(std, state.choice.model === std.id && state.choice.engine === 'Autark', 'use')
+      : `<div class="pfoot">Noch kein Standardmodell. Wähle es in den Einstellungen oder in der Suche.</div>`)
+      + (recent.length ? `<div class="section">Zuletzt benutzt</div>` + recent.map(id => row(byId[id], state.choice.model === id, 'use')).join('') : '')
+      + `<button type="button" class="browse" data-act="browse">${ICON.search} Alle ${MODELS.length} Modelle durchsuchen …</button>`;
+  }
+  return `<div class="popover models" role="dialog" aria-label="Modell">
+    <div class="phead"><span>Modell für diese Session</span></div>
+    <div class="tabs" role="tablist" aria-label="Betriebsart">${tabs.map(t => `<button type="button" role="tab" aria-selected="${t===state.tab}" data-act="tab" data-id="${t}">${names[t]}</button>`).join('')}</div>
+    ${body}</div>`;
+}
+
+const MODES = [
+  ['manual','✋','Manuell','Der Agent fragt vor jeder Änderung um Erlaubnis'],
+  ['edit','</>','Automatisch bearbeiten','Der Agent ändert Dateien ohne Rückfrage, fragt aber vor Befehlen'],
+  ['plan','☰','Planen','Der Agent untersucht den Code und legt einen Plan vor, bevor er etwas ändert'],
+  ['auto','ϟ','Auto','Der Agent führt aus, was eine Sicherheitsprüfung besteht, und hält bei Riskantem an'],
+];
+
+function modeMenu() {
+  const m = model();
+  const current = effortFor(m);
+  const foot = !m || !m.e.length
+    ? `<div class="effort"><span class="title muted">Denkaufwand: ${esc(m ? m.n : 'dieses Modell')} hat keine Stufen.</span></div>`
+    : `<div class="effort"><span class="title">Denkaufwand <span class="muted">(${EFFORT[current]})</span></span>
+        <div class="dots" role="group" aria-label="Denkaufwand">${m.e.map(e => `<button type="button" aria-label="Denkaufwand ${EFFORT[e]}" title="${EFFORT[e]}" aria-pressed="${e===current}" data-act="effort" data-id="${e}"><i class="${e==='max'?'max':''}"></i></button>`).join('')}</div></div>`;
+  return `<div class="popover modes" role="dialog" aria-label="Modus">
+    <div class="phead"><span>Modus</span><kbd class="mono">Umschalt + Tab</kbd></div>
+    ${MODES.map(([id,ic,name,text]) => `<button type="button" class="mode" role="menuitemradio" aria-checked="${id===state.mode}" data-act="mode" data-id="${id}"><span class="ico">${esc(ic)}</span><span class="text"><span class="name">${name}</span><span class="hint">${text}</span></span>${id===state.mode?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}
+    ${foot}</div>`;
+}
+
+function chatScreen() {
+  const m = model();
+  const e = effortFor(m);
+  const mode = MODES.find(x => x[0] === state.mode);
+  return `<div class="screen">
+    <div class="session-head"><b>#3 Cloud-Umbau</b><span class="muted">${state.choice.engine} · neue Session</span></div>
+    <div class="chat">
+      <div class="msg user">Räum die Modellsuche auf.</div>
+      <div class="msg">Verstanden. Ich sehe mir zuerst den Katalog an.</div>
+    </div>
+    <div class="composer"><div class="box">
+      <label class="sr" for="msg">Nachricht</label>
+      <textarea id="msg" placeholder="Nachricht an den Agenten …"></textarea>
+      <div class="bar">
+        <div class="anchor">
+          <button type="button" class="chip model-chip" aria-expanded="${state.popover==='models'}" data-act="open" data-id="models">
+            <span><span class="muted">${state.choice.engine} ·</span> ${esc(m ? m.n : 'Modell wählen')}${e ? ` <span class="muted">· ${EFFORT[e]}</span>` : ''}</span></button>
+          ${state.popover==='models' ? modelMenu() : ''}
+        </div>
+        <div class="end">
+          <div class="anchor">
+            <button type="button" class="chip" aria-expanded="${state.popover==='modes'}" data-act="open" data-id="modes"><span class="mono">${esc(mode[1])}</span>${mode[2]}</button>
+            ${state.popover==='modes' ? modeMenu() : ''}
+          </div>
+          <button type="button" class="send" aria-label="Senden">↑</button>
+        </div>
+      </div>
+    </div></div>
+  </div>`;
+}
+
+/* ---------- Modellsuche ---------- */
+const FILTERS = [
+  ['private','Privat (ohne Speicherung)', m => m.p === 'private'],
+  ['vision','Bilder', m => m.v],
+  ['code','Für Code', m => m.k],
+  ['effort','Denkaufwand wählbar', m => m.e.length > 0],
+  ['uncensored','Unzensiert', m => m.u],
+  ['big','ab 200 k Kontext', m => m.c >= 200000],
+];
+const SORTS = {new:['Neueste zuerst', (a,b) => b.cr - a.cr], cheap:['Günstigste zuerst', (a,b) => (a.pi+a.po) - (b.pi+b.po)],
+  ctx:['Größter Kontext', (a,b) => b.c - a.c], name:['Name A–Z', (a,b) => a.n.localeCompare(b.n)]};
+const usable = m => !m.off && m.t !== false;
+
+function hits(ignoreFamily) {
+  const c = state.catalog;
+  const words = c.q.toLowerCase().split(/\s+/).filter(Boolean);
+  return MODELS.filter(m => {
+    const hay = (m.n + ' ' + m.id + ' ' + m.d).toLowerCase();
+    return words.every(w => hay.includes(w))
+      && FILTERS.every(([key,,test]) => !c.filters.has(key) || test(m))
+      && (ignoreFamily || c.family === 'Alle' || m.f === c.family);
+  }).sort(SORTS[c.sort][1]);
+}
+
+function detail(m) {
+  return `<div class="detail"><p lang="en">${esc(m.d)}</p><dl>
+    <dt>Max. Ausgabe</dt><dd>${m.o ? m.o.toLocaleString('de-DE') + ' Token' : 'unbekannt'}</dd>
+    <dt>Cache lesen</dt><dd>${m.pc == null ? '–' : price(m.pc) + ' $ je Mio. Token'}</dd>
+    <dt>Denkaufwand</dt><dd>${m.e.length ? m.e.map(e => EFFORT[e]).join(', ') : 'keine Stufen'}</dd>
+    <dt>Datenschutz</dt><dd>${m.p === 'private' ? 'Privat: Venice speichert und trainiert nicht' : 'Anonymisiert: geht ohne deine Kennung an den Hersteller'}</dd>
+  </dl></div>`;
+}
+
+function modelLine(m) {
+  const c = state.catalog;
+  const settings = c.context === 'settings';
+  const current = settings ? m.id === state.standard : m.id === state.choice.model;
+  const tags = [m.id === state.standard ? '<span class="tag std">Standard</span>' : '',
+    m.v ? '<span class="tag">Bilder</span>' : '', m.k ? '<span class="tag">Code</span>' : '',
+    m.p === 'private' ? '<span class="tag">Privat</span>' : '', m.u ? '<span class="tag">Unzensiert</span>' : '',
+    m.b ? '<span class="tag">Beta</span>' : '', m.off ? '<span class="tag">Offline</span>' : '',
+    m.t === false ? '<span class="tag">ohne Werkzeuge – für Agenten ungeeignet</span>' : ''].join('');
+  const label = settings ? (current ? 'Ist Standard' : 'Als Standard') : (current ? 'Gewählt' : 'Wählen');
+  return `<div class="model${usable(m) ? '' : ' off'}${current ? ' current' : ''}">
+    <div class="model-line">
+      <button type="button" class="model-open" aria-expanded="${c.open === m.id}" data-act="detail" data-id="${esc(m.id)}">
+        <span class="model-title">${esc(m.n)} ${tags}</span><span class="model-id">${esc(m.id)}</span></button>
+      <span class="num">${ctx(m.c)}<small>Kontext</small></span>
+      <span class="num">${price(m.pi)} / ${price(m.po)} $<small>Ein / Aus je Mio.</small></span>
+      <button type="button" class="btn small pick${current ? ' quiet' : ''}" data-act="pick" data-id="${esc(m.id)}" ${usable(m) && !current ? '' : 'disabled'}>${label}</button>
+    </div>${c.open === m.id ? detail(m) : ''}</div>`;
+}
+
+function catalogList() {
+  const c = state.catalog;
+  if (variant === 'laedt') return '<p role="status" class="muted">Katalog wird geladen …</p>' + '<div class="skeleton"></div>'.repeat(6);
+  if (variant === 'fehler') return `<div class="state"><strong>Der Anbieter konnte nicht erreicht werden.</strong><span>Gezeigt würde der gespeicherte Katalog vom ${STAND}.</span><button type="button" class="btn">Erneut laden</button></div>`;
+  const found = hits(false);
+  if (!found.length) return `<div class="state"><strong>Kein Modell passt.</strong><span>Suche „${esc(c.q)}“ mit ${c.filters.size} Filtern.</span><button type="button" class="btn" data-act="reset">Suche und Filter zurücksetzen</button></div>`;
+  return found.slice(0, c.shown).map(modelLine).join('')
+    + (found.length > c.shown ? `<div class="state"><button type="button" class="btn" data-act="more">Weitere ${Math.min(40, found.length - c.shown)} zeigen</button></div>` : '');
+}
+
+function families() {
+  const all = hits(true);
+  const count = {};
+  all.forEach(m => count[m.f] = (count[m.f] || 0) + 1);
+  const names = [...new Set(MODELS.map(m => m.f))].sort((a,b) => (a==='Weitere') - (b==='Weitere') || a.localeCompare(b));
+  return [['Alle', all.length], ...names.map(n => [n, count[n] || 0])];
+}
+
+function catalogDialog() {
+  const c = state.catalog;
+  const found = variant ? 0 : hits(false).length;
+  const fam = variant ? [['Alle', 0]] : families();
+  return `<div class="scrim"><div class="dialog wide" role="dialog" aria-modal="true" aria-label="Modell wählen">
+    <div class="dhead"><div class="heading"><h2>${c.context === 'settings' ? 'Standardmodell für Venice' : 'Modell wählen'}</h2>
+      <span class="sub">Venice · api.venice.ai · Stand ${STAND} · Preise in USD je Million Token</span></div>
+      <button type="button" class="iconbtn" aria-label="Katalog neu laden" title="Katalog neu laden">${ICON.reload}</button>
+      <button type="button" class="iconbtn" aria-label="Schließen" data-act="close">${ICON.close}</button></div>
+    <div class="cat-tools">
+      <input class="input search" id="cat-search" type="search" aria-label="Modelle durchsuchen" placeholder="Name, Kennung oder Stichwort, z. B. „qwen code“" value="${esc(c.q)}">
+      <select class="input family-select" id="cat-family" aria-label="Familie">${fam.map(([n,k]) => `<option value="${n}"${n===c.family?' selected':''}>${n} (${k})</option>`).join('')}</select>
+      <select class="input" id="cat-sort" aria-label="Sortierung">${Object.entries(SORTS).map(([k,[l]]) => `<option value="${k}"${k===c.sort?' selected':''}>${l}</option>`).join('')}</select>
+    </div>
+    <div class="filters" role="group" aria-label="Filter">${FILTERS.map(([k,l]) => `<button type="button" aria-pressed="${c.filters.has(k)}" data-act="filter" data-id="${k}">${l}</button>`).join('')}
+      ${c.filters.size || c.q || c.family !== 'Alle' ? '<button type="button" class="linkbtn" data-act="reset">Zurücksetzen</button>' : ''}
+      <span class="count" role="status">${found} von ${MODELS.length}</span></div>
+    <div class="cat-body">
+      <div class="families" role="group" aria-label="Familie">${fam.map(([n,k]) => `<button type="button" aria-pressed="${n===c.family}" data-act="family" data-id="${n}"><span>${n}</span><small>${k}</small></button>`).join('')}</div>
+      <div class="list" id="cat-list">${catalogList()}</div>
+    </div>
+  </div></div>`;
+}
+
+/* ---------- Einstellungen ---------- */
+function settingsScreen() {
+  const std = state.standard && byId[state.standard];
+  return `<div class="screen">
+    <div class="settings-head"><h1>Einstellungen</h1></div>
+    <div class="settings">
+      <nav aria-label="Kategorien"><div>Allgemein</div><div class="on">Agent<small>Modelle · Modus</small></div><div>Bibliothek</div><div>Skins</div><div>App</div></nav>
+      <main>
+        <p class="stitle">Modelle</p>
+        <div class="srow"><span>Standardmodell <span class="muted">für neue Vorhaben</span></span><span><button type="button" class="btn">Claude · Opus</button> <span class="muted">unverändert</span></span></div>
+        <div class="srow stacked"><span>Cloud-Modellanbieter</span>
+          <div class="provider">
+            <div class="provider-top">
+              <div class="details"><strong>Venice</strong><span>https://api.venice.ai/api/v1</span><span>Schlüssel gespeichert · ${MODELS.length} Modelle · Stand ${STAND}</span></div>
+              <div class="actions"><button type="button" class="btn small">Bearbeiten</button><button type="button" class="btn small">Schlüssel prüfen</button><button type="button" class="btn small">Schlüssel ersetzen</button><button type="button" class="btn small">Löschen</button></div>
+            </div>
+            <div class="default-line"><label id="std-label">Standardmodell</label>
+              <button type="button" class="default-btn" aria-describedby="std-label" data-act="browse-settings">
+                ${std ? `<span><b>${esc(std.n)}</b> <span class="muted">· ${hint(std)}</span></span>` : '<span>Noch keins gewählt</span>'} <span aria-hidden="true">${ICON.search}</span></button>
+              <span class="muted">Ist vorgewählt, sobald du „Cloud“ anklickst.</span>
+            </div>
+          </div>
+          <div><button type="button" class="btn">Anbieter hinzufügen</button></div>
+        </div>
+      </main>
+    </div>
+  </div>`;
+}
+
+/* ---------- MCP ---------- */
+const SERVERS = [
+  {name:'comfy', kind:'Programm', target:'comfy-cli', auth:'keine', tools:['run_workflow','generate_image','search_templates','validate_workflow','job','fetch_outputs']},
+  {name:'tickets', kind:'HTTP', target:'Token im Header', auth:'Token', tools:['list_jobs','get_job','create_job']},
+  {name:'notizen', kind:'HTTP', target:'Token im Header', auth:'Token', tools:['list_items','get_item','update_item']},
+  {name:'linear', kind:'HTTP', target:'mcp.linear.app', auth:'OAuth', sample:true, tools:['list_issues','get_issue','create_issue','list_projects']},
+];
+
+function serverRow(s) {
+  const m = state.mcp;
+  const open = m.open === s.name;
+  const needs = s.auth === 'OAuth' && m.linear === 'auth';
+  const busy = m.busy === s.name;
+  const cls = busy ? 'busy' : needs ? 'auth' : 'ok';
+  const word = busy ? 'Verbinde …' : needs ? 'Anmeldung nötig' : 'Bereit';
+  const count = needs ? '' : ` · ${s.tools.length} Werkzeuge`;
+  let body = '';
+  if (open) {
+    body = `<div class="server-body">
+      <dl class="facts">
+        <dt>Gespeichert in</dt><dd>Mein Benutzer · <span class="mono">~/.claude.json</span></dd>
+        <dt>Anmeldung</dt><dd>${s.auth === 'OAuth'
+          ? (needs ? 'OAuth – noch nicht angemeldet'
+            : `OAuth · angemeldet für Autark, Codex und Gemini <button type="button" class="linkbtn" data-act="logout">Abmelden</button>`)
+          : s.auth === 'Token' ? 'Token · gespeichert' : 'keine'}</dd>
+        ${s.auth === 'OAuth' ? `<dt>Claude</dt><dd>führt eine eigene Anmeldung <button type="button" class="btn small">Für Claude anmelden</button></dd>` : ''}
+      </dl>
+      ${needs ? `<div class="authrow"><button type="button" class="btn primary" data-act="login">${m.oauth === 'waiting' ? 'Warte auf den Browser …' : 'Im Browser anmelden'}</button>${m.oauth === 'waiting' ? '<button type="button" class="linkbtn" data-act="login-done">Entwurf: Rückkehr aus dem Browser spielen</button>' : ''}</div>`
+        : `<div class="toolbar"><b>${s.tools.length} Werkzeuge</b><span class="muted">Stand ${m.stamp}</span><button type="button" class="btn small" data-act="refresh" data-id="${s.name}">${ICON.reload} Werkzeuge aktualisieren</button></div>
+           <ul class="tools">${s.tools.map(t => `<li>${t}</li>`).join('')}</ul>`}
+    </div>`;
+  }
+  return `<div class="server${open ? ' open' : ''}">
+    <div class="server-head">
+      <button type="button" class="server-toggle" aria-expanded="${open}" data-act="server" data-id="${s.name}">
+        <span aria-hidden="true" class="muted">${open ? '▾' : '▸'}</span><span class="dot ${cls}" aria-hidden="true"></span>
+        <span class="text"><span class="name">${s.name}${s.sample ? ' <small class="muted">(Beispiel)</small>' : ''}</span><span class="meta">${s.kind} · ${s.target}${count}</span></span></button>
+      <span class="status ${cls}">${word}</span>
+      <span class="server-actions">
+        ${needs ? '<button type="button" class="btn small" data-act="login">Anmelden</button>' : ''}
+        <button type="button" class="iconbtn" aria-label="${s.name} neu verbinden" title="Neu verbinden – geht auch bei ruhendem Agenten" data-act="refresh" data-id="${s.name}">${ICON.reload}</button>
+        <button type="button" class="iconbtn" aria-label="${s.name} bearbeiten" title="Bearbeiten" data-act="form">${ICON.edit}</button>
+        <button type="button" class="iconbtn danger" aria-label="${s.name} entfernen" title="Entfernen">${ICON.trash}</button>
+      </span>
+      <button type="button" class="switch" role="switch" aria-checked="true" aria-label="${s.name}: an (Schalter bleibt wie heute)"></button>
+    </div>${body}</div>`;
+}
+
+function segments(label, key, options) {
+  return `<div class="segments" role="group" aria-label="${label}">${options.map(([v,l]) => `<button type="button" aria-pressed="${state.mcp[key]===v}" data-act="seg" data-key="${key}" data-id="${v}">${l}</button>`).join('')}</div>`;
+}
+
+function authFields() {
+  const m = state.mcp;
+  if (m.auth === 'token') return `<div class="authbox"><label class="label" for="token">Token</label>
+    <input class="input mono" id="token" type="password" placeholder="Token oder \${VARIABLE}" autocomplete="off">
+    <span class="note">Wird als Header „Authorization: Bearer …“ gespeichert. Weitere Header darunter.</span></div>`;
+  if (m.auth === 'oauth') return `<div class="authbox">
+    <div class="authrow">${m.oauth === 'done'
+      ? '<span class="ok-text" role="status">✓ Angemeldet für Autark, Codex und Gemini</span><button type="button" class="linkbtn" data-act="logout-form">Abmelden</button>'
+      : m.oauth === 'waiting'
+        ? '<span class="run-text" role="status">Browser ist offen – melde dich dort an.</span><button type="button" class="linkbtn" data-act="login-done">Entwurf: Rückkehr spielen</button><button type="button" class="linkbtn" data-act="logout-form">Abbrechen</button>'
+        : '<button type="button" class="btn primary" data-act="login">Im Browser anmelden</button><span class="muted">Das Token landet im Windows-Anmeldespeicher.</span>'}</div>
+    <details><summary>Erweitert – nur wenn der Server das verlangt</summary>
+      <div class="columns" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+        <div><label class="label" for="client">Client-ID</label><input type="text" class="input mono" id="client" placeholder="sonst automatisch"></div>
+        <div><label class="label" for="scopes">Berechtigungen (Scopes)</label><input type="text" class="input mono" id="scopes" placeholder="sonst laut Server"></div>
+      </div></details>
+    <span class="note">Claude führt seine eigene Anmeldung. Nach dem Speichern gibt es dafür den Knopf „Für Claude anmelden“.</span></div>`;
+  return `<span class="note">Verlangt der Server später doch eine Anmeldung, steht in der Liste der Knopf „Anmelden“.</span>`;
+}
+
+function mcpDialog() {
+  const m = state.mcp;
+  const close = `<button type="button" class="iconbtn" aria-label="Schließen" data-act="close">${ICON.close}</button>`;
+  if (m.view === 'form') {
+    const program = m.transport === 'stdio';
+    return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-label="Server hinzufügen">
+      <div class="dhead"><button type="button" class="iconbtn" aria-label="Zurück zur Liste" data-act="list">${ICON.back}</button>
+        <div class="heading"><h2>Server hinzufügen</h2><span class="sub">Session #3 Cloud-Umbau · gilt für Claude, Autark, Codex und Gemini</span></div>${close}</div>
+      <div class="form">
+        <div><span class="label">Wo soll der Server gelten?</span><div class="scopes">${[['user','Mein Benutzer','In allen Vorhaben','~/.claude.json'],['repo','Projekt','Geteilt mit allen im Repo','verwalter/.mcp.json'],['local','Nur ich, im Vorhaben','Nicht geteilt','~/.claude.json']].map(([v,t,n,f]) => `<label class="scope"><input type="radio" name="scope" ${m.scope===v?'checked':''}><span><b>${t}</b><small>${n}</small><small class="mono">${f}</small></span></label>`).join('')}</div></div>
+        <div class="columns"><div><label class="label" for="name">Name</label><input type="text" class="input mono" id="name" placeholder="z. B. jira"><span class="note">Unter diesem Namen sieht der Agent die Werkzeuge.</span></div>
+          <div><span class="label">Art</span>${segments('Art','transport',[['http','HTTP(S)'],['stdio','Programm'],['sse','SSE']])}${m.transport==='sse' ? '<span class="note">SSE verstehen Autark und der Test im Verwalter nicht.</span>' : ''}</div></div>
+        <div><label class="label" for="target">${program ? 'Befehl mit Argumenten' : 'Adresse'}</label><input type="text" class="input mono" id="target" placeholder="${program ? 'npx -y @modelcontextprotocol/server-github' : 'https://example.com/mcp'}"></div>
+        ${program ? `<div><span class="label">Umgebung</span><div class="columns"><input type="text" class="input mono" aria-label="Name der Variable" placeholder="API_TOKEN"><input class="input mono" aria-label="Wert" placeholder="Wert oder \${VARIABLE}" type="password"></div></div>`
+          : `<div><span class="label">Anmeldung</span>${segments('Anmeldung','auth',[['none','Keine nötig'],['token','Token'],['oauth','OAuth-Login']])}</div>
+             ${authFields()}
+             <div><button type="button" class="linkbtn">+ Header</button></div>`}
+      </div>
+      <div class="dfoot"><button type="button" class="btn" data-act="test">Verbindung testen</button>
+        <span class="info" role="status">${m.test === 'run' ? '<span class="run-text">Verbinde …</span>' : m.test === 'ok' ? '<span class="ok-text">✓ Verbunden · 12 Werkzeuge</span>' : ''}</span>
+        <button type="button" class="btn quiet" data-act="list">Abbrechen</button><button type="button" class="btn primary" data-act="list">Server hinzufügen</button></div>
+    </div></div>`;
+  }
+  return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-label="MCP-Server">
+    <div class="dhead"><div class="heading"><h2>MCP-Server</h2><span class="sub">Session #3 Cloud-Umbau</span>
+      <span class="agent"><i></i>Autark ruht · Stand aus den Konfigurationsdateien</span></div>${close}</div>
+    <div class="mcp-tools"><input class="input" type="search" aria-label="Server filtern" placeholder="Server filtern …">
+      <button type="button" class="btn primary" data-act="form">+ Server hinzufügen</button></div>
+    <div class="mcp-list">${variant === 'leer'
+      ? '<div class="state"><strong>Noch keine MCP-Server</strong><span>Ein Server gibt dem Agenten zusätzliche Werkzeuge.</span><button type="button" class="btn primary" data-act="form">+ Server hinzufügen</button></div>'
+      : `<div class="group-head"><h3>Mein Benutzer</h3><span class="muted">${SERVERS.length}</span><span class="where">~/.claude.json</span></div><div class="servers">${SERVERS.map(serverRow).join('')}</div>`}</div>
+    <div class="dfoot"><span class="info">Eine Liste für Claude, Autark, Codex und Gemini. Änderungen wirken ab der nächsten Nachricht.</span><button type="button" class="btn" data-act="close">Schließen</button></div>
+  </div></div>`;
+}
+
+/* ---------- Info zur Entwurfsleiste ---------- */
+const INFO = {
+  chat: ['Aufgabe: Modell und Denkaufwand setzen und losschreiben.', [
+    'Ein Klick auf „Cloud“ wählt sofort das Standardmodell des Anbieters.',
+    'Kein Umschalter „Claude Code | Autark“, keine Brücke, kein Knopf „Cloud-Modell übernehmen“.',
+    'Denkaufwand sitzt wie überall im Modus-Menü und zeigt nur die Stufen, die das Modell meldet.',
+    'Die Wahl bleibt: beim Start, bei neuer Session im Vorhaben und in Stationen.']],
+  catalog: ['Aufgabe: unter ' + MODELS.length + ' Modellen das richtige finden.', [
+    'Echte Venice-Liste. Suche über Name, Kennung und Beschreibung, mehrere Wörter gleichzeitig.',
+    'Familien links, Filter oben, vier Sortierungen. Klick auf den Namen klappt Einzelheiten auf.',
+    'Dieselbe Ansicht dient in den Einstellungen zum Setzen des Standards.']],
+  settings: ['Aufgabe: einmal je Anbieter das Standardmodell festlegen.', [
+    'Neue Zeile „Standardmodell“ an der Anbieterkarte. Ersetzt den Knopf „Modellkatalog“.']],
+  mcp: ['Aufgabe: Server hinzufügen, anmelden, Werkzeuge auffrischen.', [
+    'Neu: Anmeldung „Keine nötig · Token · OAuth-Login“ im Formular.',
+    'Neu: „Werkzeuge aktualisieren“ und „Neu verbinden“ auch bei ruhendem Agenten.',
+    'Autark liest die Liste schon heute; neu ist dort die Anmeldung.',
+    'Server- und Werkzeugnamen sind Beispiele.']],
+};
+
+function render() {
+  const app = $('#app');
+  const focusId = document.activeElement && document.activeElement.id;
+  const caret = focusId === 'cat-search' ? document.activeElement.selectionStart : null;
+  const scroll = $('#cat-list') ? $('#cat-list').scrollTop : 0;
+  if (state.screen === 'chat') app.innerHTML = chatScreen();
+  if (state.screen === 'catalog') app.innerHTML = chatScreen() + catalogDialog();
+  if (state.screen === 'settings') app.innerHTML = settingsScreen() + (state.catalog.context === 'settings' && state.popover === 'catalog' ? catalogDialog() : '');
+  if (state.screen === 'mcp') app.innerHTML = chatScreen() + mcpDialog();
+  if ($('#cat-list')) $('#cat-list').scrollTop = scroll;
+  if (focusId && $('#'+focusId)) { $('#'+focusId).focus({preventScroll:true}); if (caret !== null) $('#cat-search').setSelectionRange(caret, caret); }
+  document.querySelectorAll('[data-screen]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.screen === state.screen)));
+  const [task, list] = INFO[state.screen];
+  $('#proto-info').innerHTML = `<b>${task}</b><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  $('#proto-info').classList.toggle('hidden', !state.info);
+  $('#info-toggle').setAttribute('aria-expanded', String(state.info));
+}
+
+function go(screen) {
+  state.screen = screen;
+  state.popover = null;
+  if (screen === 'catalog') state.catalog.context = 'session';
+  if (screen === 'mcp') state.mcp.view = 'list';
+  render();
+}
+
+function pick(id) {
+  const c = state.catalog;
+  if (c.context === 'settings') { state.standard = id; state.popover = null; }
+  else {
+    state.choice.model = id; state.choice.engine = 'Autark';
+    state.recent = [id, ...state.recent.filter(x => x !== id)].slice(0,4);
+    state.screen = 'chat'; state.popover = null;
+  }
+}
+
+const ACT = {
+  open: id => { state.popover = state.popover === id ? null : id; },
+  tab: id => {
+    state.tab = id;
+    if (id === 'cloud' && state.standard && state.choice.engine !== 'Autark') { state.choice.engine = 'Autark'; state.choice.model = state.standard; }
+  },
+  use: id => { state.choice.model = id; state.choice.engine = 'Autark'; state.popover = null; },
+  browse: () => { state.screen = 'catalog'; state.popover = null; state.catalog.context = 'session'; },
+  'browse-settings': () => { state.catalog.context = 'settings'; state.popover = 'catalog'; },
+  effort: id => { state.choice.effort = id; },
+  mode: id => { state.mode = id; },
+  close: () => { if (state.screen === 'settings') state.popover = null; else go('chat'); },
+  detail: id => { state.catalog.open = state.catalog.open === id ? null : id; },
+  pick,
+  filter: id => { const f = state.catalog.filters; f.has(id) ? f.delete(id) : f.add(id); state.catalog.shown = 40; },
+  family: id => { state.catalog.family = id; state.catalog.shown = 40; },
+  reset: () => { Object.assign(state.catalog, {q:'', family:'Alle', filters:new Set(), shown:40}); },
+  more: () => { state.catalog.shown += 40; },
+  server: id => { state.mcp.open = state.mcp.open === id ? null : id; },
+  form: () => { state.mcp.view = 'form'; state.mcp.oauth = 'idle'; state.mcp.test = 'idle'; },
+  list: () => { state.mcp.view = 'list'; state.mcp.oauth = 'idle'; },
+  seg: (id, el) => { state.mcp[el.dataset.key] = id; },
+  login: () => { state.mcp.oauth = 'waiting'; },
+  'login-done': () => { if (state.mcp.view === 'list') { state.mcp.linear = 'ok'; state.mcp.oauth = 'idle'; } else state.mcp.oauth = 'done'; },
+  logout: () => { state.mcp.linear = 'auth'; },
+  'logout-form': () => { state.mcp.oauth = 'idle'; },
+  refresh: id => { state.mcp.busy = id; setTimeout(() => { state.mcp.busy = null; state.mcp.stamp = new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); render(); }, 900); },
+  test: () => { state.mcp.test = 'run'; setTimeout(() => { state.mcp.test = 'ok'; render(); }, 900); },
+};
+
+document.addEventListener('click', ev => {
+  const screen = ev.target.closest('[data-screen]');
+  if (screen) return go(screen.dataset.screen);
+  if (ev.target.closest('#info-toggle')) { state.info = !state.info; return render(); }
+  if (ev.target.closest('#theme-toggle')) { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; return; }
+  const el = ev.target.closest('[data-act]');
+  if (el) { ACT[el.dataset.act](el.dataset.id, el); return render(); }
+  if (state.popover && state.popover !== 'catalog' && !ev.target.closest('.popover')) { state.popover = null; render(); }
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'cat-search') { state.catalog.q = ev.target.value; state.catalog.shown = 40; render(); }
+});
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'cat-sort') { state.catalog.sort = ev.target.value; render(); }
+  if (ev.target.id === 'cat-family') { state.catalog.family = ev.target.value; render(); }
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape') return;
+  if (state.popover) state.popover = null;
+  else if (state.screen === 'mcp' && state.mcp.view === 'form') state.mcp.view = 'list';
+  else if (state.screen === 'mcp' || state.screen === 'catalog') state.screen = 'chat';
+  render();
+});
+
+if (!document.documentElement.dataset.theme) {
+  document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+render();
+</script>
+</body>
+</html>

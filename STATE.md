@@ -1,6 +1,6 @@
 # STATE
 
-**Aktiver Plan:** keiner
+**Aktiver Plan:** [Cloud nur über Autark, Modellsuche, MCP-Anmeldung](docs/planning/2026-12-30_cloud-autark-mcp-anmeldung/README.md) — sieben Phasen, noch keine umgesetzt; Umsetzung über die Stationen im Verwalter, Ziel-Version 1.11.0.
 
 **Zuletzt archiviert (Cloud-Modelle auch über Claude Code):** [docs/archive/2026-12/2026-12-29_cloud-ueber-claude-code.md](docs/archive/2026-12/2026-12-29_cloud-ueber-claude-code.md) (ADR 107, Migration 042) und [docs/archive/2026-12/2026-12-29_venice-abbrueche.md](docs/archive/2026-12/2026-12-29_venice-abbrueche.md) (ADR 106), Release `v1.10.0` — Prüfkette, 85 Tests und Läufe der echten `claude.exe` gegen einen nachgestellten Anbieter bestanden. 🟡 Kein Lauf gegen Venice, Oberfläche nicht angesehen.
 

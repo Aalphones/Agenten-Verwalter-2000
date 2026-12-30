@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entwurf · Cloud-Modelle und MCP-Anmeldung</title>
+<style>
+/* Tokens: hell = app theme.css, dunkel = der Skin aus deinen Screenshots */
+:root{
+  --bg-base:#ffffff;--bg-sidebar:#f8f8f8;--bg-surface:#ffffff;--bg-popover:#ffffff;--bg-hover:#f0f0f0;--bg-selected:#e4e6f1;
+  --border-subtle:#e5e5e5;--border:#cecece;--fg:#3c3c3c;--fg-2:#555555;--fg-muted:#646464;--accent:#a8461f;--on-accent:#ffffff;
+  --accent-subtle:rgba(196,87,47,.10);--accent-text:#a8461f;--ok:#146c33;--run:#2563eb;--wait:#8a5700;--wait-subtle:rgba(138,87,0,.10);
+  --err:#c23029;--scrim:rgba(0,0,0,.32);--toggle-off:#c8c8c8;--toggle-on:#c4572f;--on-toggle:#ffffff;--shadow:0 10px 30px rgb(0 0 0 / .14);
+  --sans:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;--mono:'Cascadia Code','Cascadia Mono',Consolas,ui-monospace,monospace;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg-base:#1b201f;--bg-sidebar:#141817;--bg-surface:#202524;--bg-popover:#232827;--bg-hover:#2d3331;--bg-selected:#383f3c;
+  --border-subtle:#2f3634;--border:#414947;--fg:#dde2e0;--fg-2:#c0c7c4;--fg-muted:#a7b0ad;--accent:#5fbf7f;--on-accent:#0c2014;
+  --accent-subtle:rgba(95,191,127,.16);--accent-text:#82d29c;--ok:#5fbf7f;--run:#5b9dff;--wait:#f2b33d;--wait-subtle:rgba(242,179,61,.12);
+  --err:#f47067;--scrim:rgba(0,0,0,.55);--toggle-off:#4a524f;--toggle-on:#5fbf7f;--on-toggle:#f5f5f5;--shadow:0 10px 30px rgb(0 0 0 / .45);
+  color-scheme:dark;
+}
+*{box-sizing:border-box;scrollbar-color:var(--border) transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg-base);color:var(--fg);font:13px/1.45 var(--sans);display:flex;flex-direction:column;overflow:hidden}
+button,input[type],select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none !important}
+.muted{color:var(--fg-muted)}
+.mono{font-family:var(--mono)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* Entwurfsleiste (nicht Teil der App) */
+.proto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 12px;background:var(--bg-sidebar);border-bottom:1px dashed var(--border)}
+.proto strong{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--fg-muted)}
+.proto nav{display:flex;flex-wrap:wrap;gap:4px}
+.proto button{min-height:28px;padding:0 10px;border:1px solid var(--border);border-radius:999px;background:transparent;font-size:12px}
+.proto button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.proto .end{margin-left:auto;display:flex;gap:4px}
+.proto-info{padding:8px 16px 10px;background:var(--bg-sidebar);border-bottom:1px dashed var(--border);font-size:12px;color:var(--fg-2);max-height:34vh;overflow:auto}
+.proto-info ul{margin:4px 0 0;padding-left:18px}
+
+/* App: Chat */
+.app{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column}
+.session-head{display:flex;gap:10px;align-items:center;min-height:42px;padding:0 20px;border-bottom:1px solid var(--border-subtle)}
+.session-head b{font-weight:600}
+.chat{flex:1;min-height:0;overflow:auto;padding:20px 32px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:720px}
+.msg.user{align-self:flex-end;background:var(--bg-hover);border-radius:10px;padding:8px 12px}
+.composer{padding:6px 32px 18px}
+.box{position:relative;border:1px solid var(--border);border-radius:10px;background:var(--bg-surface)}
+.box textarea{width:100%;min-height:52px;padding:11px 14px 4px;border:0;background:transparent;resize:none;font-size:13.5px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px 6px 6px}
+.bar .end{margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--fg-2)}
+.chip:hover,.chip[aria-expanded="true"]{background:var(--bg-hover)}
+.model-chip{color:var(--fg);font-size:12px;border-radius:15px;max-width:100%}
+.model-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.send{width:30px;height:30px;border:0;border-radius:6px;background:var(--accent);color:var(--on-accent)}
+.anchor{position:relative;min-width:0}
+
+/* Popover */
+.popover{position:absolute;z-index:10;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:1px;padding:4px;max-height:min(70vh,520px);overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg-popover);box-shadow:var(--shadow)}
+.popover.models{left:0;width:360px}
+.popover.modes{right:0;width:430px}
+.phead{display:flex;padding:6px 10px;font-size:12px;color:var(--fg-muted)}
+.phead span{flex:1}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;margin:2px 6px 4px;padding:2px;border:1px solid var(--border-subtle);border-radius:8px}
+.tabs button{flex:1;min-height:26px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg-2);font-weight:500}
+.tabs button[aria-selected="true"]{background:var(--bg-selected);color:var(--fg)}
+.section{padding:8px 10px 2px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-muted)}
+.row{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:5px 10px;border:0;border-radius:5px;background:transparent;text-align:left}
+.row:hover,.row[aria-checked="true"]{background:var(--bg-hover)}
+.row .text{flex:1;min-width:0;display:flex;flex-direction:column}
+.row .name{font-weight:500;overflow-wrap:anywhere}
+.row .hint{font-size:12px;color:var(--fg-muted)}
+.browse{margin:6px;min-height:34px;border:1px solid var(--border);border-radius:6px;background:transparent;display:flex;align-items:center;justify-content:center;gap:8px}
+.browse:hover{background:var(--bg-hover)}
+.pfoot{margin-top:3px;padding:7px 10px 5px;border-top:1px solid var(--border-subtle);font-size:12px;color:var(--fg-muted)}
+.mode{display:flex;gap:12px;width:100%;padding:8px 10px;border:0;border-radius:6px;background:transparent;text-align:left}
+.mode:hover,.mode[aria-checked="true"]{background:var(--bg-hover)}
+.mode .ico{width:18px;font-family:var(--mono)}
+.mode .text{flex:1;display:flex;flex-direction:column;gap:2px}
+.mode .name{font-weight:500}
+.mode .hint{font-size:12px;color:var(--fg-muted)}
+.effort{display:flex;align-items:center;gap:12px;margin-top:3px;padding:8px 10px 6px;border-top:1px solid var(--border-subtle)}
+.effort .title{flex:1}
+.dots{display:flex;align-items:center;padding:3px 6px;border-radius:999px;background:var(--bg-hover)}
+.dots button{display:flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;background:transparent}
+.dots i{width:5px;height:5px;border-radius:50%;background:var(--fg-muted)}
+.dots i.max{background:var(--accent)}
+.dots button[aria-pressed="true"] i{width:12px;height:12px;background:var(--fg)}
+
+/* Dialog */
+.scrim{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--scrim)}
+.dialog{display:flex;flex-direction:column;width:680px;max-width:100%;max-height:100%;overflow:hidden;border:1px solid var(--border);border-radius:10px;background:var(--bg-popover);box-shadow:var(--shadow)}
+.dialog.wide{width:900px;height:100%;max-height:720px}
+.dhead{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 12px 20px}
+.dhead .heading{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dhead h2{margin:0;font-size:15px;font-weight:600}
+.dhead .sub{font-size:12px;color:var(--fg-muted)}
+.iconbtn{display:flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--fg-2)}
+.iconbtn:hover:not(:disabled){background:var(--bg-hover);color:var(--fg)}
+.iconbtn:disabled{opacity:.45}
+.iconbtn.danger:hover{color:var(--err)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:transparent;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--bg-hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.primary:hover{background:var(--accent);filter:brightness(1.07)}
+.btn.small{min-height:26px;padding:0 10px;font-size:12px}
+.btn.quiet{border-color:transparent}
+.linkbtn{padding:0;border:0;background:none;color:var(--accent-text);font-size:12px;text-decoration:underline;text-underline-offset:2px}
+.dfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px 10px 20px;border-top:1px solid var(--border-subtle)}
+.dfoot .info{flex:1;min-width:180px;font-size:12px;color:var(--fg-muted)}
+.input{width:100%;min-width:0;height:30px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg-base)}
+.input::placeholder{color:var(--fg-muted)}
+select.input{padding-right:4px}
+
+/* Modellkatalog */
+.cat-tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 8px}
+.cat-tools .search{flex:1 1 260px}
+.cat-tools select{width:auto;flex:0 0 auto}
+.filters{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 20px 10px}
+.filters button[aria-pressed]{min-height:26px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:transparent;font-size:12px}
+.filters button[aria-pressed="true"]{background:var(--accent-subtle);border-color:var(--accent);color:var(--accent-text);font-weight:600}
+.filters .count{margin-left:auto;font-size:12px;color:var(--fg-muted)}
+.cat-body{flex:1;min-height:0;display:grid;grid-template-columns:170px minmax(0,1fr);border-top:1px solid var(--border-subtle)}
+.families{overflow:auto;padding:8px 8px 8px 12px;border-right:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:1px}
+.families button{display:flex;gap:8px;min-height:28px;align-items:center;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--fg-2);text-align:left}
+.families button span{flex:1}
+.families button small{color:var(--fg-muted)}
+.families button[aria-pressed="true"]{background:var(--bg-selected);color:var(--fg);font-weight:600}
+.family-select{display:none}
+.list{overflow:auto;min-height:0;padding:4px 10px 8px}
+.model{border-bottom:1px solid var(--border-subtle)}
+.model-line{display:grid;grid-template-columns:minmax(0,1fr) 64px 108px 116px;align-items:center;gap:10px;padding:6px 6px}
+.model-open{display:flex;flex-direction:column;gap:2px;min-width:0;padding:2px 4px;border:0;border-radius:6px;background:transparent;text-align:left}
+.model-open:hover{background:var(--bg-hover)}
+.model-title{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-weight:600}
+.model-id{font:11px/1.4 var(--mono);color:var(--fg-muted);overflow-wrap:anywhere}
+.tag{padding:0 6px;border:1px solid var(--border);border-radius:4px;font-size:11px;font-weight:400;color:var(--fg-2)}
+.tag.std{border-color:var(--accent);color:var(--accent-text);font-weight:600}
+.num{font-size:12px;text-align:right;color:var(--fg-2);white-space:nowrap}
+.num small{display:block;color:var(--fg-muted);font-size:11px}
+.pick{justify-self:end}
+.model.off .model-title,.model.off .num{color:var(--fg-muted)}
+.model.current{background:var(--accent-subtle)}
+.detail{padding:2px 10px 10px;font-size:12px;color:var(--fg-2)}
+.detail p{margin:0 0 6px;max-width:70ch}
+.detail dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 12px;margin:0}
+.detail dt{color:var(--fg-muted)}
+.detail dd{margin:0}
+.state{padding:28px 16px;display:flex;flex-direction:column;align-items:flex-start;gap:10px;color:var(--fg-2)}
+.skeleton{height:44px;margin:6px 0;border-radius:8px;background:var(--bg-hover)}
+
+/* Einstellungen */
+.settings-head{display:flex;align-items:center;gap:16px;min-height:48px;padding:0 20px;border-bottom:1px solid var(--border-subtle)}
+.settings-head h1{margin:0;font-size:13.5px;font-weight:600}
+.settings{flex:1;min-height:0;display:grid;grid-template-columns:216px minmax(0,1fr)}
+.settings nav{padding:12px;background:var(--bg-sidebar);border-right:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:2px}
+.settings nav div{padding:6px 10px;border-radius:6px}
+.settings nav div.on{background:var(--bg-selected);font-weight:600}
+.settings nav small{display:block;color:var(--fg-muted);font-weight:400}
+.settings main{overflow:auto;padding:20px 24px;max-width:780px}
+.stitle{margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-muted)}
+.srow{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;align-items:center;padding:8px 0;border-top:1px solid var(--border-subtle)}
+.srow.stacked{grid-template-columns:minmax(0,1fr)}
+.provider{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:8px}
+.provider-top{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.provider-top .details{display:grid;color:var(--fg-2);font-size:12.5px}
+.provider-top .details strong{color:var(--fg);font-size:13px}
+.actions{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
+.default-line{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-top:8px;border-top:1px solid var(--border-subtle)}
+.default-line label{font-weight:600}
+.default-btn{display:flex;align-items:center;gap:10px;min-height:34px;padding:4px 10px;border:1px solid var(--border);border-radius:6px;background:transparent;text-align:left}
+.default-btn:hover{background:var(--bg-hover)}
+
+/* MCP */
+.mcp-tools{display:flex;gap:8px;padding:0 20px 12px}
+.agent{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:12px;color:var(--fg-2)}
+.agent i{width:8px;height:8px;border:1.5px solid var(--fg-muted);border-radius:50%}
+.mcp-list{flex:1;min-height:0;overflow:auto;padding:0 14px 12px}
+.group-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;padding:10px 6px 6px}
+.group-head h3{margin:0;font-size:12px;font-weight:600;color:var(--fg-2)}
+.group-head .where{margin-left:auto;font:11px var(--mono);color:var(--fg-muted)}
+.servers{display:flex;flex-direction:column;gap:6px}
+.server{border:1px solid var(--border-subtle);border-radius:8px}
+.server.open{border-color:var(--border);background:var(--bg-hover)}
+.server-head{display:grid;grid-template-columns:minmax(0,1fr) 118px auto 60px;align-items:center;gap:6px;padding:4px 8px 4px 4px}
+.server-toggle{display:flex;align-items:center;gap:10px;min-width:0;min-height:40px;padding:4px 6px;border:0;border-radius:6px;background:transparent;text-align:left}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--fg-muted)}
+.dot.ok{background:var(--ok);border-color:var(--ok)}
+.dot.auth{background:var(--wait);border-color:var(--wait)}
+.dot.busy{background:var(--run);border-color:var(--run)}
+.server-toggle .text{display:flex;flex-direction:column;min-width:0}
+.server-toggle .name{font:600 13.5px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.server-toggle .meta{font-size:12px;color:var(--fg-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status{font-size:12.5px;text-align:right;color:var(--fg-muted);white-space:nowrap}
+.status.ok{color:var(--ok)}
+.status.auth{color:var(--wait)}
+.status.busy{color:var(--run)}
+.server-actions{display:flex;justify-content:flex-end;align-items:center;gap:2px}
+.switch{position:relative;justify-self:end;width:54px;height:20px;padding:0;border:0;border-radius:999px;background:var(--toggle-on)}
+.switch::after{content:'';position:absolute;top:3px;right:3px;width:14px;height:14px;border-radius:50%;background:var(--on-toggle)}
+.server-body{padding:4px 14px 12px 34px;font-size:12.5px}
+.facts{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 10px;margin:0 0 10px}
+.facts dt{color:var(--fg-muted)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+.tools{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+.tools li{padding:1px 6px;border:1px solid var(--border);border-radius:4px;font:11.5px var(--mono)}
+.form{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:2px 20px 16px}
+.form>*{flex:none}
+.label{display:block;margin-bottom:4px;font-size:12px;font-weight:600;color:var(--fg-2)}
+.note{display:block;margin-top:4px;font-size:11.5px;color:var(--fg-muted)}
+.scopes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.scope{display:flex;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:12.5px}
+.scope:has([type="radio"]:checked){border-color:var(--accent);background:var(--accent-subtle)}
+.scope b{display:block}
+.scope small{display:block;color:var(--fg-muted)}
+.scope [type="radio"]{margin:3px 0 0;accent-color:var(--accent)}
+.segments{display:inline-flex;align-self:flex-start;flex-wrap:wrap;overflow:hidden;border:1px solid var(--border);border-radius:6px}
+.segments button{min-height:28px;padding:0 12px;border:0;border-left:1px solid var(--border);background:transparent;font-size:12.5px}
+.segments button:first-child{border-left:0}
+.segments button[aria-pressed="true"]{background:var(--accent-subtle);color:var(--accent-text);font-weight:600}
+.columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;align-items:start}
+.authbox{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:8px}
+.authrow{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.ok-text{color:var(--ok)}
+.run-text{color:var(--run)}
+
+@media (max-width:900px){
+  .popover.modes,.popover.models{position:fixed;left:8px;right:8px;bottom:8px;width:auto;max-height:80vh;z-index:45}
+  .cat-body{grid-template-columns:minmax(0,1fr)}
+  .families{display:none}
+  .family-select{display:block}
+  .settings{grid-template-columns:minmax(0,1fr)}
+  .settings nav{display:none}
+}
+@media (max-width:600px){
+  .proto .end{margin-left:0}
+  .proto button{min-height:40px}
+  .chat,.composer{padding-left:12px;padding-right:12px}
+  .scrim{padding:0;align-items:flex-end}
+  .dialog,.dialog.wide{width:100%;height:auto;max-height:92%;border-width:1px 0 0;border-radius:14px 14px 0 0}
+  .dialog.wide{height:92%}
+  .btn,.input,.chip,.send,.tabs button,.filters button[aria-pressed],.segments button,.default-btn,.linkbtn{min-height:40px}
+  .btn.small{min-height:40px}
+  .input{height:40px}
+  .iconbtn,.send{width:40px;height:40px}
+  .dots button{width:40px;height:40px}
+  .model-line{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
+  .model-line .num{text-align:left;padding-left:4px}
+  .pick{grid-column:2;grid-row:1}
+  .server-head{grid-template-columns:minmax(0,1fr) 60px}
+  .server-head .status{display:none}
+  .server-actions{grid-column:1/-1;grid-row:2;justify-content:flex-start;padding-left:24px;flex-wrap:wrap}
+  .switch{grid-column:2;grid-row:1}
+  .scopes,.columns{grid-template-columns:minmax(0,1fr)}
+  .srow{grid-template-columns:minmax(0,1fr)}
+  .facts{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style>
+</head>
+<body>
+<div class="proto">
+  <strong>Entwurf</strong>
+  <nav aria-label="Bildschirme">
+    <button type="button" data-screen="chat">1 · Eingabeleiste</button>
+    <button type="button" data-screen="catalog">2 · Modellsuche</button>
+    <button type="button" data-screen="settings">3 · Einstellungen</button>
+    <button type="button" data-screen="mcp">4 · MCP-Server</button>
+  </nav>
+  <div class="end">
+    <button type="button" id="info-toggle" aria-expanded="false">Was ändert sich?</button>
+    <button type="button" id="theme-toggle">Hell / Dunkel</button>
+  </div>
+</div>
+<div class="proto-info hidden" id="proto-info"></div>
+<div class="app" id="app"></div>
+
+<script>
+const MODELS = /*MODELS*/;
+const STAND = /*STAND*/;
+const EFFORT = {low:'Niedrig',medium:'Mittel',high:'Hoch',xhigh:'Sehr hoch',max:'Max'};
+const DEFAULT_ID = 'deepseek-v4-1-flash-1214-unrestricted';
+const byId = Object.fromEntries(MODELS.map(m => [m.id, m]));
+const params = new URLSearchParams(location.search);
+const variant = params.get('variante');
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const state = {
+  screen: params.get('schirm') || 'chat',
+  choice: {engine:'Autark', model: DEFAULT_ID, effort: 'high'},
+  standard: variant === 'leer' ? null : DEFAULT_ID,
+  recent: ['deepseek-v4-1-flash-1214-unrestricted','qwen3-coder-480b-a35b-instruct-turbo','claude-sonnet-5-6'],
+  popover: params.get('offen'), tab: 'cloud', mode: 'auto',
+  catalog: {context:'session', q: params.get('q') || '', family:'Alle', sort:'new', filters:new Set(), open: params.get('detail'), shown:40},
+  mcp: {view: params.get('ansicht') || 'list', open: params.get('server') || 'linear', auth: params.get('login') || 'none', transport:'http', scope:'user', oauth:'idle', test:'idle', linear:'auth', busy:null, stamp:'09:12'},
+  info: false,
+};
+
+const ICON = {
+  search:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>',
+  close:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
+  back:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>',
+  reload:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3"/></svg>',
+  edit:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m3 13 .6-2.8L10.9 3l2.1 2.1-7.2 7.3z"/></svg>',
+  trash:'<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5 5 13h6l.5-8.5"/></svg>',
+};
+
+const price = v => v == null ? '–' : v.toLocaleString('de-DE', {minimumFractionDigits:2, maximumFractionDigits:2});
+const ctx = n => !n ? 'unbekannt' : n >= 1e6 ? (n/1e6).toLocaleString('de-DE',{maximumFractionDigits:1})+' M' : Math.round(n/1000)+' k';
+const hint = m => `${ctx(m.c)} Kontext · ${price(m.pi)} / ${price(m.po)} $${m.v ? ' · Bilder' : ''}`;
+const model = () => byId[state.choice.model];
+
+/* ---------- Eingabeleiste ---------- */
+function effortFor(m) {
+  if (!m || !m.e.length) return null;
+  if (m.e.includes(state.choice.effort)) return state.choice.effort;
+  return m.ed && m.e.includes(m.ed) ? m.ed : m.e[Math.floor(m.e.length/2)];
+}
+
+function row(m, checked, action) {
+  return `<button type="button" class="row" role="menuitemradio" aria-checked="${checked}" data-act="${action}" data-id="${esc(m.id)}">
+    <span class="text"><span class="name">${esc(m.n)}</span><span class="hint">${hint(m)}</span></span>${checked ? '<span aria-hidden="true">✓</span>' : ''}</button>`;
+}
+
+function modelMenu() {
+  const tabs = ['claude','codex','gemini','lokal','cloud'];
+  const names = {claude:'Claude',codex:'Codex',gemini:'Gemini',lokal:'Lokal',cloud:'Cloud'};
+  let body = '';
+  if (state.tab !== 'cloud') {
+    body = `<div class="pfoot">Reiter „${names[state.tab]}“ bleibt, wie er heute ist.</div>`;
+  } else {
+    const std = state.standard && byId[state.standard];
+    const recent = state.recent.filter(id => id !== state.standard && byId[id]).slice(0,3);
+    body = `<div class="section">Standard für Venice</div>` + (std
+      ? row(std, state.choice.model === std.id && state.choice.engine === 'Autark', 'use')
+      : `<div class="pfoot">Noch kein Standardmodell. Wähle es in den Einstellungen oder in der Suche.</div>`)
+      + (recent.length ? `<div class="section">Zuletzt benutzt</div>` + recent.map(id => row(byId[id], state.choice.model === id, 'use')).join('') : '')
+      + `<button type="button" class="browse" data-act="browse">${ICON.search} Alle ${MODELS.length} Modelle durchsuchen …</button>`;
+  }
+  return `<div class="popover models" role="dialog" aria-label="Modell">
+    <div class="phead"><span>Modell für diese Session</span></div>
+    <div class="tabs" role="tablist" aria-label="Betriebsart">${tabs.map(t => `<button type="button" role="tab" aria-selected="${t===state.tab}" data-act="tab" data-id="${t}">${names[t]}</button>`).join('')}</div>
+    ${body}</div>`;
+}
+
+const MODES = [
+  ['manual','✋','Manuell','Der Agent fragt vor jeder Änderung um Erlaubnis'],
+  ['edit','</>','Automatisch bearbeiten','Der Agent ändert Dateien ohne Rückfrage, fragt aber vor Befehlen'],
+  ['plan','☰','Planen','Der Agent untersucht den Code und legt einen Plan vor, bevor er etwas ändert'],
+  ['auto','ϟ','Auto','Der Agent führt aus, was eine Sicherheitsprüfung besteht, und hält bei Riskantem an'],
+];
+
+function modeMenu() {
+  const m = model();
+  const current = effortFor(m);
+  const foot = !m || !m.e.length
+    ? `<div class="effort"><span class="title muted">Denkaufwand: ${esc(m ? m.n : 'dieses Modell')} hat keine Stufen.</span></div>`
+    : `<div class="effort"><span class="title">Denkaufwand <span class="muted">(${EFFORT[current]})</span></span>
+        <div class="dots" role="group" aria-label="Denkaufwand">${m.e.map(e => `<button type="button" aria-label="Denkaufwand ${EFFORT[e]}" title="${EFFORT[e]}" aria-pressed="${e===current}" data-act="effort" data-id="${e}"><i class="${e==='max'?'max':''}"></i></button>`).join('')}</div></div>`;
+  return `<div class="popover modes" role="dialog" aria-label="Modus">
+    <div class="phead"><span>Modus</span><kbd class="mono">Umschalt + Tab</kbd></div>
+    ${MODES.map(([id,ic,name,text]) => `<button type="button" class="mode" role="menuitemradio" aria-checked="${id===state.mode}" data-act="mode" data-id="${id}"><span class="ico">${esc(ic)}</span><span class="text"><span class="name">${name}</span><span class="hint">${text}</span></span>${id===state.mode?'<span aria-hidden="true">✓</span>':''}</button>`).join('')}
+    ${foot}</div>`;
+}
+
+function chatScreen() {
+  const m = model();
+  const e = effortFor(m);
+  const mode = MODES.find(x => x[0] === state.mode);
+  return `<div class="screen">
+    <div class="session-head"><b>#3 Cloud-Umbau</b><span class="muted">${state.choice.engine} · neue Session</span></div>
+    <div class="chat">
+      <div class="msg user">Räum die Modellsuche auf.</div>
+      <div class="msg">Verstanden. Ich sehe mir zuerst den Katalog an.</div>
+    </div>
+    <div class="composer"><div class="box">
+      <label class="sr" for="msg">Nachricht</label>
+      <textarea id="msg" placeholder="Nachricht an den Agenten …"></textarea>
+      <div class="bar">
+        <div class="anchor">
+          <button type="button" class="chip model-chip" aria-expanded="${state.popover==='models'}" data-act="open" data-id="models">
+            <span><span class="muted">${state.choice.engine} ·</span> ${esc(m ? m.n : 'Modell wählen')}${e ? ` <span class="muted">· ${EFFORT[e]}</span>` : ''}</span></button>
+          ${state.popover==='models' ? modelMenu() : ''}
+        </div>
+        <div class="end">
+          <div class="anchor">
+            <button type="button" class="chip" aria-expanded="${state.popover==='modes'}" data-act="open" data-id="modes"><span class="mono">${esc(mode[1])}</span>${mode[2]}</button>
+            ${state.popover==='modes' ? modeMenu() : ''}
+          </div>
+          <button type="button" class="send" aria-label="Senden">↑</button>
+        </div>
+      </div>
+    </div></div>
+  </div>`;
+}
+
+/* ---------- Modellsuche ---------- */
+const FILTERS = [
+  ['private','Privat (ohne Speicherung)', m => m.p === 'private'],
+  ['vision','Bilder', m => m.v],
+  ['code','Für Code', m => m.k],
+  ['effort','Denkaufwand wählbar', m => m.e.length > 0],
+  ['uncensored','Unzensiert', m => m.u],
+  ['big','ab 200 k Kontext', m => m.c >= 200000],
+];
+const SORTS = {new:['Neueste zuerst', (a,b) => b.cr - a.cr], cheap:['Günstigste zuerst', (a,b) => (a.pi+a.po) - (b.pi+b.po)],
+  ctx:['Größter Kontext', (a,b) => b.c - a.c], name:['Name A–Z', (a,b) => a.n.localeCompare(b.n)]};
+const usable = m => !m.off && m.t !== false;
+
+function hits(ignoreFamily) {
+  const c = state.catalog;
+  const words = c.q.toLowerCase().split(/\s+/).filter(Boolean);
+  return MODELS.filter(m => {
+    const hay = (m.n + ' ' + m.id + ' ' + m.d).toLowerCase();
+    return words.every(w => hay.includes(w))
+      && FILTERS.every(([key,,test]) => !c.filters.has(key) || test(m))
+      && (ignoreFamily || c.family === 'Alle' || m.f === c.family);
+  }).sort(SORTS[c.sort][1]);
+}
+
+function detail(m) {
+  return `<div class="detail"><p lang="en">${esc(m.d)}</p><dl>
+    <dt>Max. Ausgabe</dt><dd>${m.o ? m.o.toLocaleString('de-DE') + ' Token' : 'unbekannt'}</dd>
+    <dt>Cache lesen</dt><dd>${m.pc == null ? '–' : price(m.pc) + ' $ je Mio. Token'}</dd>
+    <dt>Denkaufwand</dt><dd>${m.e.length ? m.e.map(e => EFFORT[e]).join(', ') : 'keine Stufen'}</dd>
+    <dt>Datenschutz</dt><dd>${m.p === 'private' ? 'Privat: Venice speichert und trainiert nicht' : 'Anonymisiert: geht ohne deine Kennung an den Hersteller'}</dd>
+  </dl></div>`;
+}
+
+function modelLine(m) {
+  const c = state.catalog;
+  const settings = c.context === 'settings';
+  const current = settings ? m.id === state.standard : m.id === state.choice.model;
+  const tags = [m.id === state.standard ? '<span class="tag std">Standard</span>' : '',
+    m.v ? '<span class="tag">Bilder</span>' : '', m.k ? '<span class="tag">Code</span>' : '',
+    m.p === 'private' ? '<span class="tag">Privat</span>' : '', m.u ? '<span class="tag">Unzensiert</span>' : '',
+    m.b ? '<span class="tag">Beta</span>' : '', m.off ? '<span class="tag">Offline</span>' : '',
+    m.t === false ? '<span class="tag">ohne Werkzeuge – für Agenten ungeeignet</span>' : ''].join('');
+  const label = settings ? (current ? 'Ist Standard' : 'Als Standard') : (current ? 'Gewählt' : 'Wählen');
+  return `<div class="model${usable(m) ? '' : ' off'}${current ? ' current' : ''}">
+    <div class="model-line">
+      <button type="button" class="model-open" aria-expanded="${c.open === m.id}" data-act="detail" data-id="${esc(m.id)}">
+        <span class="model-title">${esc(m.n)} ${tags}</span><span class="model-id">${esc(m.id)}</span></button>
+      <span class="num">${ctx(m.c)}<small>Kontext</small></span>
+      <span class="num">${price(m.pi)} / ${price(m.po)} $<small>Ein / Aus je Mio.</small></span>
+      <button type="button" class="btn small pick${current ? ' quiet' : ''}" data-act="pick" data-id="${esc(m.id)}" ${usable(m) && !current ? '' : 'disabled'}>${label}</button>
+    </div>${c.open === m.id ? detail(m) : ''}</div>`;
+}
+
+function catalogList() {
+  const c = state.catalog;
+  if (variant === 'laedt') return '<p role="status" class="muted">Katalog wird geladen …</p>' + '<div class="skeleton"></div>'.repeat(6);
+  if (variant === 'fehler') return `<div class="state"><strong>Der Anbieter konnte nicht erreicht werden.</strong><span>Gezeigt würde der gespeicherte Katalog vom ${STAND}.</span><button type="button" class="btn">Erneut laden</button></div>`;
+  const found = hits(false);
+  if (!found.length) return `<div class="state"><strong>Kein Modell passt.</strong><span>Suche „${esc(c.q)}“ mit ${c.filters.size} Filtern.</span><button type="button" class="btn" data-act="reset">Suche und Filter zurücksetzen</button></div>`;
+  return found.slice(0, c.shown).map(modelLine).join('')
+    + (found.length > c.shown ? `<div class="state"><button type="button" class="btn" data-act="more">Weitere ${Math.min(40, found.length - c.shown)} zeigen</button></div>` : '');
+}
+
+function families() {
+  const all = hits(true);
+  const count = {};
+  all.forEach(m => count[m.f] = (count[m.f] || 0) + 1);
+  const names = [...new Set(MODELS.map(m => m.f))].sort((a,b) => (a==='Weitere') - (b==='Weitere') || a.localeCompare(b));
+  return [['Alle', all.length], ...names.map(n => [n, count[n] || 0])];
+}
+
+function catalogDialog() {
+  const c = state.catalog;
+  const found = variant ? 0 : hits(false).length;
+  const fam = variant ? [['Alle', 0]] : families();
+  return `<div class="scrim"><div class="dialog wide" role="dialog" aria-modal="true" aria-label="Modell wählen">
+    <div class="dhead"><div class="heading"><h2>${c.context === 'settings' ? 'Standardmodell für Venice' : 'Modell wählen'}</h2>
+      <span class="sub">Venice · api.venice.ai · Stand ${STAND} · Preise in USD je Million Token</span></div>
+      <button type="button" class="iconbtn" aria-label="Katalog neu laden" title="Katalog neu laden">${ICON.reload}</button>
+      <button type="button" class="iconbtn" aria-label="Schließen" data-act="close">${ICON.close}</button></div>
+    <div class="cat-tools">
+      <input class="input search" id="cat-search" type="search" aria-label="Modelle durchsuchen" placeholder="Name, Kennung oder Stichwort, z. B. „qwen code“" value="${esc(c.q)}">
+      <select class="input family-select" id="cat-family" aria-label="Familie">${fam.map(([n,k]) => `<option value="${n}"${n===c.family?' selected':''}>${n} (${k})</option>`).join('')}</select>
+      <select class="input" id="cat-sort" aria-label="Sortierung">${Object.entries(SORTS).map(([k,[l]]) => `<option value="${k}"${k===c.sort?' selected':''}>${l}</option>`).join('')}</select>
+    </div>
+    <div class="filters" role="group" aria-label="Filter">${FILTERS.map(([k,l]) => `<button type="button" aria-pressed="${c.filters.has(k)}" data-act="filter" data-id="${k}">${l}</button>`).join('')}
+      ${c.filters.size || c.q || c.family !== 'Alle' ? '<button type="button" class="linkbtn" data-act="reset">Zurücksetzen</button>' : ''}
+      <span class="count" role="status">${found} von ${MODELS.length}</span></div>
+    <div class="cat-body">
+      <div class="families" role="group" aria-label="Familie">${fam.map(([n,k]) => `<button type="button" aria-pressed="${n===c.family}" data-act="family" data-id="${n}"><span>${n}</span><small>${k}</small></button>`).join('')}</div>
+      <div class="list" id="cat-list">${catalogList()}</div>
+    </div>
+  </div></div>`;
+}
+
+/* ---------- Einstellungen ---------- */
+function settingsScreen() {
+  const std = state.standard && byId[state.standard];
+  return `<div class="screen">
+    <div class="settings-head"><h1>Einstellungen</h1></div>
+    <div class="settings">
+      <nav aria-label="Kategorien"><div>Allgemein</div><div class="on">Agent<small>Modelle · Modus</small></div><div>Bibliothek</div><div>Skins</div><div>App</div></nav>
+      <main>
+        <p class="stitle">Modelle</p>
+        <div class="srow"><span>Standardmodell <span class="muted">für neue Vorhaben</span></span><span><button type="button" class="btn">Claude · Opus</button> <span class="muted">unverändert</span></span></div>
+        <div class="srow stacked"><span>Cloud-Modellanbieter</span>
+          <div class="provider">
+            <div class="provider-top">
+              <div class="details"><strong>Venice</strong><span>https://api.venice.ai/api/v1</span><span>Schlüssel gespeichert · ${MODELS.length} Modelle · Stand ${STAND}</span></div>
+              <div class="actions"><button type="button" class="btn small">Bearbeiten</button><button type="button" class="btn small">Schlüssel prüfen</button><button type="button" class="btn small">Schlüssel ersetzen</button><button type="button" class="btn small">Löschen</button></div>
+            </div>
+            <div class="default-line"><label id="std-label">Standardmodell</label>
+              <button type="button" class="default-btn" aria-describedby="std-label" data-act="browse-settings">
+                ${std ? `<span><b>${esc(std.n)}</b> <span class="muted">· ${hint(std)}</span></span>` : '<span>Noch keins gewählt</span>'} <span aria-hidden="true">${ICON.search}</span></button>
+              <span class="muted">Ist vorgewählt, sobald du „Cloud“ anklickst.</span>
+            </div>
+          </div>
+          <div><button type="button" class="btn">Anbieter hinzufügen</button></div>
+        </div>
+      </main>
+    </div>
+  </div>`;
+}
+
+/* ---------- MCP ---------- */
+const SERVERS = [
+  {name:'comfy', kind:'Programm', target:'comfy-cli', auth:'keine', tools:['run_workflow','generate_image','search_templates','validate_workflow','job','fetch_outputs']},
+  {name:'tickets', kind:'HTTP', target:'Token im Header', auth:'Token', tools:['list_jobs','get_job','create_job']},
+  {name:'notizen', kind:'HTTP', target:'Token im Header', auth:'Token', tools:['list_items','get_item','update_item']},
+  {name:'linear', kind:'HTTP', target:'mcp.linear.app', auth:'OAuth', sample:true, tools:['list_issues','get_issue','create_issue','list_projects']},
+];
+
+function serverRow(s) {
+  const m = state.mcp;
+  const open = m.open === s.name;
+  const needs = s.auth === 'OAuth' && m.linear === 'auth';
+  const busy = m.busy === s.name;
+  const cls = busy ? 'busy' : needs ? 'auth' : 'ok';
+  const word = busy ? 'Verbinde …' : needs ? 'Anmeldung nötig' : 'Bereit';
+  const count = needs ? '' : ` · ${s.tools.length} Werkzeuge`;
+  let body = '';
+  if (open) {
+    body = `<div class="server-body">
+      <dl class="facts">
+        <dt>Gespeichert in</dt><dd>Mein Benutzer · <span class="mono">~/.claude.json</span></dd>
+        <dt>Anmeldung</dt><dd>${s.auth === 'OAuth'
+          ? (needs ? 'OAuth – noch nicht angemeldet'
+            : `OAuth · angemeldet für Autark, Codex und Gemini <button type="button" class="linkbtn" data-act="logout">Abmelden</button>`)
+          : s.auth === 'Token' ? 'Token · gespeichert' : 'keine'}</dd>
+        ${s.auth === 'OAuth' ? `<dt>Claude</dt><dd>führt eine eigene Anmeldung <button type="button" class="btn small">Für Claude anmelden</button></dd>` : ''}
+      </dl>
+      ${needs ? `<div class="authrow"><button type="button" class="btn primary" data-act="login">${m.oauth === 'waiting' ? 'Warte auf den Browser …' : 'Im Browser anmelden'}</button>${m.oauth === 'waiting' ? '<button type="button" class="linkbtn" data-act="login-done">Entwurf: Rückkehr aus dem Browser spielen</button>' : ''}</div>`
+        : `<div class="toolbar"><b>${s.tools.length} Werkzeuge</b><span class="muted">Stand ${m.stamp}</span><button type="button" class="btn small" data-act="refresh" data-id="${s.name}">${ICON.reload} Werkzeuge aktualisieren</button></div>
+           <ul class="tools">${s.tools.map(t => `<li>${t}</li>`).join('')}</ul>`}
+    </div>`;
+  }
+  return `<div class="server${open ? ' open' : ''}">
+    <div class="server-head">
+      <button type="button" class="server-toggle" aria-expanded="${open}" data-act="server" data-id="${s.name}">
+        <span aria-hidden="true" class="muted">${open ? '▾' : '▸'}</span><span class="dot ${cls}" aria-hidden="true"></span>
+        <span class="text"><span class="name">${s.name}${s.sample ? ' <small class="muted">(Beispiel)</small>' : ''}</span><span class="meta">${s.kind} · ${s.target}${count}</span></span></button>
+      <span class="status ${cls}">${word}</span>
+      <span class="server-actions">
+        ${needs ? '<button type="button" class="btn small" data-act="login">Anmelden</button>' : ''}
+        <button type="button" class="iconbtn" aria-label="${s.name} neu verbinden" title="Neu verbinden – geht auch bei ruhendem Agenten" data-act="refresh" data-id="${s.name}">${ICON.reload}</button>
+        <button type="button" class="iconbtn" aria-label="${s.name} bearbeiten" title="Bearbeiten" data-act="form">${ICON.edit}</button>
+        <button type="button" class="iconbtn danger" aria-label="${s.name} entfernen" title="Entfernen">${ICON.trash}</button>
+      </span>
+      <button type="button" class="switch" role="switch" aria-checked="true" aria-label="${s.name}: an (Schalter bleibt wie heute)"></button>
+    </div>${body}</div>`;
+}
+
+function segments(label, key, options) {
+  return `<div class="segments" role="group" aria-label="${label}">${options.map(([v,l]) => `<button type="button" aria-pressed="${state.mcp[key]===v}" data-act="seg" data-key="${key}" data-id="${v}">${l}</button>`).join('')}</div>`;
+}
+
+function authFields() {
+  const m = state.mcp;
+  if (m.auth === 'token') return `<div class="authbox"><label class="label" for="token">Token</label>
+    <input class="input mono" id="token" type="password" placeholder="Token oder \${VARIABLE}" autocomplete="off">
+    <span class="note">Wird als Header „Authorization: Bearer …“ gespeichert. Weitere Header darunter.</span></div>`;
+  if (m.auth === 'oauth') return `<div class="authbox">
+    <div class="authrow">${m.oauth === 'done'
+      ? '<span class="ok-text" role="status">✓ Angemeldet für Autark, Codex und Gemini</span><button type="button" class="linkbtn" data-act="logout-form">Abmelden</button>'
+      : m.oauth === 'waiting'
+        ? '<span class="run-text" role="status">Browser ist offen – melde dich dort an.</span><button type="button" class="linkbtn" data-act="login-done">Entwurf: Rückkehr spielen</button><button type="button" class="linkbtn" data-act="logout-form">Abbrechen</button>'
+        : '<button type="button" class="btn primary" data-act="login">Im Browser anmelden</button><span class="muted">Das Token landet im Windows-Anmeldespeicher.</span>'}</div>
+    <details><summary>Erweitert – nur wenn der Server das verlangt</summary>
+      <div class="columns" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px">
+        <div><label class="label" for="client">Client-ID</label><input type="text" class="input mono" id="client" placeholder="sonst automatisch"></div>
+        <div><label class="label" for="scopes">Berechtigungen (Scopes)</label><input type="text" class="input mono" id="scopes" placeholder="sonst laut Server"></div>
+      </div></details>
+    <span class="note">Claude führt seine eigene Anmeldung. Nach dem Speichern gibt es dafür den Knopf „Für Claude anmelden“.</span></div>`;
+  return `<span class="note">Verlangt der Server später doch eine Anmeldung, steht in der Liste der Knopf „Anmelden“.</span>`;
+}
+
+function mcpDialog() {
+  const m = state.mcp;
+  const close = `<button type="button" class="iconbtn" aria-label="Schließen" data-act="close">${ICON.close}</button>`;
+  if (m.view === 'form') {
+    const program = m.transport === 'stdio';
+    return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-label="Server hinzufügen">
+      <div class="dhead"><button type="button" class="iconbtn" aria-label="Zurück zur Liste" data-act="list">${ICON.back}</button>
+        <div class="heading"><h2>Server hinzufügen</h2><span class="sub">Session #3 Cloud-Umbau · gilt für Claude, Autark, Codex und Gemini</span></div>${close}</div>
+      <div class="form">
+        <div><span class="label">Wo soll der Server gelten?</span><div class="scopes">${[['user','Mein Benutzer','In allen Vorhaben','~/.claude.json'],['repo','Projekt','Geteilt mit allen im Repo','verwalter/.mcp.json'],['local','Nur ich, im Vorhaben','Nicht geteilt','~/.claude.json']].map(([v,t,n,f]) => `<label class="scope"><input type="radio" name="scope" ${m.scope===v?'checked':''}><span><b>${t}</b><small>${n}</small><small class="mono">${f}</small></span></label>`).join('')}</div></div>
+        <div class="columns"><div><label class="label" for="name">Name</label><input type="text" class="input mono" id="name" placeholder="z. B. jira"><span class="note">Unter diesem Namen sieht der Agent die Werkzeuge.</span></div>
+          <div><span class="label">Art</span>${segments('Art','transport',[['http','HTTP(S)'],['stdio','Programm'],['sse','SSE']])}${m.transport==='sse' ? '<span class="note">SSE verstehen Autark und der Test im Verwalter nicht.</span>' : ''}</div></div>
+        <div><label class="label" for="target">${program ? 'Befehl mit Argumenten' : 'Adresse'}</label><input type="text" class="input mono" id="target" placeholder="${program ? 'npx -y @modelcontextprotocol/server-github' : 'https://example.com/mcp'}"></div>
+        ${program ? `<div><span class="label">Umgebung</span><div class="columns"><input type="text" class="input mono" aria-label="Name der Variable" placeholder="API_TOKEN"><input class="input mono" aria-label="Wert" placeholder="Wert oder \${VARIABLE}" type="password"></div></div>`
+          : `<div><span class="label">Anmeldung</span>${segments('Anmeldung','auth',[['none','Keine nötig'],['token','Token'],['oauth','OAuth-Login']])}</div>
+             ${authFields()}
+             <div><button type="button" class="linkbtn">+ Header</button></div>`}
+      </div>
+      <div class="dfoot"><button type="button" class="btn" data-act="test">Verbindung testen</button>
+        <span class="info" role="status">${m.test === 'run' ? '<span class="run-text">Verbinde …</span>' : m.test === 'ok' ? '<span class="ok-text">✓ Verbunden · 12 Werkzeuge</span>' : ''}</span>
+        <button type="button" class="btn quiet" data-act="list">Abbrechen</button><button type="button" class="btn primary" data-act="list">Server hinzufügen</button></div>
+    </div></div>`;
+  }
+  return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-label="MCP-Server">
+    <div class="dhead"><div class="heading"><h2>MCP-Server</h2><span class="sub">Session #3 Cloud-Umbau</span>
+      <span class="agent"><i></i>Autark ruht · Stand aus den Konfigurationsdateien</span></div>${close}</div>
+    <div class="mcp-tools"><input class="input" type="search" aria-label="Server filtern" placeholder="Server filtern …">
+      <button type="button" class="btn primary" data-act="form">+ Server hinzufügen</button></div>
+    <div class="mcp-list">${variant === 'leer'
+      ? '<div class="state"><strong>Noch keine MCP-Server</strong><span>Ein Server gibt dem Agenten zusätzliche Werkzeuge.</span><button type="button" class="btn primary" data-act="form">+ Server hinzufügen</button></div>'
+      : `<div class="group-head"><h3>Mein Benutzer</h3><span class="muted">${SERVERS.length}</span><span class="where">~/.claude.json</span></div><div class="servers">${SERVERS.map(serverRow).join('')}</div>`}</div>
+    <div class="dfoot"><span class="info">Eine Liste für Claude, Autark, Codex und Gemini. Änderungen wirken ab der nächsten Nachricht.</span><button type="button" class="btn" data-act="close">Schließen</button></div>
+  </div></div>`;
+}
+
+/* ---------- Info zur Entwurfsleiste ---------- */
+const INFO = {
+  chat: ['Aufgabe: Modell und Denkaufwand setzen und losschreiben.', [
+    'Ein Klick auf „Cloud“ wählt sofort das Standardmodell des Anbieters.',
+    'Kein Umschalter „Claude Code | Autark“, keine Brücke, kein Knopf „Cloud-Modell übernehmen“.',
+    'Denkaufwand sitzt wie überall im Modus-Menü und zeigt nur die Stufen, die das Modell meldet.',
+    'Die Wahl bleibt: beim Start, bei neuer Session im Vorhaben und in Stationen.']],
+  catalog: ['Aufgabe: unter ' + MODELS.length + ' Modellen das richtige finden.', [
+    'Echte Venice-Liste. Suche über Name, Kennung und Beschreibung, mehrere Wörter gleichzeitig.',
+    'Familien links, Filter oben, vier Sortierungen. Klick auf den Namen klappt Einzelheiten auf.',
+    'Dieselbe Ansicht dient in den Einstellungen zum Setzen des Standards.']],
+  settings: ['Aufgabe: einmal je Anbieter das Standardmodell festlegen.', [
+    'Neue Zeile „Standardmodell“ an der Anbieterkarte. Ersetzt den Knopf „Modellkatalog“.']],
+  mcp: ['Aufgabe: Server hinzufügen, anmelden, Werkzeuge auffrischen.', [
+    'Neu: Anmeldung „Keine nötig · Token · OAuth-Login“ im Formular.',
+    'Neu: „Werkzeuge aktualisieren“ und „Neu verbinden“ auch bei ruhendem Agenten.',
+    'Autark liest die Liste schon heute; neu ist dort die Anmeldung.',
+    'Server- und Werkzeugnamen sind Beispiele.']],
+};
+
+function render() {
+  const app = $('#app');
+  const focusId = document.activeElement && document.activeElement.id;
+  const caret = focusId === 'cat-search' ? document.activeElement.selectionStart : null;
+  const scroll = $('#cat-list') ? $('#cat-list').scrollTop : 0;
+  if (state.screen === 'chat') app.innerHTML = chatScreen();
+  if (state.screen === 'catalog') app.innerHTML = chatScreen() + catalogDialog();
+  if (state.screen === 'settings') app.innerHTML = settingsScreen() + (state.catalog.context === 'settings' && state.popover === 'catalog' ? catalogDialog() : '');
+  if (state.screen === 'mcp') app.innerHTML = chatScreen() + mcpDialog();
+  if ($('#cat-list')) $('#cat-list').scrollTop = scroll;
+  if (focusId && $('#'+focusId)) { $('#'+focusId).focus({preventScroll:true}); if (caret !== null) $('#cat-search').setSelectionRange(caret, caret); }
+  document.querySelectorAll('[data-screen]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.screen === state.screen)));
+  const [task, list] = INFO[state.screen];
+  $('#proto-info').innerHTML = `<b>${task}</b><ul>${list.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  $('#proto-info').classList.toggle('hidden', !state.info);
+  $('#info-toggle').setAttribute('aria-expanded', String(state.info));
+}
+
+function go(screen) {
+  state.screen = screen;
+  state.popover = null;
+  if (screen === 'catalog') state.catalog.context = 'session';
+  if (screen === 'mcp') state.mcp.view = 'list';
+  render();
+}
+
+function pick(id) {
+  const c = state.catalog;
+  if (c.context === 'settings') { state.standard = id; state.popover = null; }
+  else {
+    state.choice.model = id; state.choice.engine = 'Autark';
+    state.recent = [id, ...state.recent.filter(x => x !== id)].slice(0,4);
+    state.screen = 'chat'; state.popover = null;
+  }
+}
+
+const ACT = {
+  open: id => { state.popover = state.popover === id ? null : id; },
+  tab: id => {
+    state.tab = id;
+    if (id === 'cloud' && state.standard && state.choice.engine !== 'Autark') { state.choice.engine = 'Autark'; state.choice.model = state.standard; }
+  },
+  use: id => { state.choice.model = id; state.choice.engine = 'Autark'; state.popover = null; },
+  browse: () => { state.screen = 'catalog'; state.popover = null; state.catalog.context = 'session'; },
+  'browse-settings': () => { state.catalog.context = 'settings'; state.popover = 'catalog'; },
+  effort: id => { state.choice.effort = id; },
+  mode: id => { state.mode = id; },
+  close: () => { if (state.screen === 'settings') state.popover = null; else go('chat'); },
+  detail: id => { state.catalog.open = state.catalog.open === id ? null : id; },
+  pick,
+  filter: id => { const f = state.catalog.filters; f.has(id) ? f.delete(id) : f.add(id); state.catalog.shown = 40; },
+  family: id => { state.catalog.family = id; state.catalog.shown = 40; },
+  reset: () => { Object.assign(state.catalog, {q:'', family:'Alle', filters:new Set(), shown:40}); },
+  more: () => { state.catalog.shown += 40; },
+  server: id => { state.mcp.open = state.mcp.open === id ? null : id; },
+  form: () => { state.mcp.view = 'form'; state.mcp.oauth = 'idle'; state.mcp.test = 'idle'; },
+  list: () => { state.mcp.view = 'list'; state.mcp.oauth = 'idle'; },
+  seg: (id, el) => { state.mcp[el.dataset.key] = id; },
+  login: () => { state.mcp.oauth = 'waiting'; },
+  'login-done': () => { if (state.mcp.view === 'list') { state.mcp.linear = 'ok'; state.mcp.oauth = 'idle'; } else state.mcp.oauth = 'done'; },
+  logout: () => { state.mcp.linear = 'auth'; },
+  'logout-form': () => { state.mcp.oauth = 'idle'; },
+  refresh: id => { state.mcp.busy = id; setTimeout(() => { state.mcp.busy = null; state.mcp.stamp = new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); render(); }, 900); },
+  test: () => { state.mcp.test = 'run'; setTimeout(() => { state.mcp.test = 'ok'; render(); }, 900); },
+};
+
+document.addEventListener('click', ev => {
+  const screen = ev.target.closest('[data-screen]');
+  if (screen) return go(screen.dataset.screen);
+  if (ev.target.closest('#info-toggle')) { state.info = !state.info; return render(); }
+  if (ev.target.closest('#theme-toggle')) { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; return; }
+  const el = ev.target.closest('[data-act]');
+  if (el) { ACT[el.dataset.act](el.dataset.id, el); return render(); }
+  if (state.popover && state.popover !== 'catalog' && !ev.target.closest('.popover')) { state.popover = null; render(); }
+});
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'cat-search') { state.catalog.q = ev.target.value; state.catalog.shown = 40; render(); }
+});
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'cat-sort') { state.catalog.sort = ev.target.value; render(); }
+  if (ev.target.id === 'cat-family') { state.catalog.family = ev.target.value; render(); }
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape') return;
+  if (state.popover) state.popover = null;
+  else if (state.screen === 'mcp' && state.mcp.view === 'form') state.mcp.view = 'list';
+  else if (state.screen === 'mcp' || state.screen === 'catalog') state.screen = 'chat';
+  render();
+});
+
+if (!document.documentElement.dataset.theme) {
+  document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+render();
+</script>
+</body>
+</html>

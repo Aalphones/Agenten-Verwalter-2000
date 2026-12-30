@@ -1,0 +1,108 @@
+# Cloud nur über Autark, bessere Modellsuche, MCP-Anmeldung
+
+Stand 2026-12-30 · Ausgangsstand `d56e5d81` (v1.10.1) · Ziel-Version 1.11.0
+
+## Anlass
+
+Cloud-Modelle sollen nur noch über den autarken Agenten laufen. Die Modellwahl soll übersichtlich werden, je Anbieter ein Standardmodell bekommen und erhalten bleiben. Der Denkaufwand gehört wie bei den anderen Betriebsarten ins Modus-Menü. MCP-Server sollen sich im Dialog anlegen, neu verbinden, aktualisieren und per Token oder OAuth anmelden lassen. Die Server-Liste gibt es schon für alle Agenten, auch für Autark; es fehlen die Anmeldung und die Aktionen ohne laufenden Agenten.
+
+Der verbindliche Entwurf liegt in [artifacts/](artifacts/README.md).
+
+## Phasen
+
+| Phase | Inhalt | Status | Komplexität |
+|---|---|---|---|
+| 1 | [Cloud nur noch über Autark](phase-1-bruecke-entfernen.md) | pending | standard |
+| 2 | [Denkaufwand rechts, Auswahl bleibt](phase-2-denkaufwand-und-auswahl.md) | pending | standard |
+| 3 | [Katalogangaben, Standardmodell, Zuletzt benutzt](phase-3-katalog-und-standardmodell.md) | pending | standard |
+| 4 | [Modellsuche, Einstellungen, Cloud-Reiter](phase-4-modellsuche-oberflaeche.md) | pending | standard |
+| 5 | [OAuth-Anmeldung: Kern und Autark](phase-5-oauth-kern.md) | pending | heikel |
+| 6 | [Anmeldung für Codex, Gemini, Claude und die Befehle](phase-6-oauth-agenten.md) | pending | standard |
+| 7 | [MCP-Dialog, Archiv, Release](phase-7-mcp-dialog-abschluss.md) | pending | standard |
+
+Die Phasen laufen in dieser Reihenfolge. Nach jeder Phase ist die Prüfkette grün und die App lauffähig.
+
+## Vom Benutzer entschieden
+
+- Eine gemeinsame MCP-Liste für alle Agenten.
+- Eine Anmeldung im Verwalter gilt für Autark, Codex und Gemini. Claude behält seine eigene, mit Knopf im selben Dialog. Token liegen im Windows-Anmeldespeicher.
+- Entwurf zuerst. Die einzige Änderung daran: der Hinweissatz, dass Autark Daten an den Anbieter sendet, entfällt.
+
+## Von mir gesetzt
+
+| Entscheidung | Grund |
+|---|---|
+| Der Hinweissatz entfällt an allen vier Stellen (Eingabe, Neues Vorhaben, Cloud-Menü, Stationskarte). „Der Anbieter wurde entfernt“ bleibt. | Es ist derselbe Satz. |
+| Keine Favoriten im Katalog. | Nicht gewählt. |
+| Die Stufe „none“ wird nicht angeboten. | Der Verwalter kennt Niedrig bis Max. |
+| Passt die gewählte Stufe nicht zum Modell, gilt die Vorgabe des Modells, sonst seine höchste Stufe. | Es wird immer eine Stufe gesendet, die das Modell kennt. |
+| Eine neue Session im selben Vorhaben (auch nach Übergabe) übernimmt die Cloud-Wahl der vorigen. | Die Auswahl soll bleiben. Daten gehen dabei ohne neue Wahl an denselben Anbieter. |
+| Alte Sessions „Claude Code mit Cloud-Modell“ bleiben lesbar; Senden meldet „Cloud-Modelle laufen nur über Autark. Starte eine neue Session.“ | Ihr Verlauf gehört Claude Code und lässt sich nicht an Autark übergeben. |
+| Wird die Adresse eines Anbieters geändert, geht sein Standardmodell verloren. | Der Verwalter legt dafür heute schon einen neuen Anbieter-Datensatz an. |
+| Eine Anmeldung gilt je Server-Adresse; zwei Einträge mit derselben Adresse teilen sie. | Das Token gehört zum Server, nicht zum Namen. |
+| Anmeldung über automatische Registrierung oder eigene Client-ID. Keine Client-ID-Metadata-Dokumente, kein Client-Secret bei eigener Client-ID. | Die Dokumente müssten öffentlich gehostet werden. |
+| Unter „Erweitert“ kommt das Feld Rückruf-Port dazu (Vorgabe 33418). | Ohne festen Port passt eine vorab registrierte Client-ID nicht. |
+| Server ohne Protected-Resource-Metadata: ihr Ursprung gilt als Anmeldedienst. | Ältere Server. |
+| `http` nur für localhost, sonst `https`. | Token nie unverschlüsselt über das Netz. |
+| „Für Claude anmelden“ öffnet bei ruhendem Agenten ein Konsolenfenster mit `claude mcp login`. | Das Kommando braucht ein Terminal. |
+| Codex und Gemini bekommen das Token beim Start. Läuft es in weniger als 5 Minuten ab, startet der Verwalter den ruhenden Agenten vor der nächsten Nachricht neu. | Beide nehmen Header nur beim Start an. |
+| Abmelden widerruft beim Anbieter, wenn er das anbietet; sonst wird nur lokal gelöscht und der Dialog sagt es. | Ehrlicher Zustand. |
+| Die Anmeldung gibt es nur unter Windows. | Der Anmeldespeicher ist wie bei den Modellanbietern nur dort angebunden. |
+| Nebenbefund wird in Phase 6 behoben: der MCP-Dialog meldet bei Codex und Gemini dauerhaft eine geänderte Konfiguration. | `mcp_config` vergleicht einen anderen Fingerabdruck als den beim Start gespeicherten. |
+
+## Kontrakt
+
+Typen an der Tauri-Grenze (nach jeder Änderung `pnpm bindings`):
+
+| Phase | Typ oder Befehl | Inhalt |
+|---|---|---|
+| 2 | `CatalogModel.default_reasoning_effort: Option<Effort>` | Vorgabe des Anbieters |
+| 3 | `CatalogModel` | `name: Option<String>`, `description: Option<String>`, `privacy: Option<ModelPrivacy>` (`private`, `anonymized`), `uncensored: bool`, `code: bool`, `created: Option<f64>` (Unix-Sekunden), `beta: bool`; alle mit `#[serde(default)]` |
+| 3 | `ModelProvider.default_model_id: Option<String>` | Standardmodell |
+| 3 | `providers_set_default_model(id, model_id: Option<String>)` | sendet `providers://changed`, erhöht die Revision nicht |
+| 3 | `providers_recent_models(id) -> Vec<String>` | höchstens 3, neuestes zuerst |
+| 6 | `McpOauthSettings { client_id: Option<String>, callback_port: Option<u16>, scopes: Option<String> }` | Felder `oauth.clientId`, `oauth.callbackPort`, `oauth.scopes` des Server-Eintrags |
+| 6 | `McpDraft.oauth: Option<McpOauthSettings>` | Eingabe des Formulars |
+| 6 | `McpConfigEntry.auth: McpEntryAuth` (`none`, `token`, `oauth`), `.login: McpLoginState` (`loggedOut`, `loggedIn`, `expired`), `.oauth: Option<McpOauthSettings>` | Anzeige, ohne Geheimnisse |
+| 6 | `McpProbeResult.needs_login: bool` | Server verlangt eine Anmeldung |
+| 6 | `mcp_login(session_id, source_id, name)`, `mcp_login_cancel()`, `mcp_logout(session_id, source_id, name) -> McpLogout` (`revoked`, `localOnly`), `mcp_claude_login(session_id, source_id, name)` | Befehle |
+
+Rust-intern (Phase 5, Modul `crate::mcp::oauth`, von Kern, Autark-Prozess, Übersetzern und Probe benutzt):
+
+```rust
+pub struct OauthSettings { pub client_id: Option<String>, pub callback_port: Option<u16>, pub scopes: Option<String> }
+pub enum LoginState { LoggedOut, LoggedIn, Expired }
+pub enum LogoutOutcome { Revoked, LocalOnly }
+pub fn login(server_url: &str, settings: &OauthSettings, open: &dyn Fn(&str) -> Result<(), String>, cancel: &AtomicBool) -> Result<(), String>;
+pub fn logout(server_url: &str) -> Result<LogoutOutcome, String>;
+pub fn state(server_url: &str) -> LoginState;
+pub fn bearer(server_url: &str) -> Option<String>;              // erneuert, wenn Ablauf in <= 60 s
+pub fn refresh_after_401(server_url: &str, stale: &str) -> Option<String>;
+pub fn stamp(server_url: &str) -> Option<u64>;                  // erneuert, wenn Ablauf in <= 300 s; liefert issued_at
+```
+
+## Finale Abnahmekriterien
+
+1. Cloud-Modelle laufen nur über Autark. Im Quellcode gibt es kein `claude_cloud` und keinen Unterbefehl `claude-cloud`.
+2. Bei einer Cloud-Session steht der Denkaufwand im Modus-Menü mit den Stufen, die das Modell meldet, und nicht mehr im Modell-Menü.
+3. Eine gewählte Kombination aus Anbieter, Modell und Stufe steht nach dem Start des Chats, in einer neuen Session desselben Vorhabens und in einer gestarteten Station unverändert da.
+4. Der Katalog-Dialog hat Suche, Sortierung, Filter, Anbieterfamilien und aufklappbare Details wie im Entwurf. In den Einstellungen lässt sich je Anbieter ein Standardmodell wählen; ein Klick auf „Cloud“ wählt es.
+5. Ein MCP-Server mit OAuth lässt sich im Dialog an- und abmelden. Die Anmeldung gilt für Autark, Codex und Gemini; Claude meldet sich über einen eigenen Knopf an. „Neu verbinden“ und „Werkzeuge aktualisieren“ gehen auch bei ruhendem Agenten.
+6. Token, Codes und Client-Secrets stehen nie in Konfigurationsdatei, Datenbank, Protokoll, Fehlermeldung oder Oberfläche, nur im Windows-Anmeldespeicher.
+7. Prüfkette grün, Release v1.11.0.
+
+## Wo ich unsicher bin
+
+1. Der OAuth-Ablauf ist vor dem Release nur gegen eine Einmal-Attrappe und die Metadaten eines echten Servers prüfbar; die erste Anmeldung mit echtem Konto passiert im Betrieb. Prüfung: Phase 5, `mcp-probe discover <URL>` und der Lauf gegen die Attrappe.
+2. `oauth.clientId` und `oauth.callbackPort` sind belegt (`claude mcp add --client-id --callback-port` schreibt genau diese Felder), `oauth.scopes` nur aus der Dokumentation. Prüfung: Phase 6, `claude mcp get <name>` liest einen Eintrag mit allen drei Feldern ohne Fehler.
+3. Ein sehr langer Zug bei Codex oder Gemini kann das Token überleben; die Werkzeuge dieses Servers scheitern dann bis zur nächsten Nachricht. Kein Prüfweg, bekannte Grenze.
+
+## Summary
+
+## Files touched
+
+## Commits
+
+## Deviations from plan
+
+## Follow-ups
