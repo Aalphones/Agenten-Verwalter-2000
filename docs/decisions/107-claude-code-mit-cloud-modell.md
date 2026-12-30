@@ -1,6 +1,6 @@
 # ADR 107 — Claude Code mit einem Cloud-Modell
 
-**Status:** angenommen · **Datum:** 2026-12-29 · erweitert [ADR 104](104-agent-und-modellanbieter.md)
+**Status:** ersetzt durch [ADR 108](108-cloud-nur-autark.md) · **Datum:** 2026-12-29 · erweitert [ADR 104](104-agent-und-modellanbieter.md)
 
 ## Kontext
 

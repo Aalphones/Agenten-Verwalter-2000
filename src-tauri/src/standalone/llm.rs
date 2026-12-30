@@ -30,8 +30,6 @@ pub(crate) struct ChatRequest<'a> {
     pub model: &'a str,
     pub messages: &'a [Value],
     pub tools: &'a [Value],
-    /// Ohne Angabe entscheidet das Modell.
-    pub tool_choice: Option<&'a Value>,
     pub response_format: Option<&'a Value>,
 }
 
@@ -123,10 +121,7 @@ fn request_body(request: &ChatRequest<'_>, stream: bool) -> Value {
     }
     if !request.tools.is_empty() {
         body["tools"] = Value::from(request.tools.to_vec());
-        body["tool_choice"] = request
-            .tool_choice
-            .cloned()
-            .unwrap_or_else(|| Value::from("auto"));
+        body["tool_choice"] = Value::from("auto");
     }
     if let Some(format) = request.response_format {
         body["response_format"] = format.clone();

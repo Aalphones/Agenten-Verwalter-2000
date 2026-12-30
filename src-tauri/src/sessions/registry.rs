@@ -853,7 +853,7 @@ impl SessionRegistry {
     pub(crate) fn inherited_agent(&self, project_id: &str) -> Result<SessionTarget, CommandError> {
         let source: Arc<Session> = self.station_inheritance_source(project_id)?;
         let state = source.lock();
-        Ok(state.target())
+        Ok(state.target().for_successor())
     }
 
     pub(crate) fn check_station_target(
@@ -907,7 +907,7 @@ impl SessionRegistry {
             (
                 state.model.clone(),
                 state.agent_model.clone(),
-                state.target(),
+                state.target().for_successor(),
                 state.effort,
                 state.mode,
             )
@@ -1606,10 +1606,7 @@ impl SessionRegistry {
                 // Erst nach dem Zweig für Rückfragen: eine offene Rückfrage lässt sich auch dann
                 // beantworten, wenn LM Studio gerade aus ist.
                 state.require_target(&target)?;
-                if target.cloud.is_some()
-                    && target.mode == OperatingMode::Standalone
-                    && !state.is_resting()
-                {
+                if target.cloud.is_some() && !state.is_resting() {
                     return Err(CommandError::Invalid(
                         "Autark arbeitet noch. Sende die nächste Nachricht nach Abschluss des laufenden Auftrags.".to_owned(),
                     ));

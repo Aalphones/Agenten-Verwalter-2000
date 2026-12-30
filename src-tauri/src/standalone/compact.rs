@@ -69,7 +69,6 @@ fn summarize(
         model,
         messages: &request_messages,
         tools: &[],
-        tool_choice: None,
         response_format: None,
     };
     let completion = llm::complete(&request, cancel)?;

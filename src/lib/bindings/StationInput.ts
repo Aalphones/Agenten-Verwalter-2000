@@ -14,7 +14,7 @@ operating_mode?: 'claude' | 'codex' | 'gemini' | 'claudeCodeLocal' | 'standalone
  */
 model?: string, 
 /**
- * Anbieter und Modell in der Cloud, für `standalone` (Vorgabe) oder `claudeCodeLocal`.
+ * Anbieter und Modell für Autark in der Cloud.
  */
 cloudChoice?: CloudChoice, 
 /**

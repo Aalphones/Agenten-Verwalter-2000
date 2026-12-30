@@ -197,7 +197,7 @@ pub async fn implementation_set_station_plan(
         ));
     }
     let operating_mode = if cloud_choice.is_some() {
-        if operating_mode.is_some_and(|mode| !mode.is_local())
+        if operating_mode.is_some_and(|mode| mode != OperatingMode::Standalone)
             || model.is_some()
             || agent_model.is_some()
             || local_model.is_some()
@@ -206,7 +206,7 @@ pub async fn implementation_set_station_plan(
                 "Wähle für eine Cloud-Station ausschließlich Anbieter und Cloud-Modell.".to_owned(),
             ));
         }
-        Some(operating_mode.unwrap_or(OperatingMode::Standalone))
+        Some(OperatingMode::Standalone)
     } else {
         operating_mode
     };

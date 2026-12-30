@@ -64,7 +64,7 @@ pub(crate) struct SessionTarget {
 }
 
 impl SessionTarget {
-    /// Eine Cloud-Wahl ohne Betriebsart läuft in Autark. Nur eine Station ohne eigene Zielwahl übernimmt den Cloud-Anbieter ihrer Vorlage.
+    /// Eine Cloud-Wahl läuft nur in Autark. Nur eine Station ohne eigene Zielwahl übernimmt den Cloud-Anbieter ihrer Vorlage.
     pub fn resolve(
         mode: Option<OperatingMode>,
         local_model: Option<String>,
@@ -72,18 +72,22 @@ impl SessionTarget {
         inherited: &Self,
     ) -> Result<Self, CommandError> {
         if let Some(cloud) = cloud {
-            let mode = mode.unwrap_or(OperatingMode::Standalone);
-            if !mode.is_local()
-                || local_model.is_some()
+            if mode.is_some_and(|mode| mode != OperatingMode::Standalone) {
+                return Err(CommandError::LocalModelUnavailable(
+                    "Cloud-Modelle laufen nur über Autark.".to_owned(),
+                ));
+            }
+            if local_model.is_some()
                 || cloud.provider_id.trim().is_empty()
                 || cloud.model_id.trim().is_empty()
             {
                 return Err(CommandError::LocalModelUnavailable(
-                    "Eine Cloud-Wahl braucht Anbieter und Modell in Claude Code oder Autark. Wähle dafür kein lokales Modell.".to_owned(),
+                    "Eine Cloud-Wahl braucht Anbieter und Modell. Wähle dafür kein lokales Modell."
+                        .to_owned(),
                 ));
             }
             return Ok(Self {
-                mode,
+                mode: OperatingMode::Standalone,
                 local_model: None,
                 cloud: Some(cloud),
             });
@@ -96,6 +100,15 @@ impl SessionTarget {
             local_model: local_model.or_else(|| inherited.local_model.clone()),
             cloud: None,
         })
+    }
+
+    /// Was eine Folge-Session oder Station von dieser Vorlage übernimmt: Eine Cloud-Wahl läuft in
+    /// Autark, auch wenn die Vorlage sie noch mit Claude Code führt (ADR 108).
+    pub fn for_successor(mut self) -> Self {
+        if self.cloud.is_some() {
+            self.mode = OperatingMode::Standalone;
+        }
+        self
     }
 
     pub fn provider(&self) -> Option<&str> {

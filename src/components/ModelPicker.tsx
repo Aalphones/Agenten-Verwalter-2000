@@ -158,14 +158,13 @@ export function ModelPicker({
         <ModelPickerCloudPanel
           providers={providers}
           selected={value.cloudChoice}
-          agent={cloudAgentOf(value)}
           locked={lockedMode !== null}
           effort={cloudEffort}
-          onPick={(operatingMode, cloudChoice, effort): void => {
+          onPick={(cloudChoice, effort): void => {
             onChange(
               {
                 ...value,
-                operatingMode,
+                operatingMode: 'standalone',
                 agentModel: null,
                 localModel: null,
                 cloudChoice,
@@ -258,13 +257,6 @@ export function ModelPicker({
 
 function isTranslatorTab(tab: AgentTab): tab is TranslatorMode {
   return tab === 'codex' || tab === 'gemini';
-}
-
-/** Ohne Cloud-Wahl die Vorgabe des Cores: Autark. */
-function cloudAgentOf(value: AgentChoice): LocalAgentMode {
-  return value.cloudChoice !== null && value.operatingMode === 'claudeCodeLocal'
-    ? 'claudeCodeLocal'
-    : 'standalone';
 }
 
 function cloudMissingNotice(

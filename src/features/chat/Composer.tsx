@@ -131,12 +131,8 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   const provider = providers?.find(({ id }) => id === session.cloudChoice?.providerId);
   const cloudMissing = session.cloudChoice !== null && providers !== null && provider === undefined;
   const hasContent: boolean = draft.trim() !== '' || pending.length > 0 || collected.length > 0;
-  // Claude Code reiht Nachrichten selbst ein, Autark lehnt sie während der Arbeit ab.
   const cloudBusy =
-    session.cloudChoice !== null &&
-    session.operatingMode === 'standalone' &&
-    ACTIVE_STATUSES.includes(session.status) &&
-    !isWaiting;
+    session.cloudChoice !== null && ACTIVE_STATUSES.includes(session.status) && !isWaiting;
   const canSend: boolean =
     hasContent &&
     !isSending &&

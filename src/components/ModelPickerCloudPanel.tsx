@@ -1,10 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { ReactElement } from 'react';
 import { ModelMenuRow } from '@/components/ModelMenuRow';
-import { ModelPickerTabs } from '@/components/ModelPickerTabs';
-import type { ModelPickerTab } from '@/components/ModelPickerTabs';
 import { CLOUD_TRANSFER_NOTE } from '@/lib/agentChoice';
-import type { LocalAgentMode } from '@/lib/agentChoice';
 import type { CatalogModel } from '@/lib/bindings/CatalogModel';
 import type { CloudChoice } from '@/lib/bindings/CloudChoice';
 import type { Effort } from '@/lib/bindings/Effort';
@@ -13,24 +10,12 @@ import type { ProviderCatalog } from '@/lib/bindings/ProviderCatalog';
 import { loadProviderCatalog, providerErrorText } from '@/lib/providers';
 import { effortLabel } from '@/lib/labels';
 
-const AGENT_TABS: readonly ModelPickerTab<LocalAgentMode>[] = [
-  { id: 'claudeCodeLocal', label: 'Claude Code' },
-  { id: 'standalone', label: 'Autark' },
-];
-const AGENT_NOTES: Record<LocalAgentMode, string> = {
-  claudeCodeLocal:
-    'Claude-Kommandozeile mit ihren Werkzeugen, Skills und Hooks; das Modell läuft beim Anbieter. Ohne Websuche.',
-  standalone: 'Eigener, kleinerer Agent des Verwalters ohne Claude-Kommandozeile.',
-};
-
 interface ModelPickerCloudPanelProps {
   providers: readonly ModelProvider[];
   selected: CloudChoice | null;
-  /** Wer mit dem gewählten Modell arbeitet; ohne Wahl die Vorgabe. */
-  agent: LocalAgentMode;
   locked: boolean;
   effort: Effort | undefined;
-  onPick: (agent: LocalAgentMode, choice: CloudChoice, effort?: Effort) => void;
+  onPick: (choice: CloudChoice, effort?: Effort) => void;
 }
 
 const PAGE_SIZE = 25;
@@ -39,13 +24,10 @@ const TOKENS = new Intl.NumberFormat('de-DE');
 export function ModelPickerCloudPanel({
   providers,
   selected,
-  agent,
   locked,
   effort,
   onPick,
 }: ModelPickerCloudPanelProps): ReactElement {
-  const [pickedAgent, setPickedAgent] = useState<LocalAgentMode | null>(null);
-  const shownAgent: LocalAgentMode = locked ? agent : (pickedAgent ?? agent);
   const [pickedProvider, setPickedProvider] = useState<string | null>(null);
   const providerId = locked
     ? selected?.providerId
@@ -55,15 +37,6 @@ export function ModelPickerCloudPanel({
 
   return (
     <div className="model-picker__cloud">
-      <ModelPickerTabs
-        label="Agent für das Cloud-Modell"
-        variant="sub"
-        tabs={AGENT_TABS}
-        selected={shownAgent}
-        lockedTo={locked ? agent : null}
-        onSelect={setPickedAgent}
-      />
-      <p className="model-picker__cloud-host">{AGENT_NOTES[shownAgent]}</p>
       {locked ? (
         provider !== undefined && <strong>{provider.name}</strong>
       ) : (
@@ -91,9 +64,7 @@ export function ModelPickerCloudPanel({
           provider={provider}
           selectedModel={selected?.providerId === provider.id ? selected.modelId : null}
           effort={effort}
-          onPick={(choice, picked): void => {
-            onPick(shownAgent, choice, picked);
-          }}
+          onPick={onPick}
         />
       )}
     </div>

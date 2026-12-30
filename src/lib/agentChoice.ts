@@ -24,7 +24,7 @@ export interface AgentChoice {
 /** Betriebsarten, vor deren Agent ein Übersetzer in `verwalter.exe` steht (ADR 031, ADR 103). */
 export type TranslatorMode = Extract<OperatingMode, 'codex' | 'gemini'>;
 
-/** Reiter des Modellmenüs; „lokal“ und „cloud“ fassen je Claude Code und Autark zusammen. */
+/** Reiter des Modellmenüs; „lokal“ fasst beide Betriebsarten mit LM Studio zusammen. */
 export type AgentTab = 'claude' | TranslatorMode | 'lokal' | 'cloud';
 
 export type LocalAgentMode = Extract<OperatingMode, 'claudeCodeLocal' | 'standalone'>;
@@ -38,7 +38,7 @@ export const NOTE_STATION_AFTER_START =
 /** Steht dort, wo bei den anderen Betriebsarten die Punkte des Denkaufwands stehen. */
 export const EFFORT_LOCAL_NOTE = 'entfällt bei lokalen Modellen';
 export const CLOUD_TRANSFER_NOTE =
-  'Der Agent sendet Nachrichten, bisherigen Verlauf, Dateien im Kontext und Werkzeugausgaben an diesen Anbieter.';
+  'Autark sendet Nachrichten, bisherigen Verlauf, Dateien im Kontext und Werkzeugausgaben an diesen Anbieter.';
 
 const UNKNOWN_DEFAULT_MODEL = 'Standard';
 

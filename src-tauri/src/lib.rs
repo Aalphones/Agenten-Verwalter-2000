@@ -7,7 +7,6 @@ pub mod artifacts;
 pub mod attachments;
 pub mod background;
 pub mod changes;
-pub mod claude_cloud;
 pub mod cli_update;
 pub mod codex;
 pub mod codex_account;

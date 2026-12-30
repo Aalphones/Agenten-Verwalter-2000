@@ -1,5 +1,4 @@
-//! Modellziel für Claude Code und Autark: LM Studio oder ein Cloud-Anbieter.
-use std::env;
+//! Modellziel für Claude Code (LM Studio) und Autark (LM Studio oder ein Cloud-Anbieter).
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -7,7 +6,6 @@ use serde_json::json;
 
 use crate::agents;
 use crate::agents::claude::locate::find_claude;
-use crate::claude_cloud;
 use crate::db::Database;
 use crate::error::CommandError;
 use crate::lmstudio;
@@ -55,8 +53,7 @@ impl LocalBackend {
         self.program == LocalProgram::Standalone && self.cloud_reference().is_some()
     }
 
-    /// Das zu startende Programm und seine Argumente vor allen anderen. Mit einem Cloud-Modell
-    /// steht der Verwalter selbst vor `claude.exe` (ADR 107).
+    /// Das zu startende Programm und seine Argumente vor allen anderen.
     pub(crate) fn launcher(&self) -> Result<(PathBuf, Vec<String>), CommandError> {
         if self.program == LocalProgram::Standalone {
             return Ok((
@@ -65,13 +62,7 @@ impl LocalBackend {
             ));
         }
         let claude = find_claude().ok_or(CommandError::ClaudeNotFound)?;
-        if self.cloud_reference().is_none() {
-            return Ok((claude, Vec::new()));
-        }
-        Ok((
-            env::current_exe()?,
-            vec![claude_cloud::SUBCOMMAND.to_owned()],
-        ))
+        Ok((claude, Vec::new()))
     }
 }
 
@@ -83,21 +74,26 @@ pub(crate) fn resolve(
     cloud: Option<(&CloudReference, &Database)>,
 ) -> Result<Option<LocalBackend>, CommandError> {
     if let Some((reference, database)) = cloud {
-        let program = match mode {
-            OperatingMode::ClaudeCodeLocal => LocalProgram::ClaudeCode,
-            OperatingMode::Standalone => LocalProgram::Standalone,
-            OperatingMode::Claude | OperatingMode::Codex | OperatingMode::Gemini => {
+        match mode {
+            OperatingMode::Standalone => {}
+            // Sessions, die ihren Verlauf noch in Claude Code haben (ADR 108).
+            OperatingMode::ClaudeCodeLocal => {
                 return Err(CommandError::LocalModelUnavailable(
-                    "Cloud-Modelle laufen über Claude Code oder Autark.".to_owned(),
+                    "Cloud-Modelle laufen nur über Autark. Starte eine neue Session.".to_owned(),
                 ));
             }
-        };
+            OperatingMode::Claude | OperatingMode::Codex | OperatingMode::Gemini => {
+                return Err(CommandError::LocalModelUnavailable(
+                    "Cloud-Modelle laufen nur über Autark.".to_owned(),
+                ));
+            }
+        }
         let (context_window, has_vision) = reference.model_metadata(database)?;
         return Ok(Some(LocalBackend {
             destination: Destination::Cloud(reference.clone()),
             model: reference.model_id.clone(),
             context_window,
-            program,
+            program: LocalProgram::Standalone,
             has_vision,
         }));
     }
