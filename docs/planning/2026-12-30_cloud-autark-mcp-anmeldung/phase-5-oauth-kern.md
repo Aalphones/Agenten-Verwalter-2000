@@ -39,15 +39,22 @@ Lesen: `src-tauri/src/standalone/mcp/{client,config,mod}.rs`, `src-tauri/src/pro
 
 ## Checkliste
 
-- [ ] Die Windows-Aufrufe aus `providers/credentials.rs` in ein neues Modul `src-tauri/src/credential_store.rs` ziehen (`write/read/delete` für Ziel und Bytes, ohne Namensprüfung); `providers/credentials.rs` behält Prüfung und Fehlertypen und benutzt es. Eigener Commit ohne Verhaltensänderung.
-- [ ] `src-tauri/src/mcp/oauth/{mod,store,discovery,flow}.rs`; Zeitgrenze je HTTP-Anfrage 10 s.
-- [ ] `standalone/mcp/config.rs`: Feld `oauth` eines HTTP-Eintrags als `OauthSettings` in `Transport::Http` lesen; `public_config()` bleibt ohne Geheimnisse.
-- [ ] `standalone/mcp/client.rs`: AK 4 in `HttpPost::response` (auch für Benachrichtigungen); `OAUTH_UNSUPPORTED` wird `LOGIN_REQUIRED` = „Der Server verlangt eine Anmeldung.“.
-- [ ] `standalone/mcp/mod.rs`: Zustand `NeedsAuth` → Status `needs-auth` (Zuordnung in `McpServerStatus::from_cli` gibt es schon).
-- [ ] `mcp/probe.rs` auf `LOGIN_REQUIRED` umstellen (Text „Der Server verlangt eine Anmeldung.“).
-- [ ] `examples/mcp-probe.rs`: die drei Unterbefehle (AK 5); `docs/probes.md` nachziehen.
-- [ ] Einmalprüfung: ein kleines Python-Skript im Scratchpad (nicht ins Repo) spielt MCP-Server, Aussteller, Registrierung und Token-Endpunkt auf `localhost`; `mcp-probe login --print-url` gegen es, der Rückruf per `curl -L` auf die ausgegebene Adresse. Belegen: Anmeldung gelingt, abgelaufenes Token wird erneuert und rotiert, falsches `state` wird abgewiesen, `logout` löscht die Einträge. Zusätzlich `mcp-probe discover` gegen einen öffentlichen OAuth-fähigen MCP-Server (nur lesend). Ergebnis im Report-Back.
-- [ ] `docs/decisions/109-mcp-anmeldung-im-verwalter.md` (10 Zeilen), Code-Map, Glossar.
-- [ ] `scripts/check.ps1` grün, `cargo check --release`, Commit, `scripts/phase-done.ps1 … -Phase 5`.
+- [x] Die Windows-Aufrufe aus `providers/credentials.rs` in ein neues Modul `src-tauri/src/credential_store.rs` ziehen (`write/read/delete` für Ziel und Bytes, ohne Namensprüfung); `providers/credentials.rs` behält Prüfung und Fehlertypen und benutzt es. Eigener Commit ohne Verhaltensänderung.
+- [x] `src-tauri/src/mcp/oauth/{mod,store,discovery,flow}.rs`; Zeitgrenze je HTTP-Anfrage 10 s.
+- [x] `standalone/mcp/config.rs`: Feld `oauth` eines HTTP-Eintrags als `OauthSettings` in `Transport::Http` lesen; `public_config()` bleibt ohne Geheimnisse.
+- [x] `standalone/mcp/client.rs`: AK 4 in `HttpPost::response` (auch für Benachrichtigungen); `OAUTH_UNSUPPORTED` wird `LOGIN_REQUIRED` = „Der Server verlangt eine Anmeldung.“.
+- [x] `standalone/mcp/mod.rs`: Zustand `NeedsAuth` → Status `needs-auth` (Zuordnung in `McpServerStatus::from_cli` gibt es schon).
+- [x] `mcp/probe.rs` auf `LOGIN_REQUIRED` umstellen (Text „Der Server verlangt eine Anmeldung.“).
+- [x] `examples/mcp-probe.rs`: die drei Unterbefehle (AK 5); `docs/probes.md` nachziehen.
+- [x] Einmalprüfung: ein kleines Python-Skript im Scratchpad (nicht ins Repo) spielt MCP-Server, Aussteller, Registrierung und Token-Endpunkt auf `localhost`; `mcp-probe login --print-url` gegen es, der Rückruf per `curl -L` auf die ausgegebene Adresse. Belegen: Anmeldung gelingt, abgelaufenes Token wird erneuert und rotiert, falsches `state` wird abgewiesen, `logout` löscht die Einträge. Zusätzlich `mcp-probe discover` gegen einen öffentlichen OAuth-fähigen MCP-Server (nur lesend). Ergebnis im Report-Back.
+- [x] `docs/decisions/109-mcp-anmeldung-im-verwalter.md` (10 Zeilen), Code-Map, Glossar.
+- [x] `scripts/check.ps1` grün, `cargo check --release`, Commit, `scripts/phase-done.ps1 … -Phase 5`.
 
 ## Report-Back
+
+- Der Kern und Autark teilen die Anmeldung je Server-Adresse. Der Windows-Zugriff wurde separat ausgelagert (`0a9d56a0`). Die OAuth-Implementierung, die Einbindung in Autark und die Probe stehen in `bd5aa0fa`. Beide Commits liegen auf `origin/main`.
+- Die lokale Attrappe prüfte mit `mcp-probe login --print-url` und `curl -L` die automatische Registrierung, PKCE, den Ressourcenparameter und den Rückruf. Fremdes `state` ergab HTTP 400, danach gelang die Anmeldung. Fehlendes vorgeschriebenes oder abweichendes `iss` verhinderte den Tokenabruf. Eigene Client-ID mit festem Port, die Suche am Ursprung und OpenID mit Ausstellerpfad funktionierten ebenfalls.
+- Vier parallele `mcp-probe connect`-Prozesse erneuerten das abgelaufene Token genau einmal. Ein 401 bei `notifications/initialized` führte zu einer zweiten Erneuerung mit dem rotierten Refresh-Token und genau einer Wiederholung. Alle fünf Verbindungen erreichten die Werkzeugliste. Nach Widerruf und Löschen von Kopf und Teilen blieben für die Adresse null Einträge im Windows-Anmeldespeicher.
+- HTTP 503 ließ die Anmeldung nutzbar, HTTP 400 mit `invalid_grant` löschte sie. Weiterleitungen bei Tokenabruf, MCP-Aufruf mit Token und Widerruf wurden nicht verfolgt. Auch beim gescheiterten Widerruf wurde lokal gelöscht. Gespiegelte Geheimnisse erschienen nicht in der Fehlermeldung. Unbekannte Fehlerbeschreibungen blendet der Client vorsorglich aus.
+- `mcp-probe discover https://mcp.notion.com/mcp` lieferte ohne Registrierung den Aussteller `https://mcp.notion.com`, die Endpunkte, automatische Registrierung und den Scope `default`. 🟡 Kein Login mit echtem Konto. Der zusätzliche Unterbefehl `connect` diente der Prüfung mit dem echten Autark-Client.
+- `scripts/check.ps1` meldete `exit 0`. `cargo check --manifest-path src-tauri/Cargo.toml --release` endete ebenfalls mit Exit-Code 0.

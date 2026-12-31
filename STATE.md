@@ -1,6 +1,6 @@
 # STATE
 
-**Aktiver Plan:** [Cloud nur über Autark, Modellsuche, MCP-Anmeldung](docs/planning/2026-12-30_cloud-autark-mcp-anmeldung/README.md) — Phase 4 von 7 umgesetzt (Modellsuche, Standardmodell je Anbieter und Cloud-Reiter mit Vorauswahl). Prüfkette mit `exit 0` bestanden. Nächster Schritt Phase 5 (OAuth-Anmeldung im Kern und für Autark). Ziel-Version 1.11.0. 🟡 Phasen 1 bis 4 in der laufenden App und gegen Venice ungeprüft.
+**Aktiver Plan:** [Cloud nur über Autark, Modellsuche, MCP-Anmeldung](docs/planning/2026-12-30_cloud-autark-mcp-anmeldung/README.md) — Phase 5 von 7 umgesetzt. Kern und Autark nutzen OAuth mit Windows-Anmeldespeicher. Prüfkette und Release-Prüfung mit Exit-Code 0 bestanden. Nächster Schritt Phase 6 (Codex, Gemini, Claude und Anmeldebefehle). Ziel-Version 1.11.0. 🟡 OAuth lokal mit Attrappe und öffentlich nur mit Notion-Metadaten geprüft. Phasen 1 bis 4 in der laufenden App und gegen Venice ungeprüft.
 
 **Zuletzt archiviert (Cloud-Modelle auch über Claude Code):** [docs/archive/2026-12/2026-12-29_cloud-ueber-claude-code.md](docs/archive/2026-12/2026-12-29_cloud-ueber-claude-code.md) (ADR 107, Migration 042) und [docs/archive/2026-12/2026-12-29_venice-abbrueche.md](docs/archive/2026-12/2026-12-29_venice-abbrueche.md) (ADR 106), Release `v1.10.0` — Prüfkette, 85 Tests und Läufe der echten `claude.exe` gegen einen nachgestellten Anbieter bestanden. 🟡 Kein Lauf gegen Venice, Oberfläche nicht angesehen.
 

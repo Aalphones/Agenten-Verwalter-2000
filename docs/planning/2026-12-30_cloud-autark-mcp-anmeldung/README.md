@@ -16,7 +16,7 @@ Der verbindliche Entwurf liegt in [artifacts/](artifacts/README.md).
 | 2 | [Denkaufwand rechts, Auswahl bleibt](phase-2-denkaufwand-und-auswahl.md) | complete | standard |
 | 3 | [Katalogangaben, Standardmodell, Zuletzt benutzt](phase-3-katalog-und-standardmodell.md) | complete | standard |
 | 4 | [Modellsuche, Einstellungen, Cloud-Reiter](phase-4-modellsuche-oberflaeche.md) | complete | standard |
-| 5 | [OAuth-Anmeldung: Kern und Autark](phase-5-oauth-kern.md) | pending | heikel |
+| 5 | [OAuth-Anmeldung: Kern und Autark](phase-5-oauth-kern.md) | complete | heikel |
 | 6 | [Anmeldung für Codex, Gemini, Claude und die Befehle](phase-6-oauth-agenten.md) | pending | standard |
 | 7 | [MCP-Dialog, Archiv, Release](phase-7-mcp-dialog-abschluss.md) | pending | standard |
 
