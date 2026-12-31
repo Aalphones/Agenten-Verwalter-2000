@@ -104,7 +104,8 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
   const cloudModel = catalog?.models.find(({ id }) => id === choice.cloudChoice?.modelId);
   const provider = providers?.find(({ id }) => id === choice.cloudChoice?.providerId);
   const cloudMissing = choice.cloudChoice !== null && providers !== null && provider === undefined;
-  const shownAgent = choiceParts(choice, modelList, claudeModels, provider?.name);
+  const cloudModelName: string | undefined = cloudModel?.name ?? undefined;
+  const shownAgent = choiceParts(choice, modelList, claudeModels, cloudModelName);
   const shownEffort: Effort = hasTranslator
     ? agentModelEffort(chosenAgentModel, effort)
     : cloudEffort(cloudModel, effort);
@@ -144,9 +145,13 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
     setOpenMenu(null);
   }
 
-  function changeAgent(next: AgentChoice, pickedEffort?: Effort): void {
+  function preselectAgent(next: AgentChoice, pickedEffort?: Effort): void {
     setPickedAgent(next);
     if (pickedEffort !== undefined) setEffort(pickedEffort);
+  }
+
+  function changeAgent(next: AgentChoice, pickedEffort?: Effort): void {
+    preselectAgent(next, pickedEffort);
     closeMenu();
   }
 
@@ -376,6 +381,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
                   value={choice}
                   lockedMode={null}
                   onChange={changeAgent}
+                  onPreselect={preselectAgent}
                   effort={effort}
                   onClose={closeMenu}
                   placement="below"
@@ -408,7 +414,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
                   placement="below"
                   showEffort={showEffort}
                   efforts={efforts}
-                  modelName={choice.cloudChoice?.modelId}
+                  modelName={cloudModelName ?? choice.cloudChoice?.modelId}
                 />
               )}
             </div>
@@ -424,7 +430,7 @@ export function NewSession({ onCreated, onCancel }: NewSessionProps): ReactEleme
           <span className="new-session__summary">
             {isStarting && repositoryIds.length > 0
               ? 'Session wird angelegt …'
-              : `${repositoryCountLabel(repositoryIds.length)} · ${choiceLabel(choice, modelList, claudeModels)} · ${currentMode.label}`}
+              : `${repositoryCountLabel(repositoryIds.length)} · ${choiceLabel(choice, modelList, claudeModels, cloudModelName)} · ${currentMode.label}`}
           </span>
         </div>
         {cloudMissing && (

@@ -101,15 +101,19 @@ export function missingModeLead(mode: OperatingMode): string {
 }
 
 /** Betriebsart und Modell getrennt, weil die Knöpfe sie verschieden einfärben. Fehlt ein
- *  Agenten-Modell in `agentModels` (Liste lädt noch), steht seine Kennung da. */
+ *  Agenten-Modell in `agentModels` (Liste lädt noch) oder ein Cloud-Modell im Katalog, steht seine
+ *  Kennung da. */
 export function choiceParts(
   choice: Readonly<AgentChoice>,
   agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[] = [],
-  providerName?: string,
+  cloudModelName?: string,
 ): { engine: string; model: string } {
   if (choice.cloudChoice !== null) {
-    return { engine: providerName ?? 'Cloud', model: choice.cloudChoice.modelId };
+    return {
+      engine: ENGINE_LABELS.standalone,
+      model: cloudModelName ?? choice.cloudChoice.modelId,
+    };
   }
   const engine: string = ENGINE_LABELS[choice.operatingMode];
   if (choice.operatingMode === 'claude') {
@@ -127,9 +131,9 @@ export function choiceLabel(
   choice: Readonly<AgentChoice>,
   agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[] = [],
-  providerName?: string,
+  cloudModelName?: string,
 ): string {
-  const { engine, model } = choiceParts(choice, agentModels, claudeModels, providerName);
+  const { engine, model } = choiceParts(choice, agentModels, claudeModels, cloudModelName);
   return `${engine} · ${model}`;
 }
 

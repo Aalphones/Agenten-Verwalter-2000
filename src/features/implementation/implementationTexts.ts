@@ -384,9 +384,9 @@ export function chipText(
   agent: StationAgent,
   agentModels: readonly AgentModel[],
   claudeModels: readonly ClaudeModel[],
-  providerName?: string,
+  cloudModelName?: string,
 ): string {
-  const choice: string = choiceLabel(agent, agentModels, claudeModels, providerName);
+  const choice: string = choiceLabel(agent, agentModels, claudeModels, cloudModelName);
   if (!hasEffort(agent.operatingMode, agent.cloudChoice)) {
     return choice;
   }

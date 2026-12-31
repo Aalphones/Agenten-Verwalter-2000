@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { ModelMenuCacheWarning } from '@/components/ModelMenuCacheWarning';
 import type { ModelMenuWarning } from '@/components/ModelMenuCacheWarning';
@@ -15,6 +15,7 @@ import {
   selectedAgentModel,
 } from '@/features/agentmodels/agentModels';
 import { useAgentModels } from '@/features/agentmodels/useAgentModels';
+import { useProviderCatalog } from '@/features/sessions/useProviderCatalog';
 import {
   choiceLabel,
   ENGINE_LABELS,
@@ -32,11 +33,14 @@ import type { CloudChoice } from '@/lib/bindings/CloudChoice';
 import type { ModelId } from '@/lib/bindings/ModelId';
 import type { ModelProvider } from '@/lib/bindings/ModelProvider';
 import type { OperatingMode } from '@/lib/bindings/OperatingMode';
+import type { ProviderCatalog } from '@/lib/bindings/ProviderCatalog';
 import type { StationView } from '@/lib/bindings/StationView';
+import { isCatalogModelUsable } from '@/lib/modelCatalog';
+import { loadProviderCatalog } from '@/lib/providers';
 import './ModelMenu.css';
 import './ModelPicker.css';
 
-const MODEL_PICKER_WIDTH = 340;
+const MODEL_PICKER_WIDTH = 360;
 
 const TAB_LABELS: Record<AgentTab, string> = {
   claude: 'Claude',
@@ -63,6 +67,8 @@ interface ModelPickerProps {
   availability: AgentAvailability;
   providers: readonly ModelProvider[] | null;
   onChange: (choice: AgentChoice, cloudModel?: CatalogModel) => void;
+  /** Übernimmt eine Vorauswahl (z. B. Klick auf „Cloud“), ohne das Menü zu schließen. */
+  onPreselect?: ((choice: AgentChoice, cloudModel?: CatalogModel) => void) | undefined;
   onClose: () => void;
   placement: 'above' | 'below';
   align: 'start' | 'end';
@@ -83,6 +89,7 @@ export function ModelPicker({
   availability,
   providers,
   onChange,
+  onPreselect,
   onClose,
   placement,
   align,
@@ -92,9 +99,12 @@ export function ModelPicker({
   recommendation,
 }: ModelPickerProps): ReactElement {
   const [pickedTab, setPickedTab] = useState<AgentTab | null>(null);
+  const [pickedCloudProviderId, setPickedCloudProviderId] = useState<string | null>(null);
+  const mountedRef = useRef<boolean>(true);
+  const preselectTokenRef = useRef<number>(0);
   const tabs: AgentTab[] = ALL_TABS.filter((tab: AgentTab) =>
     tab === 'cloud'
-      ? place !== 'settings' && (providers?.length ?? 0) > 0
+      ? place !== 'settings' && (value.cloudChoice !== null || (providers?.length ?? 0) > 0)
       : isTabAvailable(tab, availability),
   );
   const currentTab: AgentTab = tabOf(value.operatingMode, value.cloudChoice);
@@ -106,6 +116,25 @@ export function ModelPicker({
   // Ohne offenen Übersetzer-Reiter die Liste der Wahl: der Hinweiskasten nennt ihr Modell beim Namen.
   const listedMode: OperatingMode = isTranslatorTab(shownTab) ? shownTab : value.operatingMode;
   const agentModels = useAgentModels(listedMode, isTranslatorMode(listedMode));
+  const preferredProviderId: string | null =
+    (lockedMode === null ? pickedCloudProviderId : null) ?? value.cloudChoice?.providerId ?? null;
+  const shownCloudProvider: ModelProvider | undefined =
+    providers?.find(({ id }): boolean => id === preferredProviderId) ??
+    (lockedMode === null ? providers?.[0] : undefined);
+  const canPreselectCloud: boolean =
+    place !== 'settings' &&
+    lockedMode === null &&
+    value.cloudChoice === null &&
+    onPreselect !== undefined;
+  const preselectCatalog: ProviderCatalog | null = useProviderCatalog(
+    canPreselectCloud && shownCloudProvider?.defaultModelId != null ? shownCloudProvider.id : null,
+  );
+  const latestCloudSelection = useRef({
+    value,
+    provider: shownCloudProvider,
+    onPreselect,
+    canPreselectCloud,
+  });
   const modelList: AgentModel[] = agentModels.models?.models ?? [];
   const missing: MissingNotice | null =
     value.cloudChoice !== null
@@ -113,6 +142,83 @@ export function ModelPicker({
       : tabs.includes(currentTab)
         ? null
         : missingNotice(value, lockedMode, listedMode === value.operatingMode ? modelList : []);
+
+  useEffect(() => {
+    latestCloudSelection.current = {
+      value,
+      provider: shownCloudProvider,
+      onPreselect,
+      canPreselectCloud,
+    };
+  });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return (): void => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  function applyCloudDefault(providerId: string, catalog: ProviderCatalog): void {
+    const {
+      value: current,
+      provider,
+      onPreselect: preselect,
+      canPreselectCloud: canPreselect,
+    } = latestCloudSelection.current;
+    if (
+      !canPreselect ||
+      preselect === undefined ||
+      provider?.id !== providerId ||
+      provider.defaultModelId === null ||
+      catalog.catalogRevision !== provider.revision
+    ) {
+      return;
+    }
+    const defaultModel: CatalogModel | undefined = catalog.models.find(
+      (model: CatalogModel): boolean => model.id === provider.defaultModelId,
+    );
+    if (defaultModel === undefined || !isCatalogModelUsable(defaultModel)) {
+      return;
+    }
+    preselect(
+      {
+        ...current,
+        operatingMode: 'standalone',
+        agentModel: null,
+        localModel: null,
+        cloudChoice: { providerId: provider.id, modelId: defaultModel.id },
+      },
+      defaultModel,
+    );
+  }
+
+  function handleSelectTab(tab: AgentTab): void {
+    setPickedTab(tab);
+    preselectTokenRef.current += 1;
+    const token: number = preselectTokenRef.current;
+    if (
+      tab !== 'cloud' ||
+      !canPreselectCloud ||
+      shownCloudProvider === undefined ||
+      shownCloudProvider.defaultModelId === null
+    ) {
+      return;
+    }
+    if (preselectCatalog !== null) {
+      applyCloudDefault(shownCloudProvider.id, preselectCatalog);
+      return;
+    }
+    const providerId: string = shownCloudProvider.id;
+    loadProviderCatalog(providerId, false).then(
+      (loaded: ProviderCatalog): void => {
+        if (mountedRef.current && preselectTokenRef.current === token) {
+          applyCloudDefault(providerId, loaded);
+        }
+      },
+      (): void => undefined,
+    );
+  }
 
   function renderTranslatorRows(mode: TranslatorMode): ReactElement {
     if (modelList.length === 0) {
@@ -151,13 +257,19 @@ export function ModelPicker({
     if (isTranslatorTab(shownTab)) {
       return renderTranslatorRows(shownTab);
     }
-    if (shownTab === 'cloud' && providers !== null) {
+    if (shownTab === 'cloud') {
       return (
         <ModelPickerCloudPanel
-          providers={providers}
+          providers={providers ?? []}
+          provider={shownCloudProvider}
           selected={value.cloudChoice}
-          locked={lockedMode !== null}
+          lockedMode={lockedMode}
+          onPickProvider={(providerId: string): void => {
+            preselectTokenRef.current += 1;
+            setPickedCloudProviderId(providerId);
+          }}
           onPick={(cloudChoice, model): void => {
+            preselectTokenRef.current += 1;
             onChange(
               {
                 ...value,
@@ -227,7 +339,7 @@ export function ModelPicker({
           selected={shownTab}
           lockedTo={lockedTab}
           {...(tabs.includes(currentTab) ? { current: currentTab } : {})}
-          onSelect={setPickedTab}
+          onSelect={handleSelectTab}
           hasInitialFocus={leading === undefined}
         />
       )}

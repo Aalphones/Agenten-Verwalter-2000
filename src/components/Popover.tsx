@@ -63,10 +63,25 @@ export function Popover({
       target?.focus();
     }
 
+    function hasDialogAbove(anchor: HTMLElement | null): boolean {
+      if (anchor === null) {
+        return false;
+      }
+      return Array.from(document.querySelectorAll('.dialog')).some(
+        (dialog: Element): boolean => !dialog.contains(anchor),
+      );
+    }
+
     // Capture-Phase und preventDefault: der Esc-Listener des Chats prüft `defaultPrevented`
     // und pausiert die Session nicht zusätzlich, wenn ein Menü das Esc verbraucht hat.
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key !== 'Escape') {
+        return;
+      }
+      const anchor: HTMLElement | null =
+        (detached ? markerRef.current : root)?.parentElement ?? null;
+      // Liegt ein modaler Dialog über dem Menü, gehört Esc dem Dialog.
+      if (hasDialogAbove(anchor)) {
         return;
       }
       event.preventDefault();
@@ -81,6 +96,13 @@ export function Popover({
         (detached ? markerRef.current : root)?.parentElement ?? null;
       if (event.target instanceof Node && (anchor?.contains(event.target) ?? false)) {
         return;
+      }
+      // Ein Klick in einen modalen Dialog über dem Menü darf das Menü nicht schließen.
+      if (event.target instanceof Element) {
+        const hitDialog: Element | null = event.target.closest('.dialog');
+        if (hitDialog !== null && (anchor === null || !hitDialog.contains(anchor))) {
+          return;
+        }
       }
       // Ein losgelöstes Menü liegt nicht im Auslöser; ein Klick hinein ist trotzdem kein „außerhalb“.
       if (detached && event.target instanceof Node && (root?.contains(event.target) ?? false)) {

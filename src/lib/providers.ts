@@ -40,6 +40,24 @@ export function deleteProvider(provider: ModelProvider): Promise<void> {
   return invoke('providers_delete', { id: provider.id, expectedRevision: provider.revision });
 }
 
+/** @throws {ProviderError} */
+export function setProviderDefaultModel(id: string, modelId: string | null): Promise<void> {
+  return invoke('providers_set_default_model', { id, modelId });
+}
+
+/** @throws {ProviderError} */
+export function loadRecentProviderModels(id: string): Promise<string[]> {
+  return invoke<string[]>('providers_recent_models', { id });
+}
+
+export function providerHost(baseUrl: string): string | null {
+  try {
+    return new URL(baseUrl).host;
+  } catch {
+    return null;
+  }
+}
+
 const ERROR_TEXT: Record<ProviderError, string> = {
   conflict: 'Der Anbieter wurde inzwischen geändert oder gelöscht. Öffne den Eintrag erneut.',
   duplicateName: 'Ein aktiver Anbieter hat bereits diesen Namen.',

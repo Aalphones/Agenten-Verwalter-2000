@@ -289,7 +289,6 @@ export function StationCard({
             session={session}
             inherited={inherited}
             isMissing={missingMode !== null || cloudMissing}
-            providerName={provider?.name}
             agentModels={modelList}
             onPickPlan={(plan: StationPlan): void => {
               onPickPlan(station.id, plan);

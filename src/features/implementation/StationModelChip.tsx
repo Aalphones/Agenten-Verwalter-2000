@@ -52,7 +52,6 @@ interface StationModelChipProps {
   inherited: SessionSummary | null;
   /** Die geplante Betriebsart ist hier nicht nutzbar. */
   isMissing: boolean;
-  providerName: string | undefined;
   /** Modellliste der Übersetzer-Betriebsart für Startvorschau und Denkaufwand. */
   agentModels: readonly AgentModel[];
   onPickPlan: (plan: StationPlan) => void;
@@ -67,7 +66,6 @@ export function StationModelChip({
   session,
   inherited,
   isMissing,
-  providerName,
   agentModels,
   onPickPlan,
   onPickChoice,
@@ -91,8 +89,14 @@ export function StationModelChip({
     return null;
   }
 
+  const cloudModelName: string | undefined = cloudModel?.name ?? undefined;
   const shownEffort = cloudEffort(cloudModel, agent.effort);
-  const text = chipText({ ...agent, effort: shownEffort }, agentModels, claudeModels, providerName);
+  const text = chipText(
+    { ...agent, effort: shownEffort },
+    agentModels,
+    claudeModels,
+    cloudModelName,
+  );
   const tone: ChipTone = chipTone();
   const className: string =
     tone === 'neutral' ? 'station-chip' : `station-chip station-chip--${tone}`;
@@ -147,7 +151,7 @@ export function StationModelChip({
               ? agentModelEfforts(agentModel)
               : (cloudModel?.reasoningEfforts ?? [])
           }
-          modelName={agent.cloudChoice?.modelId}
+          modelName={cloudModelName ?? agent.cloudChoice?.modelId}
         />
       </div>
     );
@@ -203,6 +207,10 @@ export function StationModelChip({
             const plan = planWithChoice(station, choice);
             onPickPlan(pickedEffort === undefined ? plan : { ...plan, effort: pickedEffort });
           }}
+          onPreselect={(choice: AgentChoice, pickedEffort?: Effort): void => {
+            const plan = planWithChoice(station, choice);
+            onPickPlan(pickedEffort === undefined ? plan : { ...plan, effort: pickedEffort });
+          }}
           effort={agent.effort}
           onClose={close}
           placement="below"
@@ -220,6 +228,7 @@ export function StationModelChip({
         place="station"
         recommendation={station}
         onChange={onPickChoice}
+        onPreselect={onPickChoice}
         onClose={close}
         placement="below"
         align="end"

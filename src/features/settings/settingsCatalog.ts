@@ -104,7 +104,7 @@ const ENTRY_DATA = {
     section: 'Modellanbieter',
     label: 'Modellanbieter für Autark',
     info: 'Verwaltet die HTTPS-Adressen und API-Schlüssel externer Modellanbieter. Windows speichert die Schlüssel für dein Benutzerkonto auf diesem Rechner. Die Liste zeigt an, ob ein Schlüssel gespeichert ist.',
-    keywords: 'Cloud OpenAI Venice API Schlüssel Zugangsdaten',
+    keywords: 'Cloud OpenAI Venice API Schlüssel Zugangsdaten Standardmodell Modellsuche',
   },
   cloudLimits: {
     category: 'agent',

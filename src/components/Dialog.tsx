@@ -39,39 +39,28 @@ export function Dialog({
       return undefined;
     }
     const previouslyFocused: Element | null = document.activeElement;
-    panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
-
-    function focusableElements(): HTMLElement[] {
-      return Array.from(panel?.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR) ?? []).filter(
-        (element: HTMLElement) => !element.matches(':disabled'),
-      );
-    }
-
-    function trapTab(event: KeyboardEvent): void {
-      const elements: HTMLElement[] = focusableElements();
-      const first: HTMLElement | undefined = elements[0];
-      const last: HTMLElement | undefined = elements[elements.length - 1];
-      if (first === undefined || last === undefined) {
-        event.preventDefault();
-        return;
-      }
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
+    const initialElements = focusableElements(panel);
+    (
+      initialElements.find((element) => element.hasAttribute('data-autofocus')) ??
+      initialElements[0] ??
+      panel
+    ).focus();
 
     // Capture-Phase und preventDefault: der Esc-Listener des Chats prüft `defaultPrevented`
     // und pausiert die Session nicht zusätzlich, wenn der Dialog das Esc verbraucht hat.
     function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key !== 'Escape' && event.key !== 'Tab') {
+        return;
+      }
+      const panels: NodeListOf<HTMLElement> = document.querySelectorAll('.dialog__panel');
+      if (panel === null || panels[panels.length - 1] !== panel) {
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         onEscapeRef.current();
-      } else if (event.key === 'Tab') {
-        trapTab(event);
+      } else {
+        trapTab(event, panel);
       }
     }
 
@@ -98,10 +87,37 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
+        tabIndex={-1}
       >
         {children}
       </section>
     </div>,
     document.body,
   );
+}
+
+function focusableElements(panel: HTMLElement): HTMLElement[] {
+  return Array.from(
+    panel.querySelectorAll<HTMLElement>(`${FOCUSABLE_SELECTOR}, details > summary:first-child`),
+  ).filter(
+    (element: HTMLElement): boolean =>
+      !element.matches(':disabled') && element.getClientRects().length > 0,
+  );
+}
+
+function trapTab(event: KeyboardEvent, panel: HTMLElement): void {
+  const elements: HTMLElement[] = focusableElements(panel);
+  const first: HTMLElement | undefined = elements[0];
+  const last: HTMLElement | undefined = elements[elements.length - 1];
+  const active: Element | null = document.activeElement;
+  if (first === undefined || last === undefined || active === panel || !panel.contains(active)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first)?.focus();
+  } else if (event.shiftKey && active === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }

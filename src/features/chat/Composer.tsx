@@ -148,11 +148,12 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
   const currentMode = modeOption(session.mode);
   // Nach einer Markierung durch den Sicherheitsfilter antwortet nur die Claude-Kommandozeile mit einem Ersatzmodell.
   const fallbackModel: string | null = hasTranslator || isLocal ? null : session.fallbackModel;
+  const cloudModelName: string | undefined = cloudModel?.name ?? undefined;
   const { engine, model: chosenModel } = choiceParts(
     choiceOf(session),
     modelList,
     claudeModels,
-    provider?.name,
+    cloudModelName,
   );
   const modelLabel: string = fallbackModel === null ? chosenModel : `${fallbackModel} · Ersatz`;
   const shownEffort: Effort = hasTranslator
@@ -245,8 +246,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
       });
   }
 
-  function changeAgent(choice: AgentChoice, pickedEffort?: Effort): void {
-    closeMenu();
+  function preselectAgent(choice: AgentChoice, pickedEffort?: Effort): void {
     setErrorMessage(null);
     setIsChoosingModel(true);
     applyAgentChoice(session, choice, pickedEffort)
@@ -254,6 +254,11 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
       .finally((): void => {
         setIsChoosingModel(false);
       });
+  }
+
+  function changeAgent(choice: AgentChoice, pickedEffort?: Effort): void {
+    closeMenu();
+    preselectAgent(choice, pickedEffort);
   }
 
   function changeMode(mode: Mode): void {
@@ -481,6 +486,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
                 session={session}
                 place="session"
                 onChange={changeAgent}
+                onPreselect={preselectAgent}
                 onClose={closeMenu}
                 placement="above"
                 align="start"
@@ -527,7 +533,7 @@ export function Composer({ session, onSessionCreated }: ComposerProps): ReactEle
                   placement="above"
                   showEffort={showEffort}
                   efforts={efforts}
-                  modelName={session.cloudChoice?.modelId}
+                  modelName={cloudModelName ?? session.cloudChoice?.modelId}
                 />
               )}
             </div>

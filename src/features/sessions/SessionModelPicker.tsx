@@ -18,6 +18,7 @@ interface SessionModelPickerProps {
   session: SessionSummary;
   place: 'session' | 'station';
   onChange: (choice: AgentChoice, cloudEffort?: Effort) => void;
+  onPreselect?: ((choice: AgentChoice, cloudEffort?: Effort) => void) | undefined;
   onClose: () => void;
   placement: 'above' | 'below';
   align: 'start' | 'end';
@@ -32,6 +33,7 @@ export function SessionModelPicker({
   session,
   place,
   onChange,
+  onPreselect,
   onClose,
   placement,
   align,
@@ -47,6 +49,7 @@ export function SessionModelPicker({
       value={choiceOf(session)}
       lockedMode={lockedMode}
       onChange={onChange}
+      onPreselect={onPreselect}
       effort={session.effort}
       onClose={onClose}
       placement={placement}

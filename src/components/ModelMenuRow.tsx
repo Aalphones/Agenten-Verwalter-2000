@@ -7,6 +7,7 @@ interface ModelMenuRowProps {
   isChecked: boolean;
   isDisabled?: boolean;
   isRecommended?: boolean;
+  isMenuItem?: boolean;
   onPick: () => void;
 }
 
@@ -17,13 +18,15 @@ export function ModelMenuRow({
   isChecked,
   isDisabled = false,
   isRecommended = false,
+  isMenuItem = true,
   onPick,
 }: ModelMenuRowProps): ReactElement {
   return (
     <button
       type="button"
-      role="menuitemradio"
-      aria-checked={isChecked}
+      role={isMenuItem ? 'menuitemradio' : undefined}
+      aria-checked={isMenuItem ? isChecked : undefined}
+      aria-pressed={isMenuItem ? undefined : isChecked}
       className={`model-menu__item${isChecked ? ' model-menu__item--checked' : ''}`}
       disabled={isDisabled}
       onClick={onPick}

@@ -9,10 +9,11 @@ import type { Effort } from '@/lib/bindings/Effort';
 
 interface LiveModelPickerProps extends Omit<
   ComponentProps<typeof ModelPicker>,
-  'availability' | 'providers' | 'onChange'
+  'availability' | 'providers' | 'onChange' | 'onPreselect'
 > {
   effort?: Effort | undefined;
   onChange: (choice: AgentChoice, cloudEffort?: Effort) => void;
+  onPreselect?: ((choice: AgentChoice, cloudEffort?: Effort) => void) | undefined;
 }
 
 /** Das Modellmenü mit der Verfügbarkeit des Core. Das Menü hängt erst beim Öffnen ein, damit
@@ -20,6 +21,7 @@ interface LiveModelPickerProps extends Omit<
 export function LiveModelPicker({
   effort,
   onChange,
+  onPreselect,
   ...props
 }: LiveModelPickerProps): ReactElement {
   const availability: AgentAvailability = useAgentAvailability(props.value.operatingMode);
@@ -37,6 +39,18 @@ export function LiveModelPicker({
             : undefined,
         );
       }}
+      onPreselect={
+        onPreselect === undefined
+          ? undefined
+          : (choice, cloudModel): void => {
+              onPreselect(
+                choice,
+                cloudModel !== undefined && effort !== undefined
+                  ? cloudEffort(cloudModel, effort)
+                  : undefined,
+              );
+            }
+      }
     />
   );
 }

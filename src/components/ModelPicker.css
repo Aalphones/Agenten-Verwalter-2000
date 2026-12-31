@@ -146,43 +146,68 @@
     }
   }
 
+  &__section {
+    padding: var(--space-md) var(--space-lg) var(--space-2xs);
+    font-size: var(--font-size-2xs);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--color-fg-muted);
+  }
+
+  &__browse {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-md);
+    min-height: 34px;
+    margin: var(--space-sm);
+    padding: 0 var(--space-lg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-fg-primary);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-bg-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+  }
+
   &__cloud {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    overflow-wrap: anywhere;
+  }
+
+  &__cloud-provider {
     display: grid;
     gap: var(--space-xs);
-    padding: var(--space-xs) var(--space-sm);
+    padding: var(--space-xs) var(--space-sm) var(--space-sm);
     font-size: var(--font-size-xs);
-    overflow-wrap: anywhere;
+    color: var(--color-fg-secondary);
 
-    & select,
-    & input,
-    & .model-picker__cloud-action {
+    & select {
       width: 100%;
-      padding: var(--space-xs) var(--space-sm);
-      border: 1px solid var(--color-border-subtle);
+      height: 30px;
+      padding: 0 var(--space-sm);
+      border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
-      background: var(--color-bg-selected);
+      background: var(--color-bg-base);
       color: var(--color-fg-primary);
       font: inherit;
     }
 
-    & :is(select, input, button):focus-visible {
+    & select:focus-visible {
       outline: 2px solid var(--color-accent);
       outline-offset: 2px;
-    }
-
-    & .model-picker__cloud-action:disabled {
-      color: var(--color-fg-muted);
-      cursor: not-allowed;
-    }
-
-    & .model-picker__cloud-host {
-      margin: 0;
-      color: var(--color-fg-secondary);
-    }
-
-    & [role='menu'] {
-      max-block-size: 15rem;
-      overflow-y: auto;
     }
   }
 }
