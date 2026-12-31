@@ -68,15 +68,20 @@ pub fn run(args: AgentArgs, peer: &Peer) -> Result<(), String> {
     let cwd = env::current_dir().map_err(|e| e.to_string())?;
     let home = super::home_folder();
     let warning = super::hook_file::prepare(&home, &cwd, &args.add_dirs);
+    let servers = mcp::load(&home, &cwd, &args);
     let (tx, rx) = mpsc::channel();
     let agent = tx.clone();
-    let rpc = RpcClient::start(peer, &cwd, move |msg| {
-        let _ = agent.send(Event::Agent(msg));
-    })
+    let rpc = RpcClient::start_redacted(
+        peer,
+        &cwd,
+        move |msg| {
+            let _ = agent.send(Event::Agent(msg));
+        },
+        servers.redactor(),
+    )
     .map_err(|e| format!("Gemini startet nicht: {e}"))?;
     let result = (|| {
         acp::initialize(&rpc)?;
-        let servers = mcp::load(&home, &cwd, &args);
         let super::Opened {
             id,
             remote,

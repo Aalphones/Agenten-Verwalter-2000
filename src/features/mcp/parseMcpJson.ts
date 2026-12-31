@@ -1,4 +1,5 @@
 import type { McpDraft } from '@/lib/bindings/McpDraft';
+import type { McpOauthSettings } from '@/lib/bindings/McpOauthSettings';
 import type { McpPairDraft } from '@/lib/bindings/McpPairDraft';
 import type { McpTransport } from '@/lib/bindings/McpTransport';
 
@@ -125,6 +126,10 @@ function toDraft(name: string, entry: unknown, sourceId: string): McpDraft | str
   if (pairs === null) {
     return `„${pairsKey}“ muss ein Objekt mit Texten als Werten sein.`;
   }
+  const oauth: McpOauthSettings | string | null = isProgram ? null : oauthOf(entry.oauth);
+  if (typeof oauth === 'string') {
+    return oauth;
+  }
   return {
     sourceId,
     originalName: null,
@@ -135,7 +140,34 @@ function toDraft(name: string, entry: unknown, sourceId: string): McpDraft | str
     command: isProgram && typeof command === 'string' ? command : null,
     args: isProgram ? args : [],
     pairs,
+    oauth,
   };
+}
+
+function oauthOf(value: unknown): McpOauthSettings | string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (!isObject(value)) {
+    return '„oauth“ muss ein Objekt sein.';
+  }
+  const { clientId = null, callbackPort = null, scopes = null } = value;
+  if (
+    (clientId !== null && typeof clientId !== 'string') ||
+    (scopes !== null && typeof scopes !== 'string')
+  ) {
+    return '„clientId“ und „scopes“ müssen Texte sein.';
+  }
+  if (
+    callbackPort !== null &&
+    (typeof callbackPort !== 'number' ||
+      !Number.isInteger(callbackPort) ||
+      callbackPort < 0 ||
+      callbackPort > 65535)
+  ) {
+    return '„callbackPort“ muss eine ganze Zahl zwischen 0 und 65535 sein.';
+  }
+  return { clientId, callbackPort, scopes };
 }
 
 function transportOf(entry: Record<string, unknown>): McpTransport | undefined {

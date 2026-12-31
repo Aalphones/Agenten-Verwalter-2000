@@ -10,12 +10,15 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::mcp::oauth;
 use crate::standalone::args::AgentArgs;
-use crate::standalone::mcp::config::{self, ServerConfig, Transport};
+use crate::standalone::mcp::config::{self, ServerConfig, Transport, has_authorization};
 use crate::standalone::settings;
 
 /// Name des Zugangs, den der Verwalter je Session anlegt (ADR 046).
 const ACCESS_SERVER: &str = "verwalter";
+const MIN_SECRET_LENGTH: usize = 6;
+const MASK: &str = "***";
 
 pub enum State {
     Pending,
@@ -30,12 +33,18 @@ struct Server {
 }
 
 impl Server {
-    fn new(config: ServerConfig, switched_off: &HashSet<String>) -> Server {
+    fn new(mut config: ServerConfig, switched_off: &HashSet<String>) -> Server {
         let state = if switched_off.contains(&config.name) {
             State::Disabled
         } else if let Transport::Unsupported(reason) = &config.transport {
             State::Failed(reason.clone())
         } else {
+            if let Transport::Http { url, headers, .. } = &mut config.transport
+                && !has_authorization(headers)
+                && let Some(token) = oauth::stored_bearer(url)
+            {
+                headers.push(("Authorization".to_owned(), format!("Bearer {token}")));
+            }
             State::Pending
         };
         Server { config, state }
@@ -46,6 +55,45 @@ impl Server {
 pub struct McpStatus {
     servers: Vec<Server>,
     has_access: bool,
+    redactor: Redactor,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Redactor(Vec<String>);
+
+impl Redactor {
+    fn for_servers(servers: &[Server]) -> Self {
+        let mut secrets = Vec::new();
+        for server in servers
+            .iter()
+            .filter(|server| !matches!(server.state, State::Disabled))
+        {
+            let pairs = match &server.config.transport {
+                Transport::Stdio { env, .. } => env,
+                Transport::Http { headers, .. } => headers,
+                Transport::Unsupported(_) => continue,
+            };
+            for (key, value) in pairs {
+                if value.len() >= MIN_SECRET_LENGTH {
+                    secrets.push(value.clone());
+                }
+                if key.eq_ignore_ascii_case("Authorization")
+                    && let Some(token) = value.strip_prefix("Bearer ")
+                    && !token.is_empty()
+                {
+                    secrets.push(token.to_owned());
+                }
+            }
+        }
+        secrets.sort_unstable_by_key(|secret| std::cmp::Reverse(secret.len()));
+        Self(secrets)
+    }
+
+    pub(crate) fn redact(&self, text: &str) -> String {
+        self.0
+            .iter()
+            .fold(text.to_owned(), |text, secret| text.replace(secret, MASK))
+    }
 }
 
 impl McpStatus {
@@ -67,14 +115,19 @@ impl McpStatus {
         let settings_files = settings::files(home, cwd, &args.add_dirs);
         let mut switched_off = config::switched_off(home, cwd);
         switched_off.extend(off_everywhere(off_variable));
-        let servers = config::load(home, cwd, &files, &settings_files)
+        let servers: Vec<Server> = config::load(home, cwd, &files, &settings_files)
             .into_iter()
             .map(|config: ServerConfig| Server::new(config, &switched_off))
             .collect();
         McpStatus {
+            redactor: Redactor::for_servers(&servers),
             servers,
             has_access: access.is_some(),
         }
+    }
+
+    pub(crate) fn redactor(&self) -> &Redactor {
+        &self.redactor
     }
 
     /// Die Server, die der Agent verbinden soll, also alle nicht abgeschalteten.
@@ -96,7 +149,10 @@ impl McpStatus {
             return;
         };
         if !matches!(server.state, State::Disabled) {
-            server.state = state;
+            server.state = match state {
+                State::Failed(error) => State::Failed(self.redactor.redact(&error)),
+                other => other,
+            };
         }
     }
 

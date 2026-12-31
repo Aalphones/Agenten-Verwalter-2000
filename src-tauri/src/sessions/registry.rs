@@ -773,6 +773,9 @@ impl SessionRegistry {
         self.lock_projects().insert(project_id.clone(), project);
         self.lock_sessions()
             .insert(id.clone(), Arc::clone(&session));
+        let mcp_fingerprint = operating_mode
+            .translator()
+            .and_then(|_| mcp::mcp_fingerprint(&session, &session.repositories(), true));
         let created = update(
             app,
             &session,
@@ -787,6 +790,7 @@ impl SessionRegistry {
                     outbox,
                     operating_mode,
                     backend.as_ref(),
+                    mcp_fingerprint,
                 )?;
                 let line = message_line(task, &task_attachments)?;
                 state.push_user(outbox, task, task_attachments, task_skill, Vec::new());
@@ -1655,6 +1659,7 @@ impl SessionRegistry {
                         outbox,
                         operating_mode,
                         backend.as_ref(),
+                        current_mcp_fingerprint,
                     )?;
                 }
                 // Unter der Session-Sperre zulässig: verschiebt nur lokale Dateien, schreibt nicht in die Pipe.
@@ -1992,6 +1997,10 @@ impl SessionRegistry {
         let session = self.get(session_id)?;
         let target = session.lock().target();
         let backend = self.backend_for_target(&session, &target)?;
+        let mcp_fingerprint = target
+            .mode
+            .translator()
+            .and_then(|_| mcp::mcp_fingerprint(&session, &session.repositories(), true));
         update(
             app,
             &session,
@@ -2000,7 +2009,15 @@ impl SessionRegistry {
                     return Ok(());
                 }
                 state.require_target(&target)?;
-                start_process(app, &session, state, outbox, target.mode, backend.as_ref())?;
+                start_process(
+                    app,
+                    &session,
+                    state,
+                    outbox,
+                    target.mode,
+                    backend.as_ref(),
+                    mcp_fingerprint,
+                )?;
                 state.pause_requested = false;
                 state.set_status(outbox, SessionStatus::Paused);
                 Ok(())
@@ -4957,6 +4974,7 @@ fn start_process(
     outbox: &mut Outbox,
     operating_mode: OperatingMode,
     backend: Option<&LocalBackend>,
+    mcp_fingerprint: Option<u64>,
 ) -> Result<(), CommandError> {
     let mut translator_target: Option<TranslatorTarget> = match operating_mode.translator() {
         Some(agent) => Some(TranslatorTarget::locate(agent, state.agent_model.clone())?),
@@ -5045,8 +5063,11 @@ fn start_process(
     let callback_app = app.clone();
     let callback_session = Arc::clone(session);
     // Vor dem Start gelesen: eine Änderung während des Starts zählt damit als Abweichung.
-    let process_mcp_fingerprint =
-        mcp::mcp_fingerprint(session, &repositories, translator_target.is_some());
+    let process_mcp_fingerprint = if translator_target.is_some() {
+        mcp_fingerprint
+    } else {
+        mcp::load_config(session, &repositories).map(|config| config.fingerprint())
+    };
     // Für einen Übersetzer schreibt der Verwalter nichts in `~/.claude.json`: die Liste geht ihm
     // direkt zu.
     match &mut translator_target {

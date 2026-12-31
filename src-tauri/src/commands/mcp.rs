@@ -1,10 +1,59 @@
 use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use tauri::Manager;
+use tauri_plugin_opener::OpenerExt;
+
+use crate::agents::claude::locate::find_claude;
 use crate::error::CommandError;
 use crate::mcp::config_files::ProbeTarget;
-use crate::mcp::model::{McpConfigView, McpDraft, McpProbeResult, SessionMcp};
-use crate::mcp::probe;
+use crate::mcp::model::{McpConfigView, McpDraft, McpLogout, McpProbeResult, SessionMcp};
+use crate::mcp::{oauth, probe};
+use crate::processes::show_console;
 use crate::sessions::registry::SessionRegistry;
+
+#[derive(Default, Clone)]
+pub struct McpLogin(Arc<Mutex<Option<Arc<AtomicBool>>>>);
+
+impl McpLogin {
+    fn active(&self) -> MutexGuard<'_, Option<Arc<AtomicBool>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn start(&self) -> Result<LoginRun, CommandError> {
+        let mut active = self.active();
+        if active.is_some() {
+            return Err(CommandError::Invalid(
+                "Es läuft bereits eine MCP-Anmeldung.".to_owned(),
+            ));
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        *active = Some(Arc::clone(&cancel));
+        Ok(LoginRun {
+            login: self.clone(),
+            cancel,
+        })
+    }
+}
+
+struct LoginRun {
+    login: McpLogin,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Drop for LoginRun {
+    fn drop(&mut self) {
+        *self.login.active() = None;
+    }
+}
+
+impl LoginRun {
+    fn cancel_flag(&self) -> &AtomicBool {
+        &self.cancel
+    }
+}
 
 // `async`, damit der Zugriff auf den Session-Zustand nicht auf dem Haupt-Thread läuft.
 
@@ -46,6 +95,91 @@ pub async fn mcp_authenticate(
     server: String,
 ) -> Result<bool, CommandError> {
     registry.authenticate_mcp(&app, &session_id, &server)
+}
+
+#[tauri::command]
+pub async fn mcp_login(
+    app: tauri::AppHandle,
+    login: tauri::State<'_, McpLogin>,
+    session_id: String,
+    source_id: String,
+    name: String,
+) -> Result<(), CommandError> {
+    let run = login.start()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let registry = app.state::<SessionRegistry>();
+        let (config, _) = registry.mcp_probe_context(&session_id)?;
+        let (url, settings) = config.oauth_target(&source_id, &name)?;
+        let open = |raw: &str| {
+            let address = oauth::address(raw)?;
+            app.opener()
+                .open_url(address.as_str(), None::<&str>)
+                .map_err(|_| "Die Anmeldeadresse ließ sich nicht öffnen.".to_owned())
+        };
+        let result = oauth::login(&url, &settings, &open, run.cancel_flag());
+        if result.is_ok() {
+            registry.reconnect_autark_for_oauth(&app, &url);
+        }
+        registry.emit_mcp_changed(&app);
+        result.map_err(CommandError::Invalid)
+    })
+    .await
+    .map_err(|error| CommandError::Internal(error.to_string()))?
+}
+
+#[tauri::command]
+pub fn mcp_login_cancel(login: tauri::State<'_, McpLogin>) {
+    if let Some(cancel) = login.active().as_ref() {
+        cancel.store(true, Ordering::Release);
+    }
+}
+
+#[tauri::command]
+pub async fn mcp_logout(
+    app: tauri::AppHandle,
+    session_id: String,
+    source_id: String,
+    name: String,
+) -> Result<McpLogout, CommandError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let registry = app.state::<SessionRegistry>();
+        let (config, _) = registry.mcp_probe_context(&session_id)?;
+        let (url, _) = config.oauth_target(&source_id, &name)?;
+        let result = oauth::logout(&url);
+        if result.is_ok() {
+            registry.reconnect_autark_for_oauth(&app, &url);
+        }
+        registry.emit_mcp_changed(&app);
+        result.map_err(CommandError::Invalid)
+    })
+    .await
+    .map_err(|error| CommandError::Internal(error.to_string()))?
+}
+
+#[tauri::command]
+pub async fn mcp_claude_login(
+    app: tauri::AppHandle,
+    registry: tauri::State<'_, SessionRegistry>,
+    session_id: String,
+    source_id: String,
+    name: String,
+) -> Result<(), CommandError> {
+    let Some(folder) = registry.claude_mcp_login_folder(&app, &session_id, &source_id, &name)?
+    else {
+        return Ok(());
+    };
+    let exe = find_claude().ok_or(CommandError::ClaudeNotFound)?;
+    let mut command = Command::new(exe);
+    command
+        .args(["mcp", "login", "--", &name])
+        .current_dir(folder);
+    show_console(&mut command);
+    let mut child = command.spawn()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = child.wait();
+        app.state::<SessionRegistry>().emit_mcp_changed(&app);
+    });
+    Ok(())
 }
 
 /// Mit zuhörendem Agenten eine Steueranfrage, sonst schreibt der Core die Datei; in beiden

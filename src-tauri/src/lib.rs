@@ -147,6 +147,7 @@ pub fn run() {
             start_runs_backfill(Arc::clone(&database));
             let registry = SessionRegistry::restore(app.handle(), Arc::clone(&database))?;
             app.manage(registry);
+            app.manage(commands::mcp::McpLogin::default());
             app.manage(MemoryService::start(app.handle().clone()));
             skins::icon::apply_with(app.handle(), &database);
             app.manage(database);
@@ -262,6 +263,10 @@ pub fn run() {
             commands::mcp::mcp_reconnect,
             commands::mcp::mcp_toggle,
             commands::mcp::mcp_authenticate,
+            commands::mcp::mcp_login,
+            commands::mcp::mcp_login_cancel,
+            commands::mcp::mcp_logout,
+            commands::mcp::mcp_claude_login,
             commands::mcp::mcp_config_load,
             commands::mcp::mcp_config_save,
             commands::mcp::mcp_config_remove,

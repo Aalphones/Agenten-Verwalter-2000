@@ -44,7 +44,10 @@ pub fn run(target: Result<ProbeTarget, String>, folder: &Path) -> McpProbeResult
     match outcome {
         Ok(result) => result,
         Err(_) if cancel.load(Ordering::SeqCst) => failed(ERROR_TIMEOUT.to_owned()),
-        Err(error) if error == LOGIN_REQUIRED => failed(error),
+        Err(error) if error == LOGIN_REQUIRED => McpProbeResult {
+            needs_login: true,
+            ..failed(error)
+        },
         Err(error) => failed(redacted(&error, &target.secrets)),
     }
 }
@@ -67,6 +70,7 @@ fn connect_and_read(
             .collect(),
         instructions: client.instructions().map(str::to_owned),
         error: None,
+        needs_login: false,
     };
     client.close();
     Ok(result)
@@ -77,6 +81,7 @@ fn failed(error: String) -> McpProbeResult {
         tools: Vec::new(),
         instructions: None,
         error: Some(error),
+        needs_login: false,
     }
 }
 

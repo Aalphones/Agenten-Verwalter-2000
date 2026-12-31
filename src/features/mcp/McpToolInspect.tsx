@@ -43,7 +43,10 @@ export function McpToolInspect({
       })
       .catch((reason: unknown) => {
         const error: string = commandErrorText(reason);
-        setInspect({ phase: 'done', result: { tools: [], instructions: null, error } });
+        setInspect({
+          phase: 'done',
+          result: { tools: [], instructions: null, error, needsLogin: false },
+        });
       });
   }
 

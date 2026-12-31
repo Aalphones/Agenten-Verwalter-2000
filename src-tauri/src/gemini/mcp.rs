@@ -1,8 +1,8 @@
 //! MCP unter Gemini (ADR 103): `agy` verbindet die Server selbst. Der Übersetzer gibt ihm die aus
 //! `translator::mcp` mit `session/new` und `session/resume`.
 //!
-//! Die Einträge enthalten Zugangsdaten: sie gehen nur an `agy`; `redacted` hält sie aus den
-//! Fehlersätzen, die der Übersetzer von dort weiterreicht.
+//! Die Einträge enthalten Zugangsdaten. Die gemeinsame Schwärzung im Übersetzer hält sie aus
+//! Fehlersätzen und der Diagnoseausgabe von `agy`.
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -14,9 +14,6 @@ use crate::translator::mcp::McpStatus;
 
 /// Name des Zugangs, den der Verwalter je Session anlegt (ADR 046).
 pub const ACCESS_SERVER: &str = "verwalter";
-/// Kürzere Werte (`1`, `true`) sind keine Zugangsdaten und zerlegten nur den Satz.
-const MIN_SECRET_LENGTH: usize = 6;
-const MASK: &str = "***";
 
 /// Die Server der Session mit dem Zugang und der Aus-Liste, die der Verwalter mitgibt.
 pub fn load(home: &Path, cwd: &Path, args: &AgentArgs) -> McpStatus {
@@ -39,22 +36,6 @@ pub fn eager_servers(status: &McpStatus) -> Vec<&str> {
         .map(|config: &ServerConfig| config.name.as_str())
         .filter(|name: &&str| status.is_access_server(name))
         .collect()
-}
-
-/// `text` ohne die Werte aus Umgebung und Headern der Server.
-pub fn redacted(status: &McpStatus, text: &str) -> String {
-    status
-        .enabled_servers()
-        .flat_map(|config: &ServerConfig| match &config.transport {
-            Transport::Stdio { env, .. } => env.as_slice(),
-            Transport::Http { headers, .. } => headers.as_slice(),
-            Transport::Unsupported(_) => &[],
-        })
-        .map(|(_, value): &(String, String)| value.as_str())
-        .filter(|value: &&str| value.len() >= MIN_SECRET_LENGTH)
-        .fold(text.to_owned(), |text: String, secret: &str| {
-            text.replace(secret, MASK)
-        })
 }
 
 fn acp_entry(config: &ServerConfig) -> Option<Value> {

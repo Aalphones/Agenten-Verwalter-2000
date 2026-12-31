@@ -130,7 +130,12 @@ export function McpServerForm({
     probeMcpServer(sessionId, draftFromFields(form, target))
       .then(finish)
       .catch((reason: unknown) => {
-        finish({ tools: [], instructions: null, error: commandErrorText(reason) });
+        finish({
+          tools: [],
+          instructions: null,
+          error: commandErrorText(reason),
+          needsLogin: false,
+        });
       });
   }
 

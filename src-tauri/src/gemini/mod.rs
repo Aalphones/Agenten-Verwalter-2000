@@ -170,7 +170,7 @@ fn open(
             "Gemini ist nicht angemeldet — melde dich in den Einstellungen unter „Gemini-Konto“ an."
                 .to_owned()
         } else {
-            mcp::redacted(servers, &error)
+            error
         }
     })?;
     // resume bestätigt den Verlauf auch ohne sessionId in der Antwort.

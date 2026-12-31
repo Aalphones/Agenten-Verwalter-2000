@@ -156,20 +156,25 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
             return EXIT_START_FAILED;
         }
     };
+    let home = home_dir().unwrap_or_default();
+    let mcp = mcp::load(&home, &cwd, &args);
     let (sender, receiver) = mpsc::channel::<Input>();
     let codex_sender = sender.clone();
-    let rpc = match RpcClient::start(&app_server::peer(exe), &cwd, move |message: Incoming| {
-        let _ = codex_sender.send(Input::Codex(message));
-    }) {
+    let rpc = match RpcClient::start_redacted(
+        &app_server::peer(exe),
+        &cwd,
+        move |message: Incoming| {
+            let _ = codex_sender.send(Input::Codex(message));
+        },
+        mcp.redactor(),
+    ) {
         Ok(rpc) => rpc,
         Err(error) => {
             eprintln!("Codex startet nicht ({}): {error}", exe.display());
             return EXIT_START_FAILED;
         }
     };
-    let home = home_dir().unwrap_or_default();
     // Was Codex beim Start der Server meldet, wartet im Kanal, bis die Hauptschleife läuft.
-    let mcp = mcp::load(&home, &cwd, &args);
     let started = app_server::initialize(&rpc).and_then(|()| {
         let hooks = HookRegistration::prepare(&rpc, &home, &cwd, &args.add_dirs);
         let opened = open_thread(&rpc, &args, &cwd, &mcp, &hooks)?;
@@ -1018,9 +1023,10 @@ impl Session {
     }
 
     fn result_error(&self, text: &str) -> Value {
+        let text = self.mcp.redactor().redact(text);
         self.without_unknown_window(output::result_error(
             &self.session_id,
-            text,
+            &text,
             &self.model,
             self.window(),
         ))

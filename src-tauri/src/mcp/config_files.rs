@@ -11,16 +11,20 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::error::CommandError;
 use crate::mcp::model::{
-    McpConfigEntry, McpDraft, McpPair, McpPairDraft, McpSource, McpSourceKind, McpTransport,
+    McpConfigEntry, McpDraft, McpEntryAuth, McpLoginState, McpOauthSettings, McpPair, McpPairDraft,
+    McpSource, McpSourceKind, McpTransport,
 };
+use crate::mcp::oauth;
 use crate::standalone::mcp::config::{
-    ReadFailure, ServerConfig, Transport, folder_key, is_variable_reference, project_entries,
-    referenced_values, server_config, try_read_json,
+    self as agent_config, ReadFailure, ServerConfig, Transport, folder_key, has_authorization,
+    is_variable_reference, project_entries, referenced_values, server_config, try_read_json,
 };
+use crate::standalone::settings;
 
 const USER_CONFIG_FILE: &str = ".claude.json";
 const PROJECTS_KEY: &str = "projects";
@@ -179,6 +183,76 @@ impl LoadedConfig {
         hasher.finish()
     }
 
+    /// Adressen, deren gespeicherte Anmeldung der Übersetzer übernimmt.
+    pub fn http_urls(
+        home: &Path,
+        workspace: &Path,
+        repositories: &[(String, PathBuf)],
+        off: &HashSet<String>,
+    ) -> Vec<String> {
+        let mut urls: Vec<String> = Self::oauth_servers(home, workspace, repositories, off)
+            .into_iter()
+            .filter_map(|(_, url)| oauth::address(&url).ok().map(Into::into))
+            .collect();
+        urls.sort();
+        urls.dedup();
+        urls
+    }
+
+    pub fn oauth_servers(
+        home: &Path,
+        workspace: &Path,
+        repositories: &[(String, PathBuf)],
+        off: &HashSet<String>,
+    ) -> Vec<(String, String)> {
+        let folders: Vec<PathBuf> = repositories
+            .iter()
+            .map(|(_, folder)| folder.clone())
+            .collect();
+        let files: Vec<PathBuf> = folders
+            .iter()
+            .map(|path| path.join(PROJECT_CONFIG_FILE))
+            .collect();
+        let settings_files = settings::files(home, workspace, &folders);
+        agent_config::load(home, workspace, &files, &settings_files)
+            .into_iter()
+            .filter(|server: &ServerConfig| !off.contains(&server.name))
+            .filter_map(|server: ServerConfig| match server.transport {
+                Transport::Http { url, headers, .. } if !has_authorization(&headers) => {
+                    Some((server.name, url))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Die Einstellungen für die gemeinsame Anmeldung eines gespeicherten HTTP-Servers.
+    pub fn oauth_target(
+        &self,
+        source_id: &str,
+        name: &str,
+    ) -> Result<(String, McpOauthSettings), CommandError> {
+        let entry = self
+            .entry(source_id, name)
+            .ok_or_else(|| invalid(missing_server(name)))?;
+        let Transport::Http {
+            url,
+            headers,
+            oauth,
+        } = server_config(name.to_owned(), "", entry).transport
+        else {
+            return Err(invalid(
+                "Diese Anmeldung ist nur für HTTP-Server verfügbar.",
+            ));
+        };
+        if has_authorization(&headers) {
+            return Err(invalid(
+                "Der Server verwendet bereits einen Authorization-Header.",
+            ));
+        }
+        Ok((url, oauth))
+    }
+
     /// Je Servername die ID der Quelle, die gewinnt: nur ich vor Repository (in Reihenfolge der
     /// Session) vor Workspace vor Benutzer.
     fn winners(&self) -> HashMap<&str, &str> {
@@ -221,6 +295,10 @@ impl LoadedConfig {
         let entry =
             build_entry(previous, draft).map_err(|error: CommandError| error.to_string())?;
         Ok(probe_target(&draft.name, &entry))
+    }
+
+    pub(crate) fn contains(&self, source_id: &str, name: &str) -> bool {
+        self.entry(source_id, name).is_some()
     }
 
     fn entry(&self, source_id: &str, name: &str) -> Option<&Value> {
@@ -672,6 +750,34 @@ fn build_entry(previous: Option<&Value>, draft: &McpDraft) -> Result<Value, Comm
     } else {
         entry.insert(pairs_key.to_owned(), Value::Object(pairs));
     }
+    // Ein fehlendes Objekt ist auch bei älteren Entwürfen möglich. Nur übergebene Einstellungen
+    // ersetzen die bekannten Felder. Ein Objekt mit leeren Feldern entfernt diese.
+    if let Some(settings) = &draft.oauth {
+        let mut oauth = entry
+            .get("oauth")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        for key in ["clientId", "callbackPort", "scopes"] {
+            oauth.shift_remove(key);
+        }
+        if draft.transport != McpTransport::Stdio {
+            if let Some(client_id) = &settings.client_id {
+                oauth.insert("clientId".to_owned(), json!(client_id));
+            }
+            if let Some(port) = settings.callback_port {
+                oauth.insert("callbackPort".to_owned(), json!(port));
+            }
+            if let Some(scopes) = &settings.scopes {
+                oauth.insert("scopes".to_owned(), json!(scopes));
+            }
+        }
+        if oauth.is_empty() {
+            entry.shift_remove("oauth");
+        } else {
+            entry.insert("oauth".to_owned(), Value::Object(oauth));
+        }
+    }
     Ok(Value::Object(entry))
 }
 
@@ -806,6 +912,9 @@ fn config_entry(name: &str, server: &Value) -> McpConfigEntry {
         args: Vec::new(),
         url: None,
         pairs: Vec::new(),
+        auth: McpEntryAuth::None,
+        login: McpLoginState::LoggedOut,
+        oauth: None,
         enabled: true,
         shadowed_by: None,
     };
@@ -829,6 +938,25 @@ fn config_entry(name: &str, server: &Value) -> McpConfigEntry {
             entry.url = url.map(str::to_owned);
             entry.target = url.unwrap_or_default().to_owned();
             entry.pairs = masked_pairs(server.get("headers"));
+            entry.oauth = server
+                .get("oauth")
+                .and_then(|value: &Value| McpOauthSettings::deserialize(value).ok());
+            if let Transport::Http { url, .. } =
+                server_config(name.to_owned(), "", server).transport
+            {
+                entry.login = oauth::state(&url);
+            }
+            entry.auth = if entry
+                .pairs
+                .iter()
+                .any(|pair: &McpPair| pair.key.eq_ignore_ascii_case("Authorization"))
+            {
+                McpEntryAuth::Token
+            } else if server.get("oauth").is_some() || entry.login != McpLoginState::LoggedOut {
+                McpEntryAuth::Oauth
+            } else {
+                McpEntryAuth::None
+            };
         }
         McpTransport::Other => {}
     }

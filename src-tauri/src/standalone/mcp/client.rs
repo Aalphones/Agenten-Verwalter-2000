@@ -652,10 +652,7 @@ impl HttpPost {
     }
 
     fn response(&self) -> Result<(ureq::http::Response<ureq::Body>, Option<String>), String> {
-        let explicit = self
-            .headers
-            .iter()
-            .any(|(key, _)| key.eq_ignore_ascii_case("Authorization"));
+        let explicit = super::config::has_authorization(&self.headers);
         let mut token = if explicit {
             None
         } else {

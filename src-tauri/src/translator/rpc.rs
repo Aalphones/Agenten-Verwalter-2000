@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::mcp::Redactor;
 use crate::memory;
 use crate::processes::hide_console;
 
@@ -83,6 +84,15 @@ impl RpcClient {
         cwd: &Path,
         on_message: impl Fn(Incoming) + Send + 'static,
     ) -> io::Result<RpcClient> {
+        Self::start_redacted(peer, cwd, on_message, &Redactor::default())
+    }
+
+    pub(crate) fn start_redacted(
+        peer: &Peer,
+        cwd: &Path,
+        on_message: impl Fn(Incoming) + Send + 'static,
+        redactor: &Redactor,
+    ) -> io::Result<RpcClient> {
         let mut command = Command::new(&peer.exe);
         command
             .args(&peer.args)
@@ -107,11 +117,19 @@ impl RpcClient {
         let reader_pending = Arc::clone(&pending);
         let label = peer.name.to_lowercase();
         let reader_label = label.clone();
+        let stdout_redactor = redactor.clone();
+        let stderr_redactor = redactor.clone();
         let started = thread::Builder::new()
             .name(format!("{label}-stdout"))
             .spawn(move || {
                 for_each_line(stdout, |line: &str| {
-                    dispatch(&reader_label, line, &reader_pending, &on_message);
+                    dispatch(
+                        &reader_label,
+                        line,
+                        &reader_pending,
+                        &on_message,
+                        &stdout_redactor,
+                    );
                 });
                 // Wer noch wartet, bekommt mit dem Ende der Sender seinen Fehler.
                 lock(&reader_pending).clear();
@@ -121,7 +139,9 @@ impl RpcClient {
                 thread::Builder::new()
                     .name(format!("{label}-stderr"))
                     .spawn(move || {
-                        for_each_line(stderr, |line: &str| eprintln!("{label}: {line}"));
+                        for_each_line(stderr, |line: &str| {
+                            eprintln!("{label}: {}", stderr_redactor.redact(line));
+                        });
                     })
             });
         if let Err(error) = started {
@@ -228,7 +248,13 @@ impl RpcClient {
 
 /// Antworten tragen `id` und `result` bzw. `error`, Anfragen `id` und `method`,
 /// Benachrichtigungen nur `method`.
-fn dispatch(label: &str, line: &str, pending: &Pending, on_message: &impl Fn(Incoming)) {
+fn dispatch(
+    label: &str,
+    line: &str,
+    pending: &Pending,
+    on_message: &impl Fn(Incoming),
+    redactor: &Redactor,
+) {
     let Ok(message) = serde_json::from_str::<Value>(line) else {
         eprintln!("{label}: Zeile ist kein JSON, überlesen");
         return;
@@ -245,12 +271,18 @@ fn dispatch(label: &str, line: &str, pending: &Pending, on_message: &impl Fn(Inc
             method: method.to_owned(),
             params: message.get("params").cloned().unwrap_or(Value::Null),
         }),
-        (None, Some(id)) => deliver(&message, id, pending, on_message),
+        (None, Some(id)) => deliver(&message, id, pending, on_message, redactor),
         (None, None) => eprintln!("{label}: Nachricht ohne id und method, überlesen"),
     }
 }
 
-fn deliver(message: &Value, id: &Value, pending: &Pending, on_message: &impl Fn(Incoming)) {
+fn deliver(
+    message: &Value,
+    id: &Value,
+    pending: &Pending,
+    on_message: &impl Fn(Incoming),
+    redactor: &Redactor,
+) {
     let Some(id) = id.as_u64() else {
         return;
     };
@@ -265,7 +297,8 @@ fn deliver(message: &Value, id: &Value, pending: &Pending, on_message: &impl Fn(
             .and_then(Value::as_str)
             .map_or_else(|| error.to_string(), str::to_owned)),
         None => Ok(message.get("result").cloned().unwrap_or(Value::Null)),
-    };
+    }
+    .map_err(|error| redactor.redact(&error));
     match waiter {
         Waiter::Call(sender) => {
             let _ = sender.send(result);

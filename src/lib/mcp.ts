@@ -3,6 +3,7 @@ import { listen, type Event, type UnlistenFn } from '@tauri-apps/api/event';
 import type { McpChangedEvent } from '@/lib/bindings/McpChangedEvent';
 import type { McpConfigView } from '@/lib/bindings/McpConfigView';
 import type { McpDraft } from '@/lib/bindings/McpDraft';
+import type { McpLogout } from '@/lib/bindings/McpLogout';
 import type { McpProbeResult } from '@/lib/bindings/McpProbeResult';
 import type { SessionMcp } from '@/lib/bindings/SessionMcp';
 
@@ -33,6 +34,37 @@ export function reconnectMcpServer(sessionId: string, server: string): Promise<b
  *  @throws {import('@/lib/bindings/CommandError').CommandError} `sessionNotFound`, `internal` bei einem Servernamen, der nicht in der Liste steht */
 export function authenticateMcpServer(sessionId: string, server: string): Promise<boolean> {
   return invoke<boolean>('mcp_authenticate', { sessionId, server });
+}
+
+/** Meldet Autark, Codex und Gemini gemeinsam beim Server an. */
+export async function loginMcpServer(
+  sessionId: string,
+  sourceId: string,
+  name: string,
+): Promise<void> {
+  await invoke('mcp_login', { sessionId, sourceId, name });
+}
+
+export async function cancelMcpLogin(): Promise<void> {
+  await invoke('mcp_login_cancel');
+}
+
+/** Löscht die Anmeldung und meldet, ob sie auch beim Anbieter widerrufen wurde. */
+export function logoutMcpServer(
+  sessionId: string,
+  sourceId: string,
+  name: string,
+): Promise<McpLogout> {
+  return invoke<McpLogout>('mcp_logout', { sessionId, sourceId, name });
+}
+
+/** Startet die getrennte Anmeldung für Claude Code. */
+export async function loginClaudeMcpServer(
+  sessionId: string,
+  sourceId: string,
+  name: string,
+): Promise<void> {
+  await invoke('mcp_claude_login', { sessionId, sourceId, name });
 }
 
 /** Schaltet einen Server ein oder aus. Meldet der laufende Agent ihn, geht eine Steueranfrage hinaus,

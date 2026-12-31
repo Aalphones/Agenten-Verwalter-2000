@@ -1,7 +1,8 @@
 //! MCP-Server der Session über Steueranfragen an ihren Agenten. Die Liste gibt es nur im Speicher
 //! und wird mit dem Prozess verworfen (ADR 013); jede Änderung meldet `mcp://changed`. Die
 //! Konfiguration liest der Core selbst aus den Dateien, auch ohne Agent (ADR 070).
-use std::path::PathBuf;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -17,6 +18,7 @@ use crate::mcp::model::{
     McpAction, McpActionError, McpAuthWait, McpChangedEvent, McpConfigView, McpDraft, McpServer,
     McpServerStatus, SessionMcp,
 };
+use crate::mcp::oauth;
 use crate::settings;
 use crate::settings::model::OperatingMode;
 use crate::standalone::home_dir;
@@ -54,12 +56,21 @@ impl SessionRegistry {
     /// Arbeitsordner entstehen hier nicht.
     pub fn mcp_config(&self, session_id: &str) -> Result<McpConfigView, CommandError> {
         let session = self.get(session_id)?;
-        let config = load_config(&session, &session.repositories())
-            .ok_or_else(|| CommandError::Io("Benutzerordner unbekannt".to_owned()))?;
-        let fingerprint = config.fingerprint();
-        // Erst nach dem Lesen sperren: die Dateien liegen nicht unter der Session-Sperre.
+        let (generation, with_off_lists) = {
+            let state = session.lock();
+            (state.generation, state.process_mode.translator().is_some())
+        };
+        let home = home_or_error()?;
+        let folders = repository_folders(&session, &session.repositories());
+        let config = config_files::load(&home, &session.workspace, &folders);
+        let fingerprint = if with_off_lists {
+            translator_fingerprint(&session, &config, &home, &folders, oauth::stored_stamp)
+        } else {
+            config.fingerprint()
+        };
         let state = session.lock();
         let config_changed = state.process.is_some()
+            && state.generation == generation
             && state
                 .process_mcp_fingerprint
                 .is_some_and(|started_with: u64| started_with != fingerprint);
@@ -132,7 +143,7 @@ impl SessionRegistry {
     }
 
     /// Meldet allen Sessions eine Änderung: Benutzer-Server und „überall aus“ betreffen jede.
-    fn emit_mcp_changed(&self, app: &AppHandle) {
+    pub(crate) fn emit_mcp_changed(&self, app: &AppHandle) {
         let sessions: Vec<Arc<Session>> = self.lock_sessions().values().cloned().collect();
         for session in sessions {
             let event = McpChangedEvent {
@@ -172,6 +183,11 @@ impl SessionRegistry {
             app,
             &session,
             |state: &mut SessionState, outbox: &mut Outbox| {
+                if state.is_listening() && state.process_mode == OperatingMode::Gemini {
+                    state.process_mcp_fingerprint = Some(0);
+                    outbox.mcp_changed = true;
+                    return Ok(true);
+                }
                 state.start_mcp_action(outbox, server, McpAction::Reconnect, mcp_reconnect(server))
             },
         )
@@ -198,6 +214,105 @@ impl SessionRegistry {
                 )
             },
         )
+    }
+
+    /// Für einen ruhenden Claude-Agenten den Ordner des ausgewählten Eintrags zurückgeben.
+    pub fn claude_mcp_login_folder(
+        &self,
+        app: &AppHandle,
+        session_id: &str,
+        source_id: &str,
+        name: &str,
+    ) -> Result<Option<PathBuf>, CommandError> {
+        let session = self.get(session_id)?;
+        let folders = repository_folders(&session, &session.repositories());
+        let config = config_files::load(&home_or_error()?, &session.workspace, &folders);
+        if !config.contains(source_id, name) {
+            return Err(CommandError::Invalid(
+                "Der MCP-Server ist in dieser Quelle nicht mehr vorhanden.".to_owned(),
+            ));
+        }
+        let started = update(
+            app,
+            &session,
+            |state: &mut SessionState, outbox: &mut Outbox| {
+                if !state.is_listening()
+                    || !matches!(
+                        state.process_mode,
+                        OperatingMode::Claude | OperatingMode::ClaudeCodeLocal
+                    )
+                {
+                    return Ok(false);
+                }
+                state.queue_mcp_action(
+                    outbox,
+                    name,
+                    McpAction::Authenticate,
+                    mcp_authenticate(name),
+                )?;
+                Ok(true)
+            },
+        )?;
+        if started {
+            return Ok(None);
+        }
+        let folder = source_id.strip_prefix("repo:").and_then(|label: &str| {
+            folders
+                .into_iter()
+                .find(|(repo, _)| repo == label)
+                .map(|(_, folder)| folder)
+        });
+        Ok(Some(folder.unwrap_or_else(|| session.workspace.clone())))
+    }
+
+    /// Laufende Autark-Prozesse übernehmen die gemeinsame Anmeldung je Server-Adresse sofort.
+    pub fn reconnect_autark_for_oauth(&self, app: &AppHandle, url: &str) {
+        let (Some(home), Ok(resource)) = (home_dir(), oauth::address(url)) else {
+            return;
+        };
+        let sessions: Vec<Arc<Session>> = self.lock_sessions().values().cloned().collect();
+        for session in sessions {
+            let generation = {
+                let state = session.lock();
+                if state.process_mode != OperatingMode::Standalone || !state.is_listening() {
+                    continue;
+                }
+                state.generation
+            };
+            let folders = repository_folders(&session, &session.repositories());
+            let off = standalone_config::switched_off(&home, &session.workspace);
+            let names: Vec<String> =
+                LoadedConfig::oauth_servers(&home, &session.workspace, &folders, &off)
+                    .into_iter()
+                    .filter(|(_, url)| oauth::address(url).is_ok_and(|address| address == resource))
+                    .map(|(name, _)| name)
+                    .collect();
+            if names.is_empty() {
+                continue;
+            }
+            let result = update(
+                app,
+                &session,
+                |state: &mut SessionState, outbox: &mut Outbox| {
+                    if state.generation == generation && state.is_listening() {
+                        for name in &names {
+                            state.queue_mcp_action(
+                                outbox,
+                                name,
+                                McpAction::Reconnect,
+                                mcp_reconnect(name),
+                            )?;
+                        }
+                    }
+                    Ok(())
+                },
+            );
+            if let Err(error) = result {
+                session.log_line(format!(
+                    "MCP-Server konnte nicht neu verbunden werden: {error}"
+                ));
+            }
+        }
     }
 
     /// Schaltet einen Server aus oder ein. Meldet der laufende Agent ihn, geht eine Steueranfrage
@@ -342,23 +457,48 @@ pub(super) fn apply_disabled_everywhere(session: &Session) {
 }
 
 /// Der Stand der Konfiguration, mit dem ein Prozess gestartet wird; `None` ohne Benutzerordner.
-/// `with_off_lists`: auch die Aus-Listen zählen — bei den Übersetzern, die sie nur beim Start lesen;
-/// Claude führt sie selbst nach.
+/// Die Übersetzer lesen Aus-Listen und Anmeldung nur beim Start. Vor dem Senden wird daher
+/// auch eine anstehende Token-Erneuerung versucht. Nur außerhalb der Session-Sperre aufrufen.
 pub(super) fn mcp_fingerprint(
     session: &Session,
     repositories: &[SessionRepository],
     with_off_lists: bool,
 ) -> Option<u64> {
-    load_config(session, repositories).map(|config: LoadedConfig| {
-        if with_off_lists {
-            config.fingerprint_with_off_lists()
-        } else {
-            config.fingerprint()
-        }
+    let home = home_dir()?;
+    let folders = repository_folders(session, repositories);
+    let config = config_files::load(&home, &session.workspace, &folders);
+    Some(if with_off_lists {
+        translator_fingerprint(session, &config, &home, &folders, oauth::stamp)
+    } else {
+        config.fingerprint()
     })
 }
 
-fn load_config(session: &Session, repositories: &[SessionRepository]) -> Option<LoadedConfig> {
+fn translator_fingerprint(
+    session: &Session,
+    config: &LoadedConfig,
+    home: &Path,
+    folders: &[(String, PathBuf)],
+    token_stamp: fn(&str) -> Option<u64>,
+) -> u64 {
+    let mut off = standalone_config::switched_off(home, &session.workspace);
+    off.extend(disabled_everywhere(session));
+    let mut off_names: Vec<&str> = off.iter().map(String::as_str).collect();
+    off_names.sort_unstable();
+    let mut hasher = DefaultHasher::new();
+    config.fingerprint_with_off_lists().hash(&mut hasher);
+    off_names.hash(&mut hasher);
+    for url in LoadedConfig::http_urls(home, &session.workspace, folders, &off) {
+        (url.as_str(), token_stamp(&url)).hash(&mut hasher);
+    }
+    // Null steht für einen ausdrücklich verlangten Neustart.
+    hasher.finish().max(1)
+}
+
+pub(super) fn load_config(
+    session: &Session,
+    repositories: &[SessionRepository],
+) -> Option<LoadedConfig> {
     Some(config_files::load(
         &home_dir()?,
         &session.workspace,
@@ -406,6 +546,17 @@ impl SessionState {
                 "MCP-Server unbekannt: {server}"
             )));
         }
+        self.queue_mcp_action(outbox, server, action, request)?;
+        Ok(true)
+    }
+
+    fn queue_mcp_action(
+        &mut self,
+        outbox: &mut Outbox,
+        server: &str,
+        action: McpAction,
+        request: Value,
+    ) -> Result<(), CommandError> {
         let request_id = self.next_request_id();
         outbox.write(self, control_request(&request_id, request))?;
         // Erst nach dem Einreihen: eine Aktion, die nie hinausging, bekäme nie eine Antwort.
@@ -413,7 +564,7 @@ impl SessionState {
             .insert(request_id, (server.to_owned(), action));
         self.mcp_error = None;
         outbox.mcp_changed = true;
-        Ok(true)
+        Ok(())
     }
 
     pub(super) fn apply_mcp_servers(&mut self, outbox: &mut Outbox, servers: Vec<McpServer>) {

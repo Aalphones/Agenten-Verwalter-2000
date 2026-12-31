@@ -8,29 +8,13 @@ mod store;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-use serde::Deserialize;
 use url::Url;
 
+pub use crate::mcp::model::{
+    McpLoginState as LoginState, McpLogout as LogoutOutcome, McpOauthSettings as OauthSettings,
+};
 pub(crate) use discovery::insufficient_scope;
 pub use discovery::{Discovery, discover};
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OauthSettings {
-    pub client_id: Option<String>,
-    pub callback_port: Option<u16>,
-    pub scopes: Option<String>,
-}
-
-pub enum LoginState {
-    LoggedOut,
-    LoggedIn,
-    Expired,
-}
-pub enum LogoutOutcome {
-    Revoked,
-    LocalOnly,
-}
 
 pub(crate) fn address(raw: &str) -> Result<Url, String> {
     let mut url = Url::parse(raw).map_err(|_| "Ungültige OAuth-Adresse.")?;
@@ -162,7 +146,7 @@ use store::Store;
 #[cfg(windows)]
 use tokens::Record;
 #[cfg(windows)]
-pub use tokens::{bearer, logout, refresh_after_401, stamp, state};
+pub use tokens::{bearer, logout, refresh_after_401, stamp, state, stored_bearer, stored_stamp};
 
 #[cfg(windows)]
 mod tokens {
@@ -241,14 +225,17 @@ mod tokens {
     }
 
     pub fn state(server_url: &str) -> LoginState {
-        let Some(resource) = address(server_url).ok() else {
-            return LoginState::LoggedOut;
-        };
-        match Store::lock(resource.as_str()).and_then(|store| store.read(resource.as_str())) {
-            Ok(Some(record)) if record.expires(0) => LoginState::Expired,
-            Ok(Some(_)) => LoginState::LoggedIn,
-            _ => LoginState::LoggedOut,
+        match stored(server_url) {
+            Some(record) if record.expires(0) => LoginState::Expired,
+            Some(_) => LoginState::LoggedIn,
+            None => LoginState::LoggedOut,
         }
+    }
+
+    fn stored(server_url: &str) -> Option<Record> {
+        let resource = address(server_url).ok()?;
+        let (store, _) = Store::existing(resource.as_str())?;
+        store.read(resource.as_str()).ok()?
     }
 
     fn current(server_url: &str, seconds: i64, stale: Option<&str>) -> Option<Record> {
@@ -278,6 +265,15 @@ mod tokens {
     }
     pub fn stamp(server_url: &str) -> Option<u64> {
         Some(current(server_url, 300, None)?.issued_at)
+    }
+
+    pub fn stored_stamp(server_url: &str) -> Option<u64> {
+        Some(stored(server_url)?.issued_at)
+    }
+
+    /// Der Verwalter erneuert vor dem Start des Übersetzers. Dieser liest nur den gespeicherten Wert.
+    pub fn stored_bearer(server_url: &str) -> Option<String> {
+        Some(stored(server_url)?.access_token)
     }
 
     pub fn logout(server_url: &str) -> Result<LogoutOutcome, String> {
@@ -318,6 +314,12 @@ mod unsupported {
         None
     }
     pub fn stamp(_: &str) -> Option<u64> {
+        None
+    }
+    pub fn stored_stamp(_: &str) -> Option<u64> {
+        None
+    }
+    pub fn stored_bearer(_: &str) -> Option<String> {
         None
     }
     pub fn refresh_after_401(_: &str, _: &str) -> Option<String> {

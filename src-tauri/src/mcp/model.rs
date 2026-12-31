@@ -130,6 +130,37 @@ pub enum McpTransport {
     Other,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum McpEntryAuth {
+    None,
+    Token,
+    Oauth,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum McpLoginState {
+    LoggedOut,
+    LoggedIn,
+    Expired,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum McpLogout {
+    Revoked,
+    LocalOnly,
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct McpOauthSettings {
+    pub client_id: Option<String>,
+    pub callback_port: Option<u16>,
+    pub scopes: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct McpConfigEntry {
@@ -148,6 +179,9 @@ pub struct McpConfigEntry {
     pub enabled: bool,
     /// ID der Quelle, deren gleichnamiger Server gewinnt.
     pub shadowed_by: Option<String>,
+    pub auth: McpEntryAuth,
+    pub login: McpLoginState,
+    pub oauth: Option<McpOauthSettings>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -184,6 +218,7 @@ pub struct McpDraft {
     pub command: Option<String>,
     pub args: Vec<String>,
     pub pairs: Vec<McpPairDraft>,
+    pub oauth: Option<McpOauthSettings>,
 }
 
 /// Kein `Debug`: `value` ist ein Zugangsdatum.
@@ -208,4 +243,5 @@ pub struct McpProbeResult {
     pub tools: Vec<McpToolInfo>,
     pub instructions: Option<String>,
     pub error: Option<String>,
+    pub needs_login: bool,
 }

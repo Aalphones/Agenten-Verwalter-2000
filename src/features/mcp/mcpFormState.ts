@@ -133,6 +133,7 @@ export function draftFromFields(state: McpFormState, target: McpFormTarget): Mcp
     command: isProgram ? (command ?? '') : null,
     args: isProgram ? args : [],
     pairs,
+    oauth: target.kind === 'edit' ? target.entry.oauth : null,
   };
 }
 

@@ -59,8 +59,9 @@ use verwalter_lib::{
     lmstudio::model::{LocalModel, LocalModelKind, LocalModels},
     mcp::model::{
         McpAction, McpActionError, McpAuthWait, McpChangedEvent, McpConfigEntry, McpConfigView,
-        McpDraft, McpPair, McpPairDraft, McpProbeResult, McpServer, McpServerStatus, McpSource,
-        McpSourceKind, McpToolInfo, McpTransport, SessionMcp,
+        McpDraft, McpEntryAuth, McpLoginState, McpLogout, McpOauthSettings, McpPair, McpPairDraft,
+        McpProbeResult, McpServer, McpServerStatus, McpSource, McpSourceKind, McpToolInfo,
+        McpTransport, SessionMcp,
     },
     memory::model::{
         MemoryDetails, MemoryLevel, MemoryOrphan, MemoryProcessTree, MemoryProgram,
@@ -215,6 +216,10 @@ fn main() -> Result<(), ts_rs::ExportError> {
     McpSourceKind::export_all(&cfg)?;
     McpSource::export_all(&cfg)?;
     McpTransport::export_all(&cfg)?;
+    McpEntryAuth::export_all(&cfg)?;
+    McpLoginState::export_all(&cfg)?;
+    McpLogout::export_all(&cfg)?;
+    McpOauthSettings::export_all(&cfg)?;
     McpConfigEntry::export_all(&cfg)?;
     McpPair::export_all(&cfg)?;
     McpConfigView::export_all(&cfg)?;

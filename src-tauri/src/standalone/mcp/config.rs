@@ -68,6 +68,12 @@ pub struct ServerConfig {
     pub type_name: String,
 }
 
+pub(crate) fn has_authorization(headers: &[(String, String)]) -> bool {
+    headers
+        .iter()
+        .any(|(key, _)| key.eq_ignore_ascii_case("Authorization"))
+}
+
 impl ServerConfig {
     /// Was `mcp_status` über die Verbindung zeigt: nie `env` oder `headers`.
     pub fn public_config(&self) -> Value {
