@@ -62,7 +62,7 @@ fn acp_entry(config: &ServerConfig) -> Option<Value> {
         Transport::Stdio { command, args, env } => Some(json!({
             "name": config.name, "command": command, "args": args, "env": pairs(env)
         })),
-        Transport::Http { url, headers } => Some(json!({
+        Transport::Http { url, headers, .. } => Some(json!({
             "type": "http", "name": config.name, "url": url, "headers": pairs(headers)
         })),
         Transport::Unsupported(_) => None,

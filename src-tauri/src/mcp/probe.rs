@@ -8,13 +8,11 @@ use std::time::Duration;
 
 use crate::mcp::config_files::ProbeTarget;
 use crate::mcp::model::{McpProbeResult, McpToolInfo};
-use crate::standalone::mcp::client::{McpClient, McpTool, OAUTH_UNSUPPORTED};
+use crate::standalone::mcp::client::{LOGIN_REQUIRED, McpClient, McpTool};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(20);
 
 const ERROR_TIMEOUT: &str = "Keine Antwort nach 20 Sekunden.";
-const ERROR_LOGIN_REQUIRED: &str =
-    "Der Server verlangt eine Anmeldung. Testen geht nur über den Agenten.";
 
 const REDACTED: &str = "•••";
 /// Kürzere Werte (`1`, `de`) sind keine Zugangsdaten und würden den Fehlersatz zerlegen.
@@ -46,7 +44,7 @@ pub fn run(target: Result<ProbeTarget, String>, folder: &Path) -> McpProbeResult
     match outcome {
         Ok(result) => result,
         Err(_) if cancel.load(Ordering::SeqCst) => failed(ERROR_TIMEOUT.to_owned()),
-        Err(error) if error == OAUTH_UNSUPPORTED => failed(ERROR_LOGIN_REQUIRED.to_owned()),
+        Err(error) if error == LOGIN_REQUIRED => failed(error),
         Err(error) => failed(redacted(&error, &target.secrets)),
     }
 }

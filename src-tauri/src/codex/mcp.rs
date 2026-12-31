@@ -80,7 +80,7 @@ fn codex_entry(transport: &Transport) -> Option<Value> {
         Transport::Stdio { command, args, env } => {
             Some(json!({ "command": command, "args": args, "env": object(env) }))
         }
-        Transport::Http { url, headers } => {
+        Transport::Http { url, headers, .. } => {
             Some(json!({ "url": url, "http_headers": object(headers) }))
         }
         Transport::Unsupported(_) => None,

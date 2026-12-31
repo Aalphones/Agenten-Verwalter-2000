@@ -15,7 +15,7 @@ use std::thread;
 
 use serde_json::{Value, json};
 
-use self::client::{McpClient, McpTool};
+use self::client::{LOGIN_REQUIRED, McpClient, McpTool};
 use self::config::ServerConfig;
 use super::tools::ToolOutput;
 
@@ -32,6 +32,7 @@ enum ServerState {
     Pending,
     Connected(Arc<McpClient>),
     Failed(String),
+    NeedsAuth,
     Disabled,
 }
 
@@ -108,6 +109,15 @@ impl McpServers {
         let result = match client.call(&tool, input, cancel) {
             Ok((text, false)) => Ok(text),
             Ok((text, true)) => Err(text),
+            Err(error) if error == LOGIN_REQUIRED => {
+                // Ein später Fehler darf eine inzwischen neue Verbindung nicht überschreiben.
+                if let Some(server) = self.lock().iter_mut().find(|s| {
+                    matches!(&s.state, ServerState::Connected(current) if Arc::ptr_eq(current, &client))
+                }) {
+                    server.state = ServerState::NeedsAuth;
+                }
+                Err(format!("MCP-Server {server_name}: {error}"))
+            }
             Err(error) => Err(format!("MCP-Server {server_name}: {error}")),
         };
         ToolOutput::from_result(result)
@@ -127,6 +137,7 @@ impl McpServers {
                 });
                 let status = match &server.state {
                     ServerState::Pending => "pending",
+                    ServerState::NeedsAuth => "needs-auth",
                     ServerState::Connected(client) => {
                         let tools: Vec<Value> = client
                             .tools()
@@ -247,6 +258,7 @@ impl McpServers {
         }
         match outcome {
             Ok(client) => server.state = ServerState::Connected(Arc::new(client)),
+            Err(error) if error == LOGIN_REQUIRED => server.state = ServerState::NeedsAuth,
             Err(error) => {
                 eprintln!("MCP-Server {name} nicht verbunden");
                 server.state = ServerState::Failed(error);
@@ -291,6 +303,7 @@ impl McpServers {
                 format!("Der MCP-Server ist nicht verbunden: {error}")
             }
             Some(ServerState::Disabled) => "Der MCP-Server ist ausgeschaltet.".to_owned(),
+            Some(ServerState::NeedsAuth) => LOGIN_REQUIRED.to_owned(),
             Some(ServerState::Connected(_)) | None => format!("Unbekanntes Werkzeug: {full_name}"),
         }
     }

@@ -4,6 +4,8 @@
 //!   mcp-probe <url> <schlüssel> [list | call <name> <json>] [--negative]
 //!   mcp-probe <konfigurationsdatei> [list | call <name> <json>] [--negative]
 //!   mcp-probe names [<name> …]
+//!   mcp-probe discover | connect | logout <url>
+//!   mcp-probe login <url> [--print-url] [--client-id <id>] [--port <n>]
 //!
 //! `names` braucht keine laufende App: es listet die Werkzeuge aller Sätze, meldet doppelte Namen
 //! und sagt je genanntem Namen, ob die Weiche einen Satz findet. Sonst gilt: sendet `initialize`, `notifications/initialized` und dann `tools/list` (Standard) oder
@@ -97,8 +99,111 @@ fn print_names(wanted: &[String]) -> ExitCode {
     }
 }
 
+fn oauth_probe(args: &[String]) -> Result<(), String> {
+    use std::sync::atomic::AtomicBool;
+    use verwalter_lib::mcp::oauth::{self, LogoutOutcome, OauthSettings};
+    use verwalter_lib::standalone::mcp::{
+        client::McpClient,
+        config::{SCOPE_LOCAL, ServerConfig, Transport},
+    };
+    let url = args.get(1).ok_or("Server-Adresse fehlt.")?;
+    let mut settings = OauthSettings::default();
+    match args[0].as_str() {
+        "discover" if args.len() == 2 => {
+            let info = oauth::discover(url, &settings)?;
+            let show = |mut endpoint: url::Url| {
+                endpoint.set_query(None);
+                endpoint.to_string()
+            };
+            println!("Aussteller: {}", info.issuer);
+            println!("Autorisierung: {}", show(info.authorization_endpoint));
+            println!("Token-Endpunkt: {}", show(info.token_endpoint));
+            match info.registration_endpoint {
+                Some(endpoint) => println!("Registrierung: ja ({})", show(endpoint)),
+                None => println!("Registrierung: nein"),
+            }
+            if let Some(endpoint) = info.revocation_endpoint {
+                println!("Widerruf: {}", show(endpoint));
+            }
+            println!("Scopes: {}", info.scopes.join(" "));
+        }
+        "login" => {
+            let mut print = false;
+            let mut options = args[2..].iter();
+            while let Some(option) = options.next() {
+                match option.as_str() {
+                    "--print-url" => print = true,
+                    "--client-id" => {
+                        settings.client_id = Some(options.next().ok_or("Client-ID fehlt.")?.clone())
+                    }
+                    "--port" => {
+                        settings.callback_port = Some(
+                            options
+                                .next()
+                                .and_then(|v| v.parse::<u16>().ok())
+                                .filter(|p| *p != 0)
+                                .ok_or("Ungültiger Port.")?,
+                        )
+                    }
+                    _ => return Err("Unbekannte Anmeldeoption.".into()),
+                }
+            }
+            oauth::login(
+                url,
+                &settings,
+                &|address| {
+                    if print {
+                        println!("{address}");
+                        std::io::stdout()
+                            .flush()
+                            .map_err(|_| "Ausgabe fehlgeschlagen.".to_owned())
+                    } else {
+                        tauri_plugin_opener::open_url(address, None::<&str>)
+                            .map_err(|_| "Browser nicht verfügbar.".to_owned())
+                    }
+                },
+                &AtomicBool::new(false),
+            )?;
+            println!("Anmeldung abgeschlossen.");
+        }
+        "logout" if args.len() == 2 => match oauth::logout(url)? {
+            LogoutOutcome::Revoked => println!("Widerrufen und lokal gelöscht."),
+            LogoutOutcome::LocalOnly => println!("Nur lokal abgemeldet."),
+        },
+        "connect" if args.len() == 2 => {
+            let config = ServerConfig {
+                name: "probe".into(),
+                scope: SCOPE_LOCAL,
+                type_name: "http".into(),
+                transport: Transport::Http {
+                    url: url.clone(),
+                    headers: Vec::new(),
+                    oauth: settings,
+                },
+            };
+            let client = McpClient::connect(&config, &AtomicBool::new(false))
+                .map_err(|_| "Verbindung fehlgeschlagen.")?;
+            println!("Verbunden, {} Werkzeuge.", client.tools().len());
+        }
+        _ => return Err("Ungültige Argumente für die OAuth-Probe.".into()),
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if matches!(
+        args.first().map(String::as_str),
+        Some("discover" | "connect" | "login" | "logout")
+    ) {
+        return match oauth_probe(&args) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     let negative = args.iter().any(|arg: &String| arg == "--negative");
     args.retain(|arg: &String| arg != "--negative");
     if args.first().map(String::as_str) == Some("names") {

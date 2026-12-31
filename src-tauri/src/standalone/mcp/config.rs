@@ -12,10 +12,12 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::super::agent_dir;
 use super::super::settings;
+use crate::mcp::oauth::OauthSettings;
 
 const USER_CONFIG_FILE: &str = ".claude.json";
 const PROJECT_CONFIG_FILE: &str = ".mcp.json";
@@ -52,6 +54,7 @@ pub enum Transport {
     Http {
         url: String,
         headers: Vec<(String, String)>,
+        oauth: OauthSettings,
     },
     /// Eintrag, den der Agent nicht verbinden kann; der Text erscheint als Fehler des Servers.
     Unsupported(String),
@@ -199,6 +202,10 @@ pub(crate) fn server_config(name: String, scope: &'static str, entry: &Value) ->
         (TYPE_HTTP | TYPE_STREAMABLE_HTTP, _, Some(url)) => Transport::Http {
             url: expanded(url),
             headers: string_pairs(entry.get("headers")),
+            oauth: entry
+                .get("oauth")
+                .and_then(|value| OauthSettings::deserialize(value).ok())
+                .unwrap_or_default(),
         },
         (TYPE_SSE, _, _) => {
             Transport::Unsupported("SSE-Transport wird nicht unterstützt.".to_owned())

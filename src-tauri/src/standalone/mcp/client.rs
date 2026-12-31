@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 use ureq::http::HeaderValue;
 
 use super::config::{ServerConfig, Transport};
+use crate::mcp::oauth;
 use crate::processes::hide_console;
 use crate::processes::kill_process_tree;
 use crate::standalone::tools::INTERRUPTED;
@@ -37,8 +38,7 @@ const MAX_TOOL_PAGES: usize = 100;
 const ERROR_BODY_CHARS: usize = 300;
 
 const METHOD_NOT_FOUND: i64 = -32601;
-pub(crate) const OAUTH_UNSUPPORTED: &str =
-    "Anmeldung (OAuth) wird im autarken Agenten nicht unterstützt.";
+pub(crate) const LOGIN_REQUIRED: &str = "Der Server verlangt eine Anmeldung.";
 const SESSION_HEADER: &str = "Mcp-Session-Id";
 const PROTOCOL_HEADER: &str = "MCP-Protocol-Version";
 const ACCEPT_VALUE: &str = "application/json, text/event-stream";
@@ -80,7 +80,7 @@ impl McpClient {
             Transport::Stdio { command, args, env } => {
                 Connection::Stdio(StdioConnection::start(command, args, env, folder)?)
             }
-            Transport::Http { url, headers } => {
+            Transport::Http { url, headers, .. } => {
                 Connection::Http(HttpConnection::new(url.clone(), headers.clone()))
             }
             Transport::Unsupported(reason) => return Err(reason.clone()),
@@ -615,28 +615,68 @@ struct HttpPost {
 }
 
 impl HttpPost {
-    fn response(&self) -> Result<ureq::http::Response<ureq::Body>, String> {
-        let agent: ureq::Agent = ureq::Agent::config_builder()
+    fn post(&self, token: Option<&str>) -> Result<ureq::http::Response<ureq::Body>, String> {
+        let mut builder = ureq::Agent::config_builder()
             .timeout_connect(Some(CONNECT_TIMEOUT))
             .timeout_global(Some(self.timeout))
-            .http_status_as_error(false)
-            .build()
-            .into();
+            .http_status_as_error(false);
+        if token.is_some() {
+            builder = builder.max_redirects(0);
+        }
+        let agent: ureq::Agent = builder.build().into();
+        let url = if token.is_some() {
+            oauth::address(&self.url)?.to_string()
+        } else {
+            self.url.clone()
+        };
         let mut request = agent
-            .post(&self.url)
+            .post(&url)
             .header("Content-Type", "application/json")
             .header("Accept", ACCEPT_VALUE);
         for (name, value) in &self.headers {
             request = request.header(name.as_str(), value.as_str());
         }
-        let mut response = request
-            .send(self.message.to_string())
-            .map_err(|error: ureq::Error| format!("Server nicht erreichbar: {error}"))?;
+        if let Some(token) = token {
+            let mut value =
+                HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| LOGIN_REQUIRED)?;
+            value.set_sensitive(true);
+            request = request.header("Authorization", value);
+        }
+        request.send(self.message.to_string()).map_err(|error| {
+            if token.is_some() {
+                "Server nicht erreichbar.".to_owned()
+            } else {
+                format!("Server nicht erreichbar: {error}")
+            }
+        })
+    }
+
+    fn response(&self) -> Result<(ureq::http::Response<ureq::Body>, Option<String>), String> {
+        let explicit = self
+            .headers
+            .iter()
+            .any(|(key, _)| key.eq_ignore_ascii_case("Authorization"));
+        let mut token = if explicit {
+            None
+        } else {
+            oauth::bearer(&self.url)
+        };
+        let mut response = self.post(token.as_deref())?;
+        if response.status() == 401
+            && let Some(stale) = &token
+        {
+            let fresh = oauth::refresh_after_401(&self.url, stale).ok_or(LOGIN_REQUIRED)?;
+            response = self.post(Some(&fresh))?;
+            token = Some(fresh);
+        }
         let status = response.status();
-        if status.as_u16() == 401 || status.as_u16() == 403 {
-            return Err(OAUTH_UNSUPPORTED.to_owned());
+        if status == 401 || (status == 403 && oauth::insufficient_scope(response.headers())) {
+            return Err(LOGIN_REQUIRED.to_owned());
         }
         if !status.is_success() {
+            if token.is_some() {
+                return Err(format!("Status {status}"));
+            }
             let body = response.body_mut().read_to_string().unwrap_or_default();
             let excerpt: String = body.chars().take(ERROR_BODY_CHARS).collect();
             return Err(format!("Status {status}: {excerpt}"));
@@ -648,7 +688,7 @@ impl HttpPost {
         {
             *lock(&self.session_id) = Some(session_id.to_owned());
         }
-        Ok(response)
+        Ok((response, token))
     }
 
     fn send_only(&self) -> Result<(), String> {
@@ -657,7 +697,15 @@ impl HttpPost {
 
     /// Die Antwort mit der passenden `id` — direkt als JSON oder aus einem Ereignis-Strom.
     fn send(&self, id: u64) -> Result<Value, String> {
-        let response = self.response()?;
+        let (response, token) = self.response()?;
+        let mut message = Self::parse(response, id)?;
+        if let Some(token) = token {
+            redact_token(&mut message, &token);
+        }
+        Ok(message)
+    }
+
+    fn parse(response: ureq::http::Response<ureq::Body>, id: u64) -> Result<Value, String> {
         let is_stream = response
             .headers()
             .get("Content-Type")
@@ -670,6 +718,15 @@ impl HttpPost {
         let message: Value = serde_json::from_reader(reader)
             .map_err(|error| format!("Antwort nicht lesbar: {error}"))?;
         matching_response(message, id).ok_or_else(|| "Antwort ohne passende id".to_owned())
+    }
+}
+
+fn redact_token(value: &mut Value, token: &str) {
+    match value {
+        Value::String(text) if text.contains(token) => *text = text.replace(token, "•••"),
+        Value::Array(values) => values.iter_mut().for_each(|item| redact_token(item, token)),
+        Value::Object(map) => map.values_mut().for_each(|item| redact_token(item, token)),
+        _ => {}
     }
 }
 
