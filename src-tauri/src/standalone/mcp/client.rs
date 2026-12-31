@@ -668,10 +668,13 @@ impl HttpPost {
         }
         let status = response.status();
         if status == 401 || (status == 403 && oauth::insufficient_scope(response.headers())) {
+            if explicit {
+                return Err("Der Server hat den Authorization-Header abgelehnt.".to_owned());
+            }
             return Err(LOGIN_REQUIRED.to_owned());
         }
         if !status.is_success() {
-            if token.is_some() {
+            if explicit || token.is_some() {
                 return Err(format!("Status {status}"));
             }
             let body = response.body_mut().read_to_string().unwrap_or_default();
@@ -698,6 +701,16 @@ impl HttpPost {
         let mut message = Self::parse(response, id)?;
         if let Some(token) = token {
             redact_token(&mut message, &token);
+        }
+        for (_, value) in self
+            .headers
+            .iter()
+            .filter(|(key, _)| key.eq_ignore_ascii_case("Authorization"))
+        {
+            let secret = value.strip_prefix("Bearer ").unwrap_or(value);
+            if !secret.is_empty() {
+                redact_token(&mut message, secret);
+            }
         }
         Ok(message)
     }

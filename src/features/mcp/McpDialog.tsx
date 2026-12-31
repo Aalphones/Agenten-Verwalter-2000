@@ -40,8 +40,10 @@ import { useSessionMcp } from '@/features/mcp/useSessionMcp';
 import { useUndoableRemoval } from '@/features/mcp/useUndoableRemoval';
 import type { McpAuthWait } from '@/lib/bindings/McpAuthWait';
 import type { McpConfigView } from '@/lib/bindings/McpConfigView';
+import type { McpDraft } from '@/lib/bindings/McpDraft';
 import type { McpServer } from '@/lib/bindings/McpServer';
 import type { SessionSummary } from '@/lib/bindings/SessionSummary';
+import type { McpActionTarget, McpRowActivity } from '@/features/mcp/useMcpActions';
 import { commandErrorText } from '@/lib/errors';
 import { authenticateMcpServer, reconnectMcpServer, toggleMcpServer } from '@/lib/mcp';
 import './McpDialog.css';
@@ -52,6 +54,26 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
 interface McpDialogProps {
   session: SessionSummary;
   onClose: () => void;
+}
+
+function actionTarget(row: McpRow): McpActionTarget | null {
+  return row.sourceId === null ? null : { key: row.key, sourceId: row.sourceId, name: row.name };
+}
+
+function probeStatus(
+  activity: McpRowActivity | undefined,
+): 'connected' | 'needsAuth' | 'failed' | 'pending' | null {
+  if (activity?.pending === 'probe') {
+    return 'pending';
+  }
+  const result = activity?.probe?.result;
+  if (result === undefined) {
+    return null;
+  }
+  if (result.needsLogin) {
+    return 'needsAuth';
+  }
+  return result.error === null ? 'connected' : 'failed';
 }
 
 /** Dialog „MCP-Server“: die Server der Session nach Ablageort, auch ohne Agenten; Schalten,
@@ -67,9 +89,10 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
   const [revealKey, setRevealKey] = useState<string | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const shouldFocusCloseRef = useRef<boolean>(false);
+  const closedRef = useRef<boolean>(false);
   // `agy` meldet den Stand eines Servers erst beim ersten Aufruf; bis dahin steht er auf `pending`.
   const reportsOnFirstCall: boolean = session.operatingMode === 'gemini';
-  const { mcp, config, configFailure, reloadConfig } = useSessionMcp(
+  const { mcp, config, configFailure, reloadConfig, actions } = useSessionMcp(
     session.id,
     true,
     reportsOnFirstCall,
@@ -86,6 +109,8 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
   }, [formTarget]);
 
   const isAgentRunning: boolean = mcp?.isAgentRunning ?? false;
+  const usesClaude: boolean =
+    session.operatingMode === 'claude' || session.operatingMode === 'claudeCodeLocal';
   const live: McpServer[] | null = isAgentRunning ? (mcp?.servers ?? null) : null;
   const groups: McpRowGroup[] =
     config === null ? [] : mergeServers(config, live, removal.removedNames);
@@ -114,9 +139,32 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
     run(reconnectMcpServer(session.id, name));
   }
 
-  function authenticate(name: string): void {
-    // Die Anmeldeseite öffnet der Core, sobald die Antwort da ist.
-    run(authenticateMcpServer(session.id, name));
+  async function reconnectRow(row: McpRow): Promise<void> {
+    setActionFailure(null);
+    try {
+      if (isAgentRunning && row.live !== null && (await reconnectMcpServer(session.id, row.name))) {
+        return;
+      }
+      const target = actionTarget(row);
+      if (target !== null) {
+        setExpanded(row.key);
+        await actions.refreshTools(target, false);
+      }
+    } catch (reason: unknown) {
+      setActionFailure(commandErrorText(reason));
+    }
+  }
+
+  function authenticate(row: McpRow): void {
+    const target = actionTarget(row);
+    setExpanded(row.key);
+    if (target === null) {
+      run(authenticateMcpServer(session.id, row.name));
+    } else if (usesClaude) {
+      void actions.claudeLogin(target);
+    } else {
+      void actions.login(target);
+    }
   }
 
   function setPosition(name: string, position: McpSwitchPosition): void {
@@ -130,6 +178,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
     if (expanded === row.key) {
       setExpanded(null);
     }
+    actions.clearActivity(row.key);
     removal.remove({
       key: row.key,
       sessionId: session.id,
@@ -161,14 +210,35 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
     setFormTarget(null);
   }
 
-  function showSaved(key: string, leftover: string | null): void {
+  function showSaved(draft: McpDraft, leftover: string | null, startLogin: boolean): void {
+    const { sourceId, name } = draft;
+    const key = `${sourceId}/${name}`;
+    actions.clearActivity(key);
+    if (draft.originalName !== null) {
+      const originalKey = `${draft.originalSourceId ?? sourceId}/${draft.originalName}`;
+      if (originalKey !== key) {
+        actions.clearActivity(originalKey);
+      }
+    }
     void reloadConfig().then(() => {
+      if (closedRef.current) {
+        return;
+      }
       setFilter('');
       setExpanded(key);
       setRevealKey(key);
       setActionFailure(leftover);
       setFormTarget(null);
+      if (startLogin) {
+        void actions.login({ key, sourceId, name });
+      }
     });
+  }
+
+  function closeDialog(): void {
+    closedRef.current = true;
+    actions.cancelLogin();
+    onClose();
   }
 
   function toggleExpanded(key: string): void {
@@ -318,6 +388,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
           <button
             type="button"
             className="mcp-dialog__button mcp-dialog__button--small"
+            aria-label={`${auth.server} neu verbinden`}
             disabled={!isAgentRunning || busy.includes(auth.server)}
             onClick={() => {
               reconnect(auth.server);
@@ -327,7 +398,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
           </button>
         )}
         <span className="mcp-dialog__auth-reopen">
-          <ExternalLink href={auth.url}>{REOPEN_LABEL}</ExternalLink>
+          <ExternalLink href={auth.url}>{`${auth.server}: ${REOPEN_LABEL}`}</ExternalLink>
         </span>
       </div>
     );
@@ -384,10 +455,11 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
       return <McpUndoRow key={row.key} row={row} group={group} onUndo={removal.undo} />;
     }
     const position: McpSwitchPosition = switchPosition(row, loadedConfig.disabledEverywhere);
+    const target = actionTarget(row);
+    const activity = actions.activity.get(row.key);
     return (
       <McpServerRow
         key={row.key}
-        sessionId={session.id}
         row={row}
         group={group}
         shouldReveal={revealKey === row.key}
@@ -398,19 +470,50 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
           editRow(row);
         }}
         position={position}
-        status={rowStatus(row, position, isAgentRunning, live !== null, reportsOnFirstCall)}
+        status={rowStatus(
+          row,
+          position,
+          isAgentRunning,
+          live !== null,
+          reportsOnFirstCall,
+          probeStatus(activity),
+        )}
         isExpanded={expanded === row.key}
-        isBusy={mcp?.busy.includes(row.name) ?? false}
-        isAgentRunning={isAgentRunning}
+        isBusy={Boolean(activity?.pending) || (mcp?.busy.includes(row.name) ?? false)}
+        actions={{
+          activity,
+          canStartLogin: actions.canStartLogin,
+          login: () => {
+            if (target !== null) {
+              void actions.login(target);
+            }
+          },
+          cancelLogin: actions.cancelLogin,
+          logout: () => {
+            if (target !== null) {
+              void actions.logout(target);
+            }
+          },
+          claudeLogin: () => {
+            if (target !== null) {
+              void actions.claudeLogin(target);
+            }
+          },
+          refreshTools: () => {
+            if (target !== null) {
+              void actions.refreshTools(target, isAgentRunning && row.live !== null);
+            }
+          },
+        }}
         isAgentLoading={isAgentRunning && live === null}
         onToggleExpanded={() => {
           toggleExpanded(row.key);
         }}
         onReconnect={() => {
-          reconnect(row.name);
+          void reconnectRow(row);
         }}
         onAuthenticate={() => {
-          authenticate(row.name);
+          authenticate(row);
         }}
         onSwitch={(next: McpSwitchPosition) => {
           setPosition(row.name, next);
@@ -439,7 +542,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
       );
     }
     if (hasNothing) {
-      return <span className="mcp-dialog__foot-text" />;
+      return <span className="mcp-dialog__foot-text">{FOOT_NOTE}</span>;
     }
     return (
       <span className="mcp-dialog__foot-text">
@@ -460,7 +563,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
           target={formTarget}
           onCancel={leaveForm}
           onSaved={showSaved}
-          onClose={onClose}
+          onClose={closeDialog}
         />
       );
     }
@@ -490,7 +593,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
             type="button"
             className="mcp-dialog__close"
             aria-label="Schließen"
-            onClick={onClose}
+            onClick={closeDialog}
           >
             <CloseIcon />
           </button>
@@ -498,7 +601,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
         {renderBody()}
         <div className="mcp-dialog__foot">
           {renderFootText()}
-          <button type="button" className="mcp-dialog__button" onClick={onClose}>
+          <button type="button" className="mcp-dialog__button" onClick={closeDialog}>
             Schließen
           </button>
         </div>
@@ -510,7 +613,7 @@ export function McpDialog({ session, onClose }: McpDialogProps): ReactElement {
     <Dialog
       labelledBy={TITLE_ID}
       className="mcp-dialog"
-      onClose={onClose}
+      onClose={closeDialog}
       {...(formTarget === null ? {} : { onEscape: leaveForm })}
     >
       {renderView()}

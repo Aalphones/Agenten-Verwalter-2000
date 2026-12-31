@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { LockIcon } from '@/features/mcp/McpIcons';
 import { McpGroupPlace } from '@/features/mcp/McpGroupPlace';
+import { McpAuthBlock } from '@/features/mcp/McpAuthBlock';
+import type { McpRowActions } from '@/features/mcp/McpAuthBlock';
 import { McpToolInspect } from '@/features/mcp/McpToolInspect';
 import {
   AUTH_BOX_TEXT,
@@ -22,26 +24,26 @@ import type { McpServer } from '@/lib/bindings/McpServer';
 import './McpServerDetails.css';
 
 interface McpServerDetailsProps {
-  sessionId: string;
   row: McpRow;
   group: McpRowGroup;
   position: McpSwitchPosition;
   status: McpRowStatus;
-  isAgentRunning: boolean;
+  isBusy: boolean;
+  actions: McpRowActions;
 }
 
 /** Der aufgeklappte Teil einer Zeile: Fehler bzw. Anmeldung, Ablage und Verbindung, dazu Werkzeuge
  *  und Anweisungen auf Anfrage (fest eingebunden: nur die Namen vom Agenten). */
 export function McpServerDetails({
-  sessionId,
   row,
   group,
   position,
   status,
-  isAgentRunning,
+  isBusy,
+  actions,
 }: McpServerDetailsProps): ReactElement {
   function renderProblem(): ReactElement | null {
-    if (status === 'failed') {
+    if (status === 'failed' && !actions.activity?.probe?.result.error) {
       const reason: string | null = row.live?.error ?? null;
       return (
         <div className="mcp-details__problem mcp-details__problem--failed">
@@ -52,7 +54,7 @@ export function McpServerDetails({
         </div>
       );
     }
-    if (status === 'needsAuth') {
+    if (status === 'needsAuth' && row.entry === null) {
       return (
         <div className="mcp-details__problem mcp-details__problem--auth">
           <strong className="mcp-details__problem-title">{AUTH_BOX_TITLE}</strong>
@@ -131,14 +133,32 @@ export function McpServerDetails({
         <dd className="mcp-details__value">
           {group.title} · <McpGroupPlace where={group.where} />
         </dd>
+        <McpAuthBlock
+          name={row.name}
+          entry={row.entry}
+          needsLogin={status === 'needsAuth' || actions.activity?.probe?.result.needsLogin === true}
+          isBusy={isBusy}
+          actions={actions}
+        />
         {renderConnection()}
       </dl>
+      {actions.activity?.notice && (
+        <p className="mcp-details__hint" role="status">
+          {actions.activity.notice}
+        </p>
+      )}
+      {actions.activity?.error && (
+        <p className="mcp-details__hint" role="alert">
+          {actions.activity.error}
+        </p>
+      )}
       {row.sourceId !== null && (
         <McpToolInspect
-          sessionId={sessionId}
-          sourceId={row.sourceId}
           name={row.name}
-          isAgentRunning={isAgentRunning}
+          activity={actions.activity}
+          liveTools={row.live?.status === 'connected' ? row.live.tools : null}
+          canRefresh={position === 'on' && !isBusy}
+          onRefresh={actions.refreshTools}
         />
       )}
       {row.entry === null && status === 'connected' && row.live !== null && renderTools(row.live)}

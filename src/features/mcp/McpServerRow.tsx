@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { ReactElement } from 'react';
 import { ChevronIcon, EditIcon, LockIcon, ReconnectIcon, TrashIcon } from '@/features/mcp/McpIcons';
 import { McpServerDetails } from '@/features/mcp/McpServerDetails';
+import type { McpRowActions } from '@/features/mcp/McpAuthBlock';
 import { McpStateSwitch } from '@/features/mcp/McpStateSwitch';
 import {
   EDIT_LABEL,
@@ -20,7 +21,6 @@ import type { McpRow, McpRowGroup, McpRowStatus, McpSwitchPosition } from '@/fea
 import './McpServerRow.css';
 
 interface McpServerRowProps {
-  sessionId: string;
   row: McpRow;
   /** Gerade gespeichert: die Zeile rückt ins Bild und bekommt den Fokus. */
   shouldReveal: boolean;
@@ -32,7 +32,7 @@ interface McpServerRowProps {
   isExpanded: boolean;
   /** Für den Server läuft gerade eine Aktion; Neu verbinden und Schalter sind dann gesperrt. */
   isBusy: boolean;
-  isAgentRunning: boolean;
+  actions: McpRowActions;
   /** Der Agent läuft, hat aber noch keine Liste gemeldet; geschaltet wird erst danach. */
   isAgentLoading: boolean;
   onToggleExpanded: () => void;
@@ -43,7 +43,6 @@ interface McpServerRowProps {
 }
 
 export function McpServerRow({
-  sessionId,
   row,
   shouldReveal,
   onRevealed,
@@ -53,7 +52,7 @@ export function McpServerRow({
   status,
   isExpanded,
   isBusy,
-  isAgentRunning,
+  actions,
   isAgentLoading,
   onToggleExpanded,
   onReconnect,
@@ -71,7 +70,12 @@ export function McpServerRow({
     }
   }, [shouldReveal, onRevealed]);
 
-  const canReconnect: boolean = isAgentRunning && row.live !== null && position === 'on' && !isBusy;
+  const canReconnect: boolean = position === 'on' && !isBusy;
+  const needsLogin: boolean =
+    status === 'needsAuth' ||
+    actions.activity?.probe?.result.needsLogin === true ||
+    ((row.entry?.auth === 'oauth' || actions.activity?.hasUsedOauth === true) &&
+      row.entry?.login !== 'loggedIn');
   const classNames: string = [
     'mcp-server',
     isExpanded ? 'mcp-server--expanded' : '',
@@ -101,6 +105,7 @@ export function McpServerRow({
           className="mcp-server__action"
           aria-label={`${row.name} bearbeiten`}
           title={EDIT_LABEL}
+          disabled={isBusy}
           onClick={onEdit}
         >
           <EditIcon />
@@ -110,6 +115,7 @@ export function McpServerRow({
           className="mcp-server__action mcp-server__action--danger"
           aria-label={`${row.name} entfernen`}
           title={REMOVE_LABEL}
+          disabled={isBusy}
           onClick={onRemove}
         >
           <TrashIcon />
@@ -152,12 +158,13 @@ export function McpServerRow({
           {statusWord}
         </span>
         <span className="mcp-server__actions">
-          {status === 'needsAuth' && (
+          {position === 'on' && needsLogin && (
             <button
               type="button"
               className="mcp-server__login"
+              aria-label={`${row.name} anmelden`}
               title={LOGIN_TITLE}
-              disabled={isBusy}
+              disabled={isBusy || !actions.canStartLogin}
               onClick={onAuthenticate}
             >
               {LOGIN_LABEL}
@@ -186,12 +193,12 @@ export function McpServerRow({
       </div>
       {isExpanded && (
         <McpServerDetails
-          sessionId={sessionId}
           row={row}
           group={group}
           position={position}
           status={status}
-          isAgentRunning={isAgentRunning}
+          isBusy={isBusy}
+          actions={actions}
         />
       )}
     </li>

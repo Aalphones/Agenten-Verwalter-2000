@@ -26,6 +26,7 @@ export function McpUndoRow({ row, group, onUndo }: McpUndoRowProps): ReactElemen
       <button
         type="button"
         className="mcp-dialog__button mcp-dialog__button--small"
+        aria-label={`Entfernen von ${row.name} rückgängig machen`}
         onClick={onUndo}
       >
         {UNDO_LABEL}

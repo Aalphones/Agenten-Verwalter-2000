@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, SyntheticEvent, ReactElement } from 'react';
 import { BackIcon, CheckIcon, ClockIcon, CloseIcon, WarnIcon } from '@/features/mcp/McpIcons';
+import { McpAuthFields } from '@/features/mcp/McpAuthFields';
 import { McpPairRows } from '@/features/mcp/McpPairRows';
 import { McpScopeCards } from '@/features/mcp/McpScopeCards';
 import {
@@ -19,7 +20,6 @@ import type {
 } from '@/features/mcp/mcpFormState';
 import {
   ADDRESS_LABEL,
-  ADDRESS_NOTE,
   BACK_LABEL,
   CANCEL_LABEL,
   COMMAND_LABEL,
@@ -76,7 +76,7 @@ interface McpServerFormProps {
   target: McpFormTarget;
   onCancel: () => void;
   /** `key`: die Zeile, die in der Liste aufklappt. `leftover`: der alte Eintrag blieb stehen. */
-  onSaved: (key: string, leftover: string | null) => void;
+  onSaved: (draft: McpDraft, leftover: string | null, startLogin: boolean) => void;
   onClose: () => void;
 }
 
@@ -119,6 +119,10 @@ export function McpServerForm({
   }
 
   function runTest(): void {
+    if (fieldErrors(config, form, target).auth !== null) {
+      setTouched(true);
+      return;
+    }
     const started: Exclude<TestState, null> = { tested: form, result: null };
 
     // Nur der jüngste Lauf schreibt sein Ergebnis.
@@ -168,7 +172,11 @@ export function McpServerForm({
     return null;
   }
 
-  async function saveAll(drafts: readonly McpDraft[], namesInFailure: boolean): Promise<void> {
+  async function saveAll(
+    drafts: readonly McpDraft[],
+    namesInFailure: boolean,
+    startLogin = false,
+  ): Promise<void> {
     let leftover: string | null = null;
     setSaving(true);
     setSaveFailure(null);
@@ -191,17 +199,26 @@ export function McpServerForm({
     }
     const first: McpDraft | undefined = drafts[0];
     if (first !== undefined) {
-      onSaved(`${first.sourceId}/${first.name}`, leftover);
+      onSaved(first, leftover, startLogin);
     }
   }
 
-  function submitFields(): void {
-    setTouched(true);
-    const found: McpFieldErrors = fieldErrors(config, form, target);
-    if (found.name !== null || found.connection !== null || found.pairs !== null) {
+  function submitFields(startLogin = false): void {
+    if (isSaving) {
       return;
     }
-    void saveAll([draftFromFields(form, target)], false);
+    setTouched(true);
+    const submitted: McpFormState = startLogin ? { ...form, authKind: 'oauth' } : form;
+    const found: McpFieldErrors = fieldErrors(config, submitted, target);
+    if (
+      found.name !== null ||
+      found.connection !== null ||
+      found.pairs !== null ||
+      found.auth !== null
+    ) {
+      return;
+    }
+    void saveAll([draftFromFields(submitted, target)], false, startLogin);
   }
 
   function submitJson(): void {
@@ -278,6 +295,7 @@ export function McpServerForm({
     error: string | null,
     onValue: (value: string) => void,
   ): ReactElement {
+    const message: string = error ?? note;
     const messageId = `${id}-message`;
     return (
       <div className="mcp-form__field">
@@ -289,7 +307,7 @@ export function McpServerForm({
           type="text"
           className="mcp-form__input mcp-form__input--mono"
           aria-invalid={error !== null}
-          aria-describedby={messageId}
+          aria-describedby={message === '' ? undefined : messageId}
           placeholder={placeholder}
           autoComplete="off"
           spellCheck={false}
@@ -298,12 +316,14 @@ export function McpServerForm({
             onValue(event.target.value);
           }}
         />
-        <span
-          id={messageId}
-          className={`mcp-form__message${error === null ? '' : ' mcp-form__message--error'}`}
-        >
-          {error ?? note}
-        </span>
+        {message !== '' && (
+          <span
+            id={messageId}
+            className={`mcp-form__message${error === null ? '' : ' mcp-form__message--error'}`}
+          >
+            {message}
+          </span>
+        )}
       </div>
     );
   }
@@ -385,12 +405,24 @@ export function McpServerForm({
             ADDRESS_LABEL,
             form.url,
             'https://example.com/mcp',
-            ADDRESS_NOTE,
+            '',
             errors?.connection ?? null,
             (url: string) => {
               update({ url });
             },
           )}
+        {form.transport === 'http' && (
+          <McpAuthFields
+            form={form}
+            hasSavedToken={target.kind === 'edit' && target.entry.auth === 'token'}
+            isSaving={isSaving}
+            error={errors?.auth ?? null}
+            onChange={update}
+            onLogin={() => {
+              submitFields(true);
+            }}
+          />
+        )}
         <McpPairRows
           rows={form.rows}
           transport={form.transport}
@@ -424,6 +456,24 @@ export function McpServerForm({
         <span className="mcp-form__test mcp-form__test--running" role="status">
           <ClockIcon />
           {TEST_RUNNING}
+        </span>
+      );
+    }
+    if (shownTest.result.needsLogin && form.transport === 'http' && form.authKind !== 'token') {
+      return (
+        <span className="mcp-form__test" role="status">
+          Anmeldung nötig
+          <button
+            type="button"
+            className="mcp-dialog__button mcp-dialog__button--small"
+            aria-label={`${form.name.trim() || 'Neuer Server'} anmelden`}
+            disabled={isSaving}
+            onClick={() => {
+              submitFields(true);
+            }}
+          >
+            Anmelden
+          </button>
         </span>
       );
     }
@@ -495,7 +545,8 @@ export function McpServerForm({
         <button
           type="button"
           className="mcp-dialog__button"
-          disabled={form.mode === 'json' || shownTest?.result === null}
+          aria-label={`${form.name.trim() || 'Neuer Server'}: Verbindung testen`}
+          disabled={form.mode === 'json' || shownTest?.result === null || isSaving}
           onClick={runTest}
         >
           {TEST_LABEL}

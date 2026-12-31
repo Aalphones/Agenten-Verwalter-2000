@@ -963,7 +963,7 @@ fn config_entry(name: &str, server: &Value) -> McpConfigEntry {
     entry
 }
 
-/// Nur ein reiner `${VAR}`-Verweis ist lesbar; jeder andere Wert bleibt im Core.
+/// Nur Variablenverweise sind lesbar; alle tatsächlichen Werte bleiben im Core.
 fn masked_pairs(value: Option<&Value>) -> Vec<McpPair> {
     value
         .and_then(Value::as_object)
@@ -973,7 +973,13 @@ fn masked_pairs(value: Option<&Value>) -> Vec<McpPair> {
             key: key.clone(),
             value: value
                 .as_str()
-                .filter(|text: &&str| is_variable_reference(text))
+                .filter(|text: &&str| {
+                    is_variable_reference(text)
+                        || (key.eq_ignore_ascii_case("Authorization")
+                            && text.strip_prefix("Bearer ").is_some_and(|variable| {
+                                !variable.contains(":-") && is_variable_reference(variable)
+                            }))
+                })
                 .map(str::to_owned),
         })
         .collect()

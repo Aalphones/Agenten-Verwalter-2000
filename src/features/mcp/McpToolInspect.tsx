@@ -1,113 +1,98 @@
-import { useState } from 'react';
 import type { ReactElement } from 'react';
-import { ClockIcon } from '@/features/mcp/McpIcons';
+import { ReconnectIcon } from '@/features/mcp/McpIcons';
 import {
   INSPECT_LABEL,
-  INSPECT_OFFLINE_NOTE,
-  INSPECT_RETRY,
   INSPECT_RUNNING,
   INSTRUCTIONS_TITLE,
   NO_DESCRIPTION,
-  NO_INSTRUCTIONS,
 } from '@/features/mcp/mcpFormTexts';
 import { ERROR_BOX_TITLE, NO_TOOLS_TEXT, toolsTitle } from '@/features/mcp/mcpTexts';
-import type { McpProbeResult } from '@/lib/bindings/McpProbeResult';
-import type { McpToolInfo } from '@/lib/bindings/McpToolInfo';
-import { commandErrorText } from '@/lib/errors';
-import { inspectMcpServer } from '@/lib/mcp';
+import type { McpRowActivity } from '@/features/mcp/useMcpActions';
 import './McpToolInspect.css';
 
-type InspectState = { phase: 'running' } | { phase: 'done'; result: McpProbeResult } | null;
+const CLOCK = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
 
 interface McpToolInspectProps {
-  sessionId: string;
-  sourceId: string;
   name: string;
-  isAgentRunning: boolean;
+  activity: McpRowActivity | undefined;
+  liveTools: readonly string[] | null;
+  canRefresh: boolean;
+  onRefresh: () => void;
 }
 
-/** „Werkzeuge & Anweisungen ansehen“: fragt den gespeicherten Server selbst, auch ohne Agenten. */
 export function McpToolInspect({
-  sessionId,
-  sourceId,
   name,
-  isAgentRunning,
+  activity,
+  liveTools,
+  canRefresh,
+  onRefresh,
 }: McpToolInspectProps): ReactElement {
-  const [inspect, setInspect] = useState<InspectState>(null);
+  const probe = activity?.probe ?? null;
+  const result = probe?.result;
+  const checked = probe !== null && probe.result.error === null ? probe : null;
+  const isRefreshing: boolean = activity?.pending === 'probe';
+  const names: readonly string[] | null =
+    checked?.result.tools.map((tool) => tool.name) ?? liveTools;
 
-  function load(): void {
-    setInspect({ phase: 'running' });
-    inspectMcpServer(sessionId, sourceId, name)
-      .then((result: McpProbeResult) => {
-        setInspect({ phase: 'done', result });
-      })
-      .catch((reason: unknown) => {
-        const error: string = commandErrorText(reason);
-        setInspect({
-          phase: 'done',
-          result: { tools: [], instructions: null, error, needsLogin: false },
-        });
-      });
-  }
-
-  if (inspect === null) {
+  function renderToolChips(): ReactElement | null {
+    if (names === null) {
+      return null;
+    }
+    if (names.length === 0) {
+      return <p className="mcp-inspect__note">{NO_TOOLS_TEXT}</p>;
+    }
     return (
-      <div className="mcp-inspect__start">
-        <button
-          type="button"
-          className="mcp-dialog__button mcp-dialog__button--small"
-          onClick={load}
-        >
-          {INSPECT_LABEL}
-        </button>
-        {!isAgentRunning && <span className="mcp-inspect__note">{INSPECT_OFFLINE_NOTE}</span>}
-      </div>
-    );
-  }
-  if (inspect.phase === 'running') {
-    return (
-      <span className="mcp-inspect__running" role="status">
-        <ClockIcon />
-        {INSPECT_RUNNING}
-      </span>
+      <ul className="mcp-details__tools">
+        {names.map((tool, index) => {
+          const description: string | undefined = checked?.result.tools[index]?.description;
+          return (
+            <li key={tool} className="mcp-details__tool">
+              {description === undefined ? (
+                tool
+              ) : (
+                <details>
+                  <summary aria-label={`${name}: ${tool}`}>{tool}</summary>
+                  <p className="mcp-inspect__tool-text">{description || NO_DESCRIPTION}</p>
+                </details>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     );
   }
 
-  const { result } = inspect;
-  if (result.error !== null) {
-    return (
-      <div className="mcp-inspect__failure" role="alert">
-        <strong>{ERROR_BOX_TITLE}</strong>
-        <pre className="mcp-inspect__reason">{result.error}</pre>
-        <button
-          type="button"
-          className="mcp-dialog__button mcp-dialog__button--small"
-          onClick={load}
-        >
-          {INSPECT_RETRY}
-        </button>
-      </div>
-    );
-  }
   return (
     <div className="mcp-inspect">
-      <span className="mcp-inspect__title">{INSTRUCTIONS_TITLE}</span>
-      <p className="mcp-inspect__instructions">{result.instructions ?? NO_INSTRUCTIONS}</p>
-      <span className="mcp-inspect__title">{toolsTitle(result.tools.length)}</span>
-      {result.tools.length === 0 && <p className="mcp-inspect__note">{NO_TOOLS_TEXT}</p>}
-      {result.tools.length > 0 && (
-        <ul className="mcp-inspect__tools">
-          {result.tools.map((tool: McpToolInfo) => (
-            <li key={tool.name} className="mcp-inspect__tool">
-              <details>
-                <summary className="mcp-inspect__tool-name">{tool.name}</summary>
-                <p className="mcp-inspect__tool-text">
-                  {tool.description === '' ? NO_DESCRIPTION : tool.description}
-                </p>
-              </details>
-            </li>
-          ))}
-        </ul>
+      <div className="mcp-inspect__start">
+        {names !== null && <strong>{toolsTitle(names.length)}</strong>}
+        {checked !== null && (
+          <span className="mcp-inspect__note">Stand {CLOCK.format(checked.checkedAt)}</span>
+        )}
+        <button
+          type="button"
+          className="mcp-dialog__button mcp-dialog__button--small"
+          aria-label={`${name}: ${INSPECT_LABEL}`}
+          disabled={!canRefresh}
+          onClick={onRefresh}
+        >
+          <ReconnectIcon isSpinning={isRefreshing} />
+          {INSPECT_LABEL}
+        </button>
+        {isRefreshing && <span role="status">{INSPECT_RUNNING}</span>}
+      </div>
+      {result?.error && !result.needsLogin && (
+        <div className="mcp-inspect__failure" role="alert">
+          <strong>{ERROR_BOX_TITLE}</strong>
+          <pre className="mcp-inspect__reason">{result.error}</pre>
+        </div>
+      )}
+      {renderToolChips()}
+      {checked !== null && checked.result.instructions !== null && (
+        <details>
+          <summary aria-label={`${name}: ${INSTRUCTIONS_TITLE}`}>{INSTRUCTIONS_TITLE}</summary>
+          <p className="mcp-inspect__instructions">{checked.result.instructions}</p>
+        </details>
       )}
     </div>
   );

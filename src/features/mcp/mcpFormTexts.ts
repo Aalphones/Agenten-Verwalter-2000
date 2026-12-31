@@ -21,7 +21,6 @@ export const NAME_MISSING = 'Name fehlt.';
 export const NAME_TAKEN = 'Name gibt es schon – der Agent würde nur einen sehen.';
 export const NAME_INVALID = 'Nur Buchstaben, Ziffern, Punkt, _ und -, höchstens 64 Zeichen.';
 export const ADDRESS_LABEL = 'Adresse';
-export const ADDRESS_NOTE = 'Anmeldung per OAuth erkennt der Agent selbst.';
 export const ADDRESS_MISSING = 'Adresse fehlt.';
 export const COMMAND_LABEL = 'Befehl mit Argumenten';
 export const COMMAND_NOTE = 'Läuft im Arbeitsordner der Session.';
@@ -42,12 +41,9 @@ export const CANCEL_LABEL = 'Abbrechen';
 export const SUBMIT_ADD = 'Server hinzufügen';
 export const SUBMIT_EDIT = 'Änderungen speichern';
 
-export const INSPECT_LABEL = 'Werkzeuge & Anweisungen ansehen';
-export const INSPECT_OFFLINE_NOTE = 'geht auch bei ruhendem Agenten';
+export const INSPECT_LABEL = 'Werkzeuge aktualisieren';
 export const INSPECT_RUNNING = 'Frage den Server …';
-export const INSPECT_RETRY = 'Erneut versuchen';
 export const INSTRUCTIONS_TITLE = 'Server-Anweisungen';
-export const NO_INSTRUCTIONS = 'Keine Anweisungen gemeldet.';
 export const NO_DESCRIPTION = 'Keine Beschreibung gemeldet.';
 
 export function testSuccessText(toolCount: number): string {

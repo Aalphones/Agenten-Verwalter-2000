@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { UnlistenFn } from '@tauri-apps/api/event';
+import { useMcpActions } from '@/features/mcp/useMcpActions';
+import type { McpActions } from '@/features/mcp/useMcpActions';
 import type { McpChangedEvent } from '@/lib/bindings/McpChangedEvent';
 import type { McpConfigView } from '@/lib/bindings/McpConfigView';
 import type { McpServer } from '@/lib/bindings/McpServer';
@@ -23,6 +25,7 @@ export interface SessionMcpState {
   configFailure: string | null;
   /** Lädt die Konfigurationsdateien neu; erfüllt sich, wenn die Antwort angewendet ist. */
   reloadConfig: () => Promise<void>;
+  actions: McpActions;
 }
 
 /** Der MCP-Stand der Session, solange ihr Dialog offen ist: beim Öffnen wird der Agent um eine frische
@@ -58,6 +61,8 @@ export function useSessionMcp(
         }
       });
   }, [sessionId]);
+
+  const actions: McpActions = useMcpActions(sessionId, reloadConfig);
 
   useEffect(() => {
     if (!isOpen) {
@@ -142,5 +147,6 @@ export function useSessionMcp(
       loadedConfig !== null && loadedConfig.sessionId === sessionId ? loadedConfig.value : null,
     configFailure: failure !== null && failure.sessionId === sessionId ? failure.value : null,
     reloadConfig,
+    actions,
   };
 }

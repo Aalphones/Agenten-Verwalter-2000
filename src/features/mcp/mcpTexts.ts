@@ -99,7 +99,7 @@ export const LOGIN_LABEL = 'Anmelden';
 export const LOGIN_TITLE = 'Anmeldeseite dieses Servers im Browser öffnen';
 export const REOPEN_LABEL = 'Seite erneut öffnen';
 export const RECONNECT_LABEL = 'Neu verbinden';
-export const RECONNECT_TITLE_DISABLED = 'Neu verbinden geht nur bei laufendem Agenten';
+export const RECONNECT_TITLE_DISABLED = 'Schalte den Server ein, um ihn neu zu verbinden.';
 export const EDIT_LABEL = 'Bearbeiten';
 export const REMOVE_LABEL = 'Entfernen';
 export const FIXED_LABEL = 'fest';
@@ -109,7 +109,7 @@ export const AGENT_RESTING_TEXT = 'Agent ruht · Stand aus den Konfigurationsdat
 export const AGENT_NEW_TEXT = 'Noch nicht gestartet · Stand aus den Konfigurationsdateien';
 
 export const OFFLINE_HINT =
-  'Verbindungszustand erscheint, sobald der Agent läuft. Schalten, Bearbeiten und Werkzeuge ansehen geht schon jetzt.';
+  '„Neu verbinden“ und „Werkzeuge aktualisieren“ fragen den Server direkt ab.';
 export const CONFIG_CHANGED_HINT =
   'Änderungen wirken ab der nächsten Nachricht – der Agent startet dann neu.';
 
@@ -131,7 +131,8 @@ export const OFF_NOTE = 'Ausgeschaltet – der Agent sieht die Werkzeuge dieses 
 export const SECRET_MASK = '••••••••';
 export const SECRET_NOTE = 'gesetzt · ändern unter Bearbeiten';
 
-export const FOOT_NOTE = 'Schalter: links überall aus · Mitte hier aus · rechts an.';
+export const FOOT_NOTE =
+  'Eine Liste für Claude, Autark, Codex und Gemini. Änderungen wirken ab der nächsten Nachricht.';
 export const LOADING_TEXT = 'MCP-Server werden geladen …';
 export const NO_SERVERS_TITLE = 'Noch keine MCP-Server';
 export const NO_SERVERS_TEXT =
@@ -266,6 +267,7 @@ export function rowStatus(
   isAgentRunning: boolean,
   isLiveLoaded: boolean,
   reportsOnFirstCall: boolean,
+  probeStatus: 'connected' | 'needsAuth' | 'failed' | 'pending' | null,
 ): McpRowStatus {
   if (position === 'all') {
     return 'offAll';
@@ -276,8 +278,11 @@ export function rowStatus(
   if (row.shadowedByTitle !== null) {
     return 'shadowed';
   }
+  if (probeStatus === 'needsAuth') {
+    return 'needsAuth';
+  }
   if (!isAgentRunning) {
-    return 'idle';
+    return probeStatus ?? 'idle';
   }
   if (!isLiveLoaded) {
     return 'loading';
