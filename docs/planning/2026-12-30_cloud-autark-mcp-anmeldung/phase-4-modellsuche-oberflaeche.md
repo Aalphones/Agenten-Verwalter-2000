@@ -22,13 +22,20 @@ Der heutige `ModelCatalogDialog` zeigt die Preistabelle, Fehlerzustände des Kat
 
 ## Checkliste
 
-- [ ] `src/lib/modelCatalog.ts`: reine Funktionen für Suche, Sortierung (Günstigste: Eingabe- plus Ausgabepreis, ohne Preis ans Ende), Filter und Familien (Präfix der Kennung nach Abzug von `e2ee-`, Liste wie im Entwurf, Rest „Weitere“).
-- [ ] `src/components/ModelCatalogDialog.tsx` + `.css` (BEM): Props `providerId`, `purpose: 'session' | 'settings'`, `selectedModelId`, `onChoose(model)`, `onClose`; baut auf `useProviderCatalog` auf, Neu laden mit `refresh: true`. Unter 300 Zeilen je Datei halten, Zeile und Filterleiste als eigene Komponenten.
-- [ ] `ModelPickerCloudPanel.tsx` neu aufbauen (AK 3); `ModelPicker.tsx` um `onPreselect(choice, effort)` ergänzen, das ohne Schließen anwendet, und in `Composer`, `NewSession`, `StationModelChip` verdrahten (AK 4). Der Dialog liegt über dem Menü; das Menü darf ihn nicht durch Klick außerhalb schließen.
-- [ ] `choiceParts` in `agentChoice.ts` bekommt den Modellnamen (AK 5).
-- [ ] `ModelProvidersRow.tsx`: AK 6, Schlüsselprüfung samt `KEY_STATUS`-Texten aus dem alten Dialog übernehmen.
-- [ ] `src/features/settings/ModelCatalogDialog.tsx` und CSS löschen; `settingsCatalog.ts` anpassen (Suchbegriffe „Standardmodell“, „Modellsuche“).
-- [ ] Zustand beim Wechsel des Anbieters über `key` zurücksetzen, kein `setState` direkt im Effekt-Rumpf.
-- [ ] `scripts/check.ps1` grün, Code-Map, Glossar („Standardmodell“), Commit, `scripts/phase-done.ps1 … -Phase 4`.
+- [x] `src/lib/modelCatalog.ts`: reine Funktionen für Suche, Sortierung (Günstigste: Eingabe- plus Ausgabepreis, ohne Preis ans Ende), Filter und Familien (Präfix der Kennung nach Abzug von `e2ee-`, Liste wie im Entwurf, Rest „Weitere“).
+- [x] `src/components/ModelCatalogDialog.tsx` + `.css` (BEM): Props `providerId`, `purpose: 'session' | 'settings'`, `selectedModelId`, `onChoose(model)`, `onClose`; baut auf `useProviderCatalog` auf, Neu laden mit `refresh: true`. Unter 300 Zeilen je Datei halten, Zeile und Filterleiste als eigene Komponenten.
+- [x] `ModelPickerCloudPanel.tsx` neu aufbauen (AK 3); `ModelPicker.tsx` um `onPreselect(choice, effort)` ergänzen, das ohne Schließen anwendet, und in `Composer`, `NewSession`, `StationModelChip` verdrahten (AK 4). Der Dialog liegt über dem Menü; das Menü darf ihn nicht durch Klick außerhalb schließen.
+- [x] `choiceParts` in `agentChoice.ts` bekommt den Modellnamen (AK 5).
+- [x] `ModelProvidersRow.tsx`: AK 6, Schlüsselprüfung samt `KEY_STATUS`-Texten aus dem alten Dialog übernehmen.
+- [x] `src/features/settings/ModelCatalogDialog.tsx` und CSS löschen; `settingsCatalog.ts` anpassen (Suchbegriffe „Standardmodell“, „Modellsuche“).
+- [x] Zustand beim Wechsel des Anbieters über `key` zurücksetzen, kein `setState` direkt im Effekt-Rumpf.
+- [x] `scripts/check.ps1` grün, Code-Map, Glossar („Standardmodell“), Commit, `scripts/phase-done.ps1 … -Phase 4`.
 
 ## Report-Back
+
+- **Modellsuche.** Der Dialog durchsucht Name, Kennung und Beschreibung, sortiert nach Aktualität, Preis, Kontext oder Name und kombiniert Familienwahl und sechs Filter. Er zeigt zunächst bis zu 40 Modelle, klappt Preis- und Fähigkeitsdetails auf und bietet bei Ladefehlern einen erneuten Abruf. Modelle ohne Werkzeuge, Offline-Modelle und Modelle aus einer älteren Anbieterkonfiguration bleiben sichtbar und sind für die Auswahl gesperrt.
+- **Cloud und Einstellungen.** Der Cloud-Reiter zeigt das Standardmodell und bis zu drei zuletzt benutzte Modelle. In der Eingabeleiste, beim Anlegen einer Session und in der Stationskarte wählt der Klick auf „Cloud“ bei freier Betriebsart ein nutzbares Standardmodell vor. Die Anbieterkarte verwaltet das Standardmodell und zeigt die Venice-Schlüsselprüfung. Chips zeigen den Katalognamen mit Fallback auf die Kennung.
+- **Entwurfsabgleich.** Kopf, Werkzeugleiste, Filter, Modellzeilen und Anbieterkarte wurden gegen `artifacts/entwurf.html` und `artifacts/template.html` abgeglichen. Der Dialog ist bis zu 900 px breit und 720 px hoch, ersetzt die Familienleiste ab 900 px abwärts durch ein Auswahlfeld und wird ab 600 px abwärts zum Blatt. Esc schließt den obersten Dialog und gibt den Fokus an den Auslöser zurück. Die Preiserklärung bleibt unterhalb der Liste erreichbar.
+- **Prüfung.** `scripts/check.ps1` endete nach der letzten Codeänderung mit `exit 0`. `git diff --check` meldete keine Leerraumfehler.
+- **Commit.** `7b255639` enthält die Umsetzung und ist auf `origin/main` gepusht.
+- **Offen.** 🟡 Die Darstellung in der laufenden Desktop-App und der Live-Abruf gegen Venice sind ungeprüft.
