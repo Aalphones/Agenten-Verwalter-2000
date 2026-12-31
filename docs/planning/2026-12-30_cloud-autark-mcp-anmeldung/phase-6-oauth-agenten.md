@@ -21,15 +21,22 @@ Lesen: `src-tauri/src/translator/mcp.rs`, `src-tauri/src/{codex,gemini}/mcp.rs`,
 
 ## Checkliste
 
-- [ ] `translator/mcp.rs` `McpStatus::load`: den Header nach dem Laden in die `ServerConfig` einsetzen (dann greifen `codex_entry`, Gemini-Einträge und `redacted` unverändert).
-- [ ] `sessions/registry/mcp.rs` `mcp_fingerprint`: bei `with_off_lists` zusätzlich `oauth::stamp(url)` je eingeschaltetem HTTP-Server einrechnen (`LoadedConfig::http_urls()`).
-- [ ] AK 8: `mcp_config()` vergleicht mit derselben Berechnung, mit der der Prozess gestartet wurde (`with_off_lists` nach `state.process_mode.translator()`); dafür den Modus unter der Sperre lesen, dann entsperren, rechnen, erneut sperren. Ohne Erneuern von Token (dort nur `issued_at` lesen).
-- [ ] `reconnect_mcp`: bei `process_mode == Gemini` `process_mcp_fingerprint = Some(0)` setzen, `mcp://changed` senden, `true`.
-- [ ] `mcp/model.rs` und `config_files.rs`: Typen aus dem Kontrakt, `auth` (Header `Authorization` → `token`; `oauth`-Feld oder vorhandene Anmeldung → `oauth`; sonst `none`), `login` aus `oauth::state`, Schreiben des `oauth`-Felds (AK 7).
-- [ ] `mcp/probe.rs`: `needs_login`.
-- [ ] `commands/mcp.rs`, `lib.rs`: die vier Befehle; `mcp_login` in `spawn_blocking`, Adresse öffnen wie bei `outbox.open_urls` (Öffner-Plugin), Abbruch-Flag im verwalteten Zustand.
-- [ ] `mcp_claude_login`: Programm über `find_claude()` (fehlt es → `claudeNotFound`), unter Windows `creation_flags(CREATE_NEW_CONSOLE)`, Warten in eigenem Thread.
-- [ ] Prüfen: in einem Ordner unter dem Scratchpad mit gesetzter Umgebungsvariable `CLAUDE_CONFIG_DIR` einen Eintrag mit allen drei `oauth`-Feldern anlegen und `claude mcp get <name>` ausführen; Ergebnis im Report-Back. Die echte Konfiguration bleibt unberührt.
-- [ ] `pnpm bindings`, `scripts/check.ps1` grün, Code-Map, Commit, `scripts/phase-done.ps1 … -Phase 6`.
+- [x] `translator/mcp.rs` `McpStatus::load`: den Header nach dem Laden in die `ServerConfig` einsetzen (dann greifen `codex_entry`, Gemini-Einträge und `redacted` unverändert).
+- [x] `sessions/registry/mcp.rs` `mcp_fingerprint`: bei `with_off_lists` zusätzlich `oauth::stamp(url)` je eingeschaltetem HTTP-Server einrechnen (`LoadedConfig::http_urls()`).
+- [x] AK 8: `mcp_config()` vergleicht mit derselben Berechnung, mit der der Prozess gestartet wurde (`with_off_lists` nach `state.process_mode.translator()`); dafür den Modus unter der Sperre lesen, dann entsperren, rechnen, erneut sperren. Ohne Erneuern von Token (dort nur `issued_at` lesen).
+- [x] `reconnect_mcp`: bei `process_mode == Gemini` `process_mcp_fingerprint = Some(0)` setzen, `mcp://changed` senden, `true`.
+- [x] `mcp/model.rs` und `config_files.rs`: Typen aus dem Kontrakt, `auth` (Header `Authorization` → `token`; `oauth`-Feld oder vorhandene Anmeldung → `oauth`; sonst `none`), `login` aus `oauth::state`, Schreiben des `oauth`-Felds (AK 7).
+- [x] `mcp/probe.rs`: `needs_login`.
+- [x] `commands/mcp.rs`, `lib.rs`: die vier Befehle; `mcp_login` in `spawn_blocking`, Adresse öffnen wie bei `outbox.open_urls` (Öffner-Plugin), Abbruch-Flag im verwalteten Zustand.
+- [x] `mcp_claude_login`: Programm über `find_claude()` (fehlt es → `claudeNotFound`), unter Windows `creation_flags(CREATE_NEW_CONSOLE)`, Warten in eigenem Thread.
+- [x] Prüfen: in einem Ordner unter dem Scratchpad mit gesetzter Umgebungsvariable `CLAUDE_CONFIG_DIR` einen Eintrag mit allen drei `oauth`-Feldern anlegen und `claude mcp get <name>` ausführen; Ergebnis im Report-Back. Die echte Konfiguration bleibt unberührt.
+- [x] `pnpm bindings`, `scripts/check.ps1` grün, Code-Map, Commit, `scripts/phase-done.ps1 … -Phase 6`.
 
 ## Report-Back
+
+- Codex und Gemini bekommen gespeicherte Bearer-Token beim Prozessstart für eingeschaltete HTTP-Server ohne eigenen Authorization-Header. Der Verwalter prüft vor dem Senden, ob Token zu erneuern sind. Nach einer Änderung startet der ruhende Prozess neu. Die Konfigurationsansicht vergleicht denselben Stand ohne Token-Erneuerung. Bei Gemini merkt „Neu verbinden“ einen Neustart vor.
+- Die vier Tauri-Befehle und ihre TypeScript-Aufrufe sind vorhanden. Die gemeinsame Anmeldung läuft einzeln und abbrechbar im Hintergrund. Laufende Autark-Prozesse verbinden bereits geladene Server mit derselben Adresse nach dem An- oder Abmelden neu. Claude nutzt seine Steueranfrage oder ein separates Konsolenfenster.
+- Ein gespeicherter OAuth-Eintrag erhält die gesetzten Felder `clientId`, `callbackPort` und `scopes`. Unbekannte Felder bleiben beim Bearbeiten erhalten. Der Verbindungstest meldet, wenn eine Anmeldung nötig ist.
+- `pnpm bindings` und `scripts/check.ps1` bestanden. Die Prüfkette meldete `exit 0`. Claude Code 2.1.358 akzeptierte in einem isolierten Ordner mit eigenem `CLAUDE_CONFIG_DIR` einen HTTP-Eintrag mit allen drei Feldern. `claude mcp get oauth-phase-six` endete mit Exit-Code 0 und zeigte Client-ID und Rückruf-Port an. Ob Claude den Wert von `scopes` bei der Anmeldung verwendet, bleibt ungeprüft.
+- Umsetzung und Referenzdokumentation stehen in `45656c39` auf `origin/main`.
+- 🟡 Anmeldung mit echtem Konto und Neustarts wurden in der laufenden App nicht erprobt. Phase 7 bindet die Aktionen im Dialog ein.
