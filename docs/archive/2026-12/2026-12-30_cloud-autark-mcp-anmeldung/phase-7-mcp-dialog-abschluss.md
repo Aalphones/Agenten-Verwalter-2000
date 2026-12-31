@@ -20,12 +20,18 @@ Lesen: `src/features/mcp/` (`McpDialog`, `McpServerRow`, `McpServerDetails`, `Mc
 
 ## Checkliste
 
-- [ ] `mcpFormState.ts` / `McpServerForm.tsx`: `authKind` aus `entry.auth`, AK 1; die Warnung `putsSecretIntoRepository` gilt auch für das Token-Feld.
-- [ ] `useSessionMcp.ts`: `login`, `cancelLogin`, `logout`, `claudeLogin`, `refreshTools` (Ergebnis und Zeitpunkt je Server nur im Speicher des Dialogs).
-- [ ] `McpServerRow.tsx`, `McpServerDetails.tsx`, `McpToolInspect.tsx`, `McpDialog.tsx`: AK 2–5. Neue Teile als eigene Komponente (`McpAuthBlock.tsx` + CSS) statt die vorhandenen Dateien weiter wachsen zu lassen.
-- [ ] `scripts/check.ps1` grün, Code-Map, Glossar („Anmeldung“), Commit, `scripts/phase-done.ps1 … -Phase 7`.
-- [ ] Finale Abnahmekriterien der README einzeln am Code abgleichen; Abschnitte Summary, Files touched, Commits, Deviations, Follow-ups füllen; offene FINDINGS klären.
-- [ ] Plan nach `docs/archive/2026-12/` verschieben, `STATE.md` nachziehen, committen.
-- [ ] Release: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.11.0`.
+- [x] `mcpFormState.ts` / `McpServerForm.tsx`: `authKind` aus `entry.auth`, AK 1; die Warnung `putsSecretIntoRepository` gilt auch für das Token-Feld.
+- [x] `useSessionMcp.ts`: `login`, `cancelLogin`, `logout`, `claudeLogin`, `refreshTools` (Ergebnis und Zeitpunkt je Server nur im Speicher des Dialogs).
+- [x] `McpServerRow.tsx`, `McpServerDetails.tsx`, `McpToolInspect.tsx`, `McpDialog.tsx`: AK 2–5. Neue Teile als eigene Komponente (`McpAuthBlock.tsx` + CSS) statt die vorhandenen Dateien weiter wachsen zu lassen.
+- [x] `scripts/check.ps1` grün, Code-Map, Glossar („Anmeldung“), Commit, `scripts/phase-done.ps1 … -Phase 7`.
+- [x] Finale Abnahmekriterien der README einzeln am Code abgleichen; Abschnitte Summary, Files touched, Commits, Deviations, Follow-ups füllen; offene FINDINGS klären.
+- [x] Plan nach `docs/archive/2026-12/` verschieben, `STATE.md` nachziehen, committen.
+- [x] Release: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 1.11.0`.
 
 ## Report-Back
+
+- **Umsetzung:** Das HTTP-Formular erfasst Token und OAuth-Einstellungen. Nach dem Speichern startet die Browser-Anmeldung in der aufgeklappten Zeile. Dort stehen Abbruch, Abmeldung und die separate Claude-Anmeldung. Eine direkte Probe meldet Verbindungsstand und Werkzeugliste auch bei ruhendem Agenten.
+- **Abgleich:** Die Oberfläche wurde am verbindlichen Entwurf im Code abgeglichen. Der Abschlussabgleich aller sieben Kriterien steht in der Plan-README. Ein Authentifizierungsfehler mit einem expliziten Header liefert einen Header-Fehler, damit der Dialog für abgelehnte statische Token keinen OAuth-Ersatz anbietet.
+- **Prüfung:** `scripts/check.ps1` meldete `exit 0` nach Formatierung, Lint, Typecheck, Build, rustfmt und Clippy. Der Probelauf von `scripts/release.ps1 -Version 1.11.0 -DryRun` lief mit Exit-Code 0.
+- **Commit:** `fb68fe79` enthält den MCP-Dialog, Core-Anpassungen, Code-Map und Glossar.
+- **Offen im Betrieb:** 🟡 Sichtprüfung in der laufenden App und OAuth mit einem echten Konto stehen aus. Statische Klartext-Token folgen der Vorgabe für Konfigurations-Header. Der Dialog maskiert gespeicherte Werte und warnt bei einer geteilten Repository-Datei.
