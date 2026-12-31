@@ -6,6 +6,7 @@ pub(crate) struct ProviderRow {
     pub base_url: String,
     pub credential_ref: Option<String>,
     pub revision: u32,
+    pub default_model_id: Option<String>,
 }
 
 fn provider(row: &Row<'_>) -> rusqlite::Result<ProviderRow> {
@@ -15,13 +16,14 @@ fn provider(row: &Row<'_>) -> rusqlite::Result<ProviderRow> {
         base_url: row.get(2)?,
         credential_ref: row.get(3)?,
         revision: row.get(4)?,
+        default_model_id: row.get(5)?,
     })
 }
 
 pub(crate) fn list(connection: &Connection) -> rusqlite::Result<Vec<ProviderRow>> {
     connection
         .prepare(
-            "SELECT id, name, base_url, credential_ref, revision FROM model_providers
+            "SELECT id, name, base_url, credential_ref, revision, default_model_id FROM model_providers
              WHERE deleted_at IS NULL ORDER BY name, id",
         )?
         .query_map([], provider)?
@@ -31,7 +33,7 @@ pub(crate) fn list(connection: &Connection) -> rusqlite::Result<Vec<ProviderRow>
 pub(crate) fn active(connection: &Connection, id: &str) -> rusqlite::Result<Option<ProviderRow>> {
     connection
         .query_row(
-            "SELECT id, name, base_url, credential_ref, revision FROM model_providers
+            "SELECT id, name, base_url, credential_ref, revision, default_model_id FROM model_providers
              WHERE id = ?1 AND deleted_at IS NULL",
             [id],
             provider,
@@ -68,6 +70,18 @@ pub(crate) fn update(connection: &Connection, row: &ProviderRow) -> rusqlite::Re
         params![row.id, row.name, row.credential_ref],
     )?;
     Ok(())
+}
+
+pub(crate) fn set_default_model(
+    connection: &Connection,
+    id: &str,
+    model_id: Option<&str>,
+) -> rusqlite::Result<usize> {
+    connection.execute(
+        "UPDATE model_providers SET default_model_id = ?2
+         WHERE id = ?1 AND deleted_at IS NULL",
+        params![id, model_id],
+    )
 }
 
 pub(crate) fn deactivate(connection: &Connection, row: &ProviderRow) -> rusqlite::Result<()> {

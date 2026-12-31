@@ -97,6 +97,31 @@ pub async fn providers_delete(
 }
 
 #[tauri::command]
+pub async fn providers_set_default_model(
+    app: AppHandle,
+    id: String,
+    model_id: Option<String>,
+) -> Result<(), ProviderError> {
+    run(app.clone(), move |providers, database| {
+        providers.set_default_model(database, &id, model_id.as_deref())
+    })
+    .await?;
+    let _ = app.emit("providers://changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn providers_recent_models(
+    app: AppHandle,
+    id: String,
+) -> Result<Vec<String>, ProviderError> {
+    run(app, move |providers, database| {
+        providers.recent_models(database, &id)
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn cloud_limits_get(app: AppHandle) -> Result<CloudLimits, BudgetError> {
     run_budget(app, cloud_costs::get).await
 }

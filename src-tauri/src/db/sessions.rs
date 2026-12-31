@@ -389,6 +389,24 @@ pub fn delete_for_project(connection: &Connection, project_id: &str) -> Result<(
     Ok(())
 }
 
+/// Bis zu drei verschiedene Cloud-Modelle dieses Anbieters, nach letzter Aktivität absteigend.
+pub fn recent_cloud_models(
+    connection: &Connection,
+    provider_id: &str,
+) -> Result<Vec<String>, CommandError> {
+    let mut statement = connection.prepare(
+        "SELECT cloud_model_id FROM sessions \
+         WHERE cloud_provider_id = ?1 AND cloud_model_id IS NOT NULL \
+         GROUP BY cloud_model_id \
+         ORDER BY MAX(last_activity_at) DESC, cloud_model_id ASC \
+         LIMIT 3",
+    )?;
+    let models = statement
+        .query_map(params![provider_id], |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
+    Ok(models)
+}
+
 /// Löscht die Zeile samt ihrer Chat-Einträge (`ON DELETE CASCADE`).
 pub fn delete(connection: &Connection, id: &str) -> Result<(), CommandError> {
     connection.execute("DELETE FROM sessions WHERE id = ?1", params![id])?;

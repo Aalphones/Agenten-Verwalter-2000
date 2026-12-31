@@ -45,10 +45,31 @@ const NON_TEXT_TYPES: &[&str] = &[
     "video",
 ];
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum ModelPrivacy {
+    Private,
+    Anonymized,
+}
+
 #[derive(Clone, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogModel {
     pub(super) id: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    privacy: Option<ModelPrivacy>,
+    #[serde(default)]
+    uncensored: bool,
+    #[serde(default)]
+    code: bool,
+    #[serde(default)]
+    created: Option<f64>,
+    #[serde(default)]
+    beta: bool,
     pub(crate) context_tokens: Option<u32>,
     pub(crate) max_output: Option<u32>,
     pub(crate) tools: Option<bool>,
@@ -495,7 +516,20 @@ fn parse_models(body: &Value, venice: bool, key: &str) -> Result<Vec<CatalogMode
         } else {
             &Value::Null
         };
+        let name = optional_text(&spec["name"], key)?;
+        let description = optional_text(&spec["description"], key)?;
+        let privacy = match spec["privacy"].as_str() {
+            Some("private") => Some(ModelPrivacy::Private),
+            Some("anonymized") => Some(ModelPrivacy::Anonymized),
+            _ => None,
+        };
+        let uncensored = spec["uncensored"].as_bool() == Some(true);
         let capabilities = &spec["capabilities"];
+        let code = capabilities["optimizedForCode"].as_bool() == Some(true);
+        let created = entry["created"]
+            .as_f64()
+            .filter(|value| value.is_finite() && *value > 0.0);
+        let beta = spec["betaModel"].as_bool() == Some(true);
         let reasoning_efforts = reasoning_efforts(capabilities);
         let default_reasoning_effort = reasoning_efforts.as_ref().and_then(|_| {
             let default = capabilities["defaultReasoningEffort"].as_str()?;
@@ -518,6 +552,13 @@ fn parse_models(body: &Value, venice: bool, key: &str) -> Result<Vec<CatalogMode
             |field: &str| flat_pricing.and_then(|fields| json_decimal(&fields.get(field)?["usd"]));
         models.push(CatalogModel {
             id: id.to_owned(),
+            name,
+            description,
+            privacy,
+            uncensored,
+            code,
+            created,
+            beta,
             context_tokens: positive_tokens(&spec["availableContextTokens"]),
             max_output: positive_tokens(&spec["maxCompletionTokens"]),
             tools: capabilities["supportsFunctionCalling"].as_bool(),
@@ -560,6 +601,17 @@ fn reasoning_efforts(capabilities: &Value) -> Option<Vec<Effort>> {
         })
         .collect();
     (!efforts.is_empty()).then_some(efforts)
+}
+
+fn optional_text(value: &Value, key: &str) -> Result<Option<String>, CatalogError> {
+    let Some(text) = value.as_str() else {
+        return Ok(None);
+    };
+    if text.contains(key) {
+        return Err(CatalogError::Schema);
+    }
+    let trimmed = text.trim();
+    Ok((!trimmed.is_empty()).then(|| trimmed.to_owned()))
 }
 
 fn positive_tokens(value: &Value) -> Option<u32> {

@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use crate::db::Database;
 use crate::db::model_providers::{self as rows, ProviderRow};
+use crate::db::sessions;
 use crate::diagnostics;
 
 #[derive(Serialize, TS)]
@@ -27,6 +28,7 @@ pub struct ModelProvider {
     base_url: String,
     has_key: bool,
     revision: u32,
+    default_model_id: Option<String>,
 }
 
 #[derive(Serialize, TS)]
@@ -149,6 +151,7 @@ impl ProviderService {
                     base_url: row.base_url,
                     has_key,
                     revision: row.revision,
+                    default_model_id: row.default_model_id,
                 })
             })
             .collect::<Result<_, ProviderError>>()?;
@@ -218,6 +221,7 @@ impl ProviderService {
                             base_url,
                             credential_ref: reference.clone(),
                             revision: 1,
+                            default_model_id: None,
                         },
                     )?;
                 }
@@ -251,6 +255,32 @@ impl ProviderService {
         })?;
         cleanup(database);
         Ok(())
+    }
+
+    pub fn set_default_model(
+        &self,
+        database: &Database,
+        id: &str,
+        model_id: Option<&str>,
+    ) -> Result<(), ProviderError> {
+        let _guard = self.lock()?;
+        let model_id = model_id.map(str::trim).filter(|model| !model.is_empty());
+        in_database(database, |connection| {
+            if rows::set_default_model(connection, id, model_id)? == 0 {
+                return Err(ProviderError::Conflict);
+            }
+            Ok(())
+        })
+    }
+
+    pub fn recent_models(
+        &self,
+        database: &Database,
+        id: &str,
+    ) -> Result<Vec<String>, ProviderError> {
+        in_database(database, |connection| {
+            sessions::recent_cloud_models(connection, id).map_err(|_| ProviderError::Database)
+        })
     }
 }
 

@@ -219,6 +219,8 @@ pub fn run() {
             commands::providers::providers_verify,
             commands::providers::providers_save,
             commands::providers::providers_delete,
+            commands::providers::providers_set_default_model,
+            commands::providers::providers_recent_models,
             commands::providers::cloud_limits_get,
             commands::providers::cloud_limits_set,
             commands::projects::project_create,
