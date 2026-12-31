@@ -14,6 +14,8 @@ pub mod codex_update;
 pub mod commands;
 pub mod consumption;
 pub mod context;
+#[cfg(windows)]
+mod credential_store;
 pub mod db;
 pub mod design;
 pub mod diagnostics;
