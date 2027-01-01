@@ -56,6 +56,7 @@ const GROUP_ORDER: readonly McpSourceKind[] = ['user', 'repository', 'workspace'
 const FILE_SCOPES: readonly string[] = ['user', 'project', 'local'];
 
 const FIXED_ORIGINS: Readonly<Record<string, string>> = {
+  chatgpt: 'ChatGPT-Verbindung',
   claudeai: 'claude.ai-Connector',
   enterprise: 'Organisation',
 };

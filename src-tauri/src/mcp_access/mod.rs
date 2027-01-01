@@ -5,6 +5,7 @@
 //! Getrennt vom Artefakt-Server: dessen Antworten tragen `Access-Control-Allow-Origin: *`, und
 //! die CSP der Artefakt-Seiten erreicht einen anderen Port nicht.
 pub mod http;
+mod knowledge;
 pub mod rpc;
 pub mod tools;
 
@@ -55,6 +56,7 @@ pub fn tool_sets() -> Vec<Box<dyn ToolSet>> {
         Box::new(ConsumptionTools),
         Box::new(DesignTools),
         Box::new(ImplementationTools),
+        Box::new(knowledge::KnowledgeTopics),
         Box::new(ReportTools),
         Box::new(SkinTools),
         Box::new(VaultTools),

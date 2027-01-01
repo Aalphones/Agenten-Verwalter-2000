@@ -129,6 +129,9 @@ Die Stufe einer Station liegt in `src-tauri/src/implementation/model.rs`. `src-t
 
 ## Wo was wohnt — Faustregeln
 
+- **ChatGPT-Verbindungen in `/mcp`** → `src-tauri/src/codex/session.rs` fragt die installierten Verbindungen und die MCP-Werkzeuge ab. `src-tauri/src/codex/mcp.rs` ordnet die Werkzeuge zu und gibt den Stand an `src/features/mcp/` weiter.
+- **Wissens-Topics in Codex** → `src-tauri/src/codex/instructions.rs` nennt den Leseweg. `src-tauri/src/mcp_access/knowledge.rs` liest über `knowledge_topic` die in der globalen `CLAUDE.md` benannten Dateien.
+
 - Braucht es Dateisystem, Git, einen Prozess oder die Datenbank? → Core, nie direkt aus React.
 - Überlebt der Wert einen App-Neustart? → SQLite über den Core, nicht Zustand.
 - Nur für die aktuelle Ansicht (aktive Session, gewählte Datei, offene Ansicht)? → `src/stores/<feature>.ts`.

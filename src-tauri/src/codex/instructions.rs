@@ -17,9 +17,7 @@ const QUESTION_TOOL_NOTE: &str = "# Asking the user\n\nWhere instructions mentio
 the user gets no answer dialog for it.";
 
 /// Die Anweisungsdateien nennen Werkzeuge von Claude Code (Read, Grep, Glob, Hooks), die Codex nicht
-/// hat. Der Satz zu `~/.claude/knowledge/` und der zu schreibenden Git-Befehlen stehen auf Proben mit
-/// `codex exec` (Wissensordner liegt hinter einer Junction auf ein Cloud-Laufwerk und wird in der
-/// Sandbox verweigert; `.git` ist schreibgeschützt).
+/// hat. Themen hinter der Junction liest der Verwalter über seinen MCP-Zugang.
 const TOOLS_NOTE: &str = "# Tools in this environment\n\n\
 You have a shell (Windows PowerShell) and apply_patch, but no Read, Grep or Glob tool. Where \
 instructions name Claude tools, translate them:\n\
@@ -31,9 +29,10 @@ print whole files over about 300 lines: read the headings or a line range first.
 the whole file.\n\
 - Edit / Write: apply_patch. Do not rewrite files through PowerShell (encoding, line endings).\n\
 - vault_get takes only paths that vault_search returned (`_vault/...`). Files under `~/.claude/skills/` \
-are plain files: read them with Get-Content. Some files under `~/.claude/knowledge/` may be \
-unreadable in this sandbox. If a read is denied, report it once and continue without that file; do \
-not retry or look for a workaround.\n\
+are plain files: read them with Get-Content. For a `knowledge/topics/` file named in the user's \
+global CLAUDE.md, use `mcp__verwalter__knowledge_topic` with the filename, including .md. Other \
+approved knowledge files can be read using the shell when accessible. If optional material is \
+unavailable, continue and mention the limitation only if it affects the result.\n\
 - Hooks of the user run only before shell commands and apply_patch, not before MCP calls, reads or \
 skills.\n\
 - Writing git commands (add, commit, push, checkout) can fail in the sandbox with \"Permission \

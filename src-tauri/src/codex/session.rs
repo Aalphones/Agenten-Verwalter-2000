@@ -31,6 +31,7 @@ use crate::translator::mcp::McpStatus;
 use crate::translator::rpc::{Incoming, RpcClient};
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
+const INSTALLED_APPS_TIMEOUT: Duration = Duration::from_secs(5);
 /// Steht statt eines Fehlersatzes, wenn Codex einen Turn ohne Begründung scheitern lässt.
 const UNKNOWN_FAILURE: &str = "Codex hat den Turn ohne Fehlermeldung abgebrochen.";
 const CODEX_CLOSED: &str = "Codex wurde beendet.";
@@ -135,8 +136,8 @@ struct Session {
     turn: Option<ActiveTurn>,
     approvals: Approvals,
     mcp: McpStatus,
-    /// Werkzeugnamen je Server aus `mcpServerStatus/list`; `None`: neu abfragen.
-    mcp_tool_names: Option<HashMap<String, Vec<String>>>,
+    /// Serverwerkzeuge und Verbindungen des ChatGPT-Kontos; `None`: neu abfragen.
+    mcp_inventory: Option<mcp::Inventory>,
     /// Hinweis, dass Hooks nicht greifen; erscheint mit dem ersten Turn einmal im Chat.
     hook_warning: Option<String>,
     /// Dateien eines `fileChange`-Elements nach Element-ID, bis sein Turn endet: die Freigabe-Anfrage
@@ -240,7 +241,7 @@ pub fn run(args: AgentArgs, exe: &Path) -> i32 {
         turn: None,
         approvals: Approvals::default(),
         mcp,
-        mcp_tool_names: None,
+        mcp_inventory: None,
         hook_warning,
         changed_files: HashMap::new(),
         plan_updates: 0,
@@ -421,9 +422,9 @@ impl Session {
                 None => self.reply_error(request_id, "Codex hat noch keine Token gezählt"),
             },
             Control::McpStatus => {
-                let tools = self.mcp_tools();
+                let reply = self.mcp_status();
                 self.output
-                    .line(&output::control_success(request_id, self.mcp.reply(&tools)));
+                    .line(&output::control_success(request_id, reply));
             }
             // Codex lädt alle Server neu, einzelne kann er nicht neu verbinden.
             Control::McpReconnect => match self.reload_mcp() {
@@ -439,29 +440,50 @@ impl Session {
         }
     }
 
-    /// Werkzeugnamen je Server von Codex; leer, wenn die Abfrage scheitert — die Liste ist Beiwerk.
-    /// Die Antwort ist über 1 MB groß (sie trägt die Schemas aller Werkzeuge), darum bleibt sie
-    /// im Speicher, bis ein Server seinen Stand meldet oder Codex neu lädt.
-    fn mcp_tools(&mut self) -> HashMap<String, Vec<String>> {
-        if let Some(cached) = &self.mcp_tool_names {
-            return cached.clone();
+    /// Die Tool-Schemas aus Codex können groß sein. Der Dialog erhält nur Namen und Status.
+    fn mcp_status(&mut self) -> Value {
+        if let Some(cached) = &self.mcp_inventory {
+            return cached.reply(&self.mcp);
         }
-        let params = json!({ "threadId": self.thread_id, "detail": "toolsAndAuthOnly" });
-        match self.rpc.call("mcpServerStatus/list", params, CALL_TIMEOUT) {
-            Ok(response) => {
-                let names = mcp::tools_by_server(&response);
-                self.mcp_tool_names = Some(names.clone());
-                names
+        let mut inventory = mcp::Inventory::default();
+        let mut cursors = HashSet::new();
+        let mut cursor: Option<String> = None;
+        let complete = loop {
+            let params = json!({
+                "threadId": self.thread_id, "detail": "toolsAndAuthOnly", "cursor": cursor,
+            });
+            let response = match self.rpc.call("mcpServerStatus/list", params, CALL_TIMEOUT) {
+                Ok(response) => response,
+                Err(error) => {
+                    eprintln!("MCP-Werkzeuge von Codex nicht lesbar: {error}");
+                    break false;
+                }
+            };
+            inventory.add_servers(&response);
+            let Some(next) = response.get("nextCursor").and_then(Value::as_str) else {
+                break true;
+            };
+            if !cursors.insert(next.to_owned()) {
+                break false;
             }
-            Err(error) => {
-                eprintln!("MCP-Werkzeuge von Codex nicht lesbar: {error}");
-                HashMap::new()
-            }
+            cursor = Some(next.to_owned());
+        };
+        if let Ok(apps) = self.rpc.call(
+            "app/installed",
+            json!({ "threadId": self.thread_id }),
+            INSTALLED_APPS_TIMEOUT,
+        ) {
+            inventory.set_apps(&apps);
         }
+        let reply = inventory.reply(&self.mcp);
+        if complete {
+            self.mcp_inventory = Some(inventory);
+        }
+        reply
     }
 
     fn reload_mcp(&mut self) -> Result<(), String> {
-        self.mcp_tool_names = None;
+        self.mcp_inventory = None;
         self.rpc
             .call("config/mcpServer/reload", json!({}), CALL_TIMEOUT)
             .map(|_: Value| ())
@@ -675,7 +697,11 @@ impl Session {
             && thread_id.is_none_or(|id: &str| id == self.thread_id)
         {
             mcp::apply_startup_status(&mut self.mcp, params);
-            self.mcp_tool_names = None;
+            self.mcp_inventory = None;
+            return;
+        }
+        if method == "app/list/updated" {
+            self.mcp_inventory = None;
             return;
         }
         // Nach der Anmeldung lädt Codex die Server neu, damit der angemeldete sich verbindet.
