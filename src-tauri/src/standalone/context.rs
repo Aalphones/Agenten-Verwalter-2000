@@ -73,13 +73,18 @@ impl ContextMeasure {
     }
 }
 
+/// Geschätzter Werkzeuganteil einer tatsächlich zusammengestellten Anfrage.
+pub fn tool_tokens(tools: &[Value]) -> u32 {
+    estimated_tokens(Value::Array(tools.to_vec()).to_string().chars().count())
+}
+
 /// Antwort auf `get_context_usage`, im Format, das `agents/claude/stats.rs` liest. `messages` ist
 /// der Verlauf ohne Systemprompt.
 pub fn usage_report(
     model: &str,
     context_window: u32,
     prompt: &SystemPrompt,
-    tools: &[Value],
+    tools_tokens: u32,
     messages: &[Value],
 ) -> Value {
     let memory_tokens: u32 = prompt
@@ -87,7 +92,6 @@ pub fn usage_report(
         .iter()
         .map(|file: &MemoryFile| file.tokens)
         .sum();
-    let tools_tokens = estimated_tokens(Value::Array(tools.to_vec()).to_string().chars().count());
     let used = [
         ("System prompt", prompt.base_tokens()),
         ("System tools", tools_tokens),

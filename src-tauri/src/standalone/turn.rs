@@ -23,7 +23,10 @@ use super::content;
 use super::context::{self, ContextMeasure};
 use super::hooks::{HookCall, HookVerdict, Hooks};
 use super::llm::{self, ChatRequest, Completion, LlmError, Target, ToolCall};
-use super::mcp::{McpAccess, McpServers, is_mcp_tool};
+use super::mcp::{
+    McpAccess, McpServers, is_mcp_tool,
+    window::{SEARCH_TOOL, ToolWindow},
+};
 use super::output::{self, Output};
 use super::paths::{self, Access};
 use super::permissions::{self, Decision};
@@ -61,6 +64,8 @@ pub struct Shared {
     pub tasks: Arc<Tasks>,
     pub subagents: Subagents,
     pub mcp: Arc<McpServers>,
+    /// Werkzeuganteil der jüngsten Hauptagent-Anfrage, für die Kontextanzeige.
+    pub main_tool_tokens: Mutex<Option<u32>>,
 }
 
 /// Rückfragen, auf deren Antwort gerade ein Thread wartet, nach Request-ID.
@@ -114,6 +119,7 @@ pub struct TurnJob {
     /// Die eingebauten Werkzeuge; die MCP-Werkzeuge kommen je Anfrage frisch dazu.
     pub tools: Vec<Value>,
     pub mcp_access: McpAccess,
+    pub tool_window: ToolWindow,
     pub context: Arc<Mutex<ToolContext>>,
     pub cancel: Arc<AtomicBool>,
 }
@@ -307,10 +313,28 @@ fn add_task_notes(job: &mut TurnJob) {
     job.notify(TurnEvent::Messages(vec![reminder]));
 }
 
-fn ask_model(job: &TurnJob) -> Result<Completion, Outcome> {
+fn ask_model(job: &mut TurnJob) -> Result<Completion, Outcome> {
     // Neu je Anfrage: ein MCP-Server, der erst während des Turns verbunden ist, zählt sofort.
-    let mut tools = job.tools.clone();
-    tools.extend(job.mcp_access.definitions(&job.shared.mcp));
+    let (mcp, essential) = job.mcp_access.catalog(&job.shared.mcp);
+    let policy = job.shared.target.tool_policy().map_err(Outcome::Failed)?;
+    let available = job.tools.len() + mcp.len();
+    let tools = job
+        .tool_window
+        .prepare(job.tools.clone(), mcp, &job.messages, policy, &essential)
+        .map_err(Outcome::Failed)?;
+    if let Some(limit) = policy.max_tools {
+        eprintln!(
+            "Autark-Werkzeuge: {} für Anfrage, {} verfügbar (inkl. eingebaute), Grenze {limit}",
+            tools.len(),
+            available
+        );
+    }
+    if policy.max_tools.is_some() && job.is_main() {
+        *job.shared
+            .main_tool_tokens
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(context::tool_tokens(&tools));
+    }
     let request = ChatRequest {
         target: &job.shared.target,
         model: &job.model,
@@ -384,7 +408,7 @@ fn assistant_blocks(completion: &Completion, calls: &[ParsedCall]) -> Vec<Value>
 /// jeder noch offene Aufruf ein Ergebnis „unterbrochen“ — ein `tool_calls` ohne alle Ergebnisse
 /// direkt dahinter lehnt die Chat-Vorlage beim nächsten Start ab. Gelesene Bilder folgen hinter
 /// allen Ergebnissen als Benutzer-Nachricht: Werkzeug-Nachrichten tragen keine Bilder.
-fn run_tools(job: &TurnJob, answer: Value, calls: &[ParsedCall]) -> Vec<Value> {
+fn run_tools(job: &mut TurnJob, answer: Value, calls: &[ParsedCall]) -> Vec<Value> {
     let mut messages: Vec<Value> = vec![answer];
     let mut result_blocks: Vec<Value> = Vec::with_capacity(calls.len());
     let mut images: Vec<ToolImage> = Vec::new();
@@ -426,7 +450,7 @@ fn run_tools(job: &TurnJob, answer: Value, calls: &[ParsedCall]) -> Vec<Value> {
     messages
 }
 
-fn run_tool(job: &TurnJob, call: &ParsedCall) -> ToolOutput {
+fn run_tool(job: &mut TurnJob, call: &ParsedCall) -> ToolOutput {
     if job.cancel.load(Ordering::SeqCst) {
         return refused(INTERRUPTED);
     }
@@ -467,6 +491,13 @@ fn run_tool(job: &TurnJob, call: &ParsedCall) -> ToolOutput {
             return refused(NESTED_AGENT_DENIAL);
         }
         return subagent::run(job, &input, &call.id);
+    }
+    if call.name == SEARCH_TOOL {
+        if !job.tool_window.is_active() || matches!(job.mcp_access, McpAccess::None) {
+            return refused("MCP-Werkzeugsuche nicht verfügbar.");
+        }
+        let tools = job.mcp_access.definitions(&job.shared.mcp);
+        return ToolOutput::from_result(job.tool_window.search(&tools, &input));
     }
     // Ohne den Werkzeug-Kontext: ein langer MCP-Aufruf soll ihn nicht sperren.
     if is_mcp_tool(&call.name) {

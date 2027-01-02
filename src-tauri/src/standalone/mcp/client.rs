@@ -50,6 +50,7 @@ pub struct McpTool {
     pub name: String,
     pub description: String,
     pub input_schema: Value,
+    pub always_load: bool,
 }
 
 pub struct McpClient {
@@ -226,6 +227,10 @@ fn parse_tool(raw: &Value) -> Option<McpTool> {
             .unwrap_or_default()
             .to_owned(),
         input_schema: raw.get("inputSchema").cloned().unwrap_or(Value::Null),
+        always_load: raw
+            .pointer("/_meta/anthropic~1alwaysLoad")
+            .and_then(Value::as_bool)
+            == Some(true),
     })
 }
 

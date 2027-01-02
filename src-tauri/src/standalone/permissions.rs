@@ -1,7 +1,7 @@
 //! Rechte je Werkzeug und Modus (ADR 017): was ohne Rückfrage läuft, was der Benutzer erlauben
 //! muss und was abgelehnt wird. Einen Sicherheits-Klassifizierer wie Claude im Modus Auto gibt es
 //! nicht — dort laufen Befehle ungefragt.
-use super::mcp::is_mcp_tool;
+use super::mcp::{is_mcp_tool, window::SEARCH_TOOL};
 use super::paths::Access;
 use super::tools::{
     AGENT_TOOL, ASK_USER_TOOL, BASH_TOOL, EDIT_TOOL, GLOB_TOOL, GREP_TOOL, POWERSHELL_TOOL,
@@ -35,9 +35,8 @@ pub fn decide(tool: &str, mode: Mode, access: Option<Access>) -> Decision {
     }
     match tool {
         // `TaskStop` beendet nur, was das Modell selbst im Hintergrund gestartet hat.
-        READ_TOOL | GLOB_TOOL | GREP_TOOL | TODO_TOOL | SKILL_TOOL | TASK_STOP_TOOL => {
-            Decision::Allow
-        }
+        READ_TOOL | GLOB_TOOL | GREP_TOOL | TODO_TOOL | SKILL_TOOL | TASK_STOP_TOOL
+        | SEARCH_TOOL => Decision::Allow,
         WRITE_TOOL | EDIT_TOOL => match mode {
             Mode::Manual => Decision::Ask,
             Mode::Edit | Mode::Auto => Decision::Allow,

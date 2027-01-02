@@ -82,6 +82,7 @@ pub fn run(parent: &TurnJob, input: &Value, tool_use_id: &str) -> ToolOutput {
         ],
         tools: allowed_tools(&shared.subagents.tools, &assignment.definition),
         mcp_access: mcp_access(&assignment.definition),
+        tool_window: Default::default(),
         context: Arc::new(Mutex::new(context)),
         cancel: Arc::clone(&cancel),
     };

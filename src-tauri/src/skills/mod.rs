@@ -4,6 +4,7 @@ pub mod builtin;
 pub mod bundled;
 pub mod frontmatter;
 pub mod model;
+pub mod portable;
 
 use std::fs::{self, File};
 use std::io::Read;
@@ -109,38 +110,29 @@ pub fn skills_dir(root: &Path) -> PathBuf {
 /// Jeder Unterordner von `<root>\.claude\skills` mit einer `SKILL.md`, nach Name sortiert; dazu
 /// der Pfad der `SKILL.md`.
 fn skills_in(root: &Path, origin: &SkillOrigin) -> Vec<(SkillInfo, PathBuf)> {
-    let Ok(entries) = fs::read_dir(skills_dir(root)) else {
-        return Vec::new();
-    };
-    let mut found: Vec<(SkillInfo, PathBuf)> = Vec::new();
-    for entry in entries.flatten() {
-        let skill_file: PathBuf = entry.path().join(SKILL_FILE);
-        let Some(text) = read_head(&skill_file) else {
-            continue;
-        };
-        let (values, _) = frontmatter::parse(&text);
-        let name: String = values
-            .get("name")
-            .filter(|value: &&String| !value.is_empty())
-            .cloned()
-            .unwrap_or_else(|| entry.file_name().to_string_lossy().into_owned());
-        let description: String = values.get("description").cloned().unwrap_or_default();
-        let info = SkillInfo {
-            name,
-            description: shorten(&description),
-            kind: SkillKind::Skill,
-            origin: origin.clone(),
-        };
-        found.push((info, skill_file));
-    }
-    sort_by_name(&mut found);
-    found
+    portable::claude_entries(root, origin)
 }
 
 /// Jede `*.md` direkt in `<root>\.claude\commands` (keine Unterordner), nach Name sortiert; dazu
 /// der Pfad der Datei.
 fn commands_in(root: &Path, origin: &SkillOrigin) -> Vec<(SkillInfo, PathBuf)> {
-    let Ok(entries) = fs::read_dir(root.join(CLAUDE_DIR).join(COMMANDS_DIR)) else {
+    if root.as_os_str().is_empty() {
+        return Vec::new();
+    }
+    let dir = root.join(CLAUDE_DIR).join(COMMANDS_DIR);
+    let Ok(boundary) = fs::canonicalize(&dir) else {
+        return Vec::new();
+    };
+    if *origin != SkillOrigin::User
+        && !fs::canonicalize(root).is_ok_and(|base| portable::inside(&boundary, &base))
+    {
+        eprintln!(
+            "Befehlsordner außerhalb des Projekts nicht gelesen: {}",
+            dir.display()
+        );
+        return Vec::new();
+    }
+    let Ok(entries) = fs::read_dir(&dir) else {
         return Vec::new();
     };
     let mut found: Vec<(SkillInfo, PathBuf)> = Vec::new();
@@ -158,7 +150,17 @@ fn commands_in(root: &Path, origin: &SkillOrigin) -> Vec<(SkillInfo, PathBuf)> {
         else {
             continue;
         };
-        let Some(text) = read_head(&file) else {
+        let Ok(resolved) = fs::canonicalize(&file) else {
+            continue;
+        };
+        if !portable::inside(&resolved, &boundary) {
+            eprintln!(
+                "Befehl außerhalb der freigegebenen Befehlswurzel nicht gelesen: {}",
+                file.display()
+            );
+            continue;
+        }
+        let Some(text) = read_head(&resolved) else {
             continue;
         };
         let (values, body) = frontmatter::parse(&text);

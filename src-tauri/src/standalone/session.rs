@@ -223,6 +223,7 @@ pub fn run(args: AgentArgs) -> i32 {
             inbox: input_sender,
         },
         mcp: mcp_servers,
+        main_tool_tokens: Mutex::new(None),
     };
     // Nur für getippte Aufrufe: im Arbeitsordner liegen die mitgelieferten Skills, die weder das
     // Werkzeug `Skill` noch der Systemprompt dem Modell anbieten.
@@ -432,15 +433,44 @@ impl Session {
                 }
             }
             "get_context_usage" => {
-                let mut tools = self.tools.clone();
-                tools.extend(self.mcp_access.definitions(&self.shared.mcp));
+                let policy = match self.shared.target.tool_policy() {
+                    Ok(policy) => policy,
+                    Err(error) => {
+                        self.reply_error(request_id, &error);
+                        return;
+                    }
+                };
+                let latest = *self
+                    .shared
+                    .main_tool_tokens
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                let tool_tokens =
+                    if let Some(tokens) = latest.filter(|_| policy.max_tools.is_some()) {
+                        tokens
+                    } else {
+                        let (mcp, essential) = self.mcp_access.catalog(&self.shared.mcp);
+                        match mcp::window::ToolWindow::default().prepare(
+                            self.tools.clone(),
+                            mcp,
+                            &self.request_messages(),
+                            policy,
+                            &essential,
+                        ) {
+                            Ok(tools) => context::tool_tokens(&tools),
+                            Err(error) => {
+                                self.reply_error(request_id, &error);
+                                return;
+                            }
+                        }
+                    };
                 self.shared.output.line(&output::control_success(
                     request_id,
                     context::usage_report(
                         &self.model,
                         self.shared.context_window,
                         &self.system_prompt,
-                        &tools,
+                        tool_tokens,
                         &self.transcript.messages,
                     ),
                 ));
@@ -640,6 +670,7 @@ impl Session {
             messages: self.request_messages(),
             tools: self.tools.clone(),
             mcp_access: self.mcp_access.clone(),
+            tool_window: Default::default(),
             context: Arc::clone(&self.tool_context),
             cancel: Arc::clone(&cancel),
         };

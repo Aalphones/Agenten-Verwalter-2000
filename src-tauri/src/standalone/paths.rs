@@ -47,8 +47,8 @@ impl Roots {
         );
         writable.push(resolve(cwd, &scratchpad.to_string_lossy()));
         let readonly: Vec<PathBuf> = home_dir()
-            .map(|home: PathBuf| home.join(CLAUDE_DIR))
             .into_iter()
+            .flat_map(|home: PathBuf| [home.join(CLAUDE_DIR), home.join(".agents/skills")])
             .collect();
         Roots {
             writable,

@@ -149,7 +149,14 @@ pub fn menu_entries(
     roots: &[(String, PathBuf)],
     mode: OperatingMode,
 ) -> Vec<SkillInfo> {
-    let mut files: Vec<SkillInfo> = super::collect(home, roots);
+    let mut files: Vec<SkillInfo> = if mode == OperatingMode::Standalone {
+        super::portable::invocation_catalog(home, roots)
+            .into_iter()
+            .map(|(skill, _)| skill)
+            .collect()
+    } else {
+        super::collect(home, roots)
+    };
     let mut delivered: Vec<SkillInfo> = bundled::missing(&files);
     let mut builtins: Vec<String> = names_for(database, mode);
     match mode {

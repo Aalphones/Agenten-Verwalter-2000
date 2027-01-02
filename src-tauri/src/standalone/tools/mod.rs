@@ -296,14 +296,16 @@ fn base_definitions() -> Vec<Value> {
         ),
         function(
             SKILL_TOOL,
-            "Loads a skill: detailed instructions for a kind of task. Call it when the description \
-             of a skill in the system prompt matches the task, then follow the returned text. \
-             args is passed to the skill as its arguments.",
+            "Search authorized skill names/descriptions using query (empty lists all), with pages of 25 and offset. \
+             Search reads metadata only. To load detailed instructions, use the exact skill name, without query. \
+             args is passed to the skill as its arguments. Follow returned instructions.",
             json!({
-                "skill": { "type": "string", "description": "Name of the skill, as listed in the system prompt" },
+                "skill": { "type": "string", "description": "Exact name of the skill to load" },
                 "args": { "type": "string", "description": "Arguments for the skill, if it takes any" },
+                "query": { "type": "string", "description": "Search name and description, or empty string to list all authorized skills" },
+                "offset": { "type": "integer", "minimum": 0, "description": "Zero-based search page offset (default 0)" },
             }),
-            &["skill"],
+            &[],
         ),
         function(
             TASK_STOP_TOOL,

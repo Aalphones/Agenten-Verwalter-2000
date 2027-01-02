@@ -117,6 +117,7 @@ pub(crate) struct CloudConnection {
     providers: ProviderService,
     effort: Mutex<Option<Effort>>,
     provider_name: String,
+    venice: bool,
 }
 
 struct AttemptRequest<'a> {
@@ -158,6 +159,10 @@ impl CloudConnection {
             })
             .map_err(command_message)?
             .ok_or_else(|| BudgetError::ProviderChanged.to_string())?;
+        let venice = database
+            .with(|connection| reference.provider_url(connection))
+            .map_err(command_message)?
+            == providers::VENICE;
         Ok((
             Self {
                 reference,
@@ -165,10 +170,15 @@ impl CloudConnection {
                 providers: ProviderService::new(data_dir),
                 effort: Mutex::new(effort),
                 provider_name,
+                venice,
             },
             window,
             vision,
         ))
+    }
+
+    pub(crate) fn is_venice(&self) -> bool {
+        self.venice
     }
 
     pub fn set_effort(&self, effort: Effort) {

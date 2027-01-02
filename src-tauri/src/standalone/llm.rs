@@ -25,6 +25,25 @@ pub(crate) enum Target {
     Cloud(Arc<CloudConnection>),
 }
 
+impl Target {
+    pub(crate) fn tool_policy(&self) -> Result<super::mcp::window::ToolPolicy, String> {
+        use super::mcp::window::{TOOL_LIMIT_VARIABLE, ToolPolicy};
+        let configured = match std::env::var(TOOL_LIMIT_VARIABLE) {
+            Ok(value) => Some(value),
+            Err(std::env::VarError::NotPresent) => None,
+            Err(std::env::VarError::NotUnicode(_)) => {
+                return Err(format!(
+                    "{TOOL_LIMIT_VARIABLE} muss eine positive ganze Zahl sein."
+                ));
+            }
+        };
+        ToolPolicy::from_config(
+            matches!(self, Self::Cloud(cloud) if cloud.is_venice()),
+            configured.as_deref(),
+        )
+    }
+}
+
 pub(crate) struct ChatRequest<'a> {
     pub target: &'a Target,
     pub model: &'a str,
@@ -67,6 +86,11 @@ pub(crate) fn complete(
     request: &ChatRequest<'_>,
     cancel: &Arc<AtomicBool>,
 ) -> Result<Completion, LlmError> {
+    request
+        .target
+        .tool_policy()
+        .and_then(|policy| policy.check_count(request.tools.len()))
+        .map_err(LlmError::Failed)?;
     match request.target {
         Target::Local(base_url) => complete_local(base_url, request, cancel),
         Target::Cloud(cloud) => cloud.complete(request, cancel),

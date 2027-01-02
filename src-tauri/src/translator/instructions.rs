@@ -52,10 +52,18 @@ pub fn skill_list(add_dirs: &[PathBuf], home: &Path) -> Option<String> {
 
 /// Je Anweisungsdatei (`CLAUDE.md`) ein Abschnitt.
 pub fn memory_files(args: &AgentArgs, cwd: &Path, home: &Path) -> Vec<String> {
-    memory::collect(home, cwd, &args.add_dirs)
+    let collected = memory::collect(home, cwd, &args.add_dirs);
+    let warning = collected.warning_section();
+    let mut sections: Vec<String> = collected
+        .files
         .into_iter()
         .map(|(path, text)| format!("Contents of {}:\n\n{text}", path.display()))
-        .collect()
+        .collect();
+    sections.extend(warning);
+    if !sections.is_empty() {
+        sections.insert(0, "# Scope of bridged instructions\n\nUser rules apply globally. Repository or workspace rules apply only to work in that authorized directory; do not apply one project's instructions to another. More specific rules apply within that scope.".to_owned());
+    }
+    sections
 }
 
 /// Der Zusatz aus `--append-system-prompt`.

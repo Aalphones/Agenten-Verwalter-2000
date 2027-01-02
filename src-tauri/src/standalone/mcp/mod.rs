@@ -6,6 +6,7 @@
 //! Server blockiert.
 pub mod client;
 pub mod config;
+pub mod window;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -88,18 +89,28 @@ impl McpServers {
 
     /// Werkzeug-Beschreibungen aller verbundenen Server, für jede Modellanfrage neu — ein spät
     /// verbundener Server zählt ab der nächsten.
-    pub fn tool_definitions(&self) -> Vec<Value> {
+    fn tool_catalog(&self) -> (Vec<Value>, Vec<String>) {
         let servers = self.lock();
         let mut definitions: Vec<Value> = Vec::new();
+        let mut essential = Vec::new();
         for server in servers.iter() {
             let ServerState::Connected(client) = &server.state else {
                 continue;
             };
+            // Nur der eigene dynamisch eingebundene Loopback-Zugang des Verwalters darf
+            // eine Pflichtdefinition markieren. Fremde Server können die Auswahl nicht aufblähen.
+            let own_manager = server.config.name == "verwalter"
+                && server.config.scope == config::SCOPE_DYNAMIC
+                && matches!(&server.config.transport, config::Transport::Http { url, .. }
+                    if url::Url::parse(url).is_ok_and(|url| url.scheme() == "http" && url.host_str() == Some("127.0.0.1") && url.path() == "/mcp"));
             for tool in client.tools() {
+                if own_manager && tool.always_load {
+                    essential.push(tool_name(&server.config.name, &tool.name));
+                }
                 definitions.push(definition(&server.config.name, tool));
             }
         }
-        definitions
+        (definitions, essential)
     }
 
     pub fn call(&self, full_name: &str, input: &Value, cancel: &AtomicBool) -> ToolOutput {
@@ -385,18 +396,21 @@ impl McpAccess {
     }
 
     pub fn definitions(&self, servers: &McpServers) -> Vec<Value> {
+        self.catalog(servers).0
+    }
+
+    pub fn catalog(&self, servers: &McpServers) -> (Vec<Value>, Vec<String>) {
         if matches!(self, McpAccess::None) {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         }
-        servers
-            .tool_definitions()
-            .into_iter()
-            .filter(|definition: &Value| {
-                definition
-                    .pointer("/function/name")
-                    .and_then(Value::as_str)
-                    .is_some_and(|name: &str| self.allows(name))
-            })
-            .collect()
+        let (mut definitions, mut essential) = servers.tool_catalog();
+        definitions.retain(|definition| {
+            definition
+                .pointer("/function/name")
+                .and_then(Value::as_str)
+                .is_some_and(|name| self.allows(name))
+        });
+        essential.retain(|name| self.allows(name));
+        (definitions, essential)
     }
 }

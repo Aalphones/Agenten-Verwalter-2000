@@ -26,7 +26,7 @@ Where instructions name Claude Code tools, translate them:\n\
 - TodoWrite has no counterpart; skip it.\n\
 - There is no Skill tool: to use a skill, read its file with `read_file` and follow it.\n\
 - A tool named `mcp__<server>__<tool>`: call `mcp_<server>_<tool>` if you have it, otherwise \
-`call_mcp_tool` with ServerName `<server>` and ToolName `<tool>`.";
+`call_mcp_tool` with ServerName `<server>` and ToolName `<tool>`.\n\nOptional knowledge: for a knowledge/topics/ file named in the user global CLAUDE.md, use `mcp_verwalter_knowledge_topic` or `call_mcp_tool` ServerName `verwalter`, ToolName `knowledge_topic` with filename incl. .md. Read optional material only when needed and accessible.";
 
 /// Alle Abschnitte als ein Text.
 pub fn package(args: &AgentArgs, cwd: &Path, home: &Path) -> String {

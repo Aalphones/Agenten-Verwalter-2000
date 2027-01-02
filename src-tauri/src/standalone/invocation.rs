@@ -1,5 +1,6 @@
 //! Skills und Befehle für das Modell: der Text, den `Skill` und ein getipptes `/name` liefern.
-use std::fs;
+use std::fs::File;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -14,8 +15,17 @@ const TEXT_BLOCK: &str = "text";
 /// ersetzt. Gibt es Argumente, aber keinen Platzhalter (und bei Skills immer), hängt am Ende
 /// `ARGUMENTS: <args>`.
 pub fn render(kind: SkillKind, file: &Path, args: &str) -> Result<String, String> {
-    let bytes = fs::read(file)
+    const MAX_BODY: u64 = 128 * 1024;
+    let mut bytes = Vec::new();
+    File::open(file)
+        .and_then(|input| input.take(MAX_BODY + 1).read_to_end(&mut bytes))
         .map_err(|error: std::io::Error| format!("{} nicht lesbar: {error}", file.display()))?;
+    if bytes.len() as u64 > MAX_BODY {
+        return Err(format!(
+            "{} überschreitet das Skill-Ladelimit von {MAX_BODY} Bytes.",
+            file.display()
+        ));
+    }
     let text = String::from_utf8_lossy(&bytes);
     let (_, body) = frontmatter::parse(&text);
     let body = body.trim();
@@ -49,11 +59,15 @@ pub fn expand_message(content: &Value, home: &Path, roots: &[(String, PathBuf)])
     if !text.trim_start().starts_with('/') {
         return content.clone();
     }
-    let skills = skills::collect(home, roots);
+    let catalog = skills::portable::invocation_catalog(home, roots);
+    let skills = catalog
+        .iter()
+        .map(|(info, _)| info.clone())
+        .collect::<Vec<_>>();
     let Some(invoked) = skills::match_invocation(text, &skills) else {
         return content.clone();
     };
-    let Some((kind, file)) = skills::find_file(home, roots, &invoked.name) else {
+    let Some((info, file)) = catalog.iter().find(|(info, _)| info.name == invoked.name) else {
         return content.clone();
     };
     let args = text
@@ -61,7 +75,7 @@ pub fn expand_message(content: &Value, home: &Path, roots: &[(String, PathBuf)])
         .strip_prefix('/')
         .and_then(|invocation: &str| invocation.strip_prefix(invoked.name.as_str()))
         .unwrap_or_default();
-    match render(kind, &file, args) {
+    match render(info.kind, file, args) {
         Ok(rendered) => replace_first_text(content, rendered),
         Err(error) => {
             eprintln!("Skill {} nicht geladen: {error}", invoked.name);

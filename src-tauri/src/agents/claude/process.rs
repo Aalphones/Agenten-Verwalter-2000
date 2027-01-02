@@ -265,7 +265,12 @@ pub(super) fn common_args(command: &mut Command, opts: &SpawnOptions, permission
         prompts.push(report_prompt());
     }
     // Ein Übersetzer reicht die Dateien selbst weiter (`codex/instructions.rs`).
-    if opts.translator.is_none() {
+    if opts.translator.is_none()
+        && !opts
+            .local
+            .as_ref()
+            .is_some_and(|backend| backend.program == LocalProgram::Standalone)
+    {
         prompts.extend(agents_prompts(&opts.add_dirs));
     }
     command
