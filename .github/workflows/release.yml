@@ -115,9 +115,39 @@ jobs:
       - name: Windows-Dateien sind da
         run: |
           ls out/*-setup.exe out/*_x64-portable.exe
-      - name: Release anlegen
+      - name: Release anlegen oder fehlende Dateien ergänzen
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
+          set -euo pipefail
           ls -l out
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes out/*
+          tag="$GITHUB_REF_NAME"
+          repo="$GITHUB_REPOSITORY"
+          if gh release view "$tag" --repo "$repo" --json tagName > /dev/null; then
+            # Ein vorhandenes Release bleibt mit Text, Titel und Status unverändert.
+            # Nur fehlende Dateien ergänzen; gleiche Namen niemals überschreiben.
+            existing=$(gh api "repos/$repo/releases/tags/$tag" \
+              --jq '.assets[] | [.name, .size, (.digest // "")] | @tsv')
+            missing=()
+            for file in out/*; do
+              name=${file##*/}
+              remote=$(printf '%s\n' "$existing" | awk -F '\t' -v name="$name" '$1 == name {print; exit}')
+              if [[ -z "$remote" ]]; then
+                missing+=("$file")
+                continue
+              fi
+              IFS=$'\t' read -r _ size digest <<< "$remote"
+              local_digest=$(sha256sum "$file")
+              if [[ "$size" != "$(stat -c%s "$file")" || "${digest:-}" != "sha256:${local_digest%% *}" ]]; then
+                echo "::error::Release-Datei $name existiert, stimmt aber nicht mit dem Build überein (Größe/SHA-256). Sie wird nicht überschrieben."
+                exit 1
+              fi
+              echo "$name bereits unverändert vorhanden."
+            done
+            if (( ${#missing[@]} )); then
+              gh release upload "$tag" "${missing[@]}" --repo "$repo"
+            fi
+          else
+            gh release create "$tag" --repo "$repo" --verify-tag --title "$tag" --generate-notes out/*
+          fi
