@@ -322,17 +322,18 @@ mod tests {
         fn new() -> Self {
             let time = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .unwrap()
+                .expect("system time after epoch")
                 .as_nanos();
             let root =
                 std::env::temp_dir().join(format!("verwalter-rules-{}-{time}", std::process::id()));
-            fs::create_dir_all(&root).unwrap();
+            fs::create_dir_all(&root).expect("fixture root");
             Self(root)
         }
         fn write(&self, name: &str, body: &str) -> PathBuf {
             let path = self.0.join(name);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(&path, body).unwrap();
+            let parent = path.parent().expect("fixture parent");
+            fs::create_dir_all(parent).expect("fixture directory");
+            fs::write(&path, body).expect("fixture rules");
             path
         }
     }
@@ -400,7 +401,8 @@ mod tests {
                 && !body.contains("external secret")
                 && !body.contains("secret token")
         );
-        assert!(all.warning_section().unwrap().contains("nicht geladen"));
+        let warning = all.warning_section().expect("fixture warning");
+        assert!(warning.contains("nicht geladen"));
     }
 
     #[test]
@@ -451,9 +453,9 @@ mod tests {
         f.write("project/CLAUDE.md", "@escape.md");
         f.write("other/private.md", "must not leak");
         std::os::unix::fs::symlink(f.0.join("library"), f.0.join("home/.claude/knowledge"))
-            .unwrap();
+            .expect("fixture knowledge symlink");
         std::os::unix::fs::symlink(f.0.join("other/private.md"), f.0.join("project/escape.md"))
-            .unwrap();
+            .expect("fixture escape symlink");
         let result = collect_autark(&f.0.join("home"), &f.0.join("project"), &[]);
         assert!(
             result

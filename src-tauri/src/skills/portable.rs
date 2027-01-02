@@ -196,17 +196,18 @@ mod tests {
         fn new() -> Self {
             let time = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .unwrap()
+                .expect("system time after epoch")
                 .as_nanos();
             let root = std::env::temp_dir()
                 .join(format!("verwalter-skills-{}-{time}", std::process::id()));
-            fs::create_dir_all(&root).unwrap();
+            fs::create_dir_all(&root).expect("fixture root");
             Self(root)
         }
         fn write(&self, name: &str, body: &str) {
             let path = self.0.join(name);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, body).unwrap();
+            let parent = path.parent().expect("fixture parent");
+            fs::create_dir_all(parent).expect("fixture directory");
+            fs::write(path, body).expect("fixture skill");
         }
     }
     impl Drop for Fixture {
@@ -257,7 +258,7 @@ mod tests {
         );
         assert!(
             fs::read_to_string(&catalog[0].1)
-                .unwrap()
+                .expect("fixture skill body")
                 .contains("SENSITIVE_BODY_SENTINEL")
         );
         let mut invocation_roots = roots;
@@ -284,9 +285,10 @@ mod tests {
             "outside/SKILL.md",
             "---\nname: leaked\ndescription: private\n---\nbody",
         );
-        fs::create_dir_all(f.0.join("repo/.agents/skills")).unwrap();
+        let skills_dir = f.0.join("repo/.agents/skills");
+        fs::create_dir_all(&skills_dir).expect("fixture skills directory");
         std::os::unix::fs::symlink(f.0.join("outside"), f.0.join("repo/.agents/skills/escape"))
-            .unwrap();
+            .expect("fixture skill symlink");
         let catalog = autark_catalog(
             &f.0.join("home"),
             &f.0.join("cwd"),
